@@ -30,7 +30,7 @@ import numpy as np
 PLAY, DISCARD, SELECT, SKIP, CASH_OUT, REROLL, NEXT_ROUND, SKIP_PACK, BUY, SELL_J, SELL_C, USE, REDEEM, OPEN, PICK = range(15)
 REROLL_BOSS, BUY_USE = 21, 22
 
-TEACHER_VERSION = 5
+TEACHER_VERSION = 7
 
 # ------------------------------------------------------------------------------------------------ public state
 RANKS = {"2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "Jack": 11, "Queen": 12,
@@ -73,6 +73,7 @@ class Public:
     base_reroll_cost: int
     free_rerolls: int
     blind_key: str
+    blind_disabled: bool
     blind_target: float
     chips_scored: float
     boss_choice: str
@@ -146,12 +147,12 @@ def public_state(s: dict) -> Public:
         joker_slots=int(g.get("joker_slots", 5)), consumable_slots=int(g.get("consumable_slots", 2)),
         reroll_cost=int(cr.get("reroll_cost", 5)), base_reroll_cost=int(g.get("base_reroll_cost", 5)),
         free_rerolls=int(cr.get("free_rerolls", 0)),
-        blind_key=str(bl.get("key") or ""), blind_target=float(bl.get("chips") or 0),
+        blind_key=str(bl.get("key") or ""), blind_disabled=bool(bl.get("disabled")), blind_target=float(bl.get("chips") or 0),
         chips_scored=float(g.get("chips") or 0), boss_choice=str((rr.get("blind_choices") or {}).get("Boss", "")),
         blind_tags=dict(rr.get("blind_tags") or {}), boss_rerolled=bool(rr.get("boss_rerolled")),
         hand_levels={k: (int(v.get("level", 1)), int(v.get("played", 0)), bool(v.get("visible", True)))
                      for k, v in s["hands"].items()},
-        jokers=[_item(c) for c in ar.get("jokers", [])],
+        jokers=[_item(c) if c.get("facing") != "back" else HIDDEN for c in ar.get("jokers", [])],
         consumables=[_item(c) for c in ar.get("consumables", [])],
         shop=[_item(c) for c in ar.get("shop_jokers", [])],
         vouchers=[_item(c) for c in ar.get("shop_vouchers", [])],
@@ -162,6 +163,10 @@ def public_state(s: dict) -> Public:
         vouchers_owned=frozenset((s.get("sets") or {}).get("used_vouchers") or ()),
         jokers_face_down=any(c.get("facing") == "back" for c in ar.get("jokers", [])),
     )
+
+
+#: a face-down joker (Amber Acorn): the player sees only that a joker is there
+HIDDEN = Item("?", 0, 0, "", (0, 1, 0, 0, 0))
 
 
 @dataclass(frozen=True)
@@ -443,7 +448,8 @@ class Teacher:
     # ---- hand play
     def hand(self, p, by_type, obs):
         menu, plays = obs["menu"], by_type.get(PLAY, [])
-        if p.blind_key == "bl_final_leaf" and SELL_J in by_type and p.jokers and p.chips_scored == 0 \
+        if p.blind_key == "bl_final_leaf" and not p.blind_disabled and SELL_J in by_type and p.jokers \
+                and p.chips_scored == 0 \
                 and p.hands_left == 4 + ("v_grabber" in p.vouchers_owned) + ("v_nacho_tong" in p.vouchers_owned):
             weakest = min(range(len(p.jokers)), key=lambda i: self._keep_value(p, p.jokers[i]))
             return next(a for a in by_type[SELL_J] if a.entity == weakest), "verdant_sell"
@@ -515,7 +521,7 @@ class Teacher:
     # ---- shop
     def _floor(self, p: Public) -> int:
         """Cash to keep at shop exit: $0 in the run's last shops, else the interest cap (H1, H5)."""
-        if p.ante >= 8 and p.blind_on_deck == "Boss":
+        if p.ante >= 8 and p.blind_on_deck == "Big":       # in the shop, blind_on_deck names the blind just beaten
             return 0
         return min(p.interest_cap, 25 + (25 if "v_seed_money" in p.vouchers_owned and p.ante >= 3 else 0))
 

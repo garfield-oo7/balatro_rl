@@ -25,9 +25,11 @@ the wrong count first reported. The rerun `dev_v5c` with the fixed runner agrees
 | v4 | scorer: joker and planet value = mean log2 score ratio on recent hands (H4); voucher and reroll discipline | 1450000-199 | 0 (0) | 9.9 | 0 | 2.1 |
 | v5 | **fix:** value every joker on the shelf, so a full board sells its weakest joker to upgrade | 1450000-599 | **17 of 600, 2.8%** (95% interval about 1.7-4.5%) | 12.6 | 0 | 3.1 |
 | v6 | more planets; skip Small/Big for strong tags on a safe board | 1450200-599 | 11 of 400, 2.75% (31) | 10.9 | 1.84 | 2.5 |
+| v7 | v5 plus the review fixes (Neon, 19 Dec): Verdant Leaf sells one joker, not all five; the Ante 8 spend-down fires (in the shop `blind_on_deck` names the blind just beaten); face-down jokers stay hidden in `public_state` | 1450000-599 | **22 of 600, 3.7%** (about 2.4-5.5%) | 12.6 | 0 | 3.1 |
 
 v6 against v5 on the same 400 deals: no detectable change in wins, 1.8 fewer blinds beaten, and 1.84 skips per
-game breaks the 1.5 limit. v6 is dropped; the committed teacher is v5 (`TEACHER_VERSION = 5`). Blinds/game counts
+game breaks the 1.5 limit. v6 is dropped. v7 against v5 on the same 600 deals: +0.83 win points, standard error 0.37 (paired); the
+committed teacher is v7 (`TEACHER_VERSION = 7`). Blinds/game counts
 blinds beaten, so a skipped blind lowers it. dev_v5c: 0 dead ends, 0 truncations, 0 forced exits, 0 visit-cap hits,
 0 ref overflow, 0 subsampled tables.
 
@@ -59,8 +61,8 @@ first, which the brief required for multi-core runs. A rerun with the correct wi
 
 ## What this says about Gate 1 (at least 30% wins) and Gate 2 (BC-only at least 10%)
 
-- Measured: teacher v5 wins 2.8% (17 of 600 scratch deals) after six versions; blinds 12.6 per game.
-- A behaviour clone usually scores at or below its teacher, so a 2.8% teacher is very unlikely to give the 10% BC-only network Gate 2
+- Measured: teacher v7 wins 3.7% (22 of 600 scratch deals); blinds 12.6 per game.
+- A behaviour clone usually scores at or below its teacher, so a 3.7% teacher is very unlikely to give the 10% BC-only network Gate 2
   asks for. Lowering Gate 1 alone does not help; Gate 2 would have to change with it.
 - Inferred: 30% needs a teacher well above A2's learned play (13.6% on V3_DEV). The levers in view (hand play, planet
   volume, Wall/Water/Mouth and face-down bosses, ×Mult targeting) are each worth a fraction of that gap.
