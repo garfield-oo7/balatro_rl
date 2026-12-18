@@ -1,0 +1,11 @@
+# M5 training review, round 2
+
+Hold the six-file diff against `692c4959`. I used synthetic inputs on the Mac with the optimizer step disabled. I ran no training job or evaluation.
+
+1. **The cached mask reader ignores restrictions installed during a rollout.** `scripts/v3_buffer.py:534,547` checks for overrides once and reuses the closure from lines 66 to 74 after every `callback.on_step()` at line 570. I ran two steps through `V3MaskablePPO.collect_rollouts` with a synthetic native vector under `FastVecNormalize` and an actor that takes the first allowed action. The first callback restricted `base.action_masks` from actions 0 and 1 to action 1 alone. On step two, SB3 returned only 1, the actor chose 0, and the buffer stored both actions as legal. Recheck dispatch before each read and fall back to SB3 when it changes. The new test rebuilds the getter after each override, which the rollout loop never does.
+
+2. **Empty shops produce a false policy change when AMX is off.** The CPU fallback already assigned the same score to illegal and legal actions at the base, so it sampled across all 2,304 actions (`scripts/v3_mps.py:2132-2140`). The revised Metal normalization at lines 1014 to 1082 now divides by the legal count alone. With torch seed 7 and empty shops allowing only `{513}` and `{10, 777}`, `FastCPURolloutActor` chose 855 and 1322 and logged −7.7424 for both. The fused kernel scored those same actions at 0 and −0.6931. With unchanged weights, the new-to-old probability ratios at lines 2644 to 2645 were 2,304 and 1,152. This can trigger a false early stop. Exclude illegal actions from the CPU sampler when any legal action exists and test the fallback against the fused scorer on these rows.
+
+3. **The read-only destination guard still leads to a native write.** The fallback already bypassed NumPy write protection at the base. With `buf.observations["shop_refs"].flags.writeable = False`, the new guard at `scripts/v3_buffer.py:261-269` returned false, but `add(..., _menu_tail_zero=True)` reached lines 330 to 331 and `scripts/v3_amx.py:166-167` wrote 3 over 0 in that same read-only array. Reject a read-only destination in `float_to_u8_exact` before passing its address to C++. A genuinely read-only memory mapping can fault on that write.
+
+VERDICT: BLOCKERS FOUND
