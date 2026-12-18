@@ -8,6 +8,7 @@ from balatro_native import _native
 from balatro_native._native import (  # noqa: F401
     BELL_GUARD_VERSION,
     JACKDAW_SHA,
+    JACKDAW_TURBO,
     IllegalActionError,
     NativeBase,
     NativeEnv,

@@ -19,8 +19,8 @@ spec = importlib.util.spec_from_file_location("smoke_check", ROOT / "notes/decis
 sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
 
-PIN_DIGEST = "ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd"
-PIN_JACKDAW = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975"
+PIN_DIGEST = "d1512ce971b2b19582cc87a89229fc97ffdf876f1395f65a3bbd488408e7b980"
+PIN_JACKDAW = "02635fb9654c23359ad422b77a8da5937c4f622d"
 
 
 def sha(p: Path) -> str:

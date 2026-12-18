@@ -668,12 +668,12 @@ mod _native {
     #[pymodule_export]
     const __version__: &str = env!("CARGO_PKG_VERSION");
 
-    /// jackdaw revision the crate is built against.
+    /// jackdaw revision the crate is built against (`garfield-oo7/jackdaw-balatro` `perf/v1.3.0-turbo`, v1.3.0 + P1–P11).
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
-    const JACKDAW_SHA: &str = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975";
+    const JACKDAW_SHA: &str = "02635fb9654c23359ad422b77a8da5937c4f622d";
 
-    /// Whether the module was compiled with the opt-in `jackdaw_turbo` fork feature (P11 score-only fast paths).
+    /// Whether the module was compiled with the `jackdaw_turbo` fork feature (P11 score-only fast paths; on by default).
     #[pymodule_export]
     const JACKDAW_TURBO: bool = cfg!(feature = "jackdaw_turbo");
 
