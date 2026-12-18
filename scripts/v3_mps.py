@@ -931,7 +931,9 @@ kernel void csr_seg_sum_max_bwd(
     float gs = g_sum[(size_t)b * D + j];
     float gm = g_max[(size_t)b * D + j];
     float mx = out_max[(size_t)b * D + j];
-    int n_ties = 0;
+    // Match PyTorch zero.scatter_reduce(..., "amax", include_self=False): when mx == 0.0f, PyTorch's
+    // backward counts the zero-initialized destination in the tie divisor (+1).
+    int n_ties = (mx == 0.0f) ? 1 : 0;
     for (int r = s; r < e; r++) {
         if (h[(size_t)r * D + j] == mx) n_ties++;
     }
@@ -2143,25 +2145,24 @@ class FastCPURolloutActor:
         return actions, values, log_prob
 
 
+def _has_module_hooks(mod: th.nn.Module | None) -> bool:
+    if mod is None:
+        return False
+    for m in mod.modules():
+        if m._forward_hooks or m._forward_pre_hooks or m._backward_hooks or m._backward_pre_hooks:
+            return True
+    return False
+
+
 # ---------------------------------------------------------------------------
 # Hybrid MPS PPO trainer mirror
 # ---------------------------------------------------------------------------
 class V3MPSHybridTrainer:
-    """MPS mirror of `V3Policy` + `Adam(fused=True)` for exact float32 PPO updates on Apple Silicon GPU."""
+    """Apple Silicon Metal 4 PPO trainer for `V3Policy` (native ObjC++/Metal 4 fast path + PyTorch MPS fallback)."""
 
     def __init__(self, cpu_policy: v3_policy.V3Policy, batch_size: int = 2048) -> None:
         self.cpu_policy = cpu_policy
-        # Fork CPU RNG so constructing the MPS mirror never perturbs PyTorch's global RNG stream on --resume!
-        with th.random.fork_rng(devices=[]):
-            self.mps_policy = v3_policy.V3Policy(
-                cpu_policy.observation_space,
-                cpu_policy.action_space,
-                lambda _: float(cpu_policy.optimizer.param_groups[0]["lr"]),
-                net_arch=cpu_policy.net_arch,
-                activation_fn=cpu_policy.activation_fn,
-                ortho_init=False,
-            ).to("mps")
-        self.mps_policy.train(True)
+        self._init_batch_size = int(batch_size)
 
         act_idx, zero_idx = active_zero_column_indices(cpu_policy)
         perm = th.cat([act_idx, zero_idx])
@@ -2169,8 +2170,6 @@ class V3MPSHybridTrainer:
         inv_perm[perm] = th.arange(len(perm))
         self.perm_cpu = perm
         self.inv_perm_cpu = inv_perm
-        self.perm_mps = perm.to("mps")
-        self.inv_perm_mps = inv_perm.to("mps")
 
         # Parameter identity indices for the 3 permuted actor tensors
         self._pnet_perm_names = frozenset({
@@ -2180,7 +2179,54 @@ class V3MPSHybridTrainer:
         })
         self._param_names = [n for n, _ in cpu_policy.named_parameters()]
 
-        # Match CPU optimizer hyperparameters (lr, eps, betas, weight_decay)
+        self.d_pi = cpu_policy.pi_features_extractor.features_dim
+        self.d_pi_act = len(act_idx)
+        self.pi_keys = cpu_policy.pi_features_extractor._keys
+        self.menu_keys = cpu_policy.menu_keys
+        self.menu_set = set(self.menu_keys)
+        self.flat_vf_keys = cpu_policy.vf_features_extractor.flat_keys
+        self.n_keys = cpu_policy.n_keys
+
+        # Lazy PyTorch MPS mirror (only allocated when native Metal 4 trainer cannot be used or caller touches mps_policy)
+        self._torch_mps_ready = False
+        self._mps_policy_obj: v3_policy.V3Policy | None = None
+        self._mps_optimizer_obj: th.optim.Optimizer | None = None
+        self._mps_params_list: list[th.nn.Parameter] | None = None
+        self._scratch_obj: _SlotScratch | None = None
+
+        self._metal_trainer = None
+        force_metal = getattr(cpu_policy, "_balatro_force_metal_train", None)
+        if force_metal is not False:
+            import v3_metal_train
+            if force_metal is True:
+                if not v3_metal_train.can_use_metal_train(cpu_policy, check_env=False):
+                    raise RuntimeError("Policy/environment requires native Metal trainer, but can_use_metal_train is False")
+                self._metal_trainer = v3_metal_train.V3MetalTrainer(cpu_policy)
+            elif v3_metal_train.can_use_metal_train(cpu_policy):
+                self._metal_trainer = v3_metal_train.V3MetalTrainer(cpu_policy)
+
+        if self._metal_trainer is None:
+            self._ensure_torch_mps()
+
+    def _ensure_torch_mps(self) -> None:
+        if self._torch_mps_ready:
+            return
+        cpu_policy = self.cpu_policy
+        # Fork CPU RNG so constructing the MPS mirror never perturbs PyTorch's global RNG stream on --resume!
+        with th.random.fork_rng(devices=[]):
+            self._mps_policy_obj = v3_policy.V3Policy(
+                cpu_policy.observation_space,
+                cpu_policy.action_space,
+                lambda _: float(cpu_policy.optimizer.param_groups[0]["lr"]),
+                net_arch=cpu_policy.net_arch,
+                activation_fn=cpu_policy.activation_fn,
+                ortho_init=False,
+            ).to("mps")
+        self._mps_policy_obj.train(True)
+
+        self.perm_mps = self.perm_cpu.to("mps")
+        self.inv_perm_mps = self.inv_perm_cpu.to("mps")
+
         pg0 = cpu_policy.optimizer.param_groups[0]
         opt_kw: dict[str, Any] = {
             "lr": float(pg0["lr"]),
@@ -2189,33 +2235,53 @@ class V3MPSHybridTrainer:
             "weight_decay": float(pg0.get("weight_decay", 0.0)),
         }
         try:
-            self.mps_optimizer = th.optim.Adam(self.mps_policy.parameters(), fused=True, **opt_kw)
+            self._mps_optimizer_obj = th.optim.Adam(self._mps_policy_obj.parameters(), fused=True, **opt_kw)
         except Exception:
-            self.mps_optimizer = th.optim.Adam(self.mps_policy.parameters(), foreach=True, **opt_kw)
+            self._mps_optimizer_obj = th.optim.Adam(self._mps_policy_obj.parameters(), foreach=True, **opt_kw)
 
-        self.d_pi = cpu_policy.pi_features_extractor.features_dim
-        self.d_pi_act = len(act_idx)
-        self.pi_keys = cpu_policy.pi_features_extractor._keys
-        self.menu_keys = cpu_policy.menu_keys
-        self.menu_set = set(self.menu_keys)
-        self.flat_vf_keys = cpu_policy.vf_features_extractor.flat_keys
-        self.n_keys = cpu_policy.n_keys
         self.arange8_mps = th.arange(8, device="mps")
         self.arange10_mps = th.arange(10, device="mps")
-
-        self.scratch = _SlotScratch(batch_size, d_pi_act=self.d_pi_act)
-        self._mps_params = list(self.mps_policy.parameters())
+        self._scratch_obj = _SlotScratch(self._init_batch_size, d_pi_act=self.d_pi_act)
+        self._mps_params_list = list(self._mps_policy_obj.parameters())
         self._clip_tgs = 32
-        n_clip_groups = (len(self._mps_params) + 7) // 8
+        n_clip_groups = (len(self._mps_params_list) + 7) // 8
         self._clip_part_sq = th.empty(n_clip_groups * 8 * self._clip_tgs, dtype=th.float32, device="mps")
         self._clip_scale = th.empty(1, dtype=th.float32, device="mps")
         _slot_shader_lib()
         _cat_shader_lib()
         _turbo_shader_lib()
         _mps_slot_tables()
+        self._torch_mps_ready = True
+        self._sync_torch_mps_from_cpu()
 
-        # Copy initial (or resumed!) weights and Adam optimizer state from CPU to MPS
-        self.sync_from_cpu()
+    @property
+    def mps_policy(self) -> v3_policy.V3Policy:
+        was_ready = self._torch_mps_ready
+        self._ensure_torch_mps()
+        assert self._mps_policy_obj is not None
+        if not was_ready and self._metal_trainer is not None:
+            presence = self._metal_trainer.get_last_grad_presence()
+            for name, p_m in self._mps_policy_obj.named_parameters():
+                p_m.grad = th.zeros_like(p_m) if presence.get(name, False) else None
+        return self._mps_policy_obj
+
+    @property
+    def mps_optimizer(self) -> th.optim.Optimizer:
+        self._ensure_torch_mps()
+        assert self._mps_optimizer_obj is not None
+        return self._mps_optimizer_obj
+
+    @property
+    def _mps_params(self) -> list[th.nn.Parameter]:
+        self._ensure_torch_mps()
+        assert self._mps_params_list is not None
+        return self._mps_params_list
+
+    @property
+    def scratch(self) -> _SlotScratch:
+        self._ensure_torch_mps()
+        assert self._scratch_obj is not None
+        return self._scratch_obj
 
     def _perm_tensor(self, name: str, t: th.Tensor, inverse: bool) -> th.Tensor:
         idx = (self.inv_perm_mps if inverse else self.perm_mps) if t.device.type == "mps" else (
@@ -2228,14 +2294,12 @@ class V3MPSHybridTrainer:
         return t
 
     @th.no_grad()
-    def sync_from_cpu(self) -> None:
-        """Load canonical CPU policy weights and Adam state onto the MPS mirror (permuting actor LN0/Lin1)."""
+    def _sync_torch_mps_from_cpu(self) -> None:
         cpu_params = list(self.cpu_policy.parameters())
         mps_params = list(self.mps_policy.parameters())
         for name, p_c, p_m in zip(self._param_names, cpu_params, mps_params):
             p_m.copy_(self._perm_tensor(name, p_c, inverse=False).to("mps"))
 
-        # Sync Adam state if CPU optimizer already has state (e.g., after --resume!)
         cpu_state = self.cpu_policy.optimizer.state
         self.mps_optimizer.state.clear()
         for name, p_c, p_m in zip(self._param_names, cpu_params, mps_params):
@@ -2248,26 +2312,38 @@ class V3MPSHybridTrainer:
                     if v.ndim > 0:
                         st_m[k] = self._perm_tensor(name, v, inverse=False).to(device="mps", dtype=v.dtype).clone()
                     else:
-                        # Scalar step tensor: fused Adam on MPS expects step on MPS (float32)
                         st_m[k] = v.to(device="mps", dtype=th.float32).clone()
                 else:
                     st_m[k] = v
             self.mps_optimizer.state[p_m] = st_m
 
-        # Sync param group lr
         for g_c, g_m in zip(self.cpu_policy.optimizer.param_groups, self.mps_optimizer.param_groups):
             g_m["lr"] = g_c["lr"]
         th.mps.synchronize()
 
     @th.no_grad()
+    def sync_from_cpu(self) -> None:
+        """Load canonical CPU policy weights and Adam state onto the active GPU trainer."""
+        if self._metal_trainer is not None:
+            self._metal_trainer.sync_from_cpu()
+        if self._torch_mps_ready:
+            self._sync_torch_mps_from_cpu()
+
+    @th.no_grad()
     def sync_weights_to_cpu(self) -> None:
-        """Copy updated weights from MPS back to canonical CPU `V3Policy` (un-permuting actor LN0/Lin1)."""
+        """Copy updated weights from the active GPU trainer back to canonical CPU `V3Policy`."""
+        if self._metal_trainer is not None:
+            self._metal_trainer.sync_weights_to_cpu()
+            return
         for name, p_c, p_m in zip(self._param_names, self.cpu_policy.parameters(), self.mps_policy.parameters()):
             p_c.copy_(self._perm_tensor(name, p_m, inverse=True).cpu())
 
     @th.no_grad()
     def sync_optimizer_to_cpu(self) -> None:
-        """Copy MPS Adam state back to canonical CPU `policy.optimizer` (un-permuted) before `model.save()`."""
+        """Copy GPU Adam state back to canonical CPU `policy.optimizer` before `model.save()`."""
+        if self._metal_trainer is not None:
+            self._metal_trainer.sync_optimizer_to_cpu()
+            return
         cpu_params = list(self.cpu_policy.parameters())
         mps_params = list(self.mps_policy.parameters())
         cpu_state = self.cpu_policy.optimizer.state
@@ -2290,8 +2366,11 @@ class V3MPSHybridTrainer:
             g_c["lr"] = g_m["lr"]
 
     def set_lr(self, lr: float) -> None:
-        for g in self.mps_optimizer.param_groups:
-            g["lr"] = lr
+        if self._metal_trainer is not None:
+            self._metal_trainer.set_lr(lr)
+        if self._torch_mps_ready:
+            for g in self.mps_optimizer.param_groups:
+                g["lr"] = lr
 
     def _clip_grad_norm_metal(self, max_grad_norm: float) -> None:
         """Exact L2 gradient clipping via fused Metal 4 shaders (~2.7ms/rollout vs ~50ms PyTorch clip_grad_norm_)."""
@@ -2522,7 +2601,33 @@ class V3MPSHybridTrainer:
         _pad_nh: int | None = None,
         _pad_ns: int | None = None,
     ) -> dict[str, Any]:
-        """Run full PPO `n_epochs` on MPS and return SB3-compatible logging aggregates."""
+        """Run full PPO `n_epochs` on Apple Silicon Metal 4 and return SB3-compatible logging aggregates."""
+        if self._metal_trainer is not None and not _has_module_hooks(self._mps_policy_obj):
+            res = self._metal_trainer.train_epochs(
+                buf,
+                batch_size=batch_size,
+                n_epochs=n_epochs,
+                clip_range=clip_range,
+                clip_range_vf=clip_range_vf,
+                ent_coef=ent_coef,
+                vf_coef=vf_coef,
+                max_grad_norm=max_grad_norm,
+                normalize_advantage=normalize_advantage,
+                target_kl=target_kl,
+                verbose=verbose,
+            )
+            if self._mps_policy_obj is not None:
+                presence = self._metal_trainer.get_last_grad_presence()
+                for name, p_m in self._mps_policy_obj.named_parameters():
+                    p_m.grad = th.zeros_like(p_m) if presence.get(name, False) else None
+            return res
+
+        if self._metal_trainer is not None:
+            # Caller attached PyTorch hooks to mps_policy: run PyTorch MPS fallback and keep native mirror synced!
+            self._metal_trainer.sync_weights_to_cpu()
+            self._metal_trainer.sync_optimizer_to_cpu()
+            self._sync_torch_mps_from_cpu()
+
         cache = self._precompute_rollout_gpu(buf)
         on_np = cache["on_hand_np"]
         sh_np = cache["shop_phase_np"]
@@ -2686,7 +2791,25 @@ class V3MPSHybridTrainer:
                 break
 
         th.mps.synchronize()
-        self.sync_weights_to_cpu()
+        with th.no_grad():
+            for name, p_c, p_m in zip(self._param_names, self.cpu_policy.parameters(), self.mps_policy.parameters()):
+                p_c.copy_(self._perm_tensor(name, p_m, inverse=True).cpu())
+        if self._metal_trainer is not None:
+            # Sync PyTorch MPS fallback weights & optimizer back into native Metal trainer
+            cpu_params = list(self.cpu_policy.parameters())
+            mps_params = list(self.mps_policy.parameters())
+            cpu_state = self.cpu_policy.optimizer.state
+            cpu_state.clear()
+            for name, p_c, p_m in zip(self._param_names, cpu_params, mps_params):
+                st_m = self.mps_optimizer.state.get(p_m)
+                if not st_m:
+                    continue
+                cpu_state[p_c] = {
+                    k: (self._perm_tensor(name, v, inverse=True).cpu().clone() if (isinstance(v, th.Tensor) and v.ndim > 0)
+                        else (v.cpu().clone() if isinstance(v, th.Tensor) else v))
+                    for k, v in st_m.items()
+                }
+            self._metal_trainer.sync_from_cpu()
         return {
             "entropy_losses": [float(x) for x in th.stack(entropy_losses).cpu().tolist()] if entropy_losses else [],
             "pg_losses": [float(x) for x in th.stack(pg_losses).cpu().tolist()] if pg_losses else [],

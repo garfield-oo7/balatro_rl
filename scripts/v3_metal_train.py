@@ -1,0 +1,796 @@
+"""Native Apple Silicon Metal 4 exact-float32 PPO trainer for V3Policy (`mps-train-turbo-2`).
+
+Compiles `scripts/v3_metal_train.mm` on demand via Apple clang++ (`-O3 -ObjC++ -fobjc-arc -framework Foundation
+-framework Metal -framework MetalPerformanceShaders`) into a content-hashed cache dylib under
+`~/.cache/balatro_rl/` (atomic `os.replace`, safe under concurrent multi-copy launches, zero edits to any venv).
+
+All 34 V3Policy parameters, gradients, and Adam moments live in a flat 16-byte-aligned `MTLResourceStorageModeShared`
+buffer with exact per-parameter Adam step counters and gradient-presence parity against canonical CPU PyTorch Adam.
+"""
+from __future__ import annotations
+
+import ctypes
+import functools
+import hashlib
+import os
+import platform
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch as th
+import torch.nn as nn
+
+import shop_view
+import slot_head
+import v3_policy
+
+_MM_PATH = Path(__file__).resolve().with_name("v3_metal_train.mm")
+
+# Parameter slice indices matching `enum ParamSlice` in v3_metal_train.mm
+P_MENU_W = 0
+P_VF_KEY_EMB = 1
+P_VF_SHOP_ROW_W = 2
+P_VF_SHOP_ROW_B = 3
+P_PI_LN0_W = 4
+P_PI_LN0_B = 5
+P_PI_LIN1_W_ACT = 6
+P_PI_LIN1_W_ZERO = 7
+P_PI_LIN1_B = 8
+P_PI_LIN2_W = 9
+P_PI_LIN2_B = 10
+P_VF_LN0_W = 11
+P_VF_LN0_B = 12
+P_VF_LIN1_W = 13
+P_VF_LIN1_B = 14
+P_VF_LIN2_W = 15
+P_VF_LIN2_B = 16
+P_ACT_W = 17
+P_ACT_B = 18
+P_VAL_W = 19
+P_VAL_B = 20
+P_SLOT_W1 = 21
+P_SLOT_B1 = 22
+P_SLOT_W2 = 23
+P_SLOT_B2 = 24
+P_KEY_EMB = 25
+P_SHOP_ROW_W = 26
+P_SHOP_ROW_B = 27
+P_SHOP_CTX_W = 28
+P_SHOP_MID_W = 29
+P_SHOP_MID_B = 30
+P_SHOP_OUT_W = 31
+P_SHOP_OUT_B = 32
+P_SHOP_OFFER_W = 33
+P_SHOP_OFFER_B = 34
+P_NUM_SLICES = 35
+
+# Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
+_SLICE_PARAM_NAMES: tuple[str, ...] = (
+    "menu_weights",
+    "vf_features_extractor.vf_key_emb.weight",
+    "vf_features_extractor.vf_shop_row.weight",
+    "vf_features_extractor.vf_shop_row.bias",
+    "mlp_extractor.policy_net.0.weight",
+    "mlp_extractor.policy_net.0.bias",
+    "mlp_extractor.policy_net.1.weight",
+    "mlp_extractor.policy_net.1.weight",
+    "mlp_extractor.policy_net.1.bias",
+    "mlp_extractor.policy_net.3.weight",
+    "mlp_extractor.policy_net.3.bias",
+    "mlp_extractor.value_net.0.weight",
+    "mlp_extractor.value_net.0.bias",
+    "mlp_extractor.value_net.1.weight",
+    "mlp_extractor.value_net.1.bias",
+    "mlp_extractor.value_net.3.weight",
+    "mlp_extractor.value_net.3.bias",
+    "action_net.weight",
+    "action_net.bias",
+    "value_net.weight",
+    "value_net.bias",
+    "slot_head.0.weight",
+    "slot_head.0.bias",
+    "slot_head.2.weight",
+    "slot_head.2.bias",
+    "key_emb.weight",
+    "shop_row.weight",
+    "shop_row.bias",
+    "shop_ctx.weight",
+    "shop_mid.weight",
+    "shop_mid.bias",
+    "shop_out.weight",
+    "shop_out.bias",
+    "shop_offer.weight",
+    "shop_offer.bias",
+)
+
+
+class _RolloutObsPtrsC(ctypes.Structure):
+    _fields_ = [
+        ("vf_keys", ctypes.c_void_p * 9),
+        ("vf_widths", ctypes.c_int * 9),
+        ("menu_keys", ctypes.c_void_p * 5),
+        ("menu_strides", ctypes.c_int * 5),
+        ("shop_base", ctypes.c_void_p),
+        ("shop_cards", ctypes.c_void_p),
+        ("shop_refs", ctypes.c_void_p),
+        ("shop_refs_is_u8", ctypes.c_int),
+        ("masks_u8", ctypes.c_void_p),
+        ("actions", ctypes.c_void_p),
+        ("old_values", ctypes.c_void_p),
+        ("old_log_probs", ctypes.c_void_p),
+        ("advantages", ctypes.c_void_p),
+        ("returns_", ctypes.c_void_p),
+        ("bs_steps", ctypes.c_int),
+        ("n_envs", ctypes.c_int),
+        ("shop_key_col", ctypes.c_int),
+        ("shop_ncards_col", ctypes.c_int),
+        ("shop_base_n", ctypes.c_int),
+        ("shop_base_w", ctypes.c_int),
+        ("shop_cards_n", ctypes.c_int),
+        ("shop_cards_w", ctypes.c_int),
+        ("has_v3", ctypes.c_int),
+        ("v3_hand_col", ctypes.c_int),
+    ]
+
+
+class _MinibatchResultC(ctypes.Structure):
+    _fields_ = [
+        ("pg_loss", ctypes.c_float),
+        ("ent_loss", ctypes.c_float),
+        ("vf_loss", ctypes.c_float),
+        ("clip_frac", ctypes.c_float),
+        ("approx_kl", ctypes.c_float),
+        ("total_loss", ctypes.c_float),
+        ("stopped_early", ctypes.c_int),
+    ]
+
+
+def _cache_dir() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "balatro_rl"
+
+
+@functools.lru_cache(maxsize=1)
+def _load_metal_train_lib():
+    """Compile (once per source hash) and load `v3_metal_train.mm`, or return None if unavailable."""
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        return None
+    if not _MM_PATH.is_file():
+        return None
+    clang = shutil.which("clang++")
+    if clang is None:
+        return None
+    src_bytes = _MM_PATH.read_bytes()
+    tag = hashlib.sha256(src_bytes).hexdigest()[:12]
+    cdir = _cache_dir()
+    cdir.mkdir(parents=True, exist_ok=True)
+    so_path = cdir / f"v3_metal_train_{tag}.dylib"
+    if not so_path.is_file():
+        tmp_path = cdir / f"v3_metal_train_{tag}.{os.getpid()}.tmp.dylib"
+        try:
+            subprocess.run(
+                [
+                    clang, "-O3", "-ObjC++", "-fobjc-arc", "-shared", "-fPIC",
+                    "-framework", "Foundation",
+                    "-framework", "Metal",
+                    "-framework", "MetalPerformanceShaders",
+                    str(_MM_PATH), "-o", str(tmp_path),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            os.replace(tmp_path, so_path)
+        except Exception:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return None
+    try:
+        lib = ctypes.CDLL(str(so_path))
+        lib.metal_trainer_create.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        lib.metal_trainer_create.restype = ctypes.c_void_p
+        lib.metal_trainer_destroy.argtypes = [ctypes.c_void_p]
+        lib.metal_trainer_destroy.restype = None
+        lib.metal_trainer_set_adam.argtypes = [
+            ctypes.c_void_p, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_double,
+        ]
+        lib.metal_trainer_set_adam.restype = None
+        lib.metal_trainer_set_lr.argtypes = [ctypes.c_void_p, ctypes.c_double]
+        lib.metal_trainer_set_lr.restype = None
+        lib.metal_trainer_get_layout.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ]
+        lib.metal_trainer_get_layout.restype = None
+        lib.metal_trainer_set_steps.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        lib.metal_trainer_set_steps.restype = None
+        lib.metal_trainer_get_steps.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        lib.metal_trainer_get_steps.restype = None
+        lib.metal_trainer_is_poisoned.argtypes = [ctypes.c_void_p]
+        lib.metal_trainer_is_poisoned.restype = ctypes.c_int
+        lib.metal_trainer_stage_rollout.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RolloutObsPtrsC)]
+        lib.metal_trainer_stage_rollout.restype = None
+        lib.metal_trainer_run_minibatches.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+            ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_float,
+            ctypes.POINTER(_MinibatchResultC),
+        ]
+        lib.metal_trainer_run_minibatches.restype = ctypes.c_int
+        lib.metal_trainer_unpermute_rows.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ]
+        lib.metal_trainer_unpermute_rows.restype = None
+        return lib
+    except OSError:
+        return None
+
+
+def metal_train_available(*, check_env: bool = True) -> bool:
+    """True when the native Metal 4 trainer dylib is compiled and loadable."""
+    if check_env and os.environ.get("BALATRO_METAL_TRAIN", "1") in ("", "0", "false", "False"):
+        return False
+    return _load_metal_train_lib() is not None
+
+
+@functools.lru_cache(maxsize=1)
+def _paired_combo_tables() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compact (9, 218, 5) card_idx, (9, 218) card_cnt, and (9,) n_combos for paired Play+Discard SlotHead."""
+    card_idx_all, sel_cnt_all, _ = slot_head._fast_layout_tables()
+    _, kind_all = slot_head.layout_tables()
+    cidx = np.full((9, 218, 5), 8, dtype=np.uint8)
+    ccnt = np.zeros((9, 218), dtype=np.uint8)
+    h_nc = np.zeros((9,), dtype=np.int32)
+    for h in range(9):
+        lay_play = h * 4 + 2  # hp=1, hd=0 -> slots 0..nc-1 are the exact combos for hand size h
+        nc = int((kind_all[lay_play] > 0).sum().item())
+        h_nc[h] = nc
+        if nc > 0:
+            cidx[h, :nc] = card_idx_all[lay_play, :nc].numpy().astype(np.uint8)
+            ccnt[h, :nc] = sel_cnt_all[lay_play, :nc, 0].numpy().astype(np.uint8)
+    return np.ascontiguousarray(cidx), np.ascontiguousarray(ccnt), np.ascontiguousarray(h_nc)
+
+
+def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Tensor, int]:
+    """Column permutation mapping canonical `V3ActorExtractor` flat order -> `[vf_flat(919) | menu_stack(436x5) | zero(9340)]`.
+
+    Because LayerNorm(12439) and Linear(12439, 128) are algebraically invariant to simultaneous input+weight column
+    permutation, this lets the Metal kernel read `vf_flat_all` (919) and `menu_all` (436x5) directly with zero
+    separate `x_pi_act` staging buffer (saving 101.5 MiB and ~12 ms/rollout).
+    """
+    obs_sp = policy.observation_space.spaces
+    pi_keys = policy.pi_features_extractor._keys
+    menu_keys = tuple(policy.menu_keys)
+    menu_set = set(menu_keys)
+    flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
+
+    # Offset of each key in canonical pi_features_extractor
+    key_off: dict[str, int] = {}
+    key_sz: dict[str, int] = {}
+    off = 0
+    for k in pi_keys:
+        sz = int(np.prod(obs_sp[k].shape))
+        key_off[k] = off
+        key_sz[k] = sz
+        off += sz
+
+    active: list[int] = []
+    # 1. Exact flat_vf_keys order (919 cols)
+    for k in flat_vf_keys:
+        active.extend(range(key_off[k], key_off[k] + key_sz[k]))
+    # 2. Interleaved menu_stack order: for s in 0..435, for ch in menu_keys (2180 cols)
+    for s in range(slot_head.N_SLOTS):
+        for mk in menu_keys:
+            active.append(key_off[mk] + s)
+    # 3. Trailing zero columns (9340 cols)
+    zero: list[int] = []
+    for k in pi_keys:
+        if k in menu_set and key_sz[k] > slot_head.N_SLOTS:
+            zero.extend(range(key_off[k] + slot_head.N_SLOTS, key_off[k] + key_sz[k]))
+
+    perm = th.tensor(active + zero, dtype=th.long)
+    if len(perm) != policy.pi_features_extractor.features_dim:
+        raise ValueError(f"Permutation length {len(perm)} != {policy.pi_features_extractor.features_dim}")
+    inv_perm = th.empty_like(perm)
+    inv_perm[perm] = th.arange(len(perm), dtype=th.long)
+    return perm, inv_perm, len(active)
+
+
+def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True) -> bool:
+    """True when `policy` (and optionally `buf`) match canonical V3Policy supported by `v3_metal_train.mm`."""
+    if not metal_train_available(check_env=check_env):
+        return False
+    if type(policy) is not v3_policy.V3Policy:
+        return False
+    if not getattr(policy, "reference", False):
+        return False
+    if getattr(policy, "sell_rule", None) is not None:
+        return False
+    if int(policy.action_space.n) != 2304:
+        return False
+    if not getattr(policy.pi_features_extractor, "_flat_only", False):
+        return False
+    if not all(p.requires_grad and p.dtype == th.float32 for p in policy.parameters()):
+        return False
+    if buf is not None:
+        if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
+            return False
+
+    # Optimizer check: canonical PyTorch Adam with 1 param group, no amsgrad/maximize
+    opt = getattr(policy, "optimizer", None)
+    if not isinstance(opt, th.optim.Adam) or len(opt.param_groups) != 1:
+        return False
+    pg0 = opt.param_groups[0]
+    if pg0.get("amsgrad", False) or pg0.get("maximize", False):
+        return False
+
+    # Architecture checks matching exact canonical V3Policy
+    pnet = policy.mlp_extractor.policy_net
+    vnet = policy.mlp_extractor.value_net
+    if not (
+        isinstance(pnet, nn.Sequential) and len(pnet) == 5
+        and isinstance(pnet[0], nn.LayerNorm)
+        and isinstance(pnet[1], nn.Linear) and pnet[1].out_features == 128
+        and isinstance(pnet[2], nn.SiLU)
+        and isinstance(pnet[3], nn.Linear) and pnet[3].in_features == 128 and pnet[3].out_features == 128
+        and isinstance(pnet[4], nn.SiLU)
+    ):
+        return False
+    if not (
+        isinstance(vnet, nn.Sequential) and len(vnet) == 5
+        and isinstance(vnet[0], nn.LayerNorm)
+        and isinstance(vnet[1], nn.Linear) and vnet[1].out_features == 128
+        and isinstance(vnet[2], nn.SiLU)
+        and isinstance(vnet[3], nn.Linear) and vnet[3].in_features == 128 and vnet[3].out_features == 128
+        and isinstance(vnet[4], nn.SiLU)
+    ):
+        return False
+    if not (isinstance(policy.value_net, nn.Linear) and policy.value_net.in_features == 128 and policy.value_net.out_features == 1):
+        return False
+    if not (isinstance(policy.action_net, nn.Linear) and policy.action_net.in_features == 128 and policy.action_net.out_features == 2304):
+        return False
+    if not (
+        isinstance(policy.slot_head[0], nn.Linear) and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
+        and isinstance(policy.slot_head[1], nn.Tanh)
+        and isinstance(policy.slot_head[2], nn.Linear) and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
+    ):
+        return False
+    if len(policy.menu_keys) != 5:
+        return False
+
+    sp = policy.observation_space.spaces
+    expected_vf_keys = ["consumable", "entity_counts", "global", "hand_card", "hand_summary", "joker", "pack_card", "shop_item", "v3"]
+    vf_ext = policy.vf_features_extractor
+    if list(vf_ext.flat_keys) != expected_vf_keys:
+        return False
+    if (
+        tuple(sp["consumable"].shape) != (4, 7)
+        or tuple(sp["entity_counts"].shape) != (5,)
+        or tuple(sp["global"].shape) != (235,)
+        or tuple(sp["hand_card"].shape) != (8, 15)
+        or tuple(sp["hand_summary"].shape) != (61,)
+        or tuple(sp["joker"].shape) != (8, 15)
+        or tuple(sp["pack_card"].shape) != (5, 15)
+        or tuple(sp["shop_item"].shape) != (10, 9)
+        or tuple(sp["v3"].shape) != (185,)
+        or tuple(sp["shop_base"].shape) != (64, 63)
+        or tuple(sp["shop_cards"].shape) != (32, 15)
+        or tuple(sp["shop_refs"].shape) != (2304, 4)
+    ):
+        return False
+    for mk in policy.menu_keys:
+        if tuple(sp[mk].shape) != (2304,):
+            return False
+    if (
+        vf_ext.vf_key_emb.embedding_dim != 8 or vf_ext.vf_key_emb.padding_idx != 0
+        or vf_ext.vf_key_emb.num_embeddings != policy.n_keys + 1
+        or not (isinstance(vf_ext.vf_shop_row, nn.Linear) and vf_ext.vf_shop_row.in_features == 115 and vf_ext.vf_shop_row.out_features == 64)
+        or not getattr(policy, "offers", False)
+        or policy.key_emb.embedding_dim != 8 or policy.key_emb.padding_idx != 0
+        or policy.key_emb.num_embeddings != policy.n_keys + 1
+        or not (isinstance(policy.shop_offer, nn.Linear) and policy.shop_offer.in_features == 16 and policy.shop_offer.out_features == 16)
+        or not (isinstance(policy.shop_ctx, nn.Linear) and policy.shop_ctx.in_features == 551 and policy.shop_ctx.out_features == 64 and policy.shop_ctx.bias is None)
+        or not (isinstance(policy.shop_row, nn.Linear) and policy.shop_row.in_features == 115 and policy.shop_row.out_features == 64)
+        or not (isinstance(policy.shop_mid, nn.Linear) and policy.shop_mid.in_features == 64 and policy.shop_mid.out_features == 64)
+        or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == 64 and policy.shop_out.out_features == 1)
+    ):
+        return False
+    if vnet[0].normalized_shape != (1055,):
+        return False
+    return True
+
+
+class V3MetalTrainer:
+    """Direct Objective-C++ / Metal 4 exact-float32 PPO trainer for canonical V3Policy."""
+
+    def __init__(self, cpu_policy: v3_policy.V3Policy) -> None:
+        lib = _load_metal_train_lib()
+        if lib is None:
+            raise RuntimeError("v3_metal_train native library is unavailable on this host")
+        self.lib = lib
+        self.cpu_policy = cpu_policy
+        self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
+        self.d_pi = cpu_policy.pi_features_extractor.features_dim
+        self.d_vf_flat = 919
+        self.d_vf = 1055
+        self.n_keys = cpu_policy.n_keys
+        self.vf_keys = tuple(cpu_policy.vf_features_extractor.flat_keys)
+        self.menu_keys = tuple(cpu_policy.menu_keys)
+        sp = cpu_policy.observation_space.spaces
+        self.vf_widths = tuple(int(np.prod(sp[k].shape)) for k in self.vf_keys)
+        self._named_params = dict(cpu_policy.named_parameters())
+
+        cidx, ccnt, h_nc = _paired_combo_tables()
+        pi_eps = float(cpu_policy.mlp_extractor.policy_net[0].eps)
+        vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
+        self._handle = lib.metal_trainer_create(
+            self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
+            268, pi_eps, vf_eps,
+            cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
+        )
+        if not self._handle:
+            raise RuntimeError("Failed to initialize MetalTrainerEngine")
+
+        # Retrieve zero-copy pointers to unified-memory parameter, grad, and Adam moment buffers
+        self._off = np.zeros(P_NUM_SLICES, dtype=np.uint32)
+        self._cnt = np.zeros(P_NUM_SLICES, dtype=np.uint32)
+        p_ptr = ctypes.c_void_p()
+        g_ptr = ctypes.c_void_p()
+        m_ptr = ctypes.c_void_p()
+        v_ptr = ctypes.c_void_p()
+        lib.metal_trainer_get_layout(
+            self._handle, self._off.ctypes.data, self._cnt.ctypes.data,
+            ctypes.byref(p_ptr), ctypes.byref(g_ptr), ctypes.byref(m_ptr), ctypes.byref(v_ptr),
+        )
+        total_floats = int(self._off[-1] + self._cnt[-1])
+        self._param_buf = np.ctypeslib.as_array((ctypes.c_float * total_floats).from_address(p_ptr.value))
+        self._grad_buf = np.ctypeslib.as_array((ctypes.c_float * total_floats).from_address(g_ptr.value))
+        self._exp_a_buf = np.ctypeslib.as_array((ctypes.c_float * total_floats).from_address(m_ptr.value))
+        self._exp_s_buf = np.ctypeslib.as_array((ctypes.c_float * total_floats).from_address(v_ptr.value))
+
+        # Precompute numpy index arrays for fast un/permutation on CPU
+        self._perm_np = self.perm_cpu.numpy()
+        self._perm_i32 = np.ascontiguousarray(self._perm_np, dtype=np.int32)
+        self._inv_perm_np = self.inv_perm_cpu.numpy()
+        self._poisoned = False
+
+        self.sync_from_cpu()
+
+    def _check_healthy(self) -> None:
+        if self._poisoned or (self._handle and self.lib.metal_trainer_is_poisoned(self._handle)):
+            self._poisoned = True
+            raise RuntimeError("Native Metal trainer was invalidated after a GPU command buffer failure")
+
+    def __del__(self) -> None:
+        h = getattr(self, "_handle", None)
+        if h:
+            self._handle = None
+            try:
+                self.lib.metal_trainer_destroy(h)
+            except Exception:
+                pass
+
+    def _slice_view(self, flat: np.ndarray, sl: int) -> np.ndarray:
+        o = int(self._off[sl])
+        c = int(self._cnt[sl])
+        return flat[o : o + c]
+
+    def _write_param_tensor(self, flat: np.ndarray, sl: int, t: th.Tensor) -> None:
+        arr = t.detach().cpu().contiguous().numpy()
+        if sl in (P_PI_LN0_W, P_PI_LN0_B):
+            self._slice_view(flat, sl)[:] = arr[self._perm_np]
+        elif sl == P_PI_LIN1_W_ACT:
+            perm_w = arr[:, self._perm_np]
+            self._slice_view(flat, P_PI_LIN1_W_ACT)[:] = np.ascontiguousarray(perm_w[:, : self.d_pi_act]).ravel()
+            self._slice_view(flat, P_PI_LIN1_W_ZERO)[:] = np.ascontiguousarray(perm_w[:, self.d_pi_act :]).ravel()
+        elif sl == P_PI_LIN1_W_ZERO:
+            return
+        else:
+            self._slice_view(flat, sl)[:] = arr.ravel()
+
+    def _read_param_tensor(self, flat: np.ndarray, sl: int, dst: th.Tensor) -> None:
+        dst_np = dst.detach().numpy()
+        if sl in (P_PI_LN0_W, P_PI_LN0_B):
+            dst_np[:] = self._slice_view(flat, sl)[self._inv_perm_np]
+        elif sl == P_PI_LIN1_W_ACT:
+            w_act = self._slice_view(flat, P_PI_LIN1_W_ACT)
+            w_zero = self._slice_view(flat, P_PI_LIN1_W_ZERO)
+            self.lib.metal_trainer_unpermute_rows(
+                w_act.ctypes.data, w_zero.ctypes.data, dst_np.ctypes.data,
+                self._perm_i32.ctypes.data, 128, self.d_pi_act, self.d_pi,
+            )
+        elif sl == P_PI_LIN1_W_ZERO:
+            return
+        else:
+            dst_np[:] = self._slice_view(flat, sl).reshape(dst_np.shape)
+
+    @th.no_grad()
+    def sync_from_cpu(self) -> None:
+        """Load canonical CPU policy weights and Adam state into unified-memory Metal buffers."""
+        pg0 = self.cpu_policy.optimizer.param_groups[0]
+        betas = tuple(pg0.get("betas", (0.9, 0.999)))
+        self.lib.metal_trainer_set_adam(
+            self._handle,
+            float(pg0["lr"]),
+            float(betas[0]),
+            float(betas[1]),
+            float(pg0.get("eps", 1e-5)),
+            float(pg0.get("weight_decay", 0.0)),
+        )
+        cpu_state = self.cpu_policy.optimizer.state
+        steps = np.zeros(P_NUM_SLICES, dtype=np.uint32)
+        self._exp_a_buf.fill(0.0)
+        self._exp_s_buf.fill(0.0)
+        for sl in range(P_NUM_SLICES):
+            if sl == P_PI_LIN1_W_ZERO:
+                continue
+            p = self._named_params[_SLICE_PARAM_NAMES[sl]]
+            self._write_param_tensor(self._param_buf, sl, p)
+            st = cpu_state.get(p)
+            if st and "step" in st:
+                s_val = int(st["step"].item()) if isinstance(st["step"], th.Tensor) else int(st["step"])
+                steps[sl] = s_val
+                if sl == P_PI_LIN1_W_ACT:
+                    steps[P_PI_LIN1_W_ZERO] = s_val
+                if "exp_avg" in st:
+                    self._write_param_tensor(self._exp_a_buf, sl, st["exp_avg"])
+                if "exp_avg_sq" in st:
+                    self._write_param_tensor(self._exp_s_buf, sl, st["exp_avg_sq"])
+        self.lib.metal_trainer_set_steps(self._handle, steps.ctypes.data)
+
+    @th.no_grad()
+    def sync_weights_to_cpu(self) -> None:
+        """Copy updated weights from shared Metal buffer directly back to canonical CPU V3Policy (~0.3 ms!)."""
+        self._check_healthy()
+        for sl in range(P_NUM_SLICES):
+            if sl == P_PI_LIN1_W_ZERO:
+                continue
+            p = self._named_params[_SLICE_PARAM_NAMES[sl]]
+            self._read_param_tensor(self._param_buf, sl, p)
+
+    @th.no_grad()
+    def sync_optimizer_to_cpu(self) -> None:
+        """Copy Metal Adam state (step, exp_avg, exp_avg_sq) back to canonical CPU optimizer before save()."""
+        self._check_healthy()
+        steps = np.zeros(P_NUM_SLICES, dtype=np.uint32)
+        has_grad = np.zeros(P_NUM_SLICES, dtype=np.uint8)
+        self.lib.metal_trainer_get_steps(self._handle, steps.ctypes.data, has_grad.ctypes.data)
+        cpu_state = self.cpu_policy.optimizer.state
+        cpu_state.clear()
+        for sl in range(P_NUM_SLICES):
+            if sl == P_PI_LIN1_W_ZERO:
+                continue
+            s_val = int(steps[sl])
+            if s_val == 0:
+                continue
+            p = self._named_params[_SLICE_PARAM_NAMES[sl]]
+            ea = th.empty_like(p)
+            es = th.empty_like(p)
+            self._read_param_tensor(self._exp_a_buf, sl, ea)
+            self._read_param_tensor(self._exp_s_buf, sl, es)
+            cpu_state[p] = {
+                "step": th.tensor(float(s_val), dtype=th.float32),
+                "exp_avg": ea,
+                "exp_avg_sq": es,
+            }
+
+    def get_last_grad_presence(self) -> dict[str, bool]:
+        """Return `{param_name: bool}` indicating which parameters received gradients on the last minibatch."""
+        self._check_healthy()
+        steps = np.zeros(P_NUM_SLICES, dtype=np.uint32)
+        has_grad = np.zeros(P_NUM_SLICES, dtype=np.uint8)
+        self.lib.metal_trainer_get_steps(self._handle, steps.ctypes.data, has_grad.ctypes.data)
+        out: dict[str, bool] = {}
+        for sl in range(P_NUM_SLICES):
+            if sl == P_PI_LIN1_W_ZERO:
+                continue
+            out[_SLICE_PARAM_NAMES[sl]] = bool(has_grad[sl])
+        return out
+
+    def set_lr(self, lr: float) -> None:
+        self._check_healthy()
+        self.lib.metal_trainer_set_lr(self._handle, float(lr))
+
+    def _stage_rollout(self, buf: Any) -> int:
+        self._check_healthy()
+        bs_steps = int(buf.buffer_size)
+        n_envs = int(buf.n_envs)
+        total = bs_steps * n_envs
+        obs = buf.observations
+
+        # Keep contiguous references alive across the C call
+        keep: list[np.ndarray] = []
+        c_obs = _RolloutObsPtrsC()
+        for i, k in enumerate(self.vf_keys):
+            arr = np.ascontiguousarray(obs[k], dtype=np.float32)
+            keep.append(arr)
+            c_obs.vf_keys[i] = arr.ctypes.data
+            c_obs.vf_widths[i] = self.vf_widths[i]
+        for i, k in enumerate(self.menu_keys):
+            arr = np.ascontiguousarray(obs[k], dtype=np.float32)
+            keep.append(arr)
+            c_obs.menu_keys[i] = arr.ctypes.data
+            c_obs.menu_strides[i] = int(arr.shape[-1])
+
+        sb = np.ascontiguousarray(obs["shop_base"], dtype=np.float32)
+        sc = np.ascontiguousarray(obs["shop_cards"], dtype=np.float32)
+        sr_raw = obs["shop_refs"]
+        if sr_raw.dtype == np.uint8:
+            sr = np.ascontiguousarray(sr_raw, dtype=np.uint8)
+            sr_is_u8 = 1
+        else:
+            sr = np.ascontiguousarray(sr_raw, dtype=np.float32)
+            sr_is_u8 = 0
+        mk = np.ascontiguousarray(buf.action_masks.reshape(total, buf.mask_dims).view(np.uint8))
+        act = np.ascontiguousarray(buf.actions.reshape(total), dtype=np.int64)
+        ov = np.ascontiguousarray(buf.values.reshape(total), dtype=np.float32)
+        olp = np.ascontiguousarray(buf.log_probs.reshape(total), dtype=np.float32)
+        adv = np.ascontiguousarray(buf.advantages.reshape(total), dtype=np.float32)
+        ret = np.ascontiguousarray(buf.returns.reshape(total), dtype=np.float32)
+        keep.extend([sb, sc, sr, mk, act, ov, olp, adv, ret])
+
+        c_obs.shop_base = sb.ctypes.data
+        c_obs.shop_cards = sc.ctypes.data
+        c_obs.shop_refs = sr.ctypes.data
+        c_obs.shop_refs_is_u8 = sr_is_u8
+        c_obs.masks_u8 = mk.ctypes.data
+        c_obs.actions = act.ctypes.data
+        c_obs.old_values = ov.ctypes.data
+        c_obs.old_log_probs = olp.ctypes.data
+        c_obs.advantages = adv.ctypes.data
+        c_obs.returns_ = ret.ctypes.data
+        c_obs.bs_steps = bs_steps
+        c_obs.n_envs = n_envs
+        c_obs.shop_key_col = int(shop_view.KEY)
+        c_obs.shop_ncards_col = int(shop_view.NCARDS)
+        c_obs.shop_base_n = int(sb.shape[2])
+        c_obs.shop_base_w = int(sb.shape[3])
+        c_obs.shop_cards_n = int(sc.shape[2])
+        c_obs.shop_cards_w = int(sc.shape[3])
+        c_obs.has_v3 = 1 if "v3" in obs else 0
+        c_obs.v3_hand_col = int(slot_head.V3_HAND)
+
+        self.lib.metal_trainer_stage_rollout(self._handle, ctypes.byref(c_obs))
+        return total
+
+    def train_epochs(
+        self,
+        buf: Any,
+        *,
+        batch_size: int,
+        n_epochs: int,
+        clip_range: float,
+        clip_range_vf: float | None,
+        ent_coef: float,
+        vf_coef: float,
+        max_grad_norm: float,
+        normalize_advantage: bool,
+        target_kl: float | None,
+        verbose: int = 0,
+    ) -> dict[str, Any]:
+        """Run full PPO `n_epochs` natively on Metal 4 and return SB3-compatible logging aggregates."""
+        total = self._stage_rollout(buf)
+        use_clip_vf = 0 if clip_range_vf is None else 1
+        clip_vf = 0.0 if clip_range_vf is None else float(clip_range_vf)
+        check_kl = 0 if target_kl is None else 1
+        t_kl = 0.0 if target_kl is None else float(target_kl)
+        norm_adv = 1 if normalize_advantage else 0
+
+        entropy_losses: list[float] = []
+        pg_losses: list[float] = []
+        value_losses: list[float] = []
+        clip_fractions: list[float] = []
+        approx_kl_divs: list[float] = []
+        loss_val = 0.0
+        n_epochs_ran = 0
+        continue_training = True
+
+        # Fast path: uniform batch size & no target_kl -> generate all epoch permutations & execute in ONE C call!
+        if total % batch_size == 0 and target_kl is None:
+            n_mb_ep = total // batch_size
+            all_bi = np.empty((n_epochs * n_mb_ep, batch_size), dtype=np.int32)
+            for ep in range(n_epochs):
+                perm = np.random.permutation(total).astype(np.int32)
+                all_bi[ep * n_mb_ep : (ep + 1) * n_mb_ep] = perm.reshape(n_mb_ep, batch_size)
+            n_mb_tot = n_epochs * n_mb_ep
+            res_arr = (_MinibatchResultC * n_mb_tot)()
+            ran = self.lib.metal_trainer_run_minibatches(
+                self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
+                float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
+            )
+            if ran != n_mb_tot:
+                self._poisoned = True
+                raise RuntimeError(f"Native Metal trainer command buffer failed (rc={ran}, expected={n_mb_tot})")
+            for i in range(ran):
+                r = res_arr[i]
+                pg_losses.append(float(r.pg_loss))
+                entropy_losses.append(float(r.ent_loss))
+                value_losses.append(float(r.vf_loss))
+                clip_fractions.append(float(r.clip_frac))
+                loss_val = float(r.total_loss)
+            last_start = (n_epochs - 1) * n_mb_ep
+            for i in range(last_start, ran):
+                approx_kl_divs.append(float(res_arr[i].approx_kl))
+            n_epochs_ran = n_epochs
+        else:
+            for epoch in range(n_epochs):
+                approx_kl_divs = []
+                perm = np.random.permutation(total).astype(np.int32)
+                if total % batch_size == 0:
+                    n_mb_ep = total // batch_size
+                    ep_bi = np.ascontiguousarray(perm.reshape(n_mb_ep, batch_size))
+                    res_arr = (_MinibatchResultC * n_mb_ep)()
+                    ran = self.lib.metal_trainer_run_minibatches(
+                        self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
+                        float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                        float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
+                    )
+                    if ran < 0 or (not check_kl and ran != n_mb_ep):
+                        self._poisoned = True
+                        raise RuntimeError(f"Native Metal trainer command buffer failed (rc={ran})")
+                    for i in range(ran):
+                        r = res_arr[i]
+                        pg_losses.append(float(r.pg_loss))
+                        entropy_losses.append(float(r.ent_loss))
+                        value_losses.append(float(r.vf_loss))
+                        clip_fractions.append(float(r.clip_frac))
+                        approx_kl_divs.append(float(r.approx_kl))
+                        loss_val = float(r.total_loss)
+                        if r.stopped_early:
+                            self.cpu_policy.optimizer.zero_grad(set_to_none=True)
+                            continue_training = False
+                            if verbose >= 1:
+                                print(f"Early stopping at step {epoch} due to reaching max kl: {r.approx_kl:.2f}")
+                            break
+                else:
+                    for start in range(0, total, batch_size):
+                        bi = np.ascontiguousarray(perm[start : start + batch_size])
+                        B = len(bi)
+                        res_one = (_MinibatchResultC * 1)()
+                        ran_one = self.lib.metal_trainer_run_minibatches(
+                            self._handle, bi.ctypes.data, 1, B,
+                            float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                            float(max_grad_norm), norm_adv, check_kl, t_kl, res_one,
+                        )
+                        if ran_one != 1:
+                            self._poisoned = True
+                            raise RuntimeError(f"Native Metal trainer command buffer failed on tail minibatch (rc={ran_one})")
+                        r = res_one[0]
+                        pg_losses.append(float(r.pg_loss))
+                        entropy_losses.append(float(r.ent_loss))
+                        value_losses.append(float(r.vf_loss))
+                        clip_fractions.append(float(r.clip_frac))
+                        approx_kl_divs.append(float(r.approx_kl))
+                        loss_val = float(r.total_loss)
+                        if r.stopped_early:
+                            self.cpu_policy.optimizer.zero_grad(set_to_none=True)
+                            continue_training = False
+                            if verbose >= 1:
+                                print(f"Early stopping at step {epoch} due to reaching max kl: {r.approx_kl:.2f}")
+                            break
+                n_epochs_ran += 1
+                if not continue_training:
+                    break
+
+        self.sync_weights_to_cpu()
+        return {
+            "entropy_losses": entropy_losses,
+            "pg_losses": pg_losses,
+            "value_losses": value_losses,
+            "clip_fractions": clip_fractions,
+            "approx_kl_divs": approx_kl_divs,
+            "loss_val": loss_val,
+            "n_epochs_ran": n_epochs_ran,
+        }
