@@ -401,6 +401,9 @@ class Teacher:
     def act(self, p: Public, legal: list[Act], obs: dict, snap: dict | None = None) -> tuple[int, str]:
         """One decision. `snap` (the raw snapshot) reaches only the Scorer, which reads it through the score menu."""
         self.snap = snap
+        if not legal:       # an empty table (e.g. a pack of targeted Tarots, tests/test_v3_stuck_pack.py): step action 0
+            self.counts["no_legal_action"] += 1      # so the env ends the game and records the dead end
+            return 0, "no_legal_action"
         if self.scorer is not None and snap is not None and p.phase == "selecting_hand":
             self.scorer.observe(snap)
         if p.phase not in ("shop", "pack_opening"):

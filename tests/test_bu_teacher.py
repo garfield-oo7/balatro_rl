@@ -75,3 +75,21 @@ def test_training_and_evaluation_never_import_the_teacher():
                  "native_vec_env.py", "native_eval.py"):
         text = (ROOT / "scripts" / name).read_text()
         assert "bu_teacher" not in text, name
+
+
+def test_empty_action_table_steps_zero_instead_of_crashing():
+    t = bt.Teacher()
+    assert t.act(_any_public(), [], {}) == (0, "no_legal_action")
+
+
+def _any_public():
+    hand, _ = _states(1, 0)
+    return bt.public_state(hand[0][0])
+
+
+def test_runner_refuses_reserved_numeric_blocks(tmp_path):
+    import subprocess
+    for deals in ("1400000:1400010", "1100000:1100005", "100000:100003"):
+        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "bu_teacher_run.py"), "--deals", deals,
+                            "--out", str(tmp_path / "x")], capture_output=True, text=True)
+        assert r.returncode != 0 and "overlaps the evaluation block" in r.stderr, deals

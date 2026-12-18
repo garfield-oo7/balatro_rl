@@ -144,7 +144,7 @@ def main() -> None:
         prefixes = [f"{a.prefix}{w}" for w in range(a.workers)]
         jobs = [(prefixes[w], deals[w::a.workers], True) for w in range(a.workers)]
     else:
-        for blk in (100000, 1100000, 1200000, 1300000):     # panel and V3 evaluation blocks
+        for blk in (100000, 1100000, 1200000, 1300000, 1400000):   # panel, V3 evaluation and V3_SMOKE blocks
             if any(blk <= d < blk + (300 if blk == 100000 else 1000) for d in deals):
                 raise SystemExit(f"deal range overlaps the evaluation block starting {blk}")
         jobs = [("TEACH", deals[w::a.workers], False) for w in range(a.workers)]
