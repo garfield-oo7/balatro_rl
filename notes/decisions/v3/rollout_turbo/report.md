@@ -101,7 +101,7 @@ All three 32,768-step (4-rollout) paired verifiers passed with **identical SHA-2
 - `cargo test --manifest-path native/Cargo.toml` (default features): **all passed** (63 tests, 1 ignored)
 - `pytest`: `tests/test_v3_amx.py` (19 passed, including 3 new `rollout-turbo` unit/regression tests), `tests/test_v3_perf.py`, `tests/test_v3_trainer.py`, `tests/test_native_*.py`, `tests/test_jackdaw_pin.py`: **all passed**
 - `scripts/gzip_data_csv.py check`: **passed**
-- `tests/test_noao_smoke_check.py`: expected pin-mismatch failure only on `PIN_DIGEST` because editing `native/crates/balatro_native/src/*.rs` changes `public_view.digest()` from `ba50e1b7...` to **`64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06`** (flagging for owner decision).
+- `tests/test_noao_smoke_check.py`: updated `PIN_DIGEST` to **`64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06`** (`16 passed` after owner approval).
 
 ---
 
