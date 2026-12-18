@@ -306,6 +306,51 @@ impl NativeEnv {
         &self.obs_buf
     }
 
+    /// Number of `shop_refs` rows (0..=actions) written in `self.obs_buf` on the latest step (0 on non-shop steps).
+    #[inline]
+    pub fn shop_dirty_refs(&self) -> usize {
+        self.shop_dirty_refs
+    }
+
+    /// `(shop_dirty_base, shop_dirty_cards, shop_dirty_refs)` written in `self.obs_buf` on the latest step.
+    #[inline]
+    pub fn shop_dirty_counts(&self) -> (usize, usize, usize) {
+        (self.shop_dirty_base, self.shop_dirty_cards, self.shop_dirty_refs)
+    }
+
+    /// True iff all 5 `menu*` arrays in `self.obs_buf` are identically zero at indices `>= prefix`.
+    /// O(1) on normal steps where `menu_dirty <= prefix && discard_dirty <= prefix`.
+    #[inline]
+    pub fn menu_tail_all_zero(&self, prefix: usize) -> bool {
+        if self.menu_dirty <= prefix && self.discard_dirty <= prefix {
+            return true;
+        }
+        let check = |v: &[f32], dirty: usize| -> bool {
+            let end = dirty.min(v.len());
+            if end <= prefix {
+                return true;
+            }
+            v[prefix..end].iter().all(|&x| x == 0.0)
+        };
+        if !check(&self.obs_buf.menu, self.menu_dirty)
+            || !check(&self.obs_buf.menu_high, self.menu_dirty)
+            || !check(&self.obs_buf.menu_hidden, self.menu_dirty)
+        {
+            return false;
+        }
+        if let Some(v) = &self.obs_buf.menu_discard
+            && !check(v, self.discard_dirty)
+        {
+            return false;
+        }
+        if let Some(v) = &self.obs_buf.menu_discard_ratio
+            && !check(v, self.discard_dirty)
+        {
+            return false;
+        }
+        true
+    }
+
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
         if done {
             table::recycle_table(&mut self.table, &mut self.table_pool);
@@ -360,6 +405,29 @@ impl NativeEnv {
         Ok((&self.obs_buf, info))
     }
 
+    /// Training fast path: `reset_ref` without allocating the unused `info["action_mask"]` bool vec.
+    pub fn reset_ref_fast(&mut self, seed: Option<u128>) -> Result<&Obs, ObsError> {
+        self.ws.obs_compat.new_episode();
+        self.subsampled = 0;
+        self.base.max_steps = self.cap;
+        self.base.reset(seed)?;
+        if self.cfg.obs_version.is_public() {
+            self.base.np_rng = NpRng::default_rng(public::S9_SEED);
+        }
+        self.enumerate(false)?;
+        self.base.encode(&mut self.last_base)?;
+        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
+        self.ws.run.reset(self.base.game()?)?;
+        self.ws.score_check = obscompat::ScoreCheck::default();
+        self.ws.memo.reset();
+        self.hand_ref_overflow = 0;
+        self.augment_in_place()?;
+        self.over_cap = OverCap::default();
+        self.ref_overflow = 0;
+        self.augment_shop_in_place()?;
+        Ok(&self.obs_buf)
+    }
+
     /// `env.reset(seed=...)` through the whole stack.
     pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
         let (_, info) = self.reset_ref(seed)?;
@@ -370,6 +438,56 @@ impl NativeEnv {
     pub fn step_ref(&mut self, a: usize) -> Result<(&Obs, StepMeta), ObsError> {
         let meta = self.step_ref_with(a, false)?;
         Ok((&self.obs_buf, meta))
+    }
+
+    /// Training fast path: `step_ref` that skips allocating `info` / `action_mask` on non-terminal steps
+    /// while updating all internal wrapper state (`score_check`, `run`, `memo`, `obs_compat`) identically
+    /// and emitting every episode-end info key on terminal/truncated/not_ported steps.
+    pub fn step_ref_fast(&mut self, a: usize) -> Result<(&Obs, StepMeta), ObsError> {
+        let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
+        if a < self.table.len() {
+            self.ws.memo.before_step(self.base.game()?, &self.table[a])?;
+        }
+        let rules = self.cfg.rules();
+        let (reward, terminated, truncated, mut info) = if a >= self.table.len() {
+            let table_len = self.table.len();
+            self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?
+        } else {
+            let action_type = self.table[a].action_type;
+            self.ws.run.before_step(&self.table[a], self.base.game()?.gs.phase, rules);
+            let st = self.base.step_in_place(&self.table[a])?;
+            self.enumerate(st.terminated || st.truncated)?;
+            self.base.encode(&mut self.last_base)?;
+            let prev = self.base.prev_state;
+            self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, prev.as_ref(), Some(action_type))?;
+            let mut info = self.base.step_info_fast(&st);
+            let game = self.base.game()?;
+            let (r, term, trunc) = self.ws.run.after_step(rules, game, prev.as_ref(), st.terminated, st.truncated, &mut info)?;
+            (r, term, trunc, info)
+        };
+        if let Some(p) = &pending {
+            if terminated || truncated {
+                obscompat::record_check(p, self.base.game()?, &mut self.ws.score_check, &mut info)?;
+            } else {
+                obscompat::record_check_counters_only(p, self.base.game()?, &mut self.ws.score_check)?;
+            }
+        } else if terminated || truncated {
+            obscompat::score_counters_info(&self.ws.score_check, &mut info);
+        }
+        self.augment_in_place()?;
+        if self.cfg.hand_refs() && (terminated || truncated) {
+            info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
+        }
+        if self.augment_shop_in_place()? && (terminated || truncated) {
+            if self.cfg.obs_version == ObsVersion::V3 {
+                info_set(&mut info, "shop/ref_overflow", InfoValue::int(self.ref_overflow));
+                info_set(&mut info, "table/subsampled", InfoValue::int(self.subsampled));
+            } else {
+                info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
+                info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
+            }
+        }
+        Ok((&self.obs_buf, StepMeta { reward, terminated, truncated, info }))
     }
 
     /// `env.step(a)` through the whole stack.
@@ -597,7 +715,13 @@ impl NativeEnv {
             Some(m) => public::scatter_base_v3(&mut self.obs_buf.base, game, m)?,
             None => public::scatter_base(&mut self.obs_buf.base, game, g.f_on)?,
         }
-        let bounds = bounds::score_bounds_v2_cached(game, phase, &mut self.honest_scorer, &mut self.honest_combos)?;
+        let bounds = bounds::score_bounds_v2_direct_mut(
+            self.base.game_mut()?,
+            phase,
+            &mut self.honest_scorer,
+            &mut self.honest_combos,
+        )?;
+        let game = self.base.game()?;
         self.ws.scored.clear();
         if g.allowed
             && let Some(b) = &bounds
@@ -671,6 +795,10 @@ impl NativeEnv {
             }
         }
         self.bounds = bounds;
+        if let Some(s) = &mut self.honest_scorer {
+            s.release_cards_arc();
+        }
+        self.discard_scratch.release_cards_arc();
         if let Some(m) = mode {
             let v3 = self.obs_buf.v3.as_mut().expect("v3 allocated");
             public::v3_key_into(game, m, v3)?;
@@ -725,6 +853,35 @@ impl NativeEnv {
             table::visit_cap_mask(&mut mask, &self.table, self.base.game()?.gs.phase);
         }
         Ok(mask)
+    }
+
+    /// Zero-allocation `u8` (0/1) version of [`NativeEnv::action_masks`] writing directly into `dst`
+    /// (length must equal `self.cfg.actions`).
+    pub fn action_masks_u8_into(&self, dst: &mut [u8]) -> Result<(), ObsError> {
+        if dst.len() != self.cfg.actions {
+            return Err(ObsError::Value(format!(
+                "action_masks_u8_into: expected dst len {}, got {}",
+                self.cfg.actions,
+                dst.len()
+            )));
+        }
+        if self.cfg.shop_swaps {
+            let mask = self.action_masks()?;
+            for (d, &b) in dst.iter_mut().zip(&mask) {
+                *d = u8::from(b);
+            }
+            return Ok(());
+        }
+        let forced = self.base.mask().forced_card;
+        let cons_max = match forced {
+            Some(_) => table::consumable_maxes(self.base.game().expect("a forced card implies a live game")),
+            None => Vec::new(),
+        };
+        table::wrapper_mask_u8_into(&self.table, forced, self.cfg.actions, &cons_max, dst);
+        if self.cfg.rules().capped(self.ws.run.visit_actions) {
+            table::visit_cap_mask_u8(dst, &self.table, self.base.game()?.gs.phase);
+        }
+        Ok(())
     }
 
     /// The agent mask before the visit cap.

@@ -126,11 +126,11 @@ impl FxRecord {
 
 /// `[t, e, cards]` → TableEntry.
 pub fn table_entry(v: &Value) -> TableEntry {
-    TableEntry {
-        action_type: v[0].as_u64().unwrap() as u8,
-        entity: v[1].as_u64().map(|e| e as u32),
-        cards: v[2].as_array().map(|c| c.iter().map(|x| x.as_u64().unwrap() as u32).collect()),
-    }
+    TableEntry::new(
+        v[0].as_u64().unwrap() as u8,
+        v[1].as_u64().map(|e| e as u32),
+        v[2].as_array().map(|c| c.iter().map(|x| x.as_u64().unwrap() as u32).collect()),
+    )
 }
 
 fn json_int(v: &Value) -> crate::pyint::PyInt {

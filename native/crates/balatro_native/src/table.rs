@@ -19,6 +19,8 @@
 //! `&mut` here; its state persists across steps and unseeded resets. Draw order inside a call: t=0's combos,
 //! t=1's, then each targeting entity in order, then the whole-table subsample.
 
+use std::sync::OnceLock;
+
 use jackdaw_core::area::AreaId;
 use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
@@ -83,26 +85,35 @@ fn subsample<T>(items: Vec<T>, budget: usize, rng: &mut NpRng) -> Vec<T> {
     idx.into_iter().map(|i| slots[i].take().expect("distinct indices")).collect()
 }
 
-/// Recycle `cards: Option<Vec<u32>>` buffers from an old `table` into `pool` before refilling.
-pub fn recycle_table(table: &mut Vec<TableEntry>, pool: &mut Vec<Vec<u32>>) {
-    for mut e in table.drain(..) {
-        if let Some(mut v) = e.cards.take() {
-            v.clear();
-            pool.push(v);
-        }
-    }
+/// Clear `table` before refilling (`TableCards::Inline` needs no heap recycling).
+pub fn recycle_table(table: &mut Vec<TableEntry>, _pool: &mut Vec<Vec<u32>>) {
+    table.clear();
 }
 
-#[inline]
-fn take_cards(pool: &mut Vec<Vec<u32>>, cap: usize) -> Vec<u32> {
-    pool.pop().unwrap_or_else(|| Vec::with_capacity(cap))
+/// Precomputed static card-combo tables for `t in {0 (PlayHand), 1 (Discard)}`, `h in 0..=8`,
+/// `legal = [0..h]`, `min_select = 1`, `max_select = 5` (all <= 218 entries -> never subsampled).
+fn static_card_actions() -> &'static [[Vec<TableEntry>; 9]; 2] {
+    static TABLES: OnceLock<[[Vec<TableEntry>; 9]; 2]> = OnceLock::new();
+    TABLES.get_or_init(|| {
+        std::array::from_fn(|t| {
+            std::array::from_fn(|h| {
+                let pool: Vec<u32> = (0..h as u32).collect();
+                let mut v = Vec::new();
+                let upper = h.min(5);
+                let lower = 1usize.min(upper);
+                let mut dummy_pool = Vec::new();
+                push_combos_pooled(&mut v, &mut dummy_pool, t as u8, None, &pool, lower, upper + 1);
+                v
+            })
+        })
+    })
 }
 
 /// `itertools.combinations(pool, k)` for `k` in `first..stop`, each in lexicographic order (`_card_combos` with
 /// `required=None`), appended to `out` as `(t, e, combo)` entries. `k = 0` gives one empty selection.
 fn push_combos_pooled(
     out: &mut Vec<TableEntry>,
-    vec_pool: &mut Vec<Vec<u32>>,
+    _vec_pool: &mut Vec<Vec<u32>>,
     t: u8,
     e: Option<u32>,
     pool: &[u32],
@@ -112,18 +123,33 @@ fn push_combos_pooled(
     let n = pool.len();
     let mut idx = [0usize; 16];
     let mut idx_spill: Vec<usize> = Vec::new();
+    let mut cards_buf = [0u32; 5];
     for k in first..stop {
         if k > n {
             break;
         }
-        if k <= idx.len() {
+        if k <= 5 {
             for (j, slot) in idx[..k].iter_mut().enumerate() {
                 *slot = j;
             }
             loop {
-                let mut cards = take_cards(vec_pool, k);
-                cards.extend(idx[..k].iter().map(|&i| pool[i]));
-                out.push(TableEntry { action_type: t, entity: e, cards: Some(cards) });
+                for j in 0..k {
+                    cards_buf[j] = pool[idx[j]];
+                }
+                out.push(TableEntry::with_cards_slice(t, e, &cards_buf[..k]));
+                let Some(i) = (0..k).rev().find(|&i| idx[i] != i + n - k) else { break };
+                idx[i] += 1;
+                for j in i + 1..k {
+                    idx[j] = idx[j - 1] + 1;
+                }
+            }
+        } else if k <= idx.len() {
+            for (j, slot) in idx[..k].iter_mut().enumerate() {
+                *slot = j;
+            }
+            loop {
+                let cards: Vec<u32> = idx[..k].iter().map(|&i| pool[i]).collect();
+                out.push(TableEntry::new(t, e, Some(cards)));
                 let Some(i) = (0..k).rev().find(|&i| idx[i] != i + n - k) else { break };
                 idx[i] += 1;
                 for j in i + 1..k {
@@ -134,9 +160,8 @@ fn push_combos_pooled(
             idx_spill.clear();
             idx_spill.extend(0..k);
             loop {
-                let mut cards = take_cards(vec_pool, k);
-                cards.extend(idx_spill.iter().map(|&i| pool[i]));
-                out.push(TableEntry { action_type: t, entity: e, cards: Some(cards) });
+                let cards: Vec<u32> = idx_spill.iter().map(|&i| pool[i]).collect();
+                out.push(TableEntry::new(t, e, Some(cards)));
                 let Some(i) = (0..k).rev().find(|&i| idx_spill[i] != i + n - k) else { break };
                 idx_spill[i] += 1;
                 for j in i + 1..k {
@@ -166,6 +191,16 @@ fn push_card_actions(
     max_select: usize,
     rng: &mut NpRng,
 ) {
+    if e.is_none()
+        && t <= 1
+        && min_select == 1
+        && max_select == 5
+        && legal.len() <= 8
+        && legal.iter().enumerate().all(|(i, &c)| c == i as u32)
+    {
+        out.extend_from_slice(&static_card_actions()[usize::from(t)][legal.len()]);
+        return;
+    }
     let upper = legal.len().min(max_select);
     let lower = min_select.min(upper);
     let start = out.len();
@@ -291,9 +326,7 @@ pub fn enumerate_into(
                     // hand card of the live hand view.
                     for (i, c) in areas.hand().iter().enumerate() {
                         if c.edition.is_none() {
-                            let mut cards = take_cards(vec_pool, 1);
-                            cards.push(i as u32);
-                            actions.push(TableEntry::new(t, Some(e as u32), Some(cards)));
+                            actions.push(TableEntry::with_cards_slice(t, Some(e as u32), &[i as u32]));
                         }
                     }
                 } else {
@@ -336,7 +369,7 @@ pub fn hand_refs_v31(table: &[TableEntry], phase: Phase) -> Result<(Vec<f32>, bo
         if i >= HAND_REF_ROWS_V31 {
             return Err(ObsError::State(format!("hand_refs: play/discard entry at index {i} (rows {HAND_REF_ROWS_V31})")));
         }
-        let mut cards = e.cards.clone().unwrap_or_default();
+        let mut cards = e.cards.as_deref().map(|s| s.to_vec()).unwrap_or_default();
         cards.sort_unstable();
         let row = &mut refs[i * HAND_REF_WIDTH_V31..(i + 1) * HAND_REF_WIDTH_V31];
         row[0] = f32::from(e.action_type + 1);
@@ -396,7 +429,7 @@ pub fn wrapper_mask(table: &[TableEntry], forced_card: Option<usize>, max_action
             if cards.is_empty() || cards.iter().any(|&x| x as usize == f) {
                 continue;
             }
-            let mut distinct = cards.clone();
+            let mut distinct = cards.to_vec();
             distinct.sort_unstable();
             distinct.dedup();
             // `cons_max` holds every consumable of the live game, and table entities index it (enumerate reads the same
@@ -421,6 +454,71 @@ pub fn visit_cap_mask(mask: &mut [bool], table: &[TableEntry], phase: Phase) {
         for (i, m) in mask.iter_mut().enumerate() {
             *m = *m && is_exit(i);
         }
+    }
+}
+
+/// Zero-allocation `u8` (0/1) version of [`wrapper_mask`] writing directly into `dst` (length `max_actions`).
+pub fn wrapper_mask_u8_into(
+    table: &[TableEntry],
+    forced_card: Option<usize>,
+    max_actions: usize,
+    cons_max: &[usize],
+    dst: &mut [u8],
+) {
+    debug_assert_eq!(dst.len(), max_actions);
+    let n = table.len().min(max_actions);
+    let mut any_non_idle = false;
+    for i in 0..n {
+        let ok = u8::from(!is_idle(table[i].action_type));
+        dst[i] = ok;
+        any_non_idle |= ok != 0;
+    }
+    dst[n..max_actions].fill(0);
+    if !any_non_idle && n > 0 {
+        dst[..n].fill(1);
+    }
+    if let Some(f) = forced_card {
+        for i in 0..n {
+            let fa = &table[i];
+            if is_card_only(fa.action_type) && !fa.cards.as_ref().is_some_and(|c| c.iter().any(|&x| x as usize == f)) {
+                dst[i] = 0;
+            }
+        }
+        for i in 0..n {
+            if dst[i] == 0 {
+                continue;
+            }
+            let fa = &table[i];
+            if fa.action_type != USE_CONSUMABLE {
+                continue;
+            }
+            let (Some(cards), Some(e)) = (fa.cards.as_ref(), fa.entity) else { continue };
+            if cards.is_empty() || cards.iter().any(|&x| x as usize == f) {
+                continue;
+            }
+            let mut distinct = cards.to_vec();
+            distinct.sort_unstable();
+            distinct.dedup();
+            let max = cons_max[e as usize];
+            if distinct.len() + 1 > max {
+                dst[i] = 0;
+            }
+        }
+    }
+}
+
+/// Zero-allocation `u8` (0/1) version of [`visit_cap_mask`].
+pub fn visit_cap_mask_u8(mask: &mut [u8], table: &[TableEntry], phase: Phase) {
+    let Some(exit) = crate::obscompat::visit_exit(phase) else { return };
+    let n = table.len().min(mask.len());
+    let has_exit = (0..n).any(|i| mask[i] != 0 && table[i].action_type == exit);
+    if has_exit {
+        for i in 0..n {
+            if table[i].action_type != exit {
+                mask[i] = 0;
+            }
+        }
+        mask[n..].fill(0);
     }
 }
 
@@ -500,7 +598,7 @@ mod tests {
         let pool: Vec<u32> = (0..n).collect();
         let mut v = Vec::new();
         push_combos(&mut v, 0, None, &pool, first, stop);
-        v.into_iter().map(|e| e.cards.unwrap()).collect()
+        v.into_iter().map(|e| e.cards.unwrap().to_vec()).collect()
     }
 
     #[test]

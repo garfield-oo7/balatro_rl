@@ -180,7 +180,7 @@ fn entry(t: u8, e: Option<u32>, cards: Option<Vec<u32>>) -> TableEntry {
 pub(crate) fn table_list<'py>(py: Python<'py>, table: &[TableEntry]) -> PyResult<Bound<'py, PyList>> {
     let items: Vec<_> = table
         .iter()
-        .map(|t| (t.action_type, t.entity, t.cards.clone()).into_pyobject(py).map(Bound::into_any))
+        .map(|t| (t.action_type, t.entity, t.cards.as_deref().map(|s| s.to_vec())).into_pyobject(py).map(Bound::into_any))
         .collect::<PyResult<_>>()?;
     PyList::new(py, items)
 }
@@ -656,7 +656,7 @@ mod _native {
     #[pymodule_export]
     use super::_v2_pieces;
     #[pymodule_export]
-    use crate::py_vec::PyNativeVecEnv;
+    use crate::py_vec::{PyNativeVecEnv, PyRolloutBinding};
     // W2: Python-int arithmetic and the score consumers on constructed values (tests/test_native_W2.py)
     #[pymodule_export]
     use crate::py_w2::{_w2_discard, _w2_honest, _w2_int, _w2_obscompat_rebuild, _w2_record_check, _w2_to_float, _w2_truediv};

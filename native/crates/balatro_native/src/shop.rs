@@ -875,7 +875,7 @@ pub fn describe_with(
         if !(REROLL..=PICK).contains(&t) {
             continue;
         }
-        let n_cards = fa.cards.as_ref().map_or(0, Vec::len);
+        let n_cards = fa.cards.as_ref().map_or(0, |c| c.len());
         fill_row(&raw, t, fa.entity, n_cards, public, &mut out[i * nf..(i + 1) * nf])?;
     }
     Ok(out)
@@ -1287,7 +1287,7 @@ fn describe_gs(gs: &GameState, phase: Phase, table: &[TableEntry], cap: usize, s
         if !(REROLL..=PICK).contains(&t) {
             continue;
         }
-        let n_cards = fa.cards.as_ref().map_or(0, Vec::len);
+        let n_cards = fa.cards.as_ref().map_or(0, |c| c.len());
         fill_row_gs(gs, t, fa.entity, n_cards, public, &mut out[i * nf..(i + 1) * nf])?;
     }
     Ok(out)

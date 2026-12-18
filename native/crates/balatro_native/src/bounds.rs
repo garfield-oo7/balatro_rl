@@ -36,7 +36,13 @@ use jackdaw_core::game::{Game, StepError};
 use jackdaw_core::rng::RollBound;
 #[cfg(feature = "jackdaw_turbo")]
 use jackdaw_core::scoring::ScorePlan as BoardPlan;
-use jackdaw_core::state::{LastScore, Phase};
+use jackdaw_core::state::{Areas, LastScore, Phase};
+use std::sync::OnceLock;
+
+fn empty_areas() -> &'static Areas {
+    static EMPTY: OnceLock<Areas> = OnceLock::new();
+    EMPTY.get_or_init(Areas::default)
+}
 use serde_json::Value;
 
 #[cfg(not(feature = "jackdaw_turbo"))]
@@ -194,7 +200,12 @@ impl Scorer {
         let deterministic = !base.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center.key()))
             && !base.gs.areas.hand().iter().any(|c| CHANCE_CARDS.contains(&c.center.key()));
         #[cfg(feature = "jackdaw_turbo")]
-        let plan = base.score_plan_prepared();
+        let plan = {
+            // Tags never affect PlayHand LastScore (only round start/end/shop); clearing them on
+            // the scoring-only board keeps jackdaw's zero-clone score_play_with_plan active after SkipBlind.
+            base.gs.tags.clear();
+            base.score_plan_prepared()
+        };
         #[cfg(not(feature = "jackdaw_turbo"))]
         let plan = ();
         Ok(Scorer {
@@ -271,9 +282,28 @@ impl Scorer {
             !hand_chance && !self.base.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center.key()));
         #[cfg(feature = "jackdaw_turbo")]
         {
+            self.base.gs.tags.clear();
             self.plan = self.base.score_plan_prepared();
         }
         Ok(())
+    }
+
+    /// Release shared `Arc<Vec<Card>>` references held by cached boards so the live `Game` has
+    /// `Arc::strong_count == 1` and takes the zero-overlay fast path on the next live step.
+    pub(crate) fn release_cards_arc(&mut self) {
+        let empty = empty_areas();
+        self.base.gs.areas.clone_from(empty);
+        if let Some(b) = &mut self.low_board {
+            b.gs.areas.clone_from(empty);
+        }
+        if let Some(b) = &mut self.high_board {
+            b.gs.areas.clone_from(empty);
+        }
+        if let Some(b) = &mut self.scratch {
+            b.gs.areas.clone_from(empty);
+        }
+        self.low_valid = false;
+        self.high_valid = false;
     }
 
     /// `scorer.hand`: the board hand, adapted (face-down cards dropped in both views).
@@ -598,7 +628,10 @@ impl DiscardBatchScorer {
             .any(|j| CHANCE_JOKERS.contains(&j.center.key()));
         let live_dollars = PyInt::from_f64(game.gs.dollars)?;
         #[cfg(feature = "jackdaw_turbo")]
-        let plan = base_board.score_plan_prepared();
+        let plan = {
+            base_board.gs.tags.clear();
+            base_board.score_plan_prepared()
+        };
         #[cfg(not(feature = "jackdaw_turbo"))]
         let plan = ();
         let draw_board = base_board.clone();
@@ -638,10 +671,20 @@ impl DiscardBatchScorer {
         self.live_dollars = PyInt::from_f64(game.gs.dollars)?;
         #[cfg(feature = "jackdaw_turbo")]
         {
+            self.base_board.gs.tags.clear();
             self.plan = self.base_board.score_plan_prepared();
         }
         self.draw_board.clone_from(&self.base_board);
         Ok(())
+    }
+
+    pub(crate) fn release_cards_arc(&mut self) {
+        let empty = empty_areas();
+        self.base_board.gs.areas.clone_from(empty);
+        self.draw_board.gs.areas.clone_from(empty);
+        if let Some(b) = &mut self.trial_board {
+            b.gs.areas.clone_from(empty);
+        }
     }
 
     pub(crate) fn best_low_v2(&mut self, game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
@@ -955,4 +998,104 @@ pub(crate) fn score_bounds_v2_cached(
         });
     }
     Ok(Some(Bounds { need, entries }))
+}
+
+/// Zero-clone fast path for [`score_bounds_v2_cached`]: when `SelectingHand` has no face-down cards,
+/// no Hook/Bell/Tooth blind, deterministic hand+jokers, and `plan.readonly_base || plan.can_undo_base`,
+/// scores all structural combos directly on `&mut Game` via `score_play_with_plan` (guaranteed bit-exact
+/// no-op on `game`) without cloning `Game` into `cached`. Falls back to `score_bounds_v2_cached` otherwise.
+#[cfg(feature = "jackdaw_turbo")]
+pub(crate) fn score_bounds_v2_direct_mut(
+    game: &mut Game,
+    phase: Phase,
+    cached: &mut Option<Scorer>,
+    combos: &mut Vec<SmallCombo>,
+) -> Result<Option<Bounds>, ObsError> {
+    if phase != Phase::SelectingHand {
+        return Ok(None);
+    }
+    let (hand_len, blind_chips, blind_k, blind_dis) = {
+        let Some(blind) = game.gs.blind.as_ref() else {
+            return Ok(None);
+        };
+        let hl = game.gs.areas.hand().len();
+        if hl == 0 {
+            return Ok(None);
+        }
+        (hl, blind.chips, blind.key.map_or("", jackdaw_data::BlindId::key), blind.disabled)
+    };
+    let can_direct = hand_len <= 16
+        && blind_k != "bl_hook"
+        && blind_k != "bl_final_bell"
+        && !(blind_k == "bl_tooth" && !blind_dis)
+        && !game.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center.key()));
+    if can_direct {
+        let mut hand_keys = [CardKey { sort_id: 0, rank_id: 0, suit: 0, nominal: 0, face_down: false }; 16];
+        let mut hand_stones = [false; 16];
+        let mut ok_hand = true;
+        for (i, c) in game.gs.areas.hand().iter().enumerate() {
+            if c.facing == jackdaw_core::card::Facing::Back || CHANCE_CARDS.contains(&c.center.key()) {
+                ok_hand = false;
+                break;
+            }
+            let Some(ck) = try_card_key(c) else {
+                ok_hand = false;
+                break;
+            };
+            hand_keys[i] = ck;
+            hand_stones[i] = crate::public::is_stone(c);
+        }
+        if ok_hand {
+            // Tags never affect PlayHand LastScore; swap them out temporarily so score_plan()
+            // takes the zero-clone path after SkipBlind, and always restore before returning.
+            let saved_tags = std::mem::take(&mut game.gs.tags);
+            let plan = game.score_plan();
+            let direct_res: Result<Option<Bounds>, ObsError> = (|| {
+                if structural_combos_v2_into(&hand_keys[..hand_len], &hand_stones[..hand_len], combos) {
+                    let need = PyInt::from(1i64).py_max(PyInt::from_f64(blind_chips)?.sub(&PyInt::from_f64(game.gs.chips)?));
+                    let mut entries = Vec::with_capacity(combos.len());
+                    let mut all_hit = true;
+                    for &combo in combos.iter() {
+                        let (raw, len) = combo.unpack();
+                        let cs = &raw[..len];
+                        match game.score_play_with_plan(&plan, cs) {
+                            Some(res) => {
+                                let s = res.map_err(step_err)?;
+                                let score_int = PyInt::from_f64(s.total)?;
+                                entries.push(BoundEntry {
+                                    combo: cs.iter().map(|&i| i as u32).collect(),
+                                    low: score_int.clone(),
+                                    high: score_int,
+                                    low_type: s.hand_type.name().to_owned(),
+                                });
+                            }
+                            None => {
+                                all_hit = false;
+                                break;
+                            }
+                        }
+                    }
+                    if all_hit {
+                        return Ok(Some(Bounds { need, entries }));
+                    }
+                }
+                Ok(None)
+            })();
+            game.gs.tags = saved_tags;
+            if let Some(b) = direct_res? {
+                return Ok(Some(b));
+            }
+        }
+    }
+    score_bounds_v2_cached(game, phase, cached, combos)
+}
+
+#[cfg(not(feature = "jackdaw_turbo"))]
+pub(crate) fn score_bounds_v2_direct_mut(
+    game: &mut Game,
+    phase: Phase,
+    cached: &mut Option<Scorer>,
+    combos: &mut Vec<SmallCombo>,
+) -> Result<Option<Bounds>, ObsError> {
+    score_bounds_v2_cached(game, phase, cached, combos)
 }

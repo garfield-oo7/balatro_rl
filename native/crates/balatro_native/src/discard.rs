@@ -407,6 +407,14 @@ pub(crate) struct DiscardScratch {
     idx_buf: Vec<usize>,
 }
 
+impl DiscardScratch {
+    pub(crate) fn release_cards_arc(&mut self) {
+        if let Some(s) = &mut self.scorer {
+            s.release_cards_arc();
+        }
+    }
+}
+
 /// obs v2 (`public_view.compute_discard_menu_v2`), called only when scores are allowed and gate F is off: v1's gates
 /// in v1's order; the draw pile sorted by the public key (`public::public_pool`, L1); the seed from the public keys of
 /// the hand (`public::state_seed_v2`); `combos::keep_sets_v2`; `best_low_v2` on the trial boards. Returns the seed

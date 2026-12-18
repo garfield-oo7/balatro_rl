@@ -11,7 +11,7 @@
 //! DummyVecEnv (which stops at the failing env, leaving later envs unstepped) the other envs have advanced.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::native::{NativeEnv, Obs, StepOut};
 use crate::pool::Pool;
@@ -52,7 +52,7 @@ impl VecStep {
 }
 
 pub struct NativeVecEnv {
-    envs: Vec<Mutex<NativeEnv>>,
+    envs: Arc<Vec<Mutex<NativeEnv>>>,
     pool: Pool,
 }
 
@@ -63,7 +63,23 @@ fn lock(m: &Mutex<NativeEnv>) -> MutexGuard<'_, NativeEnv> {
 impl NativeVecEnv {
     /// `envs` stepped on `threads` threads (the caller's included; at least 1).
     pub fn new(envs: Vec<NativeEnv>, threads: usize) -> std::io::Result<NativeVecEnv> {
-        Ok(NativeVecEnv { envs: envs.into_iter().map(Mutex::new).collect(), pool: Pool::new(threads.max(1))? })
+        Ok(NativeVecEnv { envs: Arc::new(envs.into_iter().map(Mutex::new).collect()), pool: Pool::new(threads.max(1))? })
+    }
+
+    pub fn envs_arc(&self) -> Arc<Vec<Mutex<NativeEnv>>> {
+        Arc::clone(&self.envs)
+    }
+
+    pub fn has_bg(&self) -> bool {
+        self.pool.has_bg()
+    }
+
+    pub fn start_bg(&mut self, f: Box<dyn Fn(usize) + Send + Sync>) {
+        self.pool.start_bg(f);
+    }
+
+    pub fn finish_bg(&mut self) {
+        self.pool.finish_bg();
     }
 
     pub fn len(&self) -> usize {
@@ -89,7 +105,7 @@ impl NativeVecEnv {
         let n = self.envs.len();
         let next = AtomicUsize::new(0);
         let out: Vec<Mutex<Option<T>>> = (0..n).map(|_| Mutex::new(None)).collect();
-        let envs = &self.envs;
+        let envs = &*self.envs;
         self.pool.run(&|_k| {
             loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);

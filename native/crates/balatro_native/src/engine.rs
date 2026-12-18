@@ -71,6 +71,17 @@ pub fn step_live(game: &mut Game, action: &Action) -> Result<LiveStep, ObsError>
     }
 }
 
+/// In-place live step for the training fast path (`Game::step_in_place`): illegal actions still
+/// fail before mutating `game`; avoids cloning `Game` and keeps `Arc::strong_count(&cards) == 1`
+/// so card mutations and reads stay on the zero-overlay fast path.
+pub fn step_live_in_place(game: &mut Game, action: &Action) -> Result<LiveStep, ObsError> {
+    match game.step_in_place(action) {
+        Ok(()) => Ok(LiveStep::Done),
+        Err(StepError::Unported(m)) => Ok(LiveStep::NotPorted(m)),
+        Err(StepError::Illegal(m)) => Err(ObsError::Illegal(m)),
+    }
+}
+
 /// `_core.Game.replace_state(text)` (Sol amendment 4), for the face-down boards of piece C: the dict route
 /// builds a board as `g.clone().replace_state(edited)` when the phase is unchanged
 /// (`scripts/rust_score.py:629-643`). Keeps the runtime a snapshot does not carry and rebuilds the hand's
