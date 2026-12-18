@@ -886,13 +886,19 @@ def run_manifest(args) -> dict:
 
 
 def main() -> None:
-    from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.callbacks import CheckpointCallback
-    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+    import os
 
     p = build_parser()
     args = p.parse_args()
     check_args(p, args)
+
+    if args.torch_threads:
+        os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+        os.environ.setdefault("OMP_NUM_THREADS", str(args.torch_threads))
+
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import CheckpointCallback
+    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
     out = output_dir(args)  # runs/jackdaw_<version>/<name>/: --resume needs it, a new run or --init-from refuses it
 
