@@ -1,0 +1,6 @@
+time_utc	unit	decision	why	evidence	result
+2026-12-18T21:00Z	start	pick up bu_bc_ppo (Path 2, Wave 1) at 21e50f2d in worktree bu-bc-ppo	coordinator brief and relayed owner approval	handoff.md (v3 reset); decisions.md tail 18 Dec 13:46 SGT; nothing training (no launchd jobs)	started
+2026-12-18T22:30Z	teacher	build teacher v1-v6 on scratch deals 1450000-1450599, single core	Gate 1 needs a measured teacher; keep 1401000-1401999 unplayed	teacher_dev.md	v5 kept: 2.8% wins (17/600), 12.6 blinds; v6 dropped (skips 1.84)
+2026-12-18T22:45Z	diagnostic	split A2 network vs teacher by phase on 1450000-1450199 (3 processes, no prior owner ask)	find whether hand play or shop limits the teacher	teacher_dev.md split table	shop was the gap; found and fixed the masked-buy sell bug; win column invalid (wrong flag)
+2026-12-18T23:00Z	correction	win count from info["run/won"], not snapshot run.won	advisor review; return 29 vs 57 pattern	teacher_dev.md correction section	teacher wins 2.8%, not 6-10%
+2026-12-18T23:10Z	owner	ask the owner how to proceed with Gates 1 and 2	teacher far below 30%; BC clone cannot reach 10% from a 2.8% teacher	teacher_dev.md	waiting

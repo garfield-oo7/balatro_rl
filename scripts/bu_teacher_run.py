@@ -82,9 +82,13 @@ def play(env, deal, named: bool, scorer=None) -> dict:
     end = {"jokers": [j.key for j in fp.jokers], "dollars": fp.dollars, "blind": fp.blind_key,
            "main_hand": mh, "main_level": fp.hand_levels[mh][0], "needed": fp.blind_target - fp.chips_scored,
            "target": fp.blind_target}
-    return {"end": end,"deal": deal, "won": bool(final["run"]["won"]), "blinds": blinds, "ante": int(final["round_resets"]["ante"]),
-            "skips": skips, "steps": len(actions), "return": ret, "terminated": bool(term), "truncated": bool(trunc),
-            "dead_end": bool(info.get("dead_end", False)), "info_keys": sorted(info.keys()),
+    # outcome from the env's info, as v3_play and blind_recorder read it (never the snapshot's raw run.won flag)
+    return {"end": end, "deal": deal, "won": bool(info.get("run/won", False)),
+            "blinds": int(info.get("run/blinds_beaten", blinds)), "blinds_seen": blinds,
+            "ante": int(final["round_resets"]["ante"]), "skips": skips, "steps": len(actions), "return": ret,
+            "terminated": bool(term), "truncated": bool(trunc), "dead_end": "run/dead_end" in info,
+            "forced_exits": int(info.get("run/forced_exits", 0)), "ref_overflow": int(info.get("shop/ref_overflow", 0)),
+            "subsampled": int(info.get("table/subsampled", 0)),
             "over_cap": int(sum(env.native.over_cap_counts())), "v3_counts": list(env.native.v3_counts()),
             "kinds": dict(kinds), "rules": dict(teacher.counts), "seconds": round(time.time() - t0, 3),
             "hash": env.native.state_hash(), "actions": actions}
@@ -112,12 +116,14 @@ def summarize(games: list[dict]) -> dict:
          "blinds_mean": sum(g["blinds"] for g in games) / n, "skips_per_game": sum(g["skips"] for g in games) / n,
          "arcana_per_game": tot["pack_arcana"] / n, "dead_ends": sum(g["dead_end"] for g in games),
          "truncations": sum(g["truncated"] for g in games), "over_cap": sum(max(g["over_cap"], 0) for g in games),
+         "forced_exits": sum(g["forced_exits"] for g in games), "ref_overflow": sum(g["ref_overflow"] for g in games),
+         "subsampled": sum(g["subsampled"] for g in games),
          "steps_mean": sum(g["steps"] for g in games) / n, "seconds": sum(g["seconds"] for g in games),
          "ante_hist": dict(sorted(Counter(g["ante"] for g in games).items())),
          "blinds_hist": dict(sorted(Counter(g["blinds"] for g in games).items())),
          "per_game": {k: round(v / n, 3) for k, v in sorted(tot.items())}}
     s["gate"] = {k: (s[k] >= v if k != "skips_per_game" else s[k] <= v) for k, v in GATE.items()}
-    s["gate"]["clean"] = s["dead_ends"] == 0 and s["truncations"] == 0
+    s["gate"]["clean"] = s["dead_ends"] == 0 and s["truncations"] == 0 and s["forced_exits"] == 0
     return s
 
 
