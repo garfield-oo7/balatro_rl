@@ -41,6 +41,19 @@ class FastVecNormalize(VecNormalize):
         return super().normalize_obs(obs)
 
 
+def _float_to_u8_into(arr: np.ndarray, dst: np.ndarray) -> bool:
+    """Zero-allocation exact float32->uint8 write into `dst`; returns False if widening to float32 is needed."""
+    try:
+        import v3_amx
+    except ImportError:
+        u8 = arr.astype(np.uint8)
+        if np.array_equal(u8.astype(np.float32), arr):
+            dst[...] = u8
+            return True
+        return False
+    return v3_amx.float_to_u8_exact(arr, dst)
+
+
 class V3RolloutBuffer(MaskableDictRolloutBuffer):
     """Bit-identical, low-memory replacement for MaskableDictRolloutBuffer on v3 Dict spaces."""
 
@@ -138,10 +151,7 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
                 else:
                     self.observations[key][pos] = arr[:, :prefix]
             elif key in self._uint8_keys:
-                u8 = arr.astype(np.uint8)
-                if np.array_equal(u8, arr):
-                    self.observations[key][pos] = u8
-                else:
+                if not _float_to_u8_into(arr, self.observations[key][pos]):
                     self._widen_uint8_key(key)
                     self.observations[key][pos] = arr
             else:
@@ -216,10 +226,18 @@ class V3MaskablePPO(MaskablePPO):
     pre-Package-B checkpoint resumed under `V3MaskablePPO` keeps its exact pre-B update arithmetic.
     """
 
-    def __init__(self, *args, microbatch_size: int | None = None, mps_hybrid: bool = False, **kwargs) -> None:
+    def __init__(
+        self,
+        *args,
+        microbatch_size: int | None = None,
+        mps_hybrid: bool = False,
+        amx_actor: bool = False,
+        **kwargs,
+    ) -> None:
         init_setup = kwargs.get("_init_setup_model", True)
         self.microbatch_size = int((V3_MICROBATCH_SIZE if init_setup else 0) if microbatch_size is None else microbatch_size)
         self.mps_hybrid = bool(mps_hybrid)
+        self.amx_actor = bool(amx_actor)
         self._mps_retired = False
         self._widened_menu_keys: list[str] = []
         self._mps_trainer = None
@@ -234,7 +252,7 @@ class V3MaskablePPO(MaskablePPO):
             self.rollout_buffer_class = None
         if hasattr(self.policy, "_fast_slot_head"):
             self.policy._fast_slot_head = self.microbatch_size > 0
-        # Restore per-checkpoint menu widening and MPS retirement before any rollout/update runs.
+        # Restore per-checkpoint menu widening and MPS/AMX retirement before any rollout/update runs.
         widened = list(getattr(self, "_widened_menu_keys", ()) or ())
         if widened and isinstance(self.rollout_buffer, V3RolloutBuffer):
             for k in widened:
@@ -242,6 +260,7 @@ class V3MaskablePPO(MaskablePPO):
                     self.rollout_buffer._widen_menu_key(k)
         if getattr(self, "_mps_retired", False):
             self.mps_hybrid = False
+            self.amx_actor = False
         self._mps_trainer = None
         self._fast_rollout_actor = None
 
@@ -254,7 +273,7 @@ class V3MaskablePPO(MaskablePPO):
             self._widened_menu_keys = sorted(widened)
 
     def _ensure_mps_hybrid(self):
-        """Lazily initialize the MPS trainer mirror & fast CPU rollout actor when `self.mps_hybrid` is enabled."""
+        """Lazily initialize the MPS trainer mirror & fast CPU/AMX rollout actor when `self.mps_hybrid` is enabled."""
         if not self.mps_hybrid or getattr(self, "_mps_retired", False):
             return None
         if self._mps_trainer is not None:
@@ -264,22 +283,30 @@ class V3MaskablePPO(MaskablePPO):
             return None
         bs = self.batch_size or (self.rollout_buffer.buffer_size * self.rollout_buffer.n_envs)
         self._mps_trainer = v3_mps.V3MPSHybridTrainer(self.policy, batch_size=bs)
-        self._fast_rollout_actor = v3_mps.FastCPURolloutActor(self.policy)
+        actor = None
+        if getattr(self, "amx_actor", False):
+            import v3_amx
+            if v3_amx.can_use_amx_actor(self.policy, self.rollout_buffer):
+                actor = v3_amx.AMXRolloutActor(self.policy)
+        if actor is None:
+            actor = v3_mps.FastCPURolloutActor(self.policy)
+        self._fast_rollout_actor = actor
         return self._mps_trainer
 
     def _retire_mps_hybrid(self) -> None:
-        """Transfer latest weights + Adam state from MPS to CPU and permanently retire the MPS mirror."""
+        """Transfer latest weights + Adam state from MPS to CPU and permanently retire MPS/AMX."""
         if self._mps_trainer is not None:
             self._mps_trainer.sync_weights_to_cpu()
             self._mps_trainer.sync_optimizer_to_cpu()
             self._mps_trainer = None
         self._fast_rollout_actor = None
         self.mps_hybrid = False
+        self.amx_actor = False
         self._mps_retired = True
         self._record_widened_menus()
 
     def _excluded_save_params(self) -> list[str]:
-        return super()._excluded_save_params() + ["_mps_trainer", "_fast_rollout_actor", "mps_hybrid"]
+        return super()._excluded_save_params() + ["_mps_trainer", "_fast_rollout_actor", "mps_hybrid", "amx_actor"]
 
     def save(self, *args, **kwargs) -> None:
         self._record_widened_menus()
@@ -314,10 +341,10 @@ class V3MaskablePPO(MaskablePPO):
 
         self.policy.set_training_mode(False)
         actor.refresh_weights()
-        n_steps = 0
         rollout_buffer.reset()
         callback.on_rollout_start()
 
+        n_steps = 0
         prev_threads = th.get_num_threads()
         if prev_threads > 1:
             th.set_num_threads(1)

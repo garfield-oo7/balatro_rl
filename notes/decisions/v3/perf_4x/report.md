@@ -87,3 +87,31 @@ Measured 18 Dec 2026 (17:02 SGT, AC Power `90%`, `thermal=Nominal`) in 3 alterna
   - Round 1 (`notes/decisions/advisor/perf_4x_diff_astra.md`): 4 blockers found (Metal `tg_red` WAR race, menu-widening mirror retirement, arbitrary actor depth, hybrid resume CPU fallback) → all 4 fixed.
   - Round 2 (`notes/decisions/advisor/perf_4x_diff_astra_r2.md`): 2 recovery edge-case blockers found (reload reactivating retired MPS mirror; ineligible `--net-arch` recording `mps_hybrid=True` in manifest) → both fixed.
   - Round 3 (`notes/decisions/advisor/perf_4x_diff_astra_r3.md`): **NO BLOCKERS.**
+
+---
+
+## 5. Tier 2 Production Build (C++ Apple Accelerate AMX 1×8) & Unified-Memory Anatomy
+
+Following owner approval (18 Dec 2026), Tier 2 was implemented in `scripts/v3_amx.cpp`, `scripts/v3_amx.py`, `scripts/v3_buffer.py`, `scripts/train_ppo_baseline.py`, and `tests/test_v3_amx.py`.
+
+### 5.1 Why Production Tier 2 Uses `1×8` AMX (and Dropped `2×4` Pipelining)
+Head-to-head production benchmarks on `scripts/train_ppo_baseline.py` (18 Dec 2026, Battery Power `46–49%`, exact `NO_AO` recipe) showed `1×8` AMX (`v3_amx.AMXRolloutActor` + zero-allocation C++ `float_to_u8_exact` in `V3RolloutBuffer.add`) **strictly beat `2×4` pipelining in every single configuration** while using up to `1.04 GiB` less unified memory and zero extra env-splitting complexity:
+
+| Production Configuration (`scripts/train_ppo_baseline.py`, Battery 46–49%) | 1-Copy steady (vs Base) | 3-Copy Agg steady (vs Base 3c) | 1-Copy RSS / Footprint | 3-Copy RSS / Footprint |
+|---|---:|---:|---:|---:|
+| **Baseline (`main` `d89fea8e`, CPU `nt=3`)** | 735 st/s (`1.00×`) | 1,534 st/s (`1.00×`) | 1.03 / 0.96 GiB | 3.30 / 3.20 GiB |
+| **Tier 1 (Zero-C++ Metal 4 MPS, `nt=3`)** | 2,060 st/s (`2.80×`) | 4,720 st/s (`3.08×`) | 1.64 / 2.64 GiB | 3.92 / 7.87 GiB |
+| **Tier 2 Winner (Metal 4 + C++ AMX `1×8`, `nt=3`)** | **2,700 st/s (`3.67×`)** | **5,100 st/s (`3.32×`)** | **1.64 / 2.63 GiB** | **3.77 / 8.83 GiB** |
+| **Tier 2 Winner (Metal 4 + C++ AMX `1×8`, `nt=8` / `nt=4`)** | **2,930 st/s (`3.99×`)** | **5,410 st/s (`3.53×`)** | **1.65 / 2.65 GiB** | **4.06 / 9.83 GiB** |
+| *Discarded:* Tier 2b (`pipe2x4`, `nt=8` / `nt=4`) | 2,670 st/s (`3.63×`) | 4,990 st/s (`3.25×`) | 1.65 / 2.64 GiB | 4.13 / 9.86 GiB |
+
+### 5.2 Exact Unified-Memory Breakdown (Per Copy on 24 GiB M5 Pro)
+Measured live via macOS `proc_pid_rusage` (`ri_phys_footprint`), `/usr/bin/time -l`, and `torch.mps.{current,driver}_allocated_memory()`:
+- **CPU baseline (`~0.96 GiB`):** Python + PyTorch + 8 Rust envs (`163 MiB`), `V3RolloutBuffer` (`328 MiB`: `shop_base` 126, `shop_refs` 72, `shop_cards` 15, 5×`menu*` 68, `global` 7.3, `v3` 5.8, masks+scalars 18.3), `V3Policy` weights + CPU Adam (`25 MiB`), plus temporary activation buffers.
+- **Tier 1 GPU additions (`+1.67 GiB` true unified footprint → `2.63 GiB`/copy):** MPS policy + fused Adam mirror (`25 MiB`), fixed Metal `_SlotScratch` (`227 MiB`), transient per-rollout GPU cache (`237 MiB`, freed after each `train()`), and PyTorch's reusable MPS Metal driver heap (`~1,143 MiB`). Steady across rollouts with zero memory leak (`mps_alloc = 264 MiB` after both rollout 1 and rollout 2).
+- **Tier 2 C++ AMX addition:** only **`+7.7 MiB`** (pre-packed contiguous weights + small scratch buffers). Total 3-copy concurrent unified footprint is **`8.83–9.83 GiB` out of `24 GiB`** (`14–15 GiB` free headroom).
+
+### 5.3 Tier 2 Verification & Independent Review
+- **Tests:** `tests/test_v3_amx.py` (**12/12 passed**, incl. nonzero randomized `slot_head`/`shop_out`/`menu_weights` parity `max_v=9.54e-7, max_lp=1.43e-6`, `B=24` chunking, negative card features, `float_to_u8_exact` shape-mismatch & OOB guards, architecture fallbacks, bit-for-bit `--stop-at`/`--resume`, Tier 1 backward compat). Full v3 + invariant suite: **216 passed, 3 skipped, 0 failed**.
+- **Pins:** `public_view.digest()` = `ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd` (unchanged); `native_eval.code_pins()` unchanged; `gzip_data_csv.py check` PASS.
+- **Independent review (`codex/gpt-6.3-astra`, `reasoningEffort: high`, read-only, blockers only):** `notes/decisions/advisor/perf_4x_tier2_astra.md` — **NO BLOCKERS.**
