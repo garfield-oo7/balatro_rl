@@ -11,9 +11,87 @@
 
 use std::collections::BTreeSet;
 
-use jackdaw_core::card::{Card, Facing};
+use jackdaw_core::card::{Card, Facing, Suit};
 
-use crate::types::{CardKey, SUITS};
+use crate::types::CardKey;
+
+/// 8-byte packed sorted combo of 1..=5 hand indices (values `0..=254`).
+/// Natural `u64` integer ordering equals exact Python lexicographic tuple order (`cmp x0, x1`, zero `memcmp`!):
+/// bytes 7..3 hold `(idx[0]+1)..(idx[4]+1)` (0 = absent), byte 0 holds `len`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SmallCombo(pub u64);
+
+impl SmallCombo {
+    #[inline]
+    pub fn len(self) -> usize {
+        (self.0 & 0xFF) as usize
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.len() == 0
+    }
+
+    #[inline]
+    pub fn unpack(self) -> ([usize; 5], usize) {
+        let len = self.len();
+        let mut out = [0usize; 5];
+        for (i, dst) in out[..len].iter_mut().enumerate() {
+            *dst = (((self.0 >> (56 - 8 * i)) & 0xFF) as usize) - 1;
+        }
+        (out, len)
+    }
+
+    #[inline]
+    fn pack_sorted_u8(s: &[u8]) -> Self {
+        let mut v = s.len() as u64;
+        for (i, &x) in s.iter().enumerate() {
+            v |= u64::from(x + 1) << (56 - 8 * i);
+        }
+        Self(v)
+    }
+
+    #[inline]
+    fn pack_unsorted_u8(s: &[u8]) -> Self {
+        let mut buf = [0u8; 5];
+        let n = s.len();
+        buf[..n].copy_from_slice(s);
+        for i in 1..n {
+            let cur = buf[i];
+            let mut j = i;
+            while j > 0 && cur < buf[j - 1] {
+                buf[j] = buf[j - 1];
+                j -= 1;
+            }
+            buf[j] = cur;
+        }
+        Self::pack_sorted_u8(&buf[..n])
+    }
+
+    #[inline]
+    fn from_sorted_usize(s: &[usize]) -> Self {
+        let mut v = s.len() as u64;
+        for (i, &x) in s.iter().enumerate() {
+            v |= ((x as u64) + 1) << (56 - 8 * i);
+        }
+        Self(v)
+    }
+}
+
+/// Stable insertion sort of `u8` hand indices by descending `hand[i].nominal` (ties keep lower index).
+#[inline]
+fn sort_u8_by_nominal_desc(hand: &[CardKey], idx: &mut [u8]) {
+    for i in 1..idx.len() {
+        let cur = idx[i];
+        let cur_nom = hand[usize::from(cur)].nominal;
+        let mut j = i;
+        while j > 0 && cur_nom > hand[usize::from(idx[j - 1])].nominal {
+            idx[j] = idx[j - 1];
+            j -= 1;
+        }
+        idx[j] = cur;
+    }
+}
 
 /// `adapt(card)` as `structural_combos`, `keep_sets` and `draw_gaps` read it: `base.id`, `base.suit`
 /// (index into `types::SUITS`, mapped by name: jackdaw's `Suit` discriminants are in a different order),
@@ -26,10 +104,15 @@ pub fn card_key(card: &Card) -> CardKey {
 }
 
 /// [`card_key`], or None for a card without a base.
+#[inline]
 pub fn try_card_key(card: &Card) -> Option<CardKey> {
     let b = card.base.as_ref()?;
-    let name = b.suit.name();
-    let suit = SUITS.iter().position(|s| *s == name).expect("suit name in SUITS") as u8;
+    let suit = match b.suit {
+        Suit::Spades => 0,
+        Suit::Hearts => 1,
+        Suit::Clubs => 2,
+        Suit::Diamonds => 3,
+    };
     let nominal = b.nominal();
     debug_assert!(nominal.fract() == 0.0 && (2.0..=11.0).contains(&nominal));
     Some(CardKey {
@@ -139,6 +222,186 @@ pub fn structural_combos(hand: &[CardKey]) -> Vec<Vec<usize>> {
 }
 
 // ------------------------------------------------------------------------------------------------- obs v2 (shop09)
+/// Zero-allocation `structural_combos(hand)` into a reusable `Vec<SmallCombo>` (sorted, deduplicated).
+/// Uses compact `u8` stack arrays (~300 B total) and 8-byte `SmallCombo(u64)` integer sorting.
+/// Exact match with [`structural_combos`] for every hand (`<= 254` cards; returns `false` if fallback needed).
+pub fn structural_combos_into(hand: &[CardKey], out: &mut Vec<SmallCombo>) -> bool {
+    out.clear();
+    let n = hand.len();
+    if n == 0 {
+        return true;
+    }
+    if n > 16 || hand.iter().any(|c| c.rank_id >= 15 || c.suit >= 4) {
+        if n > 254 {
+            return false;
+        }
+        for v in structural_combos(hand) {
+            out.push(SmallCombo::from_sorted_usize(&v));
+        }
+        return true;
+    }
+    let mut by_rank = [[0u8; 16]; 15];
+    let mut rlen = [0u8; 15];
+    let mut by_suit = [[0u8; 16]; 4];
+    let mut slen = [0u8; 4];
+    let mut rank_present_mask = 0u16;
+    for (i, c) in hand.iter().enumerate() {
+        let iu = i as u8;
+        let r = usize::from(c.rank_id);
+        let rl = usize::from(rlen[r]);
+        by_rank[r][rl] = iu;
+        rlen[r] = (rl + 1) as u8;
+        rank_present_mask |= 1u16 << r;
+        let s = usize::from(c.suit);
+        let sl = usize::from(slen[s]);
+        by_suit[s][sl] = iu;
+        slen[s] = (sl + 1) as u8;
+    }
+
+    let mut pairs = [[0u8; 2]; 15];
+    let mut pair_ranks = [0u8; 15];
+    let mut n_pairs = 0usize;
+    let mut trips = [[0u8; 3]; 15];
+    let mut trip_ranks = [0u8; 15];
+    let mut n_trips = 0usize;
+    let mut rep = [u8::MAX; 15];
+
+    let mut m = rank_present_mask;
+    while m != 0 {
+        let r = m.trailing_zeros() as usize;
+        m &= m - 1;
+        let len = usize::from(rlen[r]);
+        let bucket = &mut by_rank[r][..len];
+        if len > 1 {
+            sort_u8_by_nominal_desc(hand, bucket);
+        }
+        rep[r] = bucket[0];
+        if len >= 2 {
+            out.push(SmallCombo::pack_unsorted_u8(&bucket[..2]));
+            pairs[n_pairs] = [bucket[0], bucket[1]];
+            pair_ranks[n_pairs] = r as u8;
+            n_pairs += 1;
+        }
+        if len >= 3 {
+            out.push(SmallCombo::pack_unsorted_u8(&bucket[..3]));
+            trips[n_trips] = [bucket[0], bucket[1], bucket[2]];
+            trip_ranks[n_trips] = r as u8;
+            n_trips += 1;
+        }
+        if len >= 4 {
+            out.push(SmallCombo::pack_unsorted_u8(&bucket[..4]));
+        }
+    }
+
+    for a in 0..n_pairs {
+        for b in a + 1..n_pairs {
+            out.push(SmallCombo::pack_unsorted_u8(&[pairs[a][0], pairs[a][1], pairs[b][0], pairs[b][1]]));
+        }
+    }
+    for ti in 0..n_trips {
+        let tr = trip_ranks[ti];
+        for pi in 0..n_pairs {
+            if pair_ranks[pi] != tr {
+                out.push(SmallCombo::pack_unsorted_u8(&[
+                    trips[ti][0],
+                    trips[ti][1],
+                    trips[ti][2],
+                    pairs[pi][0],
+                    pairs[pi][1],
+                ]));
+            }
+        }
+    }
+
+    if rep[14] != u8::MAX {
+        rep[1] = rep[14];
+    }
+    for low in 1usize..11 {
+        let (a, b, c, d, e) = (rep[low], rep[low + 1], rep[low + 2], rep[low + 3], rep[low + 4]);
+        if (a | b | c | d | e) != u8::MAX {
+            out.push(SmallCombo::pack_unsorted_u8(&[a, b, c, d, e]));
+        }
+    }
+
+    for s in 0..4 {
+        let len = usize::from(slen[s]);
+        if len >= 5 {
+            let bucket = &mut by_suit[s][..len];
+            sort_u8_by_nominal_desc(hand, bucket);
+            out.push(SmallCombo::pack_unsorted_u8(&bucket[..5]));
+        }
+    }
+
+    let mut top = [0u8; 16];
+    for (i, slot) in top[..n].iter_mut().enumerate() {
+        *slot = i as u8;
+    }
+    sort_u8_by_nominal_desc(hand, &mut top[..n]);
+    out.push(SmallCombo::pack_sorted_u8(&[top[0]]));
+    out.push(SmallCombo::pack_unsorted_u8(&top[..n.min(5)]));
+
+    out.sort_unstable();
+    out.dedup();
+    true
+}
+
+/// Zero-allocation `structural_combos_v2(hand, stone)` into a reusable `Vec<SmallCombo>`.
+pub fn structural_combos_v2_into(hand: &[CardKey], stone: &[bool], out: &mut Vec<SmallCombo>) -> bool {
+    assert_eq!(hand.len(), stone.len(), "one Stone flag per card");
+    if !stone.iter().any(|&s| s) {
+        return structural_combos_into(hand, out);
+    }
+    out.clear();
+    let n = hand.len();
+    if n > 16 {
+        if n > 254 {
+            return false;
+        }
+        for v in structural_combos_v2(hand, stone) {
+            out.push(SmallCombo::from_sorted_usize(&v));
+        }
+        return true;
+    }
+    let mut ns = [0u8; 16];
+    let mut n_ns = 0usize;
+    let mut st = [0u8; 16];
+    let mut n_st = 0usize;
+    let mut sub = [hand[0]; 16];
+    for i in 0..n {
+        if stone[i] {
+            st[n_st] = i as u8;
+            n_st += 1;
+        } else {
+            ns[n_ns] = i as u8;
+            sub[n_ns] = hand[i];
+            n_ns += 1;
+        }
+    }
+    if n_ns > 0 {
+        let mut sub_combos = Vec::with_capacity(16);
+        structural_combos_into(&sub[..n_ns], &mut sub_combos);
+        for &combo in &sub_combos {
+            let (raw, mlen) = combo.unpack();
+            let mut mapped = [0u8; 5];
+            for j in 0..mlen {
+                mapped[j] = ns[raw[j]];
+            }
+            out.push(SmallCombo::pack_unsorted_u8(&mapped[..mlen]));
+            if mlen < 5 {
+                let room = (5 - mlen).min(n_st);
+                let mut filled = [0u8; 5];
+                filled[..mlen].copy_from_slice(&mapped[..mlen]);
+                filled[mlen..mlen + room].copy_from_slice(&st[..room]);
+                out.push(SmallCombo::pack_unsorted_u8(&filled[..mlen + room]));
+            }
+        }
+    }
+    out.push(SmallCombo::pack_sorted_u8(&st[..n_st.min(5)]));
+    out.sort_unstable();
+    out.dedup();
+    true
+}
+
 /// `public_view.structural_combos_v2(hand)` (`stone[i]`: hand card i is a Stone): v1's combos over the non-Stone
 /// cards (mapped back to hand indices), each kept unfilled and also filled with Stones in visible order up to five
 /// cards; one all-Stone candidate (up to five) when Stones exist; sorted, deduplicated. Equal to

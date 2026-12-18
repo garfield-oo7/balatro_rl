@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>rust-sim-turbo — 10× Faster Bit-Exact Balatro RL Simulator</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --bg2: #0f1626;
+    --card: rgba(20, 29, 48, 0.78);
+    --card-solid: #141d30;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-hi: rgba(56, 189, 248, 0.42);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --emerald: #10b981;
+    --emerald-glow: rgba(16, 185, 129, 0.28);
+    --cyan: #38bdf8;
+    --cyan-glow: rgba(56, 189, 248, 0.25);
+    --gold: #f59e0b;
+    --gold-glow: rgba(245, 158, 11, 0.25);
+    --crimson: #ef4444;
+    --crimson-glow: rgba(239, 68, 68, 0.25);
+    --violet: #a78bfa;
+    --violet-glow: rgba(167, 139, 250, 0.25);
+    --mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+      radial-gradient(ellipse 70% 45% at 85% 5%, rgba(16, 185, 129, 0.10), transparent 55%),
+      radial-gradient(ellipse 60% 50% at 50% 95%, rgba(245, 158, 11, 0.08), transparent 60%);
+  }
+
+  /* Subtle animated background suits */
+  .suit-bg {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; opacity: 0.04;
+  }
+  .suit-float {
+    position: absolute; font-size: 90px; animation: floatSuit 24s ease-in-out infinite;
+    user-select: none;
+  }
+  @keyframes floatSuit {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50% { transform: translateY(-28px) rotate(12deg); }
+  }
+
+  /* Sticky Top Nav & Progress Bar */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(9, 13, 22, 0.84);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px;
+    letter-spacing: -0.01em; color: #fff; text-decoration: none;
+  }
+  .brand-badge {
+    background: linear-gradient(135deg, var(--emerald), var(--cyan));
+    color: #041016; font-size: 11px; font-weight: 800; padding: 2px 8px;
+    border-radius: 999px; font-family: var(--mono);
+  }
+  .nav-links {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .nav-links a {
+    color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500;
+    padding: 5px 10px; border-radius: 8px; transition: all 0.2s;
+  }
+  .nav-links a:hover, .nav-links a.active {
+    color: #fff; background: rgba(255, 255, 255, 0.07);
+  }
+  .nav-links a.dec-link {
+    color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .nav-links a.dec-link:hover {
+    background: rgba(245, 158, 11, 0.18); color: #fef3c7;
+  }
+  .progress-bar {
+    height: 2px; width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald), var(--gold));
+    transition: width 0.08s linear;
+  }
+
+  /* Main Container */
+  main { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 0 24px 120px; }
+
+  section {
+    padding: 76px 0 24px;
+    opacity: 0; transform: translateY(22px);
+    transition: opacity 0.7s cubic-bezier(.16,1,.3,1), transform 0.7s cubic-bezier(.16,1,.3,1);
+  }
+  section.visible { opacity: 1; transform: translateY(0); }
+
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.1em; color: var(--cyan);
+    margin-bottom: 12px;
+  }
+  .eyebrow .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--emerald);
+    box-shadow: 0 0 12px var(--emerald); animation: pulseDot 2s infinite;
+  }
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.55; }
+  }
+
+  h1 {
+    font-size: clamp(34px, 5vw, 56px); font-weight: 800; line-height: 1.08;
+    letter-spacing: -0.03em; margin-bottom: 18px;
+    background: linear-gradient(135deg, #ffffff 10%, #bae6fd 55%, #6ee7b7 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  h2 {
+    font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; letter-spacing: -0.025em;
+    margin-bottom: 12px; color: #fff;
+  }
+  h3 { font-size: 19px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 780px; margin-bottom: 32px; }
+  .sublead { font-size: 15.5px; color: var(--muted); max-width: 820px; margin-bottom: 28px; }
+
+  code {
+    font-family: var(--mono); font-size: 0.88em;
+    background: rgba(148, 163, 184, 0.12); color: #bae6fd;
+    padding: 2px 6px; border-radius: 5px;
+  }
+
+  /* Hero KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px; margin: 28px 0 36px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px 22px; position: relative; overflow: hidden;
+    transition: transform 0.25s, border-color 0.25s;
+  }
+  .kpi:hover { transform: translateY(-3px); border-color: var(--border-hi); }
+  .kpi::after {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent, var(--cyan));
+  }
+  .kpi-val {
+    font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1;
+    color: #fff; font-variant-numeric: tabular-nums;
+  }
+  .kpi-label { font-size: 13px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+  .kpi-sub { font-size: 12px; color: var(--dim); margin-top: 4px; font-family: var(--mono); }
+
+  /* Cards & Panels */
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 28px; margin-bottom: 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+
+  .callout {
+    border-radius: 14px; padding: 18px 20px; margin: 18px 0;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    background: rgba(56, 189, 248, 0.06);
+    font-size: 14.5px;
+  }
+  .callout.gold {
+    border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.07);
+  }
+  .callout.emerald {
+    border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.07);
+  }
+  .callout.crimson {
+    border-color: rgba(239, 68, 68, 0.35); background: rgba(239, 68, 68, 0.07);
+  }
+  .callout strong { color: #fff; }
+
+  /* Buttons / Toggles */
+  .seg-controls {
+    display: inline-flex; flex-wrap: wrap; gap: 6px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border);
+    padding: 5px; border-radius: 12px; margin-bottom: 20px;
+  }
+  .seg-btn {
+    background: transparent; border: none; color: var(--muted);
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; transition: all 0.2s;
+  }
+  .seg-btn:hover { color: #fff; background: rgba(255,255,255,0.05); }
+  .seg-btn.active {
+    background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(16,185,129,0.22));
+    color: #fff; border: 1px solid rgba(56, 189, 248, 0.45);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.16);
+  }
+
+  /* Animated Pipeline SVG Box */
+  .viz-box {
+    background: #0a101d; border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; overflow: hidden; position: relative;
+  }
+  .pipeline-svg { width: 100%; height: auto; display: block; }
+
+  /* Milestone Bar Race */
+  .bar-row {
+    display: grid; grid-template-columns: 200px 1fr 120px; gap: 14px;
+    align-items: center; margin-bottom: 14px;
+  }
+  @media (max-width: 680px) {
+    .bar-row { grid-template-columns: 1fr; gap: 6px; }
+  }
+  .bar-label { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .bar-label small { display: block; font-size: 11.5px; color: var(--dim); font-weight: 400; }
+  .bar-track {
+    height: 28px; background: rgba(148, 163, 184, 0.08);
+    border-radius: 8px; overflow: hidden; position: relative;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 8px; width: 0%;
+    transition: width 0.9s cubic-bezier(.16,1,.3,1);
+    display: flex; align-items: center; padding-left: 10px;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: #041016;
+    white-space: nowrap;
+  }
+  .bar-num {
+    font-family: var(--mono); font-size: 13.5px; font-weight: 700; text-align: right;
+    color: #fff; font-variant-numeric: tabular-nums;
+  }
+
+  /* Stacked time bar */
+  .stacked-bar {
+    height: 44px; border-radius: 10px; overflow: hidden; display: flex;
+    background: rgba(148,163,184,0.08); margin: 14px 0; border: 1px solid var(--border);
+  }
+  .stack-seg {
+    height: 100%; transition: width 0.7s cubic-bezier(.16,1,.3,1);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: #041016;
+    overflow: hidden; white-space: nowrap;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  /* Lever Tabs */
+  .lever-card { display: none; animation: fadeIn 0.35s ease; }
+  .lever-card.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Bit-packer 64-bit visual */
+  .bit-strip {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 18px 0;
+  }
+  .bit-byte {
+    background: #0d1526; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 6px; text-align: center; transition: all 0.25s;
+  }
+  .bit-byte.filled {
+    border-color: var(--emerald); background: rgba(16, 185, 129, 0.12);
+  }
+  .bit-byte.len-byte {
+    border-color: var(--gold); background: rgba(245, 158, 11, 0.14);
+  }
+  .bit-byte .b-top { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+  .bit-byte .b-val { font-family: var(--mono); font-size: 18px; font-weight: 800; color: #fff; margin: 4px 0; }
+  .bit-byte .b-sub { font-size: 10.5px; color: var(--muted); }
+
+  /* Memory Strip Animation for obs_buf / step_compact */
+  .mem-grid {
+    display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; margin: 14px 0;
+  }
+  .mem-cell {
+    height: 18px; border-radius: 3px; background: rgba(148,163,184,0.12);
+    transition: all 0.35s;
+  }
+  .mem-cell.hot { background: var(--emerald); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+  .mem-cell.waste { background: rgba(239, 68, 68, 0.35); border: 1px dashed rgba(239,68,68,0.6); }
+  .mem-cell.trimmed { background: rgba(56, 189, 248, 0.08); opacity: 0.25; }
+
+  /* Verification & Astra Cards */
+  .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .check-item {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(16, 185, 129, 0.28);
+    border-radius: 14px; padding: 16px 18px; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .check-icon {
+    flex: 0 0 26px; height: 26px; border-radius: 50%;
+    background: rgba(16, 185, 129, 0.18); color: var(--emerald);
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+  }
+  .hash-banner {
+    font-family: var(--mono); font-size: 12.5px; word-break: break-all;
+    background: #070b14; border: 1px solid rgba(16, 185, 129, 0.4);
+    border-radius: 12px; padding: 14px 16px; color: #6ee7b7;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin: 16px 0;
+  }
+
+  .blocker-card {
+    background: rgba(15, 23, 42, 0.78); border: 1px solid var(--border);
+    border-left: 4px solid var(--emerald); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 14px;
+  }
+  .pill {
+    display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; margin-right: 6px;
+  }
+  .pill.fixed { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+  .pill.caught { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+  .pill.rec { background: rgba(56,189,248,0.18); color: #bae6fd; border: 1px solid rgba(56,189,248,0.4); }
+
+  /* Glossary */
+  .gloss-search {
+    width: 100%; max-width: 420px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: #0a101d; color: #fff;
+    font-size: 14px; margin-bottom: 18px; outline: none;
+  }
+  .gloss-search:focus { border-color: var(--cyan); }
+  .gloss-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .gloss-card {
+    background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 18px; transition: border-color 0.2s, transform 0.2s;
+  }
+  .gloss-card:hover { border-color: var(--border-hi); transform: translateY(-2px); }
+  .gloss-term { font-weight: 700; color: #fff; font-size: 15px; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .gloss-cat { font-family: var(--mono); font-size: 10px; color: var(--cyan); text-transform: uppercase; opacity: 0.85; }
+  .gloss-def { font-size: 13.5px; color: var(--muted); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13.5px; }
+  th, td { padding: 11px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .hl { color: #6ee7b7; font-weight: 700; }
+
+  /* Decision Cards at End */
+  .decision-card {
+    background: linear-gradient(145deg, rgba(20, 29, 48, 0.92), rgba(15, 23, 42, 0.92));
+    border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 18px;
+    padding: 24px; margin-bottom: 20px; position: relative;
+  }
+  .decision-num {
+    font-family: var(--mono); font-size: 12px; color: var(--gold); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px;
+  }
+  .opt-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .opt-label {
+    display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px;
+    border-radius: 12px; border: 1px solid var(--border);
+    background: rgba(9, 13, 22, 0.65); cursor: pointer; transition: all 0.2s;
+  }
+  .opt-label:hover { border-color: var(--border-hi); }
+  .opt-label.selected {
+    border-color: var(--emerald); background: rgba(16, 185, 129, 0.10);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.12);
+  }
+  .opt-label input { margin-top: 4px; accent-color: var(--emerald); }
+  .reply-box {
+    background: #070b14; border: 1px solid var(--border-hi); border-radius: 14px;
+    padding: 18px 20px; margin-top: 24px;
+  }
+  .reply-preview {
+    font-family: var(--mono); font-size: 13px; color: #bae6fd;
+    white-space: pre-wrap; margin: 10px 0 14px;
+  }
+  .copy-btn {
+    background: linear-gradient(135deg, var(--emerald), var(--cyan));
+    color: #041016; border: none; font-weight: 800; font-size: 13.5px;
+    padding: 10px 18px; border-radius: 10px; cursor: pointer; transition: transform 0.15s;
+  }
+  .copy-btn:hover { transform: scale(1.03); }
+
+  /* Interactive Shop Animation */
+  .sim-stage {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px;
+  }
+  @media (max-width: 720px) { .sim-stage { grid-template-columns: 1fr; } }
+  .sim-pane {
+    background: #080d18; border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+  }
+  .packet-lane {
+    height: 46px; background: rgba(148,163,184,0.06); border-radius: 10px;
+    position: relative; overflow: hidden; margin: 12px 0; border: 1px solid var(--border);
+  }
+  .packet {
+    position: absolute; top: 8px; height: 28px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; color: #041016;
+  }
+  .packet.slow {
+    width: 140px; background: var(--crimson);
+    animation: slideSlow 4.2s linear infinite;
+  }
+  .packet.fast {
+    width: 68px; background: var(--emerald);
+    animation: slideFast 0.9s linear infinite;
+  }
+  @keyframes slideSlow { 0% { left: -140px; } 100% { left: 100%; } }
+  @keyframes slideFast { 0% { left: -70px; } 100% { left: 100%; } }
+
+  /* Tier cards for Lever B */
+  .tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 16px 0; }
+  .tier {
+    background: #0b1222; border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .tier:hover { transform: translateY(-2px); border-color: var(--cyan); }
+  .tier-tag { font-family: var(--mono); font-size: 11px; font-weight: 700; margin-bottom: 6px; }
+
+  footer {
+    margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--border);
+    color: var(--dim); font-size: 12.5px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="suit-bg" aria-hidden="true">
+  <div class="suit-float" style="top:8%; left:4%; color:#38bdf8; animation-delay:0s;">♠</div>
+  <div class="suit-float" style="top:26%; right:6%; color:#ef4444; animation-delay:-6s;">♥</div>
+  <div class="suit-float" style="top:58%; left:8%; color:#10b981; animation-delay:-12s;">♣</div>
+  <div class="suit-float" style="top:78%; right:10%; color:#f59e0b; animation-delay:-18s;">♦</div>
+</div>
+
+<nav>
+  <div class="nav-inner">
+    <a class="brand" href="#hero">
+      <span>🃏 balatro_rl</span>
+      <span class="brand-badge">rust-sim-turbo</span>
+    </a>
+    <div class="nav-links">
+      <a href="#primer">Big Picture</a>
+      <a href="#bottlenecks">Bottlenecks</a>
+      <a href="#levers">5 Levers</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#proof">Proof & Review</a>
+      <a href="#glossary">Glossary</a>
+      <a href="#decisions" class="dec-link">Decisions ↓</a>
+    </div>
+  </div>
+  <div class="progress-bar" id="progressBar"></div>
+</nav>
+
+<main>
+
+  <!-- ==================== HERO ==================== -->
+  <section id="hero" class="visible" style="padding-top:48px;">
+    <div class="eyebrow"><span class="dot"></span> Apple M5 Pro · 18 Dec 2026 SGT · Bit-Exact Engine Acceleration</div>
+    <h1>10× Faster Balatro Simulation,<br/>Zero Change to Any Deal.</h1>
+    <p class="lead">
+      We re-engineered how our Rust Balatro simulator (<code>jackdaw</code> + <code>balatro_native</code>) evaluates
+      hands, inspects shops, manages memory, and crosses into Python — achieving <strong>9.98× single-thread</strong>
+      and <strong>8.01× 4-thread</strong> speedups while keeping every card draw, shop offer, score, and observation
+      <strong>bit-for-bit identical</strong> to upstream <code>jackdaw 1.3.0</code>.
+    </p>
+
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent: var(--emerald);">
+        <div class="kpi-val" data-count="9.98" data-suffix="×">0×</div>
+        <div class="kpi-label">Single-Thread Rust Simulator</div>
+        <div class="kpi-sub">4,358 → 43,491 steps/s</div>
+      </div>
+      <div class="kpi" style="--accent: var(--cyan);">
+        <div class="kpi-val" data-count="8.01" data-suffix="×">0×</div>
+        <div class="kpi-label">4-Thread Vector Simulator</div>
+        <div class="kpi-sub">10,116 → 81,000 steps/s</div>
+      </div>
+      <div class="kpi" style="--accent: var(--violet);">
+        <div class="kpi-val" data-count="9.06" data-suffix="×">0×</div>
+        <div class="kpi-label">Python Bridge Crossing</div>
+        <div class="kpi-sub">7,617 → 69,031 steps/s (compact)</div>
+      </div>
+      <div class="kpi" style="--accent: var(--gold);">
+        <div class="kpi-val" data-count="-34" data-suffix="%">0%</div>
+        <div class="kpi-label">Training CPU Burn</div>
+        <div class="kpi-sub">+70–85% rollout FPS on perf-4x</div>
+      </div>
+      <div class="kpi" style="--accent: #22c55e;">
+        <div class="kpi-val" data-count="0" data-suffix=" diffs">0</div>
+        <div class="kpi-label">Bit Diffs / 25,000 Steps</div>
+        <div class="kpi-sub">60/60 v3_eval deals identical</div>
+      </div>
+    </div>
+
+    <div class="callout emerald">
+      <strong>Start here if you're new to the project:</strong> We are training an AI agent (a neural network) from scratch
+      using <strong>Reinforcement Learning (RL)</strong> to win the roguelike poker game <em>Balatro</em> (Red Deck, White Stake —
+      beating all 24 blinds through Ante 8) with <strong>no scripted play anywhere</strong>. The agent learns by playing millions of
+      simulated games overnight on this MacBook Pro. The faster the simulator runs, the more games the AI plays every night —
+      and the faster it learns to win.
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 1: BIG PICTURE & ARCHITECTURE ==================== -->
+  <section id="primer">
+    <div class="eyebrow">01 · The Big Picture</div>
+    <h2>How an AI Learns Balatro — And Why the Simulator Matters</h2>
+    <p class="sublead">
+      Every single decision the AI makes ("which cards to play?", "which cards to discard?", "what Joker to buy?")
+      flows around a tight loop between two worlds: a <strong>Python brain</strong> (PyTorch neural network running on
+      Apple's Metal 4 GPU + AMX matrix engine) and a <strong>Rust game engine</strong> (<code>jackdaw</code> +
+      <code>balatro_native</code>) that enforces Balatro's exact rules and computes rich features for the AI to see.
+    </p>
+
+    <div class="panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin-bottom:2px;">Interactive Step Loop: Before vs. After <code>rust-sim-turbo</code></h3>
+          <div style="font-size:13px; color:var(--muted);">Toggle to watch how fast game steps flow between Python and Rust.</div>
+        </div>
+        <div class="seg-controls" style="margin-bottom:0;">
+          <button class="seg-btn active" id="pipeBeforeBtn" onclick="setPipelineMode('before')">Before: Base 8a26e59a (217 µs/step)</button>
+          <button class="seg-btn" id="pipeAfterBtn" onclick="setPipelineMode('after')">After: rust-sim-turbo (23 µs/step · 10×)</button>
+        </div>
+      </div>
+
+      <div class="viz-box">
+        <svg class="pipeline-svg" viewBox="0 0 1000 250" id="pipelineSvg">
+          <defs>
+            <linearGradient id="gCyan" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0284c7" stop-opacity="0.28"/>
+              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.10"/>
+            </linearGradient>
+            <linearGradient id="gEm" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#059669" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#10b981" stop-opacity="0.10"/>
+            </linearGradient>
+            <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#d97706" stop-opacity="0.30"/>
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.10"/>
+            </linearGradient>
+            <linearGradient id="gViolet" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.30"/>
+              <stop offset="100%" stop-color="#a78bfa" stop-opacity="0.10"/>
+            </linearGradient>
+            <marker id="arrowC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+            </marker>
+            <marker id="arrowE" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+
+          <!-- Node 1: Python Brain -->
+          <rect x="20" y="55" width="195" height="120" rx="16" fill="url(#gViolet)" stroke="#a78bfa" stroke-width="1.5"/>
+          <text x="117" y="88" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">Python RL Brain</text>
+          <text x="117" y="109" text-anchor="middle" fill="#cbd5e1" font-size="11.5">PyTorch + Metal 4 GPU</text>
+          <text x="117" y="127" text-anchor="middle" fill="#cbd5e1" font-size="11.5">+ C++ AMX Actor (perf-4x)</text>
+          <text x="117" y="154" text-anchor="middle" fill="#c4b5fd" font-family="SF Mono, monospace" font-size="11">Picks action a ∈ [0..2304)</text>
+
+          <!-- Node 2: PyO3 Bridge -->
+          <rect x="265" y="55" width="185" height="120" rx="16" fill="url(#gCyan)" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="357" y="88" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">PyO3 Bridge</text>
+          <text x="357" y="109" text-anchor="middle" fill="#cbd5e1" font-size="11.5">py.rs + py_vec.rs</text>
+          <text id="pipeBridgeText" x="357" y="131" text-anchor="middle" fill="#fca5a5" font-size="11.5">4B loops + 105 KB/env alloc</text>
+          <text id="pipeBridgeTag" x="357" y="155" text-anchor="middle" fill="#7dd3fc" font-family="SF Mono, monospace" font-size="11">8 parallel envs (4 cores)</text>
+
+          <!-- Node 3: balatro_native -->
+          <rect x="500" y="42" width="230" height="146" rx="16" fill="url(#gGold)" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="615" y="72" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">balatro_native (Rust)</text>
+          <text x="615" y="93" text-anchor="middle" fill="#cbd5e1" font-size="11.5">• Legal action table (2,304 slots)</text>
+          <text x="615" y="111" text-anchor="middle" fill="#cbd5e1" font-size="11.5">• Score bounds + Discard lookahead</text>
+          <text x="615" y="129" text-anchor="middle" fill="#cbd5e1" font-size="11.5">• Shop feature encoder (v3)</text>
+          <text id="pipeNativeText" x="615" y="153" text-anchor="middle" fill="#fca5a5" font-family="SF Mono, monospace" font-size="11">5,596 allocs · 456KB JSON</text>
+          <text id="pipeNativeTime" x="615" y="172" text-anchor="middle" fill="#fcd34d" font-family="SF Mono, monospace" font-weight="700" font-size="12">~217 µs / step</text>
+
+          <!-- Node 4: jackdaw-core -->
+          <rect x="780" y="55" width="200" height="120" rx="16" fill="url(#gEm)" stroke="#10b981" stroke-width="1.5"/>
+          <text x="880" y="88" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">jackdaw-core (Rust)</text>
+          <text x="880" y="109" text-anchor="middle" fill="#cbd5e1" font-size="11.5">Exact Balatro 1.3.0 rules</text>
+          <text id="pipeCoreText" x="880" y="131" text-anchor="middle" fill="#fca5a5" font-size="11.5">Full clone + play + cleanup</text>
+          <text id="pipeCoreTag" x="880" y="155" text-anchor="middle" fill="#6ee7b7" font-family="SF Mono, monospace" font-size="11">100% safe Rust (no unsafe)</text>
+
+          <!-- Forward Arrows (Top) -->
+          <path d="M 215 95 L 260 95" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowC)"/>
+          <path d="M 450 95 L 495 95" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowC)"/>
+          <path d="M 730 95 L 775 95" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowC)"/>
+
+          <!-- Return Arrows (Bottom) -->
+          <path d="M 780 140 L 735 140" stroke="#10b981" stroke-width="2" marker-end="url(#arrowE)"/>
+          <path d="M 500 140 L 455 140" stroke="#10b981" stroke-width="2" marker-end="url(#arrowE)"/>
+          <path d="M 265 140 L 220 140" stroke="#10b981" stroke-width="2" marker-end="url(#arrowE)"/>
+
+          <!-- Animated orbiting data dots -->
+          <circle id="dot1" r="6" fill="#38bdf8" filter="drop-shadow(0 0 6px #38bdf8)">
+            <animateMotion id="anim1" dur="3.6s" repeatCount="indefinite"
+              path="M 117 30 L 880 30 L 880 218 L 117 218 Z"/>
+          </circle>
+          <circle id="dot2" r="5" fill="#10b981" filter="drop-shadow(0 0 6px #10b981)">
+            <animateMotion id="anim2" dur="3.6s" begin="-1.8s" repeatCount="indefinite"
+              path="M 117 30 L 880 30 L 880 218 L 117 218 Z"/>
+          </circle>
+          <path d="M 117 30 L 880 30 L 880 218 L 117 218 Z" fill="none" stroke="rgba(148,163,184,0.14)" stroke-dasharray="5 5"/>
+          <text x="500" y="22" text-anchor="middle" fill="#7dd3fc" font-family="SF Mono, monospace" font-size="11">ACTION → STEP GAME → EVALUATE ~200 WHAT-IF HANDS</text>
+          <text x="500" y="236" text-anchor="middle" fill="#6ee7b7" font-family="SF Mono, monospace" font-size="11">OBSERVATION TENSORS + ACTION MASK + REWARD ←</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="panel" style="margin-bottom:0;">
+        <h3>🎯 The Sacred Invariant</h3>
+        <p style="font-size:14px; color:var(--muted);">
+          In RL research, you can't compare a new model to an old one if the rules subtly shifted.
+          <strong>Every game seed must play bit-for-bit identically</strong> to upstream <code>jackdaw 1.3.0</code>
+          (<code>8a26e59a</code>): identical RNG streams, card deals, shop offers, IEEE-754 floating-point scores
+          (including <code>-0.0</code> and <code>NaN</code>), observations, rewards, and SHA-256 state hashes.
+        </p>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <h3>🔓 Why Now? We Own the Fork</h3>
+        <p style="font-size:14px; color:var(--muted);">
+          Upstream <code>TylerFlar/jackdaw-balatro</code> was archived read-only on 16 Dec 2026. Because we now own our
+          fork (<code>garfield-oo7/jackdaw-balatro</code>), we could optimize <strong>both sides of the boundary</strong>:
+          <code>balatro_native</code> <em>and</em> the core Balatro scoring engine inside <code>jackdaw-core</code>.
+        </p>
+      </div>
+      <div class="panel" style="margin-bottom:0;">
+        <h3>🎲 Two Meanings of "Seed"</h3>
+        <p style="font-size:14px; color:var(--muted);">
+          <strong>Game seed (deal):</strong> one specific deck order, shops, and bosses (e.g. panel seeds
+          <code>100000–100299</code>).<br/>
+          <strong>Training seed (agent copy):</strong> one trained neural network's starting weights and training deal stream
+          (<code>_s1</code>, <code>_s2</code>, <code>_s3</code>).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 2: BOTTLENECKS & AMDAHL BUDGET ==================== -->
+  <section id="bottlenecks">
+    <div class="eyebrow">02 · The Crime Scene</div>
+    <h2>Where Were All 217 Microseconds Going?</h2>
+    <p class="sublead">
+      Before writing a single optimization, we ran hardware CPU profiles (macOS <code>sample</code>) and a custom Rust
+      memory-allocation counter (<code>CountingAlloc</code>) on 5,000 real V3 steps.
+      <strong>Why does one Balatro turn cost 217 µs and 5,596 heap allocations?</strong> Because on every
+      <code>SelectingHand</code> turn, the wrapper doesn't just advance the game once — it computes "honest score bounds"
+      for ~12 candidate plays <em>and</em> simulates <strong>up to ~200 "what-if" discard draws</strong> so the AI can see
+      the true odds of improving its hand!
+    </p>
+
+    <div class="panel">
+      <h3>Interactive Amdahl Step-Time & Allocation Shrinker</h3>
+      <p style="font-size:13.5px; color:var(--muted); margin-bottom:14px;">
+        Click each engineering milestone to watch the per-step cost collapse from <strong>217.35 µs</strong> down to
+        <strong>22.9 µs</strong> (<strong>9.98× faster</strong>) and heap allocations fall <strong>48×</strong>.
+      </p>
+
+      <div class="seg-controls" id="milestoneTabs">
+        <button class="seg-btn active" onclick="selectMilestone(0)">0. Base (8a26e59a)</button>
+        <button class="seg-btn" onclick="selectMilestone(1)">1. + P10 (jackdaw-perf)</button>
+        <button class="seg-btn" onclick="selectMilestone(2)">2. + Lever A (Shop)</button>
+        <button class="seg-btn" onclick="selectMilestone(3)">3. + Lever B (Score-Only)</button>
+        <button class="seg-btn" onclick="selectMilestone(4)">4. + Lever B+/C1 (Undo)</button>
+        <button class="seg-btn" onclick="selectMilestone(5)">5. Final (rust-sim-turbo)</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:16px;">
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:12px; padding:14px;">
+          <div style="font-size:11.5px; color:var(--muted);">Single-Thread Speed</div>
+          <div id="msSpeed" style="font-size:26px; font-weight:800; color:#6ee7b7; font-family:var(--mono);">4,358 st/s</div>
+          <div id="msMult" style="font-size:12px; color:var(--dim); font-family:var(--mono);">1.00× vs Base</div>
+        </div>
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:12px; padding:14px;">
+          <div style="font-size:11.5px; color:var(--muted);">Time per Step</div>
+          <div id="msUs" style="font-size:26px; font-weight:800; color:#bae6fd; font-family:var(--mono);">217.35 µs</div>
+          <div style="font-size:12px; color:var(--dim);">Lower is faster</div>
+        </div>
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:12px; padding:14px;">
+          <div style="font-size:11.5px; color:var(--muted);">Heap Allocs / Step</div>
+          <div id="msAllocs" style="font-size:26px; font-weight:800; color:#fcd34d; font-family:var(--mono);">5,596</div>
+          <div id="msKB" style="font-size:12px; color:var(--dim); font-family:var(--mono);">2,264 KB allocated/step</div>
+        </div>
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:12px; padding:14px;">
+          <div style="font-size:11.5px; color:var(--muted);">4-Thread Vector Speed</div>
+          <div id="msVec" style="font-size:26px; font-weight:800; color:#c4b5fd; font-family:var(--mono);">10,116 st/s</div>
+          <div id="msVecMult" style="font-size:12px; color:var(--dim); font-family:var(--mono);">1.00× vs Base</div>
+        </div>
+      </div>
+
+      <div style="font-size:12px; color:var(--muted); margin-bottom:4px; display:flex; justify-content:space-between;">
+        <span>Per-step time bar (scaled to Base = 217.35 µs)</span>
+        <span id="msPctLabel" style="font-family:var(--mono); color:#fff;">100% of Base time</span>
+      </div>
+      <div class="stacked-bar" id="stackedBar">
+        <div class="stack-seg" id="segDiscard" style="background:#38bdf8;"></div>
+        <div class="stack-seg" id="segShop" style="background:#f59e0b;"></div>
+        <div class="stack-seg" id="segBounds" style="background:#a78bfa;"></div>
+        <div class="stack-seg" id="segEnum" style="background:#ec4899;"></div>
+        <div class="stack-seg" id="segOther" style="background:#10b981;"></div>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8;"></span> discard_menu_v2 (what-if draws)</span>
+        <span class="legend-item"><span class="swatch" style="background:#f59e0b;"></span> shop_refs_v3 (shop encoder)</span>
+        <span class="legend-item"><span class="swatch" style="background:#a78bfa;"></span> score_bounds_v2 (hand bounds)</span>
+        <span class="legend-item"><span class="swatch" style="background:#ec4899;"></span> enumerate_v3 (action table)</span>
+        <span class="legend-item"><span class="swatch" style="background:#10b981;"></span> base step + obs + glue</span>
+      </div>
+      <div id="msNote" class="callout" style="margin-top:16px; margin-bottom:0;"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 3: THE 5 LEVERS ==================== -->
+  <section id="levers">
+    <div class="eyebrow">03 · Engineering Deep Dive (Plain Language + Visuals)</div>
+    <h2>The Five Levers That Unlocked 10× Speed</h2>
+    <p class="sublead">
+      Every optimization targets a real measured hotspot from macOS hardware profiling — with zero shortcuts on Balatro's
+      rules. Click through each lever to see what was slow, how we fixed it, and why it stays bit-exact.
+    </p>
+
+    <div class="seg-controls" id="leverTabs">
+      <button class="seg-btn active" onclick="selectLever(0)">Lever A · Direct Shop</button>
+      <button class="seg-btn" onclick="selectLever(1)">Lever B · Score-Only & Undo</button>
+      <button class="seg-btn" onclick="selectLever(2)">Lever C · Zero-Churn Native</button>
+      <button class="seg-btn" onclick="selectLever(3)">Lever D · M5 Pro / Allocator / PGO</button>
+      <button class="seg-btn" onclick="selectLever(4)">Lever E · PyO3 Bridge & Compact</button>
+    </div>
+
+    <!-- LEVER A -->
+    <div class="panel lever-card active" id="lever0">
+      <h3>Lever A — Stop Packing the Whole Game Into JSON Just to Look at the Shop</h3>
+      <p style="color:var(--muted); margin-bottom:14px;">
+        <strong>Plain-language analogy:</strong> Imagine you're standing inside a grocery store and want to check the price
+        of 4 items on the shelf. Previously, <code>shop_refs_v3</code> exported the <em>entire game state</em> into a
+        <strong>456 KB JSON text tree</strong> (3,653 heap allocations!), parsed that JSON tree back out, read 4 shop
+        prices, and threw the 456 KB tree in the trash — on <em>every</em> shop and booster-pack turn (33% of all steps!).
+      </p>
+
+      <div class="sim-stage">
+        <div class="sim-pane">
+          <div style="font-size:12px; color:#fca5a5; font-family:var(--mono); font-weight:700;">BEFORE · game.snapshot() → JSON → Raw</div>
+          <div class="packet-lane"><div class="packet slow">456 KB JSON · 3,653 allocs</div></div>
+          <div style="font-size:13px; color:var(--muted);">
+            Allocated thousands of <code>String</code>s and <code>BTreeMap</code>s every shop step → <strong>28% of total runtime</strong> after P10.
+          </div>
+        </div>
+        <div class="sim-pane" style="border-color: rgba(16,185,129,0.4);">
+          <div style="font-size:12px; color:#6ee7b7; font-family:var(--mono); font-weight:700;">AFTER · Direct &amp;game.gs + Dirty-Range Clearing</div>
+          <div class="packet-lane"><div class="packet fast">Direct read</div></div>
+          <div style="font-size:13px; color:var(--muted);">
+            Reads Rust structs directly (<code>fill_row_gs</code>). Non-shop turns (67%) do <strong>0 allocs, 0 memsets</strong> → <strong>&lt; 0.7% of total runtime</strong>!
+          </div>
+        </div>
+      </div>
+
+      <div class="callout emerald" style="margin-top:16px; margin-bottom:0;">
+        <strong>How we kept it bit-exact:</strong> JSON's <code>serde_json::Map</code> stores keys in alphabetical
+        (<code>BTreeMap</code>) order, and floating-point addition isn't associative! When summing a Joker's
+        <code>ability.extra</code> table, our direct reader sorts up to 16 keys on the stack in exact alphabetical order
+        and applies <code>snap_num</code> (turning <code>-0.0</code> into <code>+0.0</code>) so the float32 outputs match
+        down to the last bit.
+      </div>
+    </div>
+
+    <!-- LEVER B -->
+    <div class="panel lever-card" id="lever1">
+      <h3>Lever B &amp; B+ — Score-Only Play Fast Paths, <code>ScorePlan</code> &amp; Zero-Clone Undo (<code>jackdaw-core</code> P11)</h3>
+      <p style="color:var(--muted); margin-bottom:14px;">
+        <strong>Plain-language analogy:</strong> When the AI asks "how many chips would playing this Pair score?",
+        upstream <code>jackdaw</code> cloned the entire 19 KB game, serialized <code>["PlayHand", [0, 1]]</code> to JSON,
+        parsed it back, played the hand, discarded the played cards, drew replacement cards from the deck, sorted the new
+        hand, ran end-of-round cleanup — and then threw the whole cloned game away after reading just <em>one number</em>
+        (<code>last_score.total</code>)!
+      </p>
+
+      <div class="tier-grid">
+        <div class="tier" style="border-top: 3px solid var(--emerald);">
+          <div class="tier-tag" style="color:var(--emerald);">TIER 1 · ZERO CLONE, ZERO MUTATION</div>
+          <h3 style="font-size:16px;">Read-Only Direct Scorer</h3>
+          <p style="font-size:13px; color:var(--muted);">
+            When no Jokers, score-affecting consumables, active boss blinds, or Lucky cards are present (very common in Ante 1–2!),
+            scores directly from an immutable <code>&amp;Game</code> reference in nanoseconds.
+          </p>
+        </div>
+        <div class="tier" style="border-top: 3px solid var(--cyan);">
+          <div class="tier-tag" style="color:var(--cyan);">TIER 2 · ZERO CLONE, IN-PLACE UNDO</div>
+          <h3 style="font-size:16px;"><code>ScorePlan</code> + Undo Path</h3>
+          <p style="font-size:13px; color:var(--muted);">
+            Precomputes Joker hooks once per board (<code>ScorePlan</code>). When no Joker mutates state during scoring
+            (checked via <code>HOOK_MUTATES_SCORE</code>), scores right in place and restores just 5 tiny scalar/list fields.
+          </p>
+        </div>
+        <div class="tier" style="border-top: 3px solid var(--gold);">
+          <div class="tier-tag" style="color:var(--gold);">TIER 3 · SCORE-ONLY SCRATCHPAD</div>
+          <h3 style="font-size:16px;">Reusable Scratch + Early Stop</h3>
+          <p style="font-size:13px; color:var(--muted);">
+            For scaling/random Jokers (Green Joker, Ride the Bus, Misprint, Blueprint/Brainstorm) or The Tooth, reuses one
+            pre-warmed scratch <code>Game</code> via <code>clone_from</code> and stops immediately after <code>LastScore</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout gold" style="margin-bottom:0;">
+        <strong>Three Huge Discoveries Straight From Raw macOS Flamegraphs:</strong><br/>
+        1. <strong>The Hidden Consumable Bug:</strong> Every Tarot/Planet/Spectral card wasn't in the Joker dispatch table, so
+        <code>jackdaw</code> assigned it <code>HOOK_ALL</code> — meaning holding <em>one single Tarot card</em> silently disabled
+        the zero-clone undo path for the rest of the run! Fixing non-Joker centers to return hook mask <code>0</code> unlocked huge speedups.<br/>
+        2. <strong>500-Byte Struct → 2-Byte Bitmask:</strong> <code>PokerHands</code> (~500 bytes of card ID arrays) was being
+        constructed and <code>memmove</code>d on every combo solely to answer yes/no "does this hand contain a Pair?". Replacing it
+        with a <code>u16</code> bitmask turned it into a single ARM64 <code>tst</code> instruction.<br/>
+        3. <strong>Face-Down Boss Blinds (Wheel / House / Mark / Fish):</strong> Added <code>debug_drop_face_down_hand()</code>
+        in Rust, eliminating a 456 KB JSON round-trip in <code>Scorer::new_dict</code> and cutting <code>score_bounds_v2</code> by <strong>65%</strong>!
+      </div>
+    </div>
+
+    <!-- LEVER C -->
+    <div class="panel lever-card" id="lever2">
+      <h3>Lever C — Zero-Churn Data Structures &amp; Reusable <code>obs_buf</code></h3>
+      <p style="color:var(--muted); margin-bottom:14px;">
+        Even after making scoring fast, the wrapper was burning time in macOS's allocator (<code>malloc</code>,
+        <code>memset</code>, <code>free</code>, and kernel <code>madvise</code> syscalls) by allocating and throwing away
+        hundreds of tiny vectors and a <strong>105 KB observation buffer</strong> on every single step.
+      </p>
+
+      <h4 style="font-size:14.5px; color:#fff; margin-bottom:6px;">Interactive Demo 1 · 8-Byte <code>SmallCombo(u64)</code> Bit-Packer</h4>
+      <p style="font-size:13.5px; color:var(--muted);">
+        Click cards below to see how a combo of up to 5 card indices packs into a single <strong>64-bit integer</strong>
+        whose natural CPU integer order equals exact Python lexicographic tuple order (zero heap <code>Vec</code>, zero <code>memcmp</code>!).
+      </p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin:12px 0;" id="cardPicker"></div>
+      <div class="bit-strip" id="bitStrip"></div>
+      <div style="font-family:var(--mono); font-size:12.5px; color:var(--cyan); margin-bottom:20px;" id="packedHex"></div>
+
+      <h4 style="font-size:14.5px; color:#fff; margin-bottom:6px;">Interactive Demo 2 · Reusable <code>obs_buf</code> + Dirty-Prefix Clearing</h4>
+      <p style="font-size:13.5px; color:var(--muted);">
+        A V3 action table has <strong>2,304 slots</strong>, but in practice only the first ~100–436 slots are ever written.
+        Instead of calling <code>malloc</code> + zeroing all 105 KB + <code>madvise</code>-freeing on every step,
+        <code>NativeEnv::step_ref</code> reuses one persistent <code>obs_buf</code> and zeroes <em>only the exact dirty prefix</em>!
+      </p>
+      <div class="seg-controls" style="margin-top:10px; margin-bottom:8px;">
+        <button class="seg-btn active" id="memOldBtn" onclick="setMemDemo('old')">Before: Alloc &amp; Zero All 2,304 Slots</button>
+        <button class="seg-btn" id="memNewBtn" onclick="setMemDemo('new')">After: Reuse + Clear Only Active Prefix</button>
+      </div>
+      <div class="mem-grid" id="memGrid"></div>
+      <div id="memCaption" style="font-size:13px; color:var(--muted);"></div>
+    </div>
+
+    <!-- LEVER D -->
+    <div class="panel lever-card" id="lever3">
+      <h3>Lever D — Apple M5 Pro Hardware, <code>mimalloc_v2</code>, and the Honest PGO Test</h3>
+      <div class="grid-3">
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:14px; padding:18px;">
+          <div class="pill rec">RECOMMENDED</div>
+          <h3 style="font-size:16px; margin-top:8px;"><code>-C target-cpu=native</code> + LTO</h3>
+          <p style="font-size:13.5px; color:var(--muted);">
+            Compiles specifically for Apple M5 Pro ARM64 (including hardware ARMv8 SHA-256 instructions used automatically
+            by <code>sha2 0.10.9</code> for state hashing), with fat Link-Time Optimization across crate boundaries.
+          </p>
+        </div>
+        <div style="background:#0a101d; border:1px solid rgba(16,185,129,0.4); border-radius:14px; padding:18px;">
+          <div class="pill fixed">+8% TO +16% ON 4T</div>
+          <h3 style="font-size:16px; margin-top:8px;"><code>mimalloc_v2</code> Allocator</h3>
+          <p style="font-size:13.5px; color:var(--muted);">
+            macOS's default allocator contends on shared locks when 4 worker threads allocate simultaneously.
+            <code>mimalloc_v2</code> gives each thread its own local heap (safe alongside <code>jackdaw._core</code>,
+            unlike mimalloc v3 which collides on macOS TLS slots 108/109).
+          </p>
+        </div>
+        <div style="background:#0a101d; border:1px solid rgba(245,158,11,0.35); border-radius:14px; padding:18px;">
+          <div class="pill caught">SKIP IN PROD (0–2% NOISE)</div>
+          <h3 style="font-size:16px; margin-top:8px;">PGO (Profile-Guided Opt)</h3>
+          <p style="font-size:13.5px; color:var(--muted);">
+            We built a full two-pass PGO binary (<code>-C profile-generate</code> → 25k real V3 steps →
+            <code>xcrun llvm-profdata merge</code> → <code>-C profile-use</code>). It passed 25k bit-exact parity,
+            but 3-round interleaved A/B showed <strong>0% to +2%</strong> (within noise). Not worth the extra build complexity!
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEVER E -->
+    <div class="panel lever-card" id="lever4">
+      <h3>Lever E — Zero-Overhead Python Crossing &amp; Compact Export (<code>py_vec.rs</code>)</h3>
+      <p style="color:var(--muted); margin-bottom:14px;">
+        Every step, 8 parallel environments hand their float arrays across the Rust → Python wall. Two big wins here:
+      </p>
+      <div class="grid-2">
+        <div style="background:#0a101d; border:1px solid var(--border); border-radius:14px; padding:18px;">
+          <div class="pill fixed">100% DROP-IN COMPATIBLE</div>
+          <h3 style="font-size:16px; margin-top:8px;">Bulk <code>memcpy</code> + In-Place Vector Step</h3>
+          <p style="font-size:13.5px; color:var(--muted);">
+            Replaced 4-byte-at-a-time <code>to_ne_bytes()</code> loops with direct native-endian slice <code>memcpy</code>,
+            eliminated intermediate <code>Vec&lt;bool&gt;</code> copies in <code>action_masks_all</code>, and wired
+            <code>PyNativeVecEnv::step()</code> to <code>step_in_place</code> while still returning freshly owned Python
+            <code>bytearray</code>s. Result: <strong>8.52× faster pure Python crossing</strong> with zero Python code edits!
+          </p>
+        </div>
+        <div style="background:#0a101d; border:1px solid rgba(56,189,248,0.4); border-radius:14px; padding:18px;">
+          <div class="pill rec">OPT-IN ADDITIVE API</div>
+          <h3 style="font-size:16px; margin-top:8px;"><code>step_compact(actions, menu_len=436)</code></h3>
+          <p style="font-size:13.5px; color:var(--muted);">
+            • Slices <code>menu*</code> to <code>[:436]</code> instead of copying <code>1,868</code> trailing zeros per key (<strong>81% fewer menu bytes</strong>).<br/>
+            • Exports <code>shop_refs</code> as <code>uint8</code> (values are 0..64) instead of <code>float32</code> (<strong>75% smaller</strong>).<br/>
+            • Bundles <code>action_masks</code> in the same call (1 crossing instead of 2). Result: <strong>9.06× faster</strong>!
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 4: INTERLEAVED BENCHMARKS ==================== -->
+  <section id="benchmarks">
+    <div class="eyebrow">04 · Honest Interleaved A/B Hardware Benchmarks</div>
+    <h2>Measured Numbers on Apple M5 Pro</h2>
+    <p class="sublead">
+      All benchmarks were run <strong>interleaved</strong> (Base → P10 → Turbo → Base → …) on <strong>18 Dec 2026
+      22:45–22:48 SGT</strong>, AC Power (84–85% charging), CPU <strong>87.0–87.8% idle</strong>, capped at
+      <code>≤ 4</code> CPU cores so sibling threads stay undisturbed.
+    </p>
+
+    <div class="panel">
+      <h3>Simulator &amp; Python Bridge Throughput (Higher is Better)</h3>
+      <div class="seg-controls">
+        <button class="seg-btn active" onclick="renderBench('rust1t', this)">Rust Single-Thread (1t)</button>
+        <button class="seg-btn" onclick="renderBench('rust4t', this)">Rust Vector (8 envs, 4t)</button>
+        <button class="seg-btn" onclick="renderBench('pyvec', this)">Python NativeVecEnv (8 envs, 4t)</button>
+      </div>
+      <div id="benchBars"></div>
+    </div>
+
+    <div class="panel">
+      <h3>End-to-End Training: <code>train_ppo_baseline.py</code> on Top of <code>perf-4x</code> (Metal 4 MPS + C++ AMX)</h3>
+      <p style="font-size:14px; color:var(--muted); margin-bottom:14px;">
+        Exact V3 <code>NO_AO</code> recipe (8 envs, 4 native threads, 2 torch threads, 24,576 steps = 3 rollouts × 4 GPU epochs),
+        2 interleaved rounds wrapped in <code>/usr/bin/time -l</code>.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th class="num">Base 8a26e59a (R1 / R2)</th>
+            <th class="num">rust-sim-turbo (R1 / R2)</th>
+            <th class="num">Improvement</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Rollout 1 Collection FPS</strong> (Rust sim + AMX neural net)</td>
+            <td class="num">5,114 / 5,600 st/s</td>
+            <td class="num hl">9,464 / 9,540 st/s</td>
+            <td class="num hl">+70% to +85%</td>
+          </tr>
+          <tr>
+            <td><strong>Rollout 3 Steady-State FPS</strong></td>
+            <td class="num">2,029 / 2,341 st/s</td>
+            <td class="num hl">2,839 / 2,863 st/s</td>
+            <td class="num hl">+22% to +40%</td>
+          </tr>
+          <tr>
+            <td><strong>Total Wall-Clock Throughput</strong> (incl. GPU updates &amp; save)</td>
+            <td class="num">1,649 / 1,841 st/s</td>
+            <td class="num hl">2,144 / 2,168 st/s</td>
+            <td class="num hl">+18% to +30%</td>
+          </tr>
+          <tr>
+            <td><strong>User CPU Time Burned</strong></td>
+            <td class="num">16.30s / 16.34s</td>
+            <td class="num hl">10.84s / 10.72s</td>
+            <td class="num hl">−34% CPU burn</td>
+          </tr>
+          <tr>
+            <td><strong>Peak Memory Footprint</strong> (<code>ri_phys_footprint</code>)</td>
+            <td class="num">3.33 / 3.32 GiB</td>
+            <td class="num">3.33 / 3.33 GiB</td>
+            <td class="num">+0.1% (&lt; 4 MB)</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout" style="margin-bottom:0;">
+        <strong>Wait — why is end-to-end training +25% faster when the simulator is 8×–10× faster? (Amdahl's Law!)</strong><br/>
+        Think of making dinner: if chopping vegetables takes 3 minutes and baking in the oven takes 10 minutes (13 min total),
+        making chopping 10× faster (0.3 min) drops total dinner time to 10.3 min (+26%) — because the <strong>Metal 4 GPU
+        training epochs</strong> and Python rollout buffer are now the "oven"! Even better, cutting simulator CPU burn by
+        <strong>34%</strong> means <strong>3 training copies running side-by-side overnight</strong> fight far less over CPU cores.
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 5: VERIFICATION & ASTRA REVIEW ==================== -->
+  <section id="proof">
+    <div class="eyebrow">05 · Trust, But Prove Bit-for-Bit</div>
+    <h2>Verification Proof &amp; Independent GPT-6.3-Astra Review</h2>
+    <p class="sublead">
+      Speed means nothing if a single Balatro rule drifted. Every change passed six independent verification gates plus a
+      fresh, read-only blockers-only audit by <strong>GPT-6.3-Astra</strong> (high reasoning effort).
+    </p>
+
+    <div class="panel">
+      <h3>25,000-Step Paired Differential SHA-256 Proof</h3>
+      <p style="font-size:14px; color:var(--muted);">
+        We ran both unpatched upstream <code>8a26e59a</code> and <code>rust-sim-turbo</code> side-by-side for
+        <strong>25,000 real V3 steps</strong> (542 episodes, 2,552 blinds beaten, max ante 6, across BlindSelect, SelectingHand,
+        RoundEval, Shop, and PackOpening), hashing every raw float32 observation bit, action mask, legal action table, reward bit,
+        done flag, and canonical <code>canon::digest</code> state hash.
+      </p>
+      <div class="hash-banner">
+        <span><strong>VERIFY_FINAL (Base === Turbo):</strong> 35929885e4cf0f4fb8223093f23a8f7f3665ae2a8195205957e77c8634c4bafd</span>
+        <span class="pill fixed" style="margin:0;">0 BIT DIFFS</span>
+      </div>
+
+      <div class="check-list">
+        <div class="check-item">
+          <div class="check-icon">✓</div>
+          <div>
+            <strong>60-Deal <code>v3_eval.py</code> Parity</strong>
+            <div style="font-size:13px; color:var(--muted);">100% identical game outcomes, mechanics, joker-order streams, and <code>summary.json</code> across <code>V3_SMOKE</code> deals <code>1400000–1400059</code>.</div>
+          </div>
+        </div>
+        <div class="check-item">
+          <div class="check-icon">✓</div>
+          <div>
+            <strong>133 / 133 <code>jackdaw</code> Rust Tests</strong>
+            <div style="font-size:13px; color:var(--muted);">Includes new parity tests across 10 Joker sets, 17 Boss Blinds, Plasma Deck, Observatory, Glass/Stone/Lucky/Steel cards, and <code>clippy -D warnings</code> + <code>#![forbid(unsafe_code)]</code>.</div>
+          </div>
+        </div>
+        <div class="check-item">
+          <div class="check-icon">✓</div>
+          <div>
+            <strong>67 / 67 <code>balatro_native</code> Tests</strong>
+            <div style="font-size:13px; color:var(--muted);">Passes both with <code>--features jackdaw_turbo</code> and on stock unpatched <code>8a26e59a</code> (incl. <code>tests/test_jackdaw_pin.py</code> 3/3!).</div>
+          </div>
+        </div>
+        <div class="check-item">
+          <div class="check-icon">✓</div>
+          <div>
+            <strong>443 / 443 Python Pytest Suite</strong>
+            <div style="font-size:13px; color:var(--muted);">All native, V3 parity, trainer, eval, and <code>hand_cap=32</code> tests green, plus 8,000-step <code>step_compact</code> bit-exact check and mixed <code>jackdaw._core</code> + <code>mimalloc_v2</code> safety check.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>What GPT-6.3-Astra's Independent Review Caught — And How We Fixed Every Blocker</h3>
+      <p style="font-size:14px; color:var(--muted); margin-bottom:16px;">
+        Per project rules, we ran a read-only blockers-only audit from <strong>GPT-6.3-Astra</strong>
+        (<code>notes/decisions/advisor/rust_sim_turbo_astra.md</code>). Astra found <strong>3 genuine edge-case blockers</strong> —
+        proof that independent review pays off! All 3 are now fixed and locked down with permanent regression tests:
+      </p>
+
+      <div class="blocker-card">
+        <div style="margin-bottom:6px;"><span class="pill caught">ASTRA BLOCKER #1</span><span class="pill fixed">FIXED &amp; TESTED</span></div>
+        <strong>Stale shop observation floats after a mid-encoding error</strong>
+        <p style="font-size:13.5px; color:var(--muted); margin-top:4px;">
+          <em>What Astra found:</em> If a corrupted shop card raised an error halfway through writing <code>shop_refs_v3_into</code>,
+          the dirty-length counters weren't updated yet — so the next <code>reset()</code> skipped zeroing those partially written floats.<br/>
+          <em>Fix:</em> Mark all three shop buffers fully dirty <em>before</em> the first fallible write, and narrow to exact spans only on <code>Ok(())</code>. Verified by <code>failed_shop_encode_leaves_no_stale_obs_after_reset</code>.
+        </p>
+      </div>
+
+      <div class="blocker-card">
+        <div style="margin-bottom:6px;"><span class="pill caught">ASTRA BLOCKER #2</span><span class="pill fixed">FIXED &amp; TESTED</span></div>
+        <strong>A <code>forced_selection</code> card sitting in the deck could lose its flag during undo</strong>
+        <p style="font-size:13.5px; color:var(--muted); margin-top:4px;">
+          <em>What Astra found:</em> Our fast-path guard checked only <code>areas.hand()</code> for Cerulean Bell's <code>forced_selection</code>
+          flag, whereas <code>clear_forced_selection()</code> clears flags across all playing areas (including <code>deck</code>).<br/>
+          <em>Fix:</em> Widened the guard to all <code>playing_cards()</code> (Deck + Hand + Play + Discard) and routed <code>DiscardBatchScorer</code>
+          through the validated per-draw scorer whenever any playing card is forced. Verified by two new regression tests reproducing Astra's exact injected snapshot.
+        </p>
+      </div>
+
+      <div class="blocker-card" style="margin-bottom:0;">
+        <div style="margin-bottom:6px;"><span class="pill caught">ASTRA BLOCKER #3</span><span class="pill fixed">FIXED &amp; TESTED</span></div>
+        <strong>Stock <code>8a26e59a</code> job builds couldn't compile without P11</strong>
+        <p style="font-size:13.5px; color:var(--muted); margin-top:4px;">
+          <em>What Astra found:</em> <code>bounds.rs</code> imported <code>ScorePlan</code> unconditionally, which breaks standard builds
+          against stock <code>8a26e59a</code> before you approve moving the fork pin.<br/>
+          <em>Fix:</em> Gated all P11 fork-dependent code behind an opt-in Cargo feature <code>jackdaw_turbo</code> (exposing
+          <code>JACKDAW_TURBO: bool</code> on <code>_native</code>). Verified that stock <code>8a26e59a</code> compiles cleanly and passes
+          both <code>V2_public</code> (5/5) and <code>tests/test_jackdaw_pin.py</code> (3/3)!
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SECTION 6: GLOSSARY ==================== -->
+  <section id="glossary">
+    <div class="eyebrow">06 · Plain-English Glossary</div>
+    <h2>Every Key Term Explained</h2>
+    <p class="sublead">
+      New to Reinforcement Learning, Rust, or this codebase? Filter or browse every technical term used in this report.
+    </p>
+    <input class="gloss-search" id="glossSearch" type="text" placeholder="Filter terms (e.g. PPO, seed, ULP, mimalloc, PGO, PyO3)..." oninput="filterGlossary()" />
+    <div class="gloss-grid" id="glossGrid"></div>
+  </section>
+
+  <!-- ==================== SECTION 7: DECISIONS NEEDED ==================== -->
+  <section id="decisions">
+    <div class="eyebrow" style="color:var(--gold);"><span class="dot" style="background:var(--gold); box-shadow:0 0 12px var(--gold);"></span> 07 · Your Turn</div>
+    <h2>Decisions Needed From You</h2>
+    <p class="sublead">
+      Everything is committed locally on branch <code>rust-sim-turbo</code> (<code>6b6cd9c3</code>), untouched in
+      <code>.venvs/py-j130</code>, and unpushed. Select your preference for each of the 3 decisions below, then copy your
+      reply straight back into chat (or just tell me in your own words).
+    </p>
+
+    <!-- Decision 1 -->
+    <div class="decision-card">
+      <div class="decision-num">Decision 1 · Fork Pinning</div>
+      <h3>Pin our <code>garfield-oo7/jackdaw-balatro</code> fork (<code>P1–P11</code>, commit <code>02635fb</code>) in <code>fetch_jackdaw.sh</code> &amp; <code>JACKDAW_SHA</code>?</h3>
+      <p style="font-size:13.5px; color:var(--muted);">
+        Upstream <code>TylerFlar/jackdaw-balatro</code> is archived read-only. Pinning our fork enables the full 8×–10× speedup
+        (including <code>P1–P10</code> and <code>P11</code>) cleanly across all job clones and pre-launch checks.
+      </p>
+      <div class="opt-list" data-decision="d1">
+        <label class="opt-label selected">
+          <input type="radio" name="d1" value="1A: Push P1-P11 to garfield-oo7/jackdaw-balatro and pin the fork SHA (with jackdaw_turbo enabled)" checked onchange="updateReply()" />
+          <div>
+            <strong>Option A <span class="pill rec">Recommended</span></strong> — Push <code>P1–P11</code> to <code>garfield-oo7/jackdaw-balatro</code> and update <code>native/fetch_jackdaw.sh</code>, <code>py.rs::JACKDAW_SHA</code>, and <code>tests/test_jackdaw_pin.py</code> to pin it with <code>jackdaw_turbo</code> on.
+          </div>
+        </label>
+        <label class="opt-label">
+          <input type="radio" name="d1" value="1B: Keep 8a26e59a pinned for now and keep jackdaw_turbo opt-in" onchange="updateReply()" />
+          <div>
+            <strong>Option B</strong> — Keep upstream <code>8a26e59a</code> pinned for now and keep <code>jackdaw_turbo</code> opt-in (gets Levers A/C/D/E on stock <code>8a26e59a</code>, full 8×–10× later).
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Decision 2 -->
+    <div class="decision-card">
+      <div class="decision-num">Decision 2 · Python Environment (.venvs/py-j130)</div>
+      <h3>Rebuild <code>.venvs/py-j130</code>'s <code>balatro_native</code> with <code>mimalloc_v2</code> + <code>jackdaw_turbo</code> + <code>target-cpu=native</code> (without PGO)?</h3>
+      <p style="font-size:13.5px; color:var(--muted);">
+        <code>mimalloc_v2</code> adds +8–16% on 4 threads and is safe with <code>jackdaw._core</code>. PGO measured 0–2% (noise) so we recommend skipping PGO.
+      </p>
+      <div class="opt-list" data-decision="d2">
+        <label class="opt-label selected">
+          <input type="radio" name="d2" value="2A: Rebuild .venvs/py-j130 with mimalloc_v2 + jackdaw_turbo + target-cpu=native (no PGO)" checked onchange="updateReply()" />
+          <div>
+            <strong>Option A <span class="pill rec">Recommended</span></strong> — Rebuild <code>.venvs/py-j130</code> with <code>mimalloc_v2</code> + <code>jackdaw_turbo</code> + <code>-C target-cpu=native</code> (skip PGO).
+          </div>
+        </label>
+        <label class="opt-label">
+          <input type="radio" name="d2" value="2B: Rebuild .venvs/py-j130 with jackdaw_turbo on the system allocator (no mimalloc_v2)" onchange="updateReply()" />
+          <div>
+            <strong>Option B</strong> — Rebuild with <code>jackdaw_turbo</code> on macOS's default allocator (no <code>mimalloc_v2</code>).
+          </div>
+        </label>
+        <label class="opt-label">
+          <input type="radio" name="d2" value="2C: Leave .venvs/py-j130 untouched for now" onchange="updateReply()" />
+          <div>
+            <strong>Option C</strong> — Leave <code>.venvs/py-j130</code> untouched for now.
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Decision 3 -->
+    <div class="decision-card">
+      <div class="decision-num">Decision 3 · Git Push &amp; Merge</div>
+      <h3>Push <code>rust-sim-turbo</code> (<code>6b6cd9c3</code>) and merge into <code>main</code>?</h3>
+      <p style="font-size:13.5px; color:var(--muted);">
+        Currently committed locally only. Also optional follow-up: wire <code>step_compact()</code> into <code>scripts/native_vec_env.py</code> after landing.
+      </p>
+      <div class="opt-list" data-decision="d3">
+        <label class="opt-label selected">
+          <input type="radio" name="d3" value="3A: Push rust-sim-turbo and merge into main (after applying Decisions 1-2)" checked onchange="updateReply()" />
+          <div>
+            <strong>Option A <span class="pill rec">Recommended</span></strong> — Push <code>rust-sim-turbo</code> and merge into <code>main</code> after applying Decisions 1–2.
+          </div>
+        </label>
+        <label class="opt-label">
+          <input type="radio" name="d3" value="3B: Keep local on branch rust-sim-turbo for now" onchange="updateReply()" />
+          <div>
+            <strong>Option B</strong> — Keep local on branch <code>rust-sim-turbo</code> until further review.
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="reply-box">
+      <div style="font-size:12px; color:var(--muted); font-family:var(--mono); text-transform:uppercase;">Your Selected Decisions (Ready to Copy into Chat)</div>
+      <div class="reply-preview" id="replyPreview"></div>
+      <button class="copy-btn" id="copyBtn" onclick="copyReply()">Copy Decisions to Clipboard</button>
+    </div>
+  </section>
+
+  <footer>
+    <span>Branch: <code>rust-sim-turbo</code> (<code>6b6cd9c3</code>) · Fork patch P11: <code>02635fb</code></span>
+    <span>Report: <code>notes/decisions/v3/rust_sim_turbo/report.md</code> · Astra Review: <code>notes/decisions/advisor/rust_sim_turbo_astra.md</code></span>
+  </footer>
+
+</main>
+
+<script>
+  // 1. Scroll progress bar & section reveal
+  const progressBar = document.getElementById('progressBar');
+  const sections = document.querySelectorAll('section');
+  const navLinks = document.querySelectorAll('.nav-links a');
+
+  function onScroll() {
+    const h = document.documentElement;
+    const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+    progressBar.style.width = Math.min(100, Math.max(0, pct)) + '%';
+
+    let current = 'hero';
+    sections.forEach(sec => {
+      const r = sec.getBoundingClientRect();
+      if (r.top < window.innerHeight * 0.85) sec.classList.add('visible');
+      if (r.top <= 140) current = sec.id;
+    });
+    navLinks.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // 2. Hero animated KPI counters
+  document.querySelectorAll('.kpi-val[data-count]').forEach(el => {
+    const target = parseFloat(el.dataset.count);
+    const suffix = el.dataset.suffix || '';
+    const isInt = Number.isInteger(target);
+    const start = performance.now();
+    const dur = 1100;
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const v = target * ease;
+      el.textContent = (isInt ? Math.round(v) : v.toFixed(2)) + suffix;
+      if (t < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  });
+
+  // 3. Pipeline Before / After toggle
+  function setPipelineMode(mode) {
+    document.getElementById('pipeBeforeBtn').classList.toggle('active', mode === 'before');
+    document.getElementById('pipeAfterBtn').classList.toggle('active', mode === 'after');
+    const a1 = document.getElementById('anim1');
+    const a2 = document.getElementById('anim2');
+    const bt = document.getElementById('pipeBridgeText');
+    const nt = document.getElementById('pipeNativeText');
+    const ntime = document.getElementById('pipeNativeTime');
+    const ct = document.getElementById('pipeCoreText');
+    if (mode === 'after') {
+      a1.setAttribute('dur', '0.7s');
+      a2.setAttribute('dur', '0.7s');
+      bt.textContent = 'Bulk memcpy + reusable obs_buf';
+      bt.setAttribute('fill', '#6ee7b7');
+      nt.textContent = '0 JSON · 115 allocs · 8B combos';
+      nt.setAttribute('fill', '#6ee7b7');
+      ntime.textContent = '~22.9 µs / step (9.98×!)';
+      ntime.setAttribute('fill', '#6ee7b7');
+      ct.textContent = 'ScorePlan + zero-clone undo';
+      ct.setAttribute('fill', '#6ee7b7');
+    } else {
+      a1.setAttribute('dur', '3.6s');
+      a2.setAttribute('dur', '3.6s');
+      bt.textContent = '4B loops + 105 KB/env alloc';
+      bt.setAttribute('fill', '#fca5a5');
+      nt.textContent = '5,596 allocs · 456KB JSON';
+      nt.setAttribute('fill', '#fca5a5');
+      ntime.textContent = '~217 µs / step';
+      ntime.setAttribute('fill', '#fcd34d');
+      ct.textContent = 'Full clone + play + cleanup';
+      ct.setAttribute('fill', '#fca5a5');
+    }
+  }
+
+  // 4. Interactive Milestone Amdahl Shrinker
+  const milestones = [
+    {
+      speed: '4,358 st/s', mult: '1.00× vs Base', us: 217.35, allocs: '5,596', kb: '2,264 KB/step',
+      vec: '10,116 st/s', vecMult: '1.00× vs Base',
+      segs: [96, 42, 27, 16, 36.35],
+      note: '<strong>Base (upstream jackdaw 1.3.0 / 8a26e59a):</strong> Every step spends 217 µs and 5,596 heap allocations cloning full Game states, exporting 456 KB JSON shop snapshots, and allocating 105 KB of fresh Obs buffers.'
+    },
+    {
+      speed: '9,202 st/s', mult: '2.11× vs Base', us: 103.28, allocs: '2,897', kb: '746 KB/step',
+      vec: '19,088 st/s', vecMult: '1.89× vs Base',
+      segs: [45, 29, 12, 6, 11.28],
+      note: '<strong>+ P10 (10 audited jackdaw-perf patches + target-cpu=native):</strong> Copy-on-write card arenas and direct play/discard paths cut time in half — exposing <code>shop_refs_v3</code> (28%) and <code>discard_menu_v2</code> (44%) as the new walls.'
+    },
+    {
+      speed: '13,177 st/s', mult: '2.95× vs Base', us: 75.79, allocs: '1,574', kb: '583 KB/step',
+      vec: '24,033 st/s', vecMult: '2.20× vs Base',
+      segs: [44, 1.2, 12, 6, 12.59],
+      note: '<strong>+ Lever A (Direct &amp;game.gs in shop.rs):</strong> Eliminated the 456 KB JSON snapshot in <code>shop_refs_v3</code>. Shop encoding collapsed from ~29 µs down to ~1.2 µs!'
+    },
+    {
+      speed: '22,836 st/s', mult: '5.10× vs Base', us: 43.27, allocs: '871', kb: '213 KB/step',
+      vec: '41,983 st/s', vecMult: '3.85× vs Base',
+      segs: [21, 1.0, 5.5, 5.5, 10.27],
+      note: '<strong>+ Lever B (score_play_only + DiscardBatchScorer):</strong> Stopped running post-play discard/draw/sort/cleanup on throwaway what-if hands and added zero-clone read-only scoring.'
+    },
+    {
+      speed: '32,839 st/s', mult: '7.34× vs Base', us: 30.45, allocs: '387', kb: '167 KB/step',
+      vec: '58,985 st/s', vecMult: '5.41× vs Base',
+      segs: [14.5, 0.9, 3.4, 3.0, 8.65],
+      note: '<strong>+ Lever B+/C1 (In-place Undo + Zero-HashMap menus):</strong> Non-mutating Jokers now score in place with 0 clones; <code>restore_hand_deck_from</code> avoids copying the 19 KB card arena between discard draws.'
+    },
+    {
+      speed: '43,491 st/s', mult: '9.98× vs Base (4.73× vs P10)', us: 22.9, allocs: '115*', kb: '0 KB Obs churn (step_ref)',
+      vec: '81,000 st/s', vecMult: '8.01× vs Base (4.24× vs P10)',
+      segs: [11.2, 0.2, 1.6, 2.5, 7.4],
+      note: '<strong>Final (rust-sim-turbo + mimalloc_v2):</strong> Fixed non-Joker <code>DISPATCH</code>, shrunk <code>PokerHands</code> to a 2B <code>u16</code>, eliminated face-down JSON round-trips, cached scorers, reused <code>obs_buf</code> with dirty-prefix clearing, and added <code>mimalloc_v2</code>. (*115 allocs on owned <code>step()</code>; zero <code>Obs</code> allocs on <code>step_ref()</code>.)'
+    }
+  ];
+
+  function selectMilestone(idx) {
+    document.querySelectorAll('#milestoneTabs .seg-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    const m = milestones[idx];
+    document.getElementById('msSpeed').textContent = m.speed;
+    document.getElementById('msMult').textContent = m.mult;
+    document.getElementById('msUs').textContent = m.us.toFixed(1) + ' µs';
+    document.getElementById('msAllocs').textContent = m.allocs;
+    document.getElementById('msKB').textContent = m.kb;
+    document.getElementById('msVec').textContent = m.vec;
+    document.getElementById('msVecMult').textContent = m.vecMult;
+    const maxUs = 217.35;
+    document.getElementById('msPctLabel').textContent = ((m.us / maxUs) * 100).toFixed(1) + '% of Base time';
+    const ids = ['segDiscard', 'segShop', 'segBounds', 'segEnum', 'segOther'];
+    m.segs.forEach((v, i) => {
+      const el = document.getElementById(ids[i]);
+      const w = (v / maxUs) * 100;
+      el.style.width = w + '%';
+      el.textContent = w > 7 ? v.toFixed(1) + 'µs' : '';
+    });
+    document.getElementById('msNote').innerHTML = m.note;
+  }
+  selectMilestone(0);
+
+  // 5. Lever Tabs
+  function selectLever(idx) {
+    document.querySelectorAll('#leverTabs .seg-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    document.querySelectorAll('.lever-card').forEach((c, i) => c.classList.toggle('active', i === idx));
+  }
+
+  // 6. Interactive 8-Byte SmallCombo(u64) Bit-Packer
+  const sampleHand = ['0: A♠', '1: K♠', '2: Q♥', '3: J♦', '4: 10♣', '5: 9♠', '6: 5♥', '7: 2♣'];
+  let selectedCards = [0, 1, 5];
+  function renderCardPicker() {
+    const picker = document.getElementById('cardPicker');
+    picker.innerHTML = '';
+    sampleHand.forEach((lbl, i) => {
+      const btn = document.createElement('button');
+      const on = selectedCards.includes(i);
+      btn.textContent = lbl;
+      btn.className = 'seg-btn' + (on ? ' active' : '');
+      btn.style.border = on ? '1px solid #10b981' : '1px solid var(--border)';
+      btn.onclick = () => {
+        if (selectedCards.includes(i)) {
+          if (selectedCards.length > 1) selectedCards = selectedCards.filter(x => x !== i);
+        } else if (selectedCards.length < 5) {
+          selectedCards = [...selectedCards, i].sort((a, b) => a - b);
+        }
+        renderCardPicker();
+      };
+      picker.appendChild(btn);
+    });
+    const strip = document.getElementById('bitStrip');
+    strip.innerHTML = '';
+    let hexParts = [];
+    for (let byteIdx = 0; byteIdx < 8; byteIdx++) {
+      const div = document.createElement('div');
+      let val = 0, sub = 'unused (0)';
+      if (byteIdx < 5) {
+        if (byteIdx < selectedCards.length) {
+          val = selectedCards[byteIdx] + 1;
+          sub = `idx[${byteIdx}]+1`;
+          div.className = 'bit-byte filled';
+        } else {
+          div.className = 'bit-byte';
+          sub = 'absent (0)';
+        }
+      } else if (byteIdx === 7) {
+        val = selectedCards.length;
+        sub = 'len';
+        div.className = 'bit-byte len-byte';
+      } else {
+        div.className = 'bit-byte';
+      }
+      hexParts.push(val.toString(16).padStart(2, '0').toUpperCase());
+      div.innerHTML = `<div class="b-top">Byte ${7 - byteIdx}</div><div class="b-val">${val}</div><div class="b-sub">${sub}</div>`;
+      strip.appendChild(div);
+    }
+    document.getElementById('packedHex').textContent =
+      `Combo (${selectedCards.join(', ')})  →  SmallCombo(0x${hexParts.join('_')})  ·  1 single ARM64 cmp instruction!`;
+  }
+  renderCardPicker();
+
+  // 7. Memory Strip Demo for obs_buf
+  function setMemDemo(mode) {
+    document.getElementById('memOldBtn').classList.toggle('active', mode === 'old');
+    document.getElementById('memNewBtn').classList.toggle('active', mode === 'new');
+    const grid = document.getElementById('memGrid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 64; i++) {
+      const c = document.createElement('div');
+      if (i < 11) {
+        c.className = 'mem-cell hot';
+      } else {
+        c.className = mode === 'old' ? 'mem-cell waste' : 'mem-cell trimmed';
+      }
+      grid.appendChild(c);
+    }
+    document.getElementById('memCaption').innerHTML = mode === 'old'
+      ? '<span style="color:#fca5a5;"><strong>Before:</strong></span> Allocates, zero-fills, and frees all 2,304 action slots (5 menus + shop_refs = ~105 KB) on every step — red cells are 83% wasted work triggering macOS <code>madvise</code> kernel locks.'
+      : '<span style="color:#6ee7b7;"><strong>After:</strong></span> Reuses one persistent <code>obs_buf</code> and zeroes only the active prefix (green cells). On non-shop steps (67%), <code>shop_refs</code> touches <strong>0 bytes</strong>!';
+  }
+  setMemDemo('old');
+
+  // 8. Interactive Benchmark Bar Charts
+  const benchData = {
+    rust1t: [
+      { label: 'Base (upstream 8a26e59a)', sub: 'Unpatched jackdaw 1.3.0', val: 4358, max: 45000, mult: '1.00×', color: '#64748b' },
+      { label: 'P10 (jackdaw-perf)', sub: '10 audited patches + native CPU', val: 9202, max: 45000, mult: '2.11×', color: '#f59e0b' },
+      { label: 'rust-sim-turbo (step)', sub: 'Backward-compatible owned Obs API', val: 39490, max: 45000, mult: '9.06×', color: '#38bdf8' },
+      { label: 'rust-sim-turbo (step_ref + mi)', sub: 'Reusable obs_buf + mimalloc_v2', val: 43491, max: 45000, mult: '9.98×', color: '#10b981' }
+    ],
+    rust4t: [
+      { label: 'Base (upstream 8a26e59a)', sub: '8 envs across 4 threads', val: 10116, max: 85000, mult: '1.00×', color: '#64748b' },
+      { label: 'P10 (jackdaw-perf)', sub: '10 audited patches + native CPU', val: 19088, max: 85000, mult: '1.89×', color: '#f59e0b' },
+      { label: 'rust-sim-turbo (step)', sub: 'Backward-compatible owned Obs API', val: 72691, max: 85000, mult: '7.19×', color: '#38bdf8' },
+      { label: 'rust-sim-turbo (step_in_place + mi)', sub: 'Zero Obs alloc + mimalloc_v2', val: 81000, max: 85000, mult: '8.01×', color: '#10b981' }
+    ],
+    pyvec: [
+      { label: 'Unpatched 8a26e59a (std)', sub: 'Current .venvs/py-j130 module', val: 7617, max: 72000, mult: '1.00×', color: '#64748b' },
+      { label: 'rust-sim-turbo (std drop-in)', sub: 'Zero Python edits required', val: 64929, max: 72000, mult: '8.52×', color: '#38bdf8' },
+      { label: 'rust-sim-turbo (step_compact)', sub: 'menu[:436] + u8 shop_refs + masks', val: 69031, max: 72000, mult: '9.06×', color: '#10b981' }
+    ]
+  };
+
+  function renderBench(key, btn) {
+    if (btn) {
+      btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    const host = document.getElementById('benchBars');
+    host.innerHTML = '';
+    benchData[key].forEach(row => {
+      const div = document.createElement('div');
+      div.className = 'bar-row';
+      div.innerHTML = `
+        <div class="bar-label">${row.label}<small>${row.sub}</small></div>
+        <div class="bar-track"><div class="bar-fill" style="background:${row.color}; width:0%;">${row.mult}</div></div>
+        <div class="bar-num">${row.val.toLocaleString()} st/s</div>
+      `;
+      host.appendChild(div);
+      requestAnimationFrame(() => {
+        div.querySelector('.bar-fill').style.width = Math.max(8, (row.val / row.max) * 100) + '%';
+      });
+    });
+  }
+  renderBench('rust1t');
+
+  // 9. Plain-English Glossary
+  const glossary = [
+    { term: 'Reinforcement Learning (RL)', cat: 'AI / RL', def: 'Learning by trial and error: the AI plays thousands of Balatro games, gets rewards for beating blinds, and adjusts its neural network weights to win more often.' },
+    { term: 'MaskablePPO', cat: 'AI / RL', def: 'The RL algorithm we use. "Maskable" means illegal moves (like playing 6 cards or buying something you cannot afford) are masked out to zero probability before the AI chooses.' },
+    { term: 'V3 NO_AO Config', cat: 'Project', def: 'Our clean v3 setup: full Balatro run (Red Deck, White Stake), 2,304 action slots, public-only observations, and NO scripted play anywhere ("AO" was an old joker-reordering script, now retired).' },
+    { term: 'Game Seed vs. Training Seed', cat: 'Project', def: 'A game seed fixes one Balatro deal (deck order, shops, bosses). A training seed is one independent copy of the AI (its starting weights and stream of training deals).' },
+    { term: 'Bit-for-Bit / 0.0 ULP', cat: 'Correctness', def: 'ULP = "Unit in the Last Place" of a floating-point number. 0.0 ULP means every single bit of every float, mask, and state hash matches upstream jackdaw 1.3.0 identically.' },
+    { term: 'jackdaw-core', cat: 'Rust', def: 'The Rust simulator that implements Balatro\'s exact rules (cards, Jokers, Boss Blinds, RNG, scoring). Written in 100% safe Rust (#![forbid(unsafe_code)]).' },
+    { term: 'balatro_native', cat: 'Rust', def: 'Our Rust wrapper around jackdaw-core that builds the 2,304-action table, calculates score bounds & discard odds, encodes observations, and exposes them to Python.' },
+    { term: 'PyO3', cat: 'Rust ↔ Python', def: 'The bridge library that lets Python call compiled Rust functions directly as a native extension (.abi3.so) while releasing Python\'s Global Interpreter Lock (GIL).' },
+    { term: 'Heap Allocation (malloc / madvise)', cat: 'Systems', def: 'Asking the OS for temporary memory at runtime. Doing it 5,596 times per game step wastes CPU cycles and causes macOS kernel lock contention (madvise) across worker threads.' },
+    { term: 'JSON Serialization', cat: 'Systems', def: 'Converting structured Rust data into a giant text/tree format (like a 456 KB JSON snapshot). Great for saving files, terrible inside a hot loop running 40,000 times a second.' },
+    { term: 'ScorePlan & In-Place Undo', cat: 'Optimization', def: 'Precomputing which Joker hooks exist once per hand, then temporarily scoring a candidate hand in place and reverting 5 tiny fields — avoiding cloning the 19 KB game state.' },
+    { term: 'mimalloc_v2', cat: 'Systems', def: 'Microsoft\'s fast memory allocator (v2 uses per-thread local heaps). Avoids macOS allocator lock contention across 4 worker threads and stays safe alongside jackdaw._core.' },
+    { term: 'PGO (Profile-Guided Optimization)', cat: 'Compiler', def: 'Compiling twice: first with counters to record which branches actually run, then recompiling with that data. Tested honestly here and skipped because it added only 0–2% (noise).' },
+    { term: 'Amdahl\'s Law', cat: 'Performance', def: 'Speeding up one stage of a pipeline is capped by the remaining stages. Making the simulator 10× faster speeds up end-to-end training by +18–30% because GPU PPO updates now dominate.' },
+    { term: 'Metal 4 MPS & AMX (perf-4x)', cat: 'Apple Silicon', def: 'Apple M5 Pro\'s GPU (MPS) for PPO gradient updates and CPU matrix coprocessor (AMX) for fast rollout action inference — our prior 4× speedup that rust-sim-turbo stacks on top of.' },
+    { term: 'canon::digest', cat: 'Correctness', def: 'A cryptographic SHA-256 fingerprint of the entire Balatro game state. If even one card\'s chip bonus differed by 1, the digest would completely change.' }
+  ];
+
+  function filterGlossary() {
+    const q = (document.getElementById('glossSearch').value || '').toLowerCase();
+    const grid = document.getElementById('glossGrid');
+    grid.innerHTML = '';
+    glossary.filter(g => g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q) || g.cat.toLowerCase().includes(q))
+      .forEach(g => {
+        const card = document.createElement('div');
+        card.className = 'gloss-card';
+        card.innerHTML = `<div class="gloss-term"><span>${g.term}</span><span class="gloss-cat">${g.cat}</span></div><div class="gloss-def">${g.def}</div>`;
+        grid.appendChild(card);
+      });
+  }
+  filterGlossary();
+
+  // 10. Interactive Decision Summary Generator
+  function updateReply() {
+    document.querySelectorAll('.opt-label').forEach(lbl => {
+      const inp = lbl.querySelector('input');
+      lbl.classList.toggle('selected', inp.checked);
+    });
+    const d1 = document.querySelector('input[name="d1"]:checked').value;
+    const d2 = document.querySelector('input[name="d2"]:checked').value;
+    const d3 = document.querySelector('input[name="d3"]:checked').value;
+    document.getElementById('replyPreview').textContent =
+      `Decisions for rust-sim-turbo:\n- ${d1}\n- ${d2}\n- ${d3}`;
+  }
+  updateReply();
+
+  function copyReply() {
+    const text = document.getElementById('replyPreview').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied! Paste into chat ✓';
+      setTimeout(() => { btn.textContent = 'Copy Decisions to Clipboard'; }, 2200);
+    });
+  }
+</script>
+</body>
+</html>

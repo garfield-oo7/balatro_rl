@@ -376,7 +376,7 @@ def test_det_emb8_and_csr_seg_sum_match_pytorch_exact():
 def test_metal_cat_fwd_has_no_barrier_race_under_delayed_readers():
     """Regression for Astra Blocker 1: delaying simdgroup != 0 reads in masked_cat_fwd must not corrupt lp/entropy."""
     delay = "\n    if (sid != 0) { volatile float t = 0.0f; for (int k = 0; k < 2000; k++) t = t + 1.0f; }\n"
-    for anchor in ("float max_v = tg_max[0];", "float lse = max_v + log(tg_sum[0]);"):
+    for anchor in ("float max_v = tg_max[0];", "float log_sum = log(tg_sum[0]);"):
         assert anchor in v3_mps._METAL_CAT_SRC
         delayed_src = v3_mps._METAL_CAT_SRC.replace(anchor, delay + "    " + anchor, 1)
         lib = th.mps.compile_shader(delayed_src)
@@ -386,7 +386,7 @@ def test_metal_cat_fwd_has_no_barrier_race_under_delayed_readers():
         act = th.zeros((B,), dtype=th.long, device="mps")
         lp = th.empty(B, dtype=th.float32, device="mps")
         ent = th.empty(B, dtype=th.float32, device="mps")
-        lse = th.empty(B, dtype=th.float32, device="mps")
+        lse = th.empty((B, 2), dtype=th.float32, device="mps")
         expected = float(np.log(2304.0))
         for _ in range(3):
             lib.masked_cat_fwd(lg, mk, act, lp, ent, lse, threads=(B * 256, 1, 1), group_size=(256, 1, 1))
@@ -661,3 +661,358 @@ def test_ineligible_net_arch_records_cpu_and_resumes_without_mps(monkeypatch, tm
         tvt.run_main(monkeypatch, tmp_path, [*argv, "--timesteps", "256", "--resume", str(ckpt), "--run-name", "WIDE"])
     assert "cannot use the MPS hybrid trainer" in capsys.readouterr().err
     assert m_path.read_text() == m_bad_text
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_turbo_sparse_ln_linear_matches_contig_and_arbitrary_width():
+    th.manual_seed(11)
+    Total, B, d_act, d_zero, H = 64, 24, 3099, 9340, 96
+    D = d_act + d_zero
+    x_all = th.randn(Total, d_act, dtype=th.float32, device="mps")
+    bi = th.randperm(Total, device="mps")[:B]
+    bi_i32 = bi.to(th.int32).contiguous()
+    ln_w0 = th.randn(D, dtype=th.float32, device="mps")
+    ln_b0 = th.randn(D, dtype=th.float32, device="mps")
+    lin_w0 = th.randn(H, D, dtype=th.float32, device="mps") * 0.1
+    lin_b0 = th.randn(H, dtype=th.float32, device="mps") * 0.1
+    up = th.randn(B, H, dtype=th.float32, device="mps")
+
+    lw_a, lb_a, w_a, b_a = (t.clone().requires_grad_(True) for t in (ln_w0, ln_b0, lin_w0, lin_b0))
+    out_ref = v3_mps.ContigSparseLNLinear.apply(x_all[bi], lw_a, lb_a, w_a, b_a, D, 1e-5)
+    (out_ref * up).sum().backward()
+
+    scratch = v3_mps._SlotScratch(B, d_pi_act=d_act)
+    lw_b, lb_b, w_b, b_b = (t.clone().requires_grad_(True) for t in (ln_w0, ln_b0, lin_w0, lin_b0))
+    out_t = v3_mps._TurboSparseLNLinear.apply(x_all, bi_i32, lw_b, lb_b, w_b, b_b, D, 1e-5, scratch)
+    (out_t * up).sum().backward()
+    th.mps.synchronize()
+
+    assert (out_ref - out_t).abs().max().item() < 1e-4
+    assert (lw_a.grad - lw_b.grad).abs().max().item() < 5e-4
+    assert (lb_a.grad - lb_b.grad).abs().max().item() < 5e-4
+    assert (w_a.grad - w_b.grad).abs().max().item() < 5e-4
+    assert (b_a.grad - b_b.grad).abs().max().item() < 5e-4
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_turbo_slot_head_all_layouts_and_bucket_padding_exact():
+    th.manual_seed(19)
+    lay_all = th.arange(36, dtype=th.int32).repeat(3)  # 108 rows across all 36 layouts
+    n_real = len(lay_all)
+    n_pad = 128
+    hc_all = th.rand(n_real, 8, 15, dtype=th.float32)
+    hc_all[:, 0, 7] = (th.rand(n_real) < 0.2).float()
+    inh_all = (th.arange(8) < (lay_all.long() // 4).unsqueeze(1)).float()
+    menu_all = th.rand(n_real, slot_head.N_SLOTS, 5, dtype=th.float32)
+    lat0 = th.randn(n_real, 128, dtype=th.float32)
+    w1_0 = th.randn(64, 200, dtype=th.float32) * 0.15
+    b1_0 = th.randn(64, dtype=th.float32) * 0.1
+    w2_0 = th.randn(1, 64, dtype=th.float32) * 0.15
+    b2_0 = th.randn(1, dtype=th.float32) * 0.1
+    up = th.randn(n_real, slot_head.N_SLOTS, dtype=th.float32)
+
+    lat_c = lat0.clone().requires_grad_(True)
+    w1_c, b1_c = w1_0.clone().requires_grad_(True), b1_0.clone().requires_grad_(True)
+    w2_c, b2_c = w2_0.clone().requires_grad_(True), b2_0.clone().requires_grad_(True)
+    out_c = slot_head._DensePreProjSlotHead.apply(hc_all, lay_all.long(), inh_all, menu_all, lat_c, w1_c, b1_c, w2_c, b2_c)
+    (out_c * up).sum().backward()
+
+    # Run _TurboSlotHead with bucket padding (n_pad=128 > n_real=108) and verify padded rows add 0 gradient & no NaN
+    scratch = v3_mps._SlotScratch(n_pad)
+    # Poison scratch tail with NaN before call to prove slot_oh_prep + backward clear padded rows safely
+    scratch.hc_h[n_real:].fill_(float("nan"))
+    scratch.oh_h[n_real:].fill_(float("nan"))
+    scratch.oh_sum[n_real:].fill_(float("nan"))
+    scratch.g_dec[n_real:].fill_(float("nan"))
+    scratch.g_card[n_real:].fill_(float("nan"))
+
+    bi_hand_p = th.zeros(n_pad, dtype=th.int32, device="mps")
+    bi_hand_p[:n_real] = th.arange(n_real, dtype=th.int32, device="mps")
+    lat_pad = th.zeros((n_pad, 128), dtype=th.float32, device="mps")
+    lat_pad[:n_real] = lat0.to("mps")
+    lat_pad.requires_grad_(True)
+    w1_m, b1_m = w1_0.to("mps").requires_grad_(True), b1_0.to("mps").requires_grad_(True)
+    w2_m, b2_m = w2_0.to("mps").requires_grad_(True), b2_0.to("mps").requires_grad_(True)
+
+    out_m = v3_mps._TurboSlotHead.apply(
+        hc_all.to("mps"), inh_all.to("mps"), lay_all.to("mps"), menu_all.to("mps"),
+        bi_hand_p, lat_pad, w1_m, b1_m, w2_m, b2_m, scratch, n_real,
+    )
+    up_pad = th.zeros((n_pad, slot_head.N_SLOTS), dtype=th.float32, device="mps")
+    up_pad[:n_real] = up.to("mps")
+    (out_m * up_pad).sum().backward()
+    th.mps.synchronize()
+
+    assert not th.isnan(out_m[:n_real]).any()
+    assert (out_c - out_m[:n_real].cpu()).abs().max().item() < 5e-6
+    assert (lat_c.grad - lat_pad.grad[:n_real].cpu()).abs().max().item() < 1e-4
+    assert (lat_pad.grad[n_real:].cpu() == 0).all()
+    for gc, gm in [(w1_c.grad, w1_m.grad.cpu()), (b1_c.grad, b1_m.grad.cpu()), (w2_c.grad, w2_m.grad.cpu()), (b2_c.grad, b2_m.grad.cpu())]:
+        assert not th.isnan(gm).any()
+        assert (gc - gm).abs().max().item() < 5e-4
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_det_csr_seg_sum_max_ties_and_padding():
+    th.manual_seed(29)
+    B, D = 12, 64
+    lens = th.tensor([0, 3, 1, 0, 5, 2, 0, 4, 2, 0, 1, 3], dtype=th.int32)
+    offs = th.zeros(B + 1, dtype=th.int32)
+    offs[1:] = th.cumsum(lens, dim=0)
+    b_local = th.repeat_interleave(th.arange(B, dtype=th.long), lens)
+    P_real = len(b_local)
+    P_pad = P_real + 7
+
+    h_real = th.randn(P_real, D, dtype=th.float32)
+    # Force exact max ties in segment 4 (rows 4..8)
+    h_real[5] = h_real[4]
+    h_real[6] = h_real[4]
+    up_s = th.randn(B, D, dtype=th.float32)
+    up_m = th.randn(B, D, dtype=th.float32)
+
+    h_ref = h_real.clone().requires_grad_(True)
+    zero = h_ref.new_zeros(B, D)
+    s_ref = zero.index_add(0, b_local, h_ref)
+    m_ref = zero.scatter_reduce(0, b_local.unsqueeze(1).expand_as(h_ref), h_ref, "amax", include_self=False)
+    (s_ref * up_s + m_ref * up_m).sum().backward()
+
+    h_pad = th.zeros((P_pad, D), dtype=th.float32, device="mps")
+    h_pad[:P_real] = h_real.to("mps")
+    h_pad[P_real:] = 99.0  # must be ignored by CSR bounds!
+    h_pad.requires_grad_(True)
+    s_m, m_m = v3_mps._DetCSRSegSumMax.apply(h_pad, offs.to("mps"), B)
+    (s_m * up_s.to("mps") + m_m * up_m.to("mps")).sum().backward()
+    th.mps.synchronize()
+
+    assert (s_ref - s_m.cpu()).abs().max().item() < 1e-5
+    assert (m_ref - m_m.cpu()).abs().max().item() < 1e-5
+    assert (h_ref.grad - h_pad.grad[:P_real].cpu()).abs().max().item() < 1e-5
+    assert (h_pad.grad[P_real:].cpu() == 0).all()
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_fused_logits_masked_cat_parity_and_no_barrier_race():
+    th.manual_seed(37)
+    B = 16
+    Total = 32
+    bi_np = np.random.default_rng(5).choice(Total, size=B, replace=False)
+    bi = th.from_numpy(bi_np).to("mps")
+    bi_i32 = th.from_numpy(bi_np.astype(np.int32)).to("mps")
+
+    menu_all = th.randn(Total, slot_head.N_SLOTS, 5, device="mps")
+    masks_all = (th.rand(Total, 2304, device="mps") < 0.25)
+    masks_all[:, 0] = True
+    masks_u8 = masks_all.to(th.uint8).contiguous()
+    actions = th.zeros(B, dtype=th.long, device="mps")
+    for b in range(B):
+        leg = th.nonzero(masks_all[bi[b]]).squeeze(1)
+        actions[b] = leg[b % len(leg)]
+
+    # Mix of hand rows (0..7), plain blind rows (8..11), populated shop rows (12..14), and 0-row shop decision (15)
+    shop_b = th.zeros(B, dtype=th.bool, device="mps")
+    shop_b[12:] = True
+    shop_u8 = shop_b.to(th.uint8).contiguous()
+    idx_np = np.arange(8, dtype=np.int64)
+    idx_m = th.from_numpy(idx_np).to("mps")
+    hand_row_np = np.full(B, -1, dtype=np.int32)
+    hand_row_np[idx_np] = np.arange(8, dtype=np.int32)
+    hand_row_i32 = th.from_numpy(hand_row_np).to("mps")
+
+    sh_b_list, sh_a_list = [], []
+    lens = np.zeros(B, dtype=np.int32)
+    for b, acts_b in [(12, [0, 5, 500]), (13, [1, 10, 999, 2000]), (14, [0, 436])]:
+        lens[b] = len(acts_b)
+        sh_b_list.extend([b] * len(acts_b))
+        sh_a_list.extend(acts_b)
+    sh_offs = np.zeros(B + 1, dtype=np.int32)
+    np.cumsum(lens, out=sh_offs[1:])
+    b_sh = th.tensor(sh_b_list, dtype=th.long, device="mps")
+    a_sh = th.tensor(sh_a_list, dtype=th.long, device="mps")
+    a_sh_i32 = a_sh.to(th.int32).contiguous()
+    offs_m = th.from_numpy(sh_offs).to("mps")
+
+    base0 = th.randn(B, 2304, device="mps")
+    mw0 = th.randn(5, device="mps")
+    slot0 = th.randn(8, slot_head.N_SLOTS, device="mps")
+    z0 = th.randn(len(sh_b_list), device="mps")
+    up_lp = th.randn(B, device="mps")
+    up_ent = th.randn(B, device="mps")
+
+    # Reference
+    b1, m1, s1, z1 = (t.clone().requires_grad_(True) for t in (base0, mw0, slot0, z0))
+    lh = b1[:, : slot_head.N_SLOTS] + (menu_all[bi] * m1).sum(-1)
+    lh = lh.index_add(0, idx_m, s1)
+    lg = th.cat([lh, b1[:, slot_head.N_SLOTS :]], dim=1)
+    lg = th.where(shop_b.unsqueeze(1), -1e8, lg).index_put((b_sh, a_sh), z1)
+    lp_r, ent_r = v3_mps.MetalMaskedCat.apply(lg, masks_all[bi], actions)
+    (lp_r * up_lp + ent_r * up_ent).sum().backward()
+
+    # Fused
+    scratch = v3_mps._SlotScratch(B)
+    b2, m2, s2, z2 = (t.clone().requires_grad_(True) for t in (base0, mw0, slot0, z0))
+    lp_f, ent_f = v3_mps._FusedLogitsMaskedCat.apply(
+        b2, m2, s2, z2, menu_all, hand_row_i32, shop_u8, offs_m, a_sh_i32, masks_u8, bi_i32, actions,
+        scratch, True, True,
+    )
+    (lp_f * up_lp + ent_f * up_ent).sum().backward()
+    th.mps.synchronize()
+
+    assert (lp_r - lp_f).abs().max().item() < 1e-5
+    assert (ent_r - ent_f).abs().max().item() < 1e-5
+    assert (b1.grad - b2.grad).abs().max().item() < 1e-5
+    assert (m1.grad - m2.grad).abs().max().item() < 1e-4
+    assert (s1.grad - s2.grad).abs().max().item() < 1e-5
+    assert (z1.grad - z2.grad).abs().max().item() < 1e-5
+
+    # Delayed-reader barrier-race stress test on fused_logits_cat_fwd with NON-ZERO action (writer != reader!)
+    # AND empty-shop single-legal-action parity against CPU MaskableCategorical (Astra Blocker 1 + base defect).
+    from sb3_contrib.common.maskable.distributions import MaskableCategorical
+    delay = "\n    if (sid != 0) { volatile float t = 0.0f; for (int k = 0; k < 2000; k++) t = t + 1.0f; }\n"
+    for anchor in ("float max_v = tg_max[0];", "float log_sum = log(tg_sum[0]);"):
+        assert anchor in v3_mps._METAL_TURBO_SRC
+        delayed_src = v3_mps._METAL_TURBO_SRC.replace(anchor, delay + "    " + anchor, 1)
+        dlib = th.mps.compile_shader(delayed_src)
+        ones_mk = th.ones((B, 2304), dtype=th.uint8, device="mps")
+        # Distinct non-zero action written by non-zero thread (tid = 177 != 0)
+        act_nz = th.full((B,), 177 + 256 * 3, dtype=th.long, device="mps")
+        lg_nonunif = th.zeros((B, 2304), dtype=th.float32, device="mps")
+        lg_nonunif[:, 177 + 256 * 3] = 2.0
+        zeros_mn = th.zeros((B, slot_head.N_SLOTS, 5), dtype=th.float32, device="mps")
+        zeros_mw = th.zeros((5,), dtype=th.float32, device="mps")
+        no_hand = th.full((B,), -1, dtype=th.int32, device="mps")
+        no_shop = th.zeros((B,), dtype=th.uint8, device="mps")
+        zero_offs = th.zeros((B + 1,), dtype=th.int32, device="mps")
+        bi_seq = th.arange(B, dtype=th.int32, device="mps")
+        eff = th.empty_like(lg_nonunif)
+        o_lp, o_ent, o_lse = th.empty(B, device="mps"), th.empty(B, device="mps"), th.empty((B, 2), device="mps")
+        expected_lp = float(2.0 - np.log(2303.0 + np.exp(2.0)))
+        dlib.fused_logits_cat_fwd(
+            lg_nonunif, zeros_mn, zeros_mw, scratch.dummy_slot1, no_hand, no_shop, zero_offs,
+            scratch.dummy_i1, scratch.dummy_f1, ones_mk, bi_seq, act_nz, eff, o_lp, o_ent, o_lse,
+            threads=(B * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        th.mps.synchronize()
+        assert (o_lp.cpu() - expected_lp).abs().max().item() < 1e-4
+
+    # Empty-shop single-legal-action must return log_prob=0.0, entropy=0.0 (matching CPU MaskableCategorical & AMX)
+    empty_shop_mk = th.zeros((2, 2304), dtype=th.bool)
+    empty_shop_mk[0, 513] = True
+    empty_shop_mk[1, [10, 777]] = True
+    empty_shop_lg = th.full((2, 2304), -1e8, dtype=th.float32)
+    empty_shop_act = th.tensor([513, 777], dtype=th.long)
+    dist_cpu = MaskableCategorical(logits=empty_shop_lg, masks=empty_shop_mk)
+    lp_cpu = dist_cpu.log_prob(empty_shop_act)
+    ent_cpu = dist_cpu.entropy()
+
+    lp_m1, ent_m1 = v3_mps.MetalMaskedCat.apply(empty_shop_lg.to("mps"), empty_shop_mk.to("mps"), empty_shop_act.to("mps"))
+    lp_m2, ent_m2 = v3_mps._FusedLogitsMaskedCat.apply(
+        th.zeros((2, 2304), device="mps"), th.zeros(5, device="mps"), scratch.dummy_slot1, scratch.dummy_f1,
+        th.zeros((2, slot_head.N_SLOTS, 5), device="mps"), th.full((2,), -1, dtype=th.int32, device="mps"),
+        th.ones((2,), dtype=th.uint8, device="mps"), th.zeros((3,), dtype=th.int32, device="mps"),
+        scratch.dummy_i1, empty_shop_mk.to(th.uint8).to("mps"), th.arange(2, dtype=th.int32, device="mps"),
+        empty_shop_act.to("mps"), scratch, False, False,
+    )
+    th.mps.synchronize()
+    assert (lp_m1.cpu() - lp_cpu).abs().max().item() < 1e-5
+    assert (ent_m1.cpu() - ent_cpu).abs().max().item() < 1e-5
+    assert (lp_m2.cpu() - lp_cpu).abs().max().item() < 1e-5
+    assert (ent_m2.cpu() - ent_cpu).abs().max().item() < 1e-5
+
+    # Regression for Astra R2-2: FastCPURolloutActor on empty shops must sample only legal actions & match fused scorer
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(7)
+    pol_es = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    pol_es.train(False)
+    cpu_actor = v3_mps.FastCPURolloutActor(pol_es)
+    obs_es = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    obs_es["global"][:, v3_policy.G_PHASE_SHOP] = 1.0
+    th.manual_seed(7)
+    acts_es, _, lp_es = cpu_actor.forward_rollout(obs_es, empty_shop_mk.numpy())
+    assert int(acts_es[0].item()) == 513
+    assert int(acts_es[1].item()) in (10, 777)
+    assert abs(float(lp_es[0].item()) - 0.0) < 1e-5
+    assert abs(float(lp_es[1].item()) + float(np.log(2.0))) < 1e-5
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_empty_shop_and_blind_only_grad_presence_matches_cpu_adam():
+    """Regression for Astra Blocker 4: blind-only and empty-shop minibatches match CPU grad presence (0 vs None)."""
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    for case in ("blind_only", "empty_shop"):
+        th.manual_seed(101)
+        pol_cpu = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+        pol_mps = copy.deepcopy(pol_cpu)
+        tr = v3_mps.V3MPSHybridTrainer(pol_mps, batch_size=4)
+        buf = v3_buffer.V3RolloutBuffer(2, obs_sp, act_sp, "cpu", n_envs=2)
+        buf.reset()
+        for _ in range(2):
+            o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+            if case == "empty_shop":
+                o["global"][:, v3_policy.G_PHASE_SHOP] = 1.0
+            mk = np.zeros((2, 2304), dtype=bool)
+            mk[:, 0] = True
+            buf.add(o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                    np.zeros(2, dtype=bool), th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+        buf.returns[:] = 1.0
+        buf.advantages[:] = 0.5
+        for t in ("actions", "values", "log_probs", "advantages", "returns"):
+            buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+        buf.generator_ready = True
+
+        # CPU backward on the exact same 4 samples
+        rd = buf._get_samples(np.arange(4))
+        pol_cpu.optimizer.zero_grad(set_to_none=True)
+        v_c, lp_c, ent_c = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+        loss_c = -(lp_c * rd.advantages).mean() - 0.01 * ent_c.mean() + 0.5 * F.mse_loss(rd.returns, v_c.flatten())
+        loss_c.backward()
+        cpu_has_grad = {n: (p.grad is not None) for n, p in pol_cpu.named_parameters()}
+
+        # MPS train_epochs (1 epoch, 1 minibatch) -> check Adam state keys created match CPU's grad presence!
+        tr.train_epochs(
+            buf, batch_size=4, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+            ent_coef=0.01, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None,
+        )
+        mps_has_grad = {n: (p.grad is not None) for n, p in tr.mps_policy.named_parameters()}
+        assert mps_has_grad == cpu_has_grad, f"{case}: MPS vs CPU grad presence mismatch"
+        assert mps_has_grad["vf_features_extractor.vf_shop_row.weight"] is True
+        assert mps_has_grad["vf_features_extractor.vf_shop_row.bias"] is True
+        if case == "blind_only":
+            assert mps_has_grad["shop_out.weight"] is False
+        else:
+            assert mps_has_grad["shop_out.weight"] is True
+            assert mps_has_grad["shop_row.weight"] is True
+            assert mps_has_grad["shop_ctx.weight"] is True
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_metal_clip_grad_norm_parity_and_nan_propagation():
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    tr = v3_mps.V3MPSHybridTrainer(pol, batch_size=8)
+    params = tr._mps_params
+
+    for scale in (0.5, 1e-5):
+        th.manual_seed(55)
+        raw = [th.randn_like(p) * scale for p in params]
+        for p, g in zip(params, raw):
+            p.grad = g.clone()
+        th.nn.utils.clip_grad_norm_(params, 0.5)
+        ref = [p.grad.cpu().clone() for p in params]
+        for p, g in zip(params, raw):
+            p.grad = g.clone()
+        tr._clip_grad_norm_metal(0.5)
+        th.mps.synchronize()
+        max_d = max((a - p.grad.cpu()).abs().max().item() for a, p in zip(ref, params))
+        assert max_d < 1e-6
+
+    # NaN gradient must propagate NaN (not silently clamp clip_coef to 1.0)
+    for p in params:
+        p.grad = th.ones_like(p)
+    params[0].grad.view(-1)[0] = float("nan")
+    tr._clip_grad_norm_metal(0.5)
+    th.mps.synchronize()
+    assert th.isnan(params[1].grad).all()
+

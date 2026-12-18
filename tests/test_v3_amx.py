@@ -300,3 +300,285 @@ def test_tier2_resume_guards_and_tier1_backward_compat(monkeypatch, tmp_path, ca
     rec_v3 = t1_after["recoveries"][-1]["v3"]
     assert rec_v3["mps_hybrid"] is True
     assert rec_v3["amx_actor"] is False
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_neon_helpers_and_fast_buffer_add_exact():
+    """16-wide NEON float_to_u8_exact, check_menu_tails_zero, and V3RolloutBuffer fast C++ copy path are bit-exact."""
+    rng = np.random.default_rng(123)
+    for n in (0, 1, 7, 15, 16, 17, 31, 32, 33, 67):
+        src = rng.integers(0, 256, size=n).astype(np.float32)
+        if n > 0:
+            src[0] = -0.0
+        dst = np.full(n, 77, dtype=np.uint8)
+        assert v3_amx.float_to_u8_exact(src, dst) is True
+        assert np.array_equal(dst, src.astype(np.uint8))
+        if n > 0:
+            for bad_val in (-1.0, 256.0, 1.5, float("nan"), float("inf"), float("-inf")):
+                bad = src.copy()
+                bad[n - 1] = bad_val
+                assert v3_amx.float_to_u8_exact(bad, dst) is False
+
+    # check_menu_tails_zero across all 5 menu arrays (including tail start, middle, last, -0.0, NaN)
+    mkeys = v3_policy.MENU_KEYS
+    obs = {k: np.zeros((8, 2304), dtype=np.float32) for k in mkeys}
+    obs["menu"][:, :436] = 3.5
+    obs["menu_high"][:, 436:] = -0.0
+    assert v3_amx.check_menu_tails_zero(obs, mkeys, 436) is True
+    for bad_pos, bad_val in [(436, 1e-6), (1000, -1.0), (2303, 1.0), (2303, float("nan"))]:
+        obs["menu_discard"][3, bad_pos] = bad_val
+        assert v3_amx.check_menu_tails_zero(obs, mkeys, 436) is False
+        obs["menu_discard"][3, bad_pos] = 0.0
+
+    # Compare V3RolloutBuffer fast C++ add vs Python fallback bit-for-bit
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    buf_fast = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=8)
+    buf_slow = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=8)
+    buf_fast.reset()
+    buf_slow.reset()
+    for step in range(4):
+        o = {k: rng.uniform(0, 1, size=(8, *sp.shape)).astype(np.float32) for k, sp in obs_sp.spaces.items()}
+        for mk in mkeys:
+            o[mk][:, 436:] = 0.0
+        o["shop_refs"] = rng.integers(0, 64, size=(8, 2304, 4)).astype(np.float32)
+        masks_u8 = rng.integers(0, 2, size=(8, 2304), dtype=np.uint8)
+        acts = rng.integers(0, 2304, size=(8, 1), dtype=np.int64)
+        rews = rng.normal(size=8).astype(np.float32)
+        starts = rng.integers(0, 2, size=8).astype(bool)
+        vals = rng.normal(size=8).astype(np.float32)
+        lps = rng.normal(size=8).astype(np.float32)
+        buf_fast.add(o, acts, rews, starts, vals, lps, action_masks=masks_u8, _menu_tail_zero=True)
+        buf_slow.add(o, acts, rews, starts, th.from_numpy(vals), th.from_numpy(lps), action_masks=masks_u8.astype(bool), _menu_tail_zero=False)
+    assert np.array_equal(buf_fast.action_masks, buf_slow.action_masks)
+    for k in buf_fast.observations:
+        assert np.array_equal(buf_fast.observations[k], buf_slow.observations[k]), f"mismatch on {k}"
+    assert np.array_equal(buf_fast.values, buf_slow.values)
+    assert np.array_equal(buf_fast.log_probs, buf_slow.log_probs)
+
+    # Regression for Astra Blocker 3: deep-copied buffer writes to its OWN storage, and pos == buffer_size raises IndexError!
+    import copy
+    buf_orig = v3_buffer.V3RolloutBuffer(1, obs_sp, act_sp, "cpu", n_envs=2)
+    buf_orig.reset()
+    buf_copy = copy.deepcopy(buf_orig)
+    o1 = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    o1["global"][:, 0] = 7.0
+    mk1 = np.zeros((2, 2304), dtype=np.uint8)
+    mk1[:, 5] = 1
+    buf_copy.add(o1, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                 np.zeros(2, dtype=bool), np.zeros(2, dtype=np.float32), np.zeros(2, dtype=np.float32),
+                 action_masks=mk1, _menu_tail_zero=True)
+    assert float(buf_copy.observations["global"][0, 0, 0]) == 7.0
+    assert float(buf_orig.observations["global"][0, 0, 0]) == 0.0
+    assert bool(buf_copy.action_masks[0, 0, 5]) is True and bool(buf_copy.action_masks[0, 0, 0]) is False
+    assert bool(buf_orig.action_masks[0, 0, 0]) is True
+    # Overflow write at pos == buffer_size must raise IndexError (never write past C buffer!)
+    with pytest.raises(IndexError):
+        buf_copy.add(o1, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                     np.zeros(2, dtype=bool), np.zeros(2, dtype=np.float32), np.zeros(2, dtype=np.float32),
+                     action_masks=mk1, _menu_tail_zero=True)
+
+    # Regression for Astra R2-3: read-only destination must raise ValueError (never write through C++ pointer!)
+    ro_dst = np.zeros(16, dtype=np.uint8)
+    ro_dst.flags.writeable = False
+    with pytest.raises(ValueError, match="read-only"):
+        v3_amx.float_to_u8_exact(np.full(16, 3.0, dtype=np.float32), ro_dst)
+    assert np.all(ro_dst == 0)
+    buf_ro = v3_buffer.V3RolloutBuffer(1, obs_sp, act_sp, "cpu", n_envs=2)
+    buf_ro.reset()
+    buf_ro.observations["shop_refs"].flags.writeable = False
+    o_ro = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    o_ro["shop_refs"][..., 0] = 3.0
+    with pytest.raises(ValueError, match="read-only"):
+        buf_ro.add(o_ro, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                   np.zeros(2, dtype=bool), np.zeros(2, dtype=np.float32), np.zeros(2, dtype=np.float32),
+                   action_masks=mk1, _menu_tail_zero=True)
+    assert np.all(buf_ro.observations["shop_refs"] == 0)
+
+
+def test_fast_native_mask_getter_respects_instance_overrides(tmp_path):
+    """Regression for Astra Blocker 5: instance-level mask overrides disable the direct native mask bypass."""
+    pytest.importorskip("balatro_native")
+    base = v3t.RecordingNativeVecEnv(
+        ["MKOVx0", "MKOVx1"],
+        honest_menu=True, discard_menu=True, actions=2304, max_steps=100,
+        threads=1, shop_actions=True, obs_version="v3", reward_mode="v3",
+        shop_visit_cap=30, hand_cap=8, deal_log=tmp_path / "deals.jsonl",
+    )
+    wrapped = v3_buffer.FastVecNormalize(base, norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.995)
+    try:
+        getter = v3_buffer._fast_native_mask_getter(wrapped)
+        assert getter is not None
+        # Mid-rollout override on existing getter closure (Astra R2-1): must immediately return overridden mask!
+        forced = np.zeros((2, 2304), dtype=bool)
+        forced[:, 1] = True
+        base.action_masks = lambda indices=None: forced.copy()
+        assert np.array_equal(np.asarray(getter(), dtype=bool), forced)
+        assert v3_buffer._fast_native_mask_getter(wrapped) is None
+        del base.__dict__["action_masks"]
+        assert v3_buffer._fast_native_mask_getter(wrapped) is not None
+        # Mid-rollout instance override on wrapper.env_method
+        getter2 = v3_buffer._fast_native_mask_getter(wrapped)
+        assert getter2 is not None
+        wrapped.env_method = lambda *a, **kw: [forced[0].copy(), forced[1].copy()]
+        assert np.array_equal(np.asarray(getter2(), dtype=bool), forced)
+        assert v3_buffer._fast_native_mask_getter(wrapped) is None
+        del wrapped.__dict__["env_method"]
+
+        # Mid-rollout class-level overrides (Astra R3): must disable fast path on existing AND new getters!
+        from native_vec_env import NativeVecEnv
+        getter3 = v3_buffer._fast_native_mask_getter(wrapped)
+        assert getter3 is not None
+        orig_fvn_em = v3_buffer.FastVecNormalize.__dict__.get("env_method", None)
+        orig_nve_am = NativeVecEnv.action_masks
+        try:
+            v3_buffer.FastVecNormalize.env_method = lambda self, *a, **kw: [forced[0].copy(), forced[1].copy()]
+            assert np.array_equal(np.asarray(getter3(), dtype=bool), forced)
+            assert v3_buffer._fast_native_mask_getter(wrapped) is None
+        finally:
+            if orig_fvn_em is None:
+                delattr(v3_buffer.FastVecNormalize, "env_method")
+            else:
+                v3_buffer.FastVecNormalize.env_method = orig_fvn_em
+        try:
+            NativeVecEnv.action_masks = lambda self, indices=None: forced.copy()
+            assert np.array_equal(np.asarray(getter3(), dtype=bool), forced)
+            assert v3_buffer._fast_native_mask_getter(wrapped) is None
+        finally:
+            NativeVecEnv.action_masks = orig_nve_am
+        assert v3_buffer._fast_native_mask_getter(wrapped) is not None
+    finally:
+        wrapped.close()
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires MPS hybrid fast collect_rollouts path")
+def test_collect_rollouts_respects_mid_rollout_class_mask_overrides(tmp_path):
+    """End-to-end Astra R3 regression: mutating FastVecNormalize.env_method or NativeVecEnv.action_masks in a
+    callback after step 1 immediately restricts both the actor's sampled action and the buffer's recorded mask."""
+    pytest.importorskip("balatro_native")
+    from native_vec_env import NativeVecEnv
+    from stable_baselines3.common.callbacks import BaseCallback
+
+    for mode in ("wrapper_class", "base_class"):
+        base = v3t.RecordingNativeVecEnv(
+            [f"MKCLS{mode[:2]}x0", f"MKCLS{mode[:2]}x1"],
+            honest_menu=True, discard_menu=True, actions=2304, max_steps=100,
+            threads=1, shop_actions=True, obs_version="v3", reward_mode="v3",
+            shop_visit_cap=30, hand_cap=8, deal_log=tmp_path / f"deals_{mode}.jsonl",
+        )
+        wrapped = v3_buffer.FastVecNormalize(base, norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.995)
+        orig_fvn_em = v3_buffer.FastVecNormalize.__dict__.get("env_method", None)
+        orig_nve_am = NativeVecEnv.action_masks
+        try:
+            state: dict[str, object] = {}
+
+            class _PatchAfterStep1(BaseCallback):
+                def __init__(self):
+                    super().__init__()
+                    self.calls = 0
+
+                def _on_step(self) -> bool:
+                    self.calls += 1
+                    if self.calls == 1:
+                        m1 = orig_nve_am(base)
+                        forced = np.zeros_like(m1, dtype=bool)
+                        chosen = []
+                        for i in range(m1.shape[0]):
+                            legal = np.flatnonzero(m1[i])
+                            assert len(legal) >= 2, f"expected >=2 legal actions on step 1, got {legal}"
+                            # Restrict to the last legal action so the restricted mask differs strictly from m1.
+                            forced[i, int(legal[-1])] = True
+                            chosen.append(int(legal[-1]))
+                        state["forced"] = forced
+                        state["chosen"] = np.array(chosen, dtype=np.int64)
+                        if mode == "wrapper_class":
+                            v3_buffer.FastVecNormalize.env_method = lambda s, *a, **kw: [forced[0].copy(), forced[1].copy()]
+                        else:
+                            NativeVecEnv.action_masks = lambda s, indices=None: forced.copy()
+                    return True
+
+            model = v3_buffer.V3MaskablePPO(
+                v3_policy.V3Policy, wrapped, n_steps=2, batch_size=4, n_epochs=1,
+                rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+                device="cpu", mps_hybrid=True, amx_actor=False, verbose=0, seed=11,
+            )
+            cb = _PatchAfterStep1()
+            _, cb = model._setup_learn(4, cb)
+            model.collect_rollouts(wrapped, cb, model.rollout_buffer, n_rollout_steps=2)
+            assert model._fast_rollout_actor is not None, "test must exercise the fast collect_rollouts path"
+            # Step 1 (index 1 in buffer) MUST have only `forced` legal and choose `chosen`.
+            assert np.array_equal(model.rollout_buffer.action_masks[1], state["forced"]), f"{mode}: recorded mask bypassed"
+            assert np.array_equal(model.rollout_buffer.actions[1].reshape(-1), state["chosen"]), f"{mode}: actor bypassed mask"
+        finally:
+            if orig_fvn_em is None:
+                if "env_method" in v3_buffer.FastVecNormalize.__dict__:
+                    delattr(v3_buffer.FastVecNormalize, "env_method")
+            else:
+                v3_buffer.FastVecNormalize.env_method = orig_fvn_em
+            NativeVecEnv.action_masks = orig_nve_am
+            wrapped.close()
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_cpp_shop_head_and_critic_exact():
+    """Full C++ shop critic + shop head matches V3Policy across shop, pack, 0-offer, and 0-row shop edge cases."""
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(91)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol.slot_head[-1].weight.normal_(0, 0.3)
+        pol.slot_head[-1].bias.normal_(0, 0.3)
+        pol.shop_out.weight.normal_(0, 0.3)
+        pol.shop_out.bias.normal_(0, 0.3)
+        pol.menu_weights.normal_(0, 0.5)
+    pol.train(False)
+    actor = v3_amx.AMXRolloutActor(pol, use_gcd=1)
+
+    B = 8
+    rng = np.random.default_rng(77)
+    obs_np = {k: np.zeros((B, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    obs_np["global"] = rng.uniform(0, 0.2, size=(B, 235)).astype(np.float32)
+    obs_np["global"][:, 1] = 0.0
+    obs_np["global"][:, 3] = 0.0
+    obs_np["global"][:, 4] = 0.0
+    # Envs 0,1: shop with offers & rows; Env 2: pack_opening with 0 offers; Env 3: shop with 0 rows; Envs 4..7: hand play
+    obs_np["global"][[0, 1, 3], 3] = 1.0
+    obs_np["global"][2, 4] = 1.0
+    obs_np["global"][4:, 1] = 1.0
+    obs_np["global"][4:, 13] = 1.0
+    obs_np["global"][4:, 14] = 1.0
+    obs_np["global"][4:, 15] = 8.0 / 15.0
+    obs_np["v3"][4:, 184] = 6.0 / 16.0
+    obs_np["entity_counts"][4:, 0] = 6.0
+    obs_np["entity_counts"][:, 1] = rng.integers(0, 6, size=B).astype(np.float32)
+    obs_np["entity_counts"][[0, 1], 3] = [4.0, 7.0]
+    obs_np["entity_counts"][[2, 3], 3] = 0.0
+    obs_np["joker"] = rng.uniform(0, 1, size=(B, 8, 15)).astype(np.float32)
+    obs_np["consumable"] = rng.uniform(0, 1, size=(B, 4, 7)).astype(np.float32)
+    obs_np["shop_item"] = rng.uniform(0, 1, size=(B, 10, 9)).astype(np.float32)
+    obs_np["hand_card"] = rng.uniform(0, 1, size=(B, 8, 15)).astype(np.float32)
+    obs_np["shop_base"] = rng.uniform(0, 1, size=(B, 64, 63)).astype(np.float32)
+    obs_np["shop_cards"] = rng.uniform(0, 1, size=(B, 32, 15)).astype(np.float32)
+    for b, n_r in [(0, 12), (1, 25), (2, 8)]:
+        acts_b = rng.choice(2304, size=n_r, replace=False)
+        for a in acts_b:
+            obs_np["shop_refs"][b, a, 0] = float(rng.integers(1, 65))
+            obs_np["shop_refs"][b, a, 1] = float(rng.integers(0, 33))
+            obs_np["shop_refs"][b, a, 2] = float(rng.integers(0, 33))
+            obs_np["shop_refs"][b, a, 3] = float(rng.integers(0, 33))
+
+    masks_np = np.zeros((B, 2304), dtype=bool)
+    for b in (0, 1, 2):
+        masks_np[b] = obs_np["shop_refs"][b, :, 0] > 0.5
+    masks_np[3, 0] = True
+    masks_np[4:, :100] = True
+
+    th.manual_seed(1234)
+    acts, vals, lps = actor.forward_rollout(obs_np, masks_np)
+    with th.no_grad():
+        obs_t = {k: th.from_numpy(v) for k, v in obs_np.items()}
+        v_ref, lp_ref, _ = pol.evaluate_actions(obs_t, acts, action_masks=th.from_numpy(masks_np))
+    assert (vals.flatten() - v_ref.flatten()).abs().max().item() < 1e-4
+    assert (lps - lp_ref).abs().max().item() < 1e-4
+

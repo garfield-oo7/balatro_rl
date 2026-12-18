@@ -18,8 +18,10 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use jackdaw_core::area::AreaId;
+use jackdaw_core::card::{Card, EditionKind, Extra, ExtraVal, Facing, Rank, Seal, Suit};
 use jackdaw_core::game::Game;
-use jackdaw_core::state::Phase;
+use jackdaw_core::state::{GameState, Phase};
 use serde_json::{Map, Value};
 
 use crate::types::{ObsError, SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3, TableEntry};
@@ -89,10 +91,47 @@ struct Center {
     consumeable: bool,
 }
 
+/// Pre-parsed per-`CenterId` metadata for zero-allocation direct `&GameState` shop encoding.
+#[derive(Clone, Copy)]
+struct FastCenter {
+    key_id: u32,
+    set_idx: f64,
+    set_kind: u8, // 0=Other, 1=Joker, 2=Consumable(Tarot|Planet|Spectral), 3=Playing(Default|Enhanced)
+    is_stone: bool,
+    enh_idx: f64,
+    per_frame_mult: Option<f64>,
+    per_frame_x_mult: Option<f64>,
+    /// `encode_consumable`: `cfg.get("max_highlighted")` / `min_highlighted` (defaults 0.0 when absent).
+    enc_max_h: f64,
+    enc_min_h: f64,
+    /// `can_use_consumable` / `selection_size` fields from `centers.json` `config` (only when `consumeable`).
+    cfg_max_h_truthy: Option<f64>,
+    cfg_min_h: Option<f64>,
+    cfg_mod_num: Option<f64>,
+    /// Preclassified consumable gate kind.
+    cons_gate: u8,
+}
+
+const SET_OTHER: u8 = 0;
+const SET_JOKER: u8 = 1;
+const SET_CONS: u8 = 2;
+const SET_PLAYING: u8 = 3;
+
+const GATE_NONE: u8 = 0;
+const GATE_ALWAYS: u8 = 1;
+const GATE_NEED_CONS_SLOT: u8 = 2;
+const GATE_FOOL: u8 = 3;
+const GATE_NEED_JOKER_SLOT: u8 = 4;
+const GATE_NEED_ELIGIBLE_JOKER: u8 = 5;
+const GATE_ANKH: u8 = 6;
+const GATE_AURA: u8 = 7;
+const GATE_NEED_HAND_CARDS: u8 = 8;
+
 struct Centers {
     by_key: HashMap<String, Center>,
     id: HashMap<String, u32>,
     n: u32,
+    by_center_id: Vec<FastCenter>,
 }
 
 static CENTERS_JSON: &str = include_str!("../../../third_party/jackdaw/jackdaw/engine/data/centers.json");
@@ -104,8 +143,8 @@ fn centers() -> &'static Centers {
         let obj = v.as_object().expect("centers.json is an object");
         let mut keys: Vec<&String> = obj.keys().collect();
         keys.sort();
-        let id = keys.iter().enumerate().map(|(i, k)| ((*k).clone(), (i + 1) as u32)).collect();
-        let by_key = obj
+        let id: HashMap<String, u32> = keys.iter().enumerate().map(|(i, k)| ((*k).clone(), (i + 1) as u32)).collect();
+        let by_key: HashMap<String, Center> = obj
             .iter()
             .map(|(k, c)| {
                 let set = c.get("set").and_then(Value::as_str).unwrap_or("").to_owned();
@@ -114,8 +153,93 @@ fn centers() -> &'static Centers {
                 (k.clone(), Center { set, config, consumeable })
             })
             .collect();
-        Centers { by_key, id, n: keys.len() as u32 }
+        let n = keys.len() as u32;
+        let by_center_id: Vec<FastCenter> = jackdaw_data::CENTERS
+            .iter()
+            .map(|def| {
+                let key = def.key;
+                let key_id = id.get(key).copied().unwrap_or(0);
+                let meta = by_key.get(key);
+                let set = meta.map_or("", |c| c.set.as_str());
+                let set_idx = card_set_idx(set);
+                let set_kind = match set {
+                    "Joker" => SET_JOKER,
+                    "Tarot" | "Planet" | "Spectral" => SET_CONS,
+                    "Default" | "Enhanced" => SET_PLAYING,
+                    _ => SET_OTHER,
+                };
+                let enh_idx = match key {
+                    "m_bonus" => 1.0,
+                    "m_mult" => 2.0,
+                    "m_wild" => 3.0,
+                    "m_glass" => 4.0,
+                    "m_steel" => 5.0,
+                    "m_stone" => 6.0,
+                    "m_gold" => 7.0,
+                    "m_lucky" => 8.0,
+                    _ => 0.0,
+                };
+                let (per_frame_mult, per_frame_x_mult) = match key {
+                    "j_swashbuckler" => (
+                        Some(meta.and_then(|c| c.config.get("mult")).and_then(pynum).unwrap_or(0.0)),
+                        None,
+                    ),
+                    "j_stencil" | "j_throwback" => (
+                        None,
+                        Some(meta.and_then(|c| c.config.get("Xmult")).and_then(pynum).unwrap_or(1.0)),
+                    ),
+                    _ => (None, None),
+                };
+                let cons_cfg = meta.filter(|c| c.consumeable).map(|c| &c.config);
+                let enc_max_h = cons_cfg.and_then(|c| c.get("max_highlighted")).and_then(pynum).unwrap_or(0.0);
+                let enc_min_h = cons_cfg.and_then(|c| c.get("min_highlighted")).and_then(pynum).unwrap_or(0.0);
+                let cfg_hand_type = cons_cfg.and_then(|c| c.get("hand_type")).is_some_and(truthy);
+                let cfg_max_h_truthy = cons_cfg.and_then(|c| c.get("max_highlighted")).filter(|x| truthy(x)).and_then(pynum);
+                let cfg_min_h = cons_cfg.and_then(|c| c.get("min_highlighted")).and_then(pynum);
+                let cfg_mod_num = cons_cfg.and_then(|c| c.get("mod_num")).and_then(pynum);
+                let cons_gate = if PLANET_KEYS.contains(&key) || ALWAYS_USABLE.contains(&key) || cfg_hand_type {
+                    GATE_ALWAYS
+                } else if key == "c_fool" {
+                    GATE_FOOL
+                } else if NEED_CONSUMABLE_SLOT.contains(&key) {
+                    GATE_NEED_CONS_SLOT
+                } else if NEED_JOKER_SLOT.contains(&key) {
+                    GATE_NEED_JOKER_SLOT
+                } else if NEED_ELIGIBLE_JOKER.contains(&key) {
+                    GATE_NEED_ELIGIBLE_JOKER
+                } else if key == "c_ankh" {
+                    GATE_ANKH
+                } else if key == "c_aura" {
+                    GATE_AURA
+                } else if NEED_HAND_CARDS.contains(&key) {
+                    GATE_NEED_HAND_CARDS
+                } else {
+                    GATE_NONE
+                };
+                FastCenter {
+                    key_id,
+                    set_idx,
+                    set_kind,
+                    is_stone: key == crate::public::STONE,
+                    enh_idx,
+                    per_frame_mult,
+                    per_frame_x_mult,
+                    enc_max_h,
+                    enc_min_h,
+                    cfg_max_h_truthy,
+                    cfg_min_h,
+                    cfg_mod_num,
+                    cons_gate,
+                }
+            })
+            .collect();
+        Centers { by_key, id, n, by_center_id }
     })
+}
+
+#[inline]
+fn fast_center(c: &Card) -> &'static FastCenter {
+    &centers().by_center_id[usize::from(c.center.0)]
 }
 
 /// `center_key_id(key)` (0 for an unknown key) and `NUM_CENTER_KEYS`.
@@ -805,23 +929,378 @@ fn py_min_max0(x: f64) -> f64 {
     if 0.0 > x { 0.0 } else { x }
 }
 
-/// `ShopActionsWrapper._augment`'s key for the live game: `describe(snapshot_of(cache).raw, ...)` in the shop
-/// phases (one snapshot), zeros elsewhere (no snapshot taken).
-pub fn shop_actions(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
-    let phase = game.gs.phase;
-    if !SHOP_PHASES.contains(&phase) {
-        return Ok(vec![0.0f32; cap * n_features(swaps)]);
+// ------------------------------------------------------------------------------------------------ direct &GameState path
+// Reproduces `describe_with(&game.snapshot(), ...)` and `shop_refs_v3` bit for bit without constructing a JSON snapshot.
+
+/// Matches `snapshot::num(x)` -> `pynum` round-trip: `-0.0` becomes `+0.0`, all other finite/non-finite floats stay bit-exact.
+#[inline]
+fn snap_num(x: f64) -> f64 {
+    if x == 0.0 { 0.0 } else { x }
+}
+
+#[inline]
+fn target_area_id(t: u8) -> Option<AreaId> {
+    match t {
+        BUY | BUY_USE => Some(AreaId::ShopJokers),
+        SELL_JOKER => Some(AreaId::Jokers),
+        SELL_CONS | USE => Some(AreaId::Consumables),
+        REDEEM => Some(AreaId::ShopVouchers),
+        OPEN => Some(AreaId::ShopBooster),
+        PICK => Some(AreaId::PackCards),
+        _ => None,
     }
-    describe(&game.snapshot(), phase, table, cap, swaps)
+}
+
+#[inline]
+fn gs_can_afford(gs: &GameState, cost: f64) -> bool {
+    if cost <= 0.0 {
+        return true;
+    }
+    cost <= snap_num(gs.dollars) - snap_num(gs.bankrupt_at)
+}
+
+#[inline]
+fn gs_edition_idx(c: &Card) -> f64 {
+    match c.edition.as_ref().map(|e| e.kind) {
+        Some(EditionKind::Foil) => 1.0,
+        Some(EditionKind::Holo) => 2.0,
+        Some(EditionKind::Polychrome) => 3.0,
+        Some(EditionKind::Negative) => 4.0,
+        None => 0.0,
+    }
+}
+
+fn encode_playing_card_gs(c: &Card, fc: &FastCenter, position: u32, out: &mut [f32]) -> Result<(), ObsError> {
+    let v = &mut out[..D_PLAYING_CARD];
+    let pos = f64::from(position) / 20.0;
+    let Some(base) = c.base.as_ref().filter(|_| c.facing != Facing::Back) else {
+        v[7] = 1.0;
+        v[12] = pos as f32;
+        return Ok(());
+    };
+    let id = f64::from(base.id());
+    let suit_idx = match base.suit {
+        Suit::Hearts => 0.0,
+        Suit::Diamonds => 1.0,
+        Suit::Clubs => 2.0,
+        Suit::Spades => 3.0,
+    };
+    let rank_chips = match base.value {
+        Rank::Two => 2.0,
+        Rank::Three => 3.0,
+        Rank::Four => 4.0,
+        Rank::Five => 5.0,
+        Rank::Six => 6.0,
+        Rank::Seven => 7.0,
+        Rank::Eight => 8.0,
+        Rank::Nine => 9.0,
+        Rank::Ten | Rank::Jack | Rank::Queen | Rank::King => 10.0,
+        Rank::Ace => 11.0,
+    };
+    let seal = match c.seal {
+        Some(Seal::Gold) => 1.0,
+        Some(Seal::Red) => 2.0,
+        Some(Seal::Blue) => 3.0,
+        Some(Seal::Purple) => 4.0,
+        None => 0.0,
+    };
+    let debuff = c.debuff;
+    v[0] = (id / 14.0) as f32;
+    v[1] = (suit_idx / 3.0) as f32;
+    v[2] = (rank_chips / 11.0) as f32;
+    v[3] = (fc.enh_idx / 8.0) as f32;
+    v[4] = (gs_edition_idx(c) / 4.0) as f32;
+    v[5] = (seal / 4.0) as f32;
+    v[6] = f32::from(u8::from(debuff));
+    v[7] = 0.0;
+    v[8] = f32::from(u8::from(matches!(base.value, Rank::Jack | Rank::Queen | Rank::King)));
+    v[9] = f32::from(u8::from(!debuff));
+    v[10] = log_scale(snap_num(c.ability.bonus) + snap_num(c.ability.perma_bonus)) as f32;
+    v[11] = log_scale(snap_num(base.times_played)) as f32;
+    v[12] = pos as f32;
+    Ok(())
+}
+
+fn encode_joker_gs(c: &Card, fc: &FastCenter, position: u32, out: &mut [f32]) -> Result<(), ObsError> {
+    let v = &mut out[..D_JOKER];
+    let pos = f64::from(position) / 20.0;
+    if c.facing == Facing::Back {
+        v[9] = pos as f32;
+        return Ok(());
+    }
+    let n = f64::from(centers().n.max(1));
+    v[0] = (f64::from(fc.key_id) / n) as f32;
+    let bc = snap_num(c.base_cost);
+    v[1] = if bc != 0.0 { py_min(bc / 20.0, 1.0) as f32 } else { 0.0 };
+    v[2] = (gs_edition_idx(c) / 4.0) as f32;
+    v[3] = log_scale(snap_num(c.sell_cost)) as f32;
+    v[4] = f32::from(u8::from(c.ability.eternal));
+    let perishable = c.ability.perishable;
+    v[5] = f32::from(u8::from(perishable));
+    v[6] = if perishable {
+        let tally = c.ability.perish_tally.get().ok_or_else(|| bad("perishable joker without perish_tally"))?;
+        (snap_num(tally) / 5.0) as f32
+    } else {
+        1.0
+    };
+    v[7] = f32::from(u8::from(c.ability.rental));
+    v[8] = f32::from(u8::from(c.debuff));
+    v[9] = pos as f32;
+    let mult = fc.per_frame_mult.unwrap_or_else(|| snap_num(c.ability.mult));
+    let x_mult = fc.per_frame_x_mult.unwrap_or_else(|| snap_num(c.ability.x_mult));
+    v[10] = log_scale(mult + snap_num(c.ability.t_mult)) as f32;
+    v[11] = x_mult as f32;
+    v[12] = log_scale(snap_num(c.ability.t_chips) + snap_num(c.ability.bonus)) as f32;
+    match &c.ability.extra {
+        Extra::Nil | Extra::Str(_) => {}
+        Extra::Num(x) => {
+            v[13] = log_scale(snap_num(*x)) as f32;
+        }
+        Extra::Table(t) => {
+            // Sum numeric/bool fields in lexicographic key order to match serde_json::Map (BTreeMap).
+            let mut pairs: [(&'static str, f64); 16] = [("", 0.0); 16];
+            let mut len = 0usize;
+            let mut spill: Vec<(&'static str, f64)> = Vec::new();
+            let mut sorted = true;
+            let mut prev_k: Option<&str> = None;
+            for (k, ev) in t.entries() {
+                let x = match ev {
+                    ExtraVal::Num(x) => snap_num(*x),
+                    ExtraVal::Bool(b) => f64::from(u8::from(*b)),
+                    ExtraVal::Str(_) => continue,
+                };
+                if let Some(pk) = prev_k
+                    && k < pk
+                {
+                    sorted = false;
+                }
+                prev_k = Some(k);
+                if spill.is_empty() && len < pairs.len() {
+                    pairs[len] = (k, x);
+                    len += 1;
+                } else {
+                    if spill.is_empty() {
+                        spill.extend_from_slice(&pairs[..len]);
+                    }
+                    spill.push((k, x));
+                }
+            }
+            let mut total = 0.0f64;
+            if spill.is_empty() {
+                if !sorted {
+                    pairs[..len].sort_unstable_by(|a, b| a.0.cmp(b.0));
+                }
+                for &(_, x) in &pairs[..len] {
+                    total += x;
+                }
+            } else {
+                if !sorted {
+                    spill.sort_unstable_by(|a, b| a.0.cmp(b.0));
+                }
+                for &(_, x) in &spill {
+                    total += x;
+                }
+            }
+            v[13] = log_scale(total) as f32;
+        }
+    }
+    v[14] = f32::from(u8::from(!c.debuff));
+    Ok(())
+}
+
+fn gs_can_use_consumable_sel(c: &Card, fc: &FastCenter, gs: &GameState, sel_len: usize, first_has_no_ed: bool) -> bool {
+    match fc.cons_gate {
+        GATE_ALWAYS => true,
+        GATE_FOOL | GATE_NEED_CONS_SLOT => {
+            let consumables = gs.areas.consumables();
+            let held = consumables.iter().any(|x| x.sort_id == c.sort_id);
+            let effective = consumables.len() as f64 - if held { 1.0 } else { 0.0 };
+            if effective < snap_num(gs.consumable_slots) {
+                if fc.cons_gate == GATE_FOOL {
+                    gs.last_tarot_planet.is_some_and(|k| k.key() != "c_fool")
+                } else {
+                    true
+                }
+            } else {
+                false
+            }
+        }
+        GATE_NEED_JOKER_SLOT => (gs.areas.jokers().len() as f64) < snap_num(gs.joker_slots),
+        GATE_NEED_ELIGIBLE_JOKER => gs.areas.jokers().iter().any(|j| j.edition.is_none() && !j.debuff),
+        GATE_ANKH => !gs.areas.jokers().is_empty() && snap_num(gs.joker_slots) > 1.0,
+        GATE_AURA => sel_len == 1 && first_has_no_ed,
+        GATE_NEED_HAND_CARDS => gs.areas.hand().len() > 1,
+        _ => {
+            if let Some(max_h) = fc.cfg_max_h_truthy {
+                let min_h = fc.cfg_min_h.unwrap_or(1.0);
+                let mod_num = fc.cfg_mod_num.unwrap_or(max_h);
+                let n = sel_len as f64;
+                min_h <= n && n <= mod_num
+            } else {
+                false
+            }
+        }
+    }
+}
+
+fn gs_can_use(c: &Card, fc: &FastCenter, gs: &GameState) -> Result<bool, ObsError> {
+    if fc.cons_gate == GATE_AURA {
+        // selection_size == Some(1.0); needs at least one hand card with no edition.
+        return Ok(gs.areas.hand().iter().any(|h| h.edition.is_none()));
+    }
+    if fc.cfg_max_h_truthy.is_some() {
+        let min_h = fc.cfg_min_h.unwrap_or(1.0);
+        if min_h.fract() != 0.0 {
+            return Err(bad(format!("min_highlighted {min_h} is not an int")));
+        }
+        let n = gs.areas.hand().len();
+        if (n as f64) < min_h {
+            return Ok(false);
+        }
+        let k = if min_h > 0.0 { min_h as usize } else { 0 };
+        if gs_can_use_consumable_sel(c, fc, gs, k, false) {
+            return Ok(true);
+        }
+        if min_h < 0.0 {
+            return Err(bad("combinations with a negative size"));
+        }
+        // For non-Aura consumables, can_use_consumable depends only on selection length `k`,
+        // so if the default k-tuple failed, no other k-tuple can succeed.
+        return Ok(false);
+    }
+    Ok(gs_can_use_consumable_sel(c, fc, gs, 0, false))
+}
+
+fn encode_consumable_gs(c: &Card, fc: &FastCenter, gs: &GameState, out: &mut [f32]) -> Result<(), ObsError> {
+    let v = &mut out[..D_CONSUMABLE];
+    let n = f64::from(centers().n.max(1));
+    v[0] = (f64::from(fc.key_id) / n) as f32;
+    v[1] = (fc.set_idx / 9.0) as f32;
+    v[2] = log_scale(snap_num(c.sell_cost)) as f32;
+    v[3] = f32::from(u8::from(gs_can_use(c, fc, gs)?));
+    v[4] = f32::from(u8::from(fc.enc_max_h > 0.0));
+    v[5] = (py_min(fc.enc_max_h, 5.0) / 5.0) as f32;
+    v[6] = (py_min(fc.enc_min_h, 5.0) / 5.0) as f32;
+    Ok(())
+}
+
+fn encode_shop_item_gs(c: &Card, fc: &FastCenter, gs: &GameState, out: &mut [f32]) -> Result<(), ObsError> {
+    let v = &mut out[..D_SHOP];
+    let n = f64::from(centers().n.max(1));
+    v[0] = (f64::from(fc.key_id) / n) as f32;
+    v[1] = (fc.set_idx / 9.0) as f32;
+    let cost = snap_num(c.cost);
+    v[2] = log_scale(cost) as f32;
+    v[3] = f32::from(u8::from(gs_can_afford(gs, cost)));
+    v[4] = match fc.set_kind {
+        SET_JOKER => {
+            let negative = c.edition.as_ref().is_some_and(|e| e.kind == EditionKind::Negative);
+            let free = (gs.areas.jokers().len() as f64) < snap_num(gs.joker_slots);
+            f32::from(u8::from(free || negative))
+        }
+        SET_CONS => f32::from(u8::from((gs.areas.consumables().len() as f64) < snap_num(gs.consumable_slots))),
+        _ => 1.0,
+    };
+    v[5] = (gs_edition_idx(c) / 4.0) as f32;
+    v[6] = f32::from(u8::from(c.ability.eternal));
+    v[7] = f32::from(u8::from(c.ability.perishable));
+    v[8] = f32::from(u8::from(c.ability.rental));
+    Ok(())
+}
+
+fn row_cost_gs(gs: &GameState, t: u8, card: Option<&Card>) -> Result<f64, ObsError> {
+    if matches!(t, BUY | REDEEM | OPEN | BUY_USE)
+        && let Some(c) = card
+    {
+        let cost = snap_num(c.cost);
+        return if cost != 0.0 { py_int(cost, "cost") } else { Ok(0.0) };
+    }
+    if t == REROLL {
+        if snap_num(gs.current_round.free_rerolls) > 0.0 {
+            return Ok(0.0);
+        }
+        return py_int(snap_num(gs.current_round.reroll_cost), "reroll_cost");
+    }
+    Ok(0.0)
+}
+
+fn fill_row_gs(gs: &GameState, t: u8, e: Option<u32>, n_cards: usize, public: bool, row: &mut [f32]) -> Result<(), ObsError> {
+    if (REROLL..=PICK).contains(&t) {
+        row[TYPE0 + usize::from(t - REROLL)] = 1.0;
+    }
+    let card: Option<&Card> = match (target_area_id(t), e) {
+        (Some(area), Some(idx)) => gs.areas.get(area).get(idx as usize),
+        _ => None,
+    };
+    let cost = row_cost_gs(gs, t, card)?;
+    row[COST] = py_min_max0(cost).ln_1p() as f32;
+    row[AFFORD] = if cost > 0.0 { f32::from(u8::from(gs_can_afford(gs, cost))) } else { 1.0 };
+    if let Some(c) = card {
+        let e = e.expect("a card has an entity");
+        let fc = fast_center(c);
+        if matches!(t, BUY | REDEEM | OPEN | BUY_USE) {
+            encode_shop_item_gs(c, fc, gs, &mut row[SHOP0..SHOP0 + D_SHOP])?;
+        }
+        match fc.set_kind {
+            SET_JOKER => encode_joker_gs(c, fc, e, &mut row[JOKER0..JOKER0 + D_JOKER])?,
+            SET_CONS => encode_consumable_gs(c, fc, gs, &mut row[CONS0..CONS0 + D_CONSUMABLE])?,
+            SET_PLAYING => {
+                encode_playing_card_gs(c, fc, e, &mut row[CARD0..CARD0 + D_PLAYING_CARD])?;
+                if public {
+                    crate::public::scrub_shop_card(&mut row[CARD0..CARD0 + D_PLAYING_CARD], fc.is_stone, c.facing == Facing::Back);
+                }
+            }
+            _ => {}
+        }
+        row[KEY] = fc.key_id as f32;
+    }
+    row[ENTITY] = match e {
+        None => 0.0,
+        Some(e) => ((f64::from(e) + 1.0) / 10.0) as f32,
+    };
+    row[NCARDS] = (n_cards as f64 / 5.0) as f32;
+    row[VALID] = 1.0;
+    Ok(())
+}
+
+fn describe_gs(gs: &GameState, phase: Phase, table: &[TableEntry], cap: usize, swaps: bool, public: bool) -> Result<Vec<f32>, ObsError> {
+    let nf = n_features(swaps);
+    let mut out = vec![0.0f32; cap * nf];
+    if !SHOP_PHASES.contains(&phase) {
+        return Ok(out);
+    }
+    for (i, fa) in table.iter().take(cap).enumerate() {
+        let t = fa.action_type;
+        if swaps && t == SWAP_J_L && phase == Phase::Shop {
+            let row = &mut out[i * nf..(i + 1) * nf];
+            let j = fa.entity.ok_or_else(|| bad("a SwapJokersLeft entry without an entity"))?;
+            let c = gs.areas.jokers().get(j as usize).ok_or_else(|| bad("a SwapJokersLeft entry past the jokers"))?;
+            let fc = fast_center(c);
+            encode_joker_gs(c, fc, j, &mut row[JOKER0..JOKER0 + D_JOKER])?;
+            row[KEY] = fc.key_id as f32;
+            row[ENTITY] = ((f64::from(j) + 1.0) / 10.0) as f32;
+            row[AFFORD] = 1.0;
+            row[VALID] = 1.0;
+            row[SWAP] = 1.0;
+            continue;
+        }
+        if !(REROLL..=PICK).contains(&t) {
+            continue;
+        }
+        let n_cards = fa.cards.as_ref().map_or(0, Vec::len);
+        fill_row_gs(gs, t, fa.entity, n_cards, public, &mut out[i * nf..(i + 1) * nf])?;
+    }
+    Ok(out)
+}
+
+/// `ShopActionsWrapper._augment`'s key for the live game: directly from `&game.gs` (bit-identical to `describe(&game.snapshot(), ...)`).
+pub fn shop_actions(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
+    describe_gs(&game.gs, game.gs.phase, table, cap, swaps, false)
 }
 
 /// shop09 obs v2: [`shop_actions`] with the CARD rows scrubbed (`ShopActionsWrapper` with `obs_version="v2"`).
 pub fn shop_actions_public(game: &Game, table: &[TableEntry], cap: usize, swaps: bool) -> Result<Vec<f32>, ObsError> {
-    let phase = game.gs.phase;
-    if !SHOP_PHASES.contains(&phase) {
-        return Ok(vec![0.0f32; cap * n_features(swaps)]);
-    }
-    describe_with(&game.snapshot(), phase, table, cap, swaps, true)
+    describe_gs(&game.gs, game.gs.phase, table, cap, swaps, true)
 }
 
 /// obs v3's shop keys (build plan 2.2, reference storage), row-major: `shop_base` (`SHOP_BASE_ROWS_V3` x 63),
@@ -838,40 +1317,88 @@ pub struct ShopRefs {
 /// `(type, entity)` among the table's shop entries (types 5-14 and 22), in order of first appearance, with columns 0-61
 /// as the v2 public row of that entry with NCARDS 0 and column 62 BUYUSE for type 22; `shop_cards` the public hand-card
 /// rows (`encode_playing_card` at the hand index, then `scrub_shop_card`, as the CARD block) by hand position; and per
+impl ShopRefs {
+    pub fn blank(actions: usize) -> Self {
+        ShopRefs {
+            base: vec![0.0f32; SHOP_BASE_ROWS_V3 * SHOP_BASE_WIDTH_V3],
+            cards: vec![0.0f32; SHOP_CARD_ROWS_V3 * D_PLAYING_CARD],
+            refs: vec![0.0f32; actions * SHOP_REF_WIDTH_V3],
+            overflow: false,
+        }
+    }
+}
+
 /// action index i of a shop entry `shop_refs[i] = [base, t1, t2, t3]`, one-based (0 = absent), targets in hand order.
 /// An entry whose base row or a target does not fit (more than 64 distinct entries, a target past 32 cards, more than 3
 /// targets) keeps an all-zero ref and sets `overflow` (`shop/ref_overflow`). Python twin: `rust_shop_view.shop_refs_v3`.
 pub fn shop_refs_v3(game: &Game, table: &[TableEntry], actions: usize) -> Result<ShopRefs, ObsError> {
-    let mut out = ShopRefs {
-        base: vec![0.0f32; SHOP_BASE_ROWS_V3 * SHOP_BASE_WIDTH_V3],
-        cards: vec![0.0f32; SHOP_CARD_ROWS_V3 * D_PLAYING_CARD],
-        refs: vec![0.0f32; actions * SHOP_REF_WIDTH_V3],
-        overflow: false,
-    };
-    if !SHOP_PHASES.contains(&game.gs.phase) {
-        return Ok(out);
+    let mut out = ShopRefs::blank(actions);
+    let mut dirty_base = 0usize;
+    let mut dirty_cards = 0usize;
+    let mut dirty_refs = 0usize;
+    shop_refs_v3_into(game, table, actions, &mut out, &mut dirty_base, &mut dirty_cards, &mut dirty_refs)?;
+    Ok(out)
+}
+
+/// Zero-allocation [`shop_refs_v3`] writing into a pre-allocated [`ShopRefs`] with exact dirty-range clearing.
+/// On non-shop phases where the buffers are already clean, does zero allocations and zero memsets.
+pub(crate) fn shop_refs_v3_into(
+    game: &Game,
+    table: &[TableEntry],
+    actions: usize,
+    out: &mut ShopRefs,
+    dirty_base: &mut usize,
+    dirty_cards: &mut usize,
+    dirty_refs: &mut usize,
+) -> Result<(), ObsError> {
+    out.overflow = false;
+    if *dirty_base > 0 {
+        out.base[..*dirty_base * SHOP_BASE_WIDTH_V3].fill(0.0);
+        *dirty_base = 0;
     }
-    let snap = game.snapshot();
-    let raw = Raw::new(&snap)?;
-    for (k, d) in raw.area("hand").iter().take(SHOP_CARD_ROWS_V3).enumerate() {
-        let c = CardV::new(d)?;
+    if *dirty_cards > 0 {
+        out.cards[..*dirty_cards * D_PLAYING_CARD].fill(0.0);
+        *dirty_cards = 0;
+    }
+    if *dirty_refs > 0 {
+        out.refs[..*dirty_refs * SHOP_REF_WIDTH_V3].fill(0.0);
+        *dirty_refs = 0;
+    }
+    let gs = &game.gs;
+    if !SHOP_PHASES.contains(&gs.phase) {
+        return Ok(());
+    }
+    // Mark full buffers dirty before any fallible write so an early `?` error never leaks
+    // stale floats into subsequent steps or resets; narrowed to exact written spans on `Ok(())`.
+    *dirty_base = SHOP_BASE_ROWS_V3;
+    *dirty_cards = SHOP_CARD_ROWS_V3;
+    *dirty_refs = actions;
+    let mut n_cards = 0usize;
+    for (k, c) in gs.areas.hand().iter().take(SHOP_CARD_ROWS_V3).enumerate() {
+        let fc = fast_center(c);
         let v = &mut out.cards[k * D_PLAYING_CARD..(k + 1) * D_PLAYING_CARD];
-        encode_playing_card(&c, k as u32, v)?;
-        crate::public::scrub_shop_card(v, c.center == crate::public::STONE, c.facing_back());
+        encode_playing_card_gs(c, fc, k as u32, v)?;
+        crate::public::scrub_shop_card(v, fc.is_stone, c.facing == Facing::Back);
+        n_cards = k + 1;
     }
-    let mut slots: Vec<(u8, Option<u32>)> = Vec::new();
+    *dirty_cards = n_cards;
+    let mut slots: [(u8, Option<u32>); SHOP_BASE_ROWS_V3] = [(0, None); SHOP_BASE_ROWS_V3];
+    let mut n_slots = 0usize;
+    let mut max_ref = 0usize;
     for (i, fa) in table.iter().take(actions).enumerate() {
         let t = fa.action_type;
         if !((REROLL..=PICK).contains(&t) || t == BUY_USE) {
             continue;
         }
-        let b = match slots.iter().position(|s| *s == (t, fa.entity)) {
+        let key = (t, fa.entity);
+        let b = match slots[..n_slots].iter().position(|s| *s == key) {
             Some(b) => b,
-            None if slots.len() < SHOP_BASE_ROWS_V3 => {
-                let b = slots.len();
-                slots.push((t, fa.entity));
+            None if n_slots < SHOP_BASE_ROWS_V3 => {
+                let b = n_slots;
+                slots[n_slots] = key;
+                n_slots += 1;
                 let row = &mut out.base[b * SHOP_BASE_WIDTH_V3..(b + 1) * SHOP_BASE_WIDTH_V3];
-                fill_row(&raw, t, fa.entity, 0, true, row)?;
+                fill_row_gs(gs, t, fa.entity, 0, true, row)?;
                 if t == BUY_USE {
                     row[BUYUSE] = 1.0;
                 }
@@ -892,8 +1419,11 @@ pub fn shop_refs_v3(game: &Game, table: &[TableEntry], actions: usize) -> Result
         for (slot, &k) in r[1..].iter_mut().zip(targets) {
             *slot = (k + 1) as f32;
         }
+        max_ref = i + 1;
     }
-    Ok(out)
+    *dirty_base = n_slots;
+    *dirty_refs = max_ref;
+    Ok(())
 }
 
 /// `ShopActionsWrapper.over_cap` (per episode): shop-phase observations whose table is longer than the cap.
