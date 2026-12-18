@@ -5,3 +5,4 @@ time_utc	unit	decision	why	evidence	result
 2026-12-18T23:00Z	correction	win count from info["run/won"], not snapshot run.won	advisor review; return 29 vs 57 pattern	teacher_dev.md correction section	teacher wins 2.8%, not 6-10%
 2026-12-18T23:10Z	owner	ask the owner how to proceed with Gates 1 and 2	teacher far below 30%; BC clone cannot reach 10% from a 2.8% teacher	teacher_dev.md	waiting
 2026-12-18T20:15Z	owner	option A chosen; decision 2 skipped	explainer page and two reviews	decisions.md row 19 Dec 04:15 SGT	re-pin launcher; launch waits for a named night
+2026-12-18T20:31Z	launch	No-AO control (pure PPO) night 1 installed and running: 3 copies x 30M	owner yes to both; PRELAUNCH PASS; SMOKE PASS	noao_baseline/launch_log.tsv row N1	training; evaluation waits for a later approved night (owner: stop once training finishes)
