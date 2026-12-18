@@ -73,3 +73,23 @@ first, which the brief required for multi-core runs. A rerun with the correct wi
 - `--init-from` builds a fresh `FastVecNormalize` (the bundle loads only under `--resume`,
   `train_ppo_baseline.py:930-937`); a critic pre-trained offline would meet freshly initialised return statistics.
   The null warm-start smoke (Metal and AMX still on after `--init-from`) has not been run.
+
+## Verdant Leaf: keep the jokers (19 Dec, owner's point)
+
+Owner: selling a joker on Verdant Leaf is not necessary when the jokers alone can score enough, and the network should
+learn that judgement itself. jackdaw: Verdant Leaf debuffs every playing card, not jokers, until any joker is sold,
+which disables it (`jackdaw-core/src/blind.rs:250`, `shop.rs:347`). The agent's score menu already scores the
+debuffed cards: on three Ante 8 boards the debuff cost 7-9% of the best hand, selling one joker 35-75%.
+
+`verdant_branch.py` replays every teacher v7 game that met Verdant Leaf (scratch deals 1450000-1451999) to its first
+hand there and finishes it three ways, paired by game (`verdant_branch.json`):
+
+| Rule | Wins of 37 |
+|---|---|
+| never sell | 22 |
+| sell only if the menu's best hand times hands left is short | 17 |
+| always sell one joker (v7) | 13 |
+
+never minus always: +0.243 (standard error 0.072; 9 games better, 0 worse). never minus if_needed: +0.135 (SE 0.057;
+5 to 0). Teacher v8 keeps the jokers by default. This contradicts the swarm brief's reading of A2's "78/80 Verdant
+Leaf no-sell" as a failure.

@@ -1,0 +1,1122 @@
+{
+ "games": 37,
+ "wins": {
+  "never": 22,
+  "if_needed": 17,
+  "always": 13
+ },
+ "rows": [
+  {
+   "deal": 1450020,
+   "jokers": [
+    "j_egg",
+    "j_mystic_summit",
+    "j_swashbuckler",
+    "j_banner",
+    "j_card_sharp"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.296999990940094,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.296999990940094,
+    "menu_after": 0.058559998869895935
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.296999990940094,
+    "menu_after": 0.07295999675989151
+   }
+  },
+  {
+   "deal": 1450055,
+   "jokers": [
+    "j_supernova",
+    "j_blueprint",
+    "j_swashbuckler",
+    "j_stuntman",
+    "j_gluttenous_joker"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3097499907016754,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3097499907016754,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.3097499907016754,
+    "menu_after": 0.20091000199317932
+   }
+  },
+  {
+   "deal": 1450117,
+   "jokers": [
+    "j_castle",
+    "j_supernova",
+    "j_runner",
+    "j_swashbuckler",
+    "j_cavendish"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.39941999316215515,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.39941999316215515,
+    "menu_after": null
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.39941999316215515,
+    "menu_after": 0.3041999936103821
+   }
+  },
+  {
+   "deal": 1450129,
+   "jokers": [
+    "j_supernova",
+    "j_duo",
+    "j_banner",
+    "j_half",
+    "j_cavendish"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.7473000288009644,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.7473000288009644,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.7473000288009644,
+    "menu_after": 0.4356600046157837
+   }
+  },
+  {
+   "deal": 1450135,
+   "jokers": [
+    "j_abstract",
+    "j_stuntman",
+    "j_supernova",
+    "j_loyalty_card",
+    "j_duo"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3840000033378601,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3840000033378601,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.3840000033378601,
+    "menu_after": 0.3041999936103821
+   }
+  },
+  {
+   "deal": 1450155,
+   "jokers": [
+    "j_bootstraps",
+    "j_pareidolia",
+    "j_baseball",
+    "j_ramen",
+    "j_madness"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.05240999907255173,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.05240999907255173,
+    "menu_after": 0.0678199976682663
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.05240999907255173,
+    "menu_after": 0.0678199976682663
+   }
+  },
+  {
+   "deal": 1450198,
+   "jokers": [
+    "j_green_joker",
+    "j_abstract",
+    "j_card_sharp",
+    "j_blueprint",
+    "j_bull"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.06440000236034393,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.06440000236034393,
+    "menu_after": 0.04729999974370003
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.06440000236034393,
+    "menu_after": 0.04729999974370003
+   }
+  },
+  {
+   "deal": 1450345,
+   "jokers": [
+    "j_photograph",
+    "j_half",
+    "j_blue_joker",
+    "j_abstract",
+    "j_ramen"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.1988999992609024,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.1988999992609024,
+    "menu_after": 0.14048999547958374
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.1988999992609024,
+    "menu_after": 0.14048999547958374
+   }
+  },
+  {
+   "deal": 1450362,
+   "jokers": [
+    "j_vampire",
+    "j_green_joker",
+    "j_supernova",
+    "j_banner",
+    "j_seeing_double"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.2013700008392334,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.2013700008392334,
+    "menu_after": 0.21062999963760376
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.2013700008392334,
+    "menu_after": 0.2022700011730194
+   }
+  },
+  {
+   "deal": 1450553,
+   "jokers": [
+    "j_shoot_the_moon",
+    "j_stone",
+    "j_abstract",
+    "j_onyx_agate",
+    "j_loyalty_card"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.08479999750852585,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.08479999750852585,
+    "menu_after": 0.10819999873638153
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.08479999750852585,
+    "menu_after": 0.10819999873638153
+   }
+  },
+  {
+   "deal": 1450587,
+   "jokers": [
+    "j_trousers",
+    "j_card_sharp",
+    "j_baseball",
+    "j_stuntman",
+    "j_throwback"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.30796000361442566,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.30796000361442566,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.30796000361442566,
+    "menu_after": 0.14725999534130096
+   }
+  },
+  {
+   "deal": 1450651,
+   "jokers": [
+    "j_riff_raff",
+    "j_red_card",
+    "j_half",
+    "j_duo",
+    "j_steel_joker"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.304639995098114,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.304639995098114,
+    "menu_after": null
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.304639995098114,
+    "menu_after": 0.2815999984741211
+   }
+  },
+  {
+   "deal": 1450675,
+   "jokers": [
+    "j_supernova",
+    "j_vampire",
+    "j_duo",
+    "j_stuntman",
+    "j_card_sharp"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.009180000051856041,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.009180000051856041,
+    "menu_after": 0.003449999960139394
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.009180000051856041,
+    "menu_after": 0.003449999960139394
+   }
+  },
+  {
+   "deal": 1450713,
+   "jokers": [
+    "j_blue_joker",
+    "j_blueprint",
+    "j_green_joker",
+    "j_fortune_teller",
+    "j_banner"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.27755001187324524,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.27755001187324524,
+    "menu_after": null
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.27755001187324524,
+    "menu_after": 0.1774500012397766
+   }
+  },
+  {
+   "deal": 1450832,
+   "jokers": [
+    "j_egg",
+    "j_swashbuckler",
+    "j_bull",
+    "j_cavendish",
+    "j_baseball"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6047999858856201,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6047999858856201,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.6047999858856201,
+    "menu_after": 0.18036000430583954
+   }
+  },
+  {
+   "deal": 1450878,
+   "jokers": [
+    "j_supernova",
+    "j_stuntman",
+    "j_blackboard",
+    "j_madness",
+    "j_red_card"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.4352000057697296,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.4352000057697296,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.4352000057697296,
+    "menu_after": 0.4284000098705292
+   }
+  },
+  {
+   "deal": 1450910,
+   "jokers": [
+    "j_green_joker",
+    "j_cavendish",
+    "j_banner",
+    "j_card_sharp",
+    "j_ramen"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.15299999713897705,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.15299999713897705,
+    "menu_after": 0.09954000264406204
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.15299999713897705,
+    "menu_after": 0.09954000264406204
+   }
+  },
+  {
+   "deal": 1450972,
+   "jokers": [
+    "j_madness",
+    "j_banner",
+    "j_midas_mask",
+    "j_raised_fist",
+    "j_half"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.06509999930858612,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.06509999930858612,
+    "menu_after": 0.029440000653266907
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.06509999930858612,
+    "menu_after": 0.029440000653266907
+   }
+  },
+  {
+   "deal": 1450998,
+   "jokers": [
+    "j_swashbuckler",
+    "j_half",
+    "j_blue_joker",
+    "j_card_sharp",
+    "j_fibonacci"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.07959999889135361,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.07959999889135361,
+    "menu_after": 0.06902000308036804
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.07959999889135361,
+    "menu_after": 0.06902000308036804
+   }
+  },
+  {
+   "deal": 1451052,
+   "jokers": [
+    "j_faceless",
+    "j_space",
+    "j_abstract",
+    "j_seeing_double",
+    "j_card_sharp"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.03150000050663948,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.03150000050663948,
+    "menu_after": 0.039420001208782196
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.03150000050663948,
+    "menu_after": 0.039420001208782196
+   }
+  },
+  {
+   "deal": 1451189,
+   "jokers": [
+    "j_card_sharp",
+    "j_stuntman",
+    "j_lusty_joker",
+    "j_scholar",
+    "j_ramen"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.13937999308109283,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.13937999308109283,
+    "menu_after": 0.11705999821424484
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.13937999308109283,
+    "menu_after": 0.11705999821424484
+   }
+  },
+  {
+   "deal": 1451196,
+   "jokers": [
+    "j_gift",
+    "j_swashbuckler",
+    "j_loyalty_card",
+    "j_duo",
+    "j_hit_the_road",
+    "j_blue_joker"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 1.1288000345230103,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 1.1288000345230103,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 1.1288000345230103,
+    "menu_after": 0.9312000274658203
+   }
+  },
+  {
+   "deal": 1451275,
+   "jokers": [
+    "j_chaos",
+    "j_devious",
+    "j_abstract",
+    "j_blueprint",
+    "j_seeing_double"
+   ],
+   "target": 100000.0,
+   "hands": 6,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.017550000920891762,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.017550000920891762,
+    "menu_after": 0.007499999832361937
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.017550000920891762,
+    "menu_after": 0.007499999832361937
+   }
+  },
+  {
+   "deal": 1451280,
+   "jokers": [
+    "j_fortune_teller",
+    "j_half",
+    "j_stuntman",
+    "j_cavendish",
+    "j_card_sharp"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.2941499948501587,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.2941499948501587,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2941499948501587,
+    "menu_after": 0.2019599974155426
+   }
+  },
+  {
+   "deal": 1451352,
+   "jokers": [
+    "j_trousers",
+    "j_stuntman",
+    "j_swashbuckler",
+    "j_card_sharp",
+    "j_supernova"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.2484000027179718,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2484000027179718,
+    "menu_after": 0.195250004529953
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2484000027179718,
+    "menu_after": 0.195250004529953
+   }
+  },
+  {
+   "deal": 1451443,
+   "jokers": [
+    "j_supernova",
+    "j_square",
+    "j_trousers",
+    "j_abstract",
+    "j_arrowhead"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.2505599856376648,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.2505599856376648,
+    "menu_after": 0.0680508092045784
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.2505599856376648,
+    "menu_after": 0.24199999868869781
+   }
+  },
+  {
+   "deal": 1451521,
+   "jokers": [
+    "j_half",
+    "j_walkie_talkie",
+    "j_odd_todd",
+    "j_stuntman",
+    "j_bootstraps"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.10965000092983246,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.10965000092983246,
+    "menu_after": 0.0742499977350235
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.10965000092983246,
+    "menu_after": 0.0742499977350235
+   }
+  },
+  {
+   "deal": 1451547,
+   "jokers": [
+    "j_stuntman",
+    "j_half",
+    "j_banner",
+    "j_abstract",
+    "j_arrowhead",
+    "j_popcorn"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.25075000524520874,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.25075000524520874,
+    "menu_after": null
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.25075000524520874,
+    "menu_after": 0.20552000403404236
+   }
+  },
+  {
+   "deal": 1451600,
+   "jokers": [
+    "j_stuntman",
+    "j_brainstorm",
+    "j_swashbuckler",
+    "j_abstract",
+    "j_blackboard"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.15449999272823334,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.15449999272823334,
+    "menu_after": 0.07363999634981155
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.15449999272823334,
+    "menu_after": 0.07363999634981155
+   }
+  },
+  {
+   "deal": 1451616,
+   "jokers": [
+    "j_runner",
+    "j_trousers",
+    "j_abstract",
+    "j_obelisk",
+    "j_stuntman"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6904600262641907,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6904600262641907,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.6904600262641907,
+    "menu_after": 0.23141999542713165
+   }
+  },
+  {
+   "deal": 1451689,
+   "jokers": [
+    "j_egg",
+    "j_swashbuckler",
+    "j_blue_joker",
+    "j_clever",
+    "j_card_sharp"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.19005000591278076,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19005000591278076,
+    "menu_after": 0.05183999985456467
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19005000591278076,
+    "menu_after": 0.05183999985456467
+   }
+  },
+  {
+   "deal": 1451697,
+   "jokers": [
+    "j_half",
+    "j_raised_fist",
+    "j_stuntman",
+    "j_supernova",
+    "j_blackboard"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.19740000367164612,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19740000367164612,
+    "menu_after": 0.1326799988746643
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19740000367164612,
+    "menu_after": 0.1326799988746643
+   }
+  },
+  {
+   "deal": 1451731,
+   "jokers": [
+    "j_green_joker",
+    "j_blue_joker",
+    "j_banner",
+    "j_ramen",
+    "j_stuntman"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.37626999616622925,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.37626999616622925,
+    "menu_after": null
+   },
+   "always": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.37626999616622925,
+    "menu_after": 0.2962400019168854
+   }
+  },
+  {
+   "deal": 1451756,
+   "jokers": [
+    "j_trousers",
+    "j_obelisk",
+    "j_banner",
+    "j_brainstorm",
+    "j_bull"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.17907999455928802,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.17907999455928802,
+    "menu_after": 0.04859999939799309
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.17907999455928802,
+    "menu_after": 0.04859999939799309
+   }
+  },
+  {
+   "deal": 1451835,
+   "jokers": [
+    "j_red_card",
+    "j_half",
+    "j_banner",
+    "j_stuntman",
+    "j_brainstorm"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.27059999108314514,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.27059999108314514,
+    "menu_after": 0.15928000211715698
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.27059999108314514,
+    "menu_after": 0.19412000477313995
+   }
+  },
+  {
+   "deal": 1451866,
+   "jokers": [
+    "j_egg",
+    "j_swashbuckler",
+    "j_loyalty_card",
+    "j_blue_joker",
+    "j_banner"
+   ],
+   "target": 100000.0,
+   "hands": 5,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.23849999904632568,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.23849999904632568,
+    "menu_after": 0.2113099992275238
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.23849999904632568,
+    "menu_after": 0.1451999992132187
+   }
+  },
+  {
+   "deal": 1451891,
+   "jokers": [
+    "j_stuntman",
+    "j_supernova",
+    "j_abstract",
+    "j_loyalty_card",
+    "j_hit_the_road"
+   ],
+   "target": 100000.0,
+   "hands": 4,
+   "never": {
+    "won": false,
+    "sold": 0,
+    "menu_before": 0.1976500004529953,
+    "menu_after": null
+   },
+   "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.1976500004529953,
+    "menu_after": 0.10961999744176865
+   },
+   "always": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.1976500004529953,
+    "menu_after": 0.10961999744176865
+   }
+  }
+ ]
+}

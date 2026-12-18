@@ -30,7 +30,7 @@ import numpy as np
 PLAY, DISCARD, SELECT, SKIP, CASH_OUT, REROLL, NEXT_ROUND, SKIP_PACK, BUY, SELL_J, SELL_C, USE, REDEEM, OPEN, PICK = range(15)
 REROLL_BOSS, BUY_USE = 21, 22
 
-TEACHER_VERSION = 7
+TEACHER_VERSION = 8
 
 # ------------------------------------------------------------------------------------------------ public state
 RANKS = {"2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "Jack": 11, "Queen": 12,
@@ -401,6 +401,7 @@ class Teacher:
     counts: Counter = field(default_factory=Counter)
     scorer: Scorer | None = None
     snap: dict | None = None
+    verdant: str = "never"           # Verdant Leaf: "never" sell (default, verdant_branch.json), "if_needed", "always"
 
     # ---- dispatch
     def act(self, p: Public, legal: list[Act], obs: dict, snap: dict | None = None) -> tuple[int, str]:
@@ -449,8 +450,7 @@ class Teacher:
     def hand(self, p, by_type, obs):
         menu, plays = obs["menu"], by_type.get(PLAY, [])
         if p.blind_key == "bl_final_leaf" and not p.blind_disabled and SELL_J in by_type and p.jokers \
-                and p.chips_scored == 0 \
-                and p.hands_left == 4 + ("v_grabber" in p.vouchers_owned) + ("v_nacho_tong" in p.vouchers_owned):
+                and self._verdant_sell(p, by_type, obs):
             weakest = min(range(len(p.jokers)), key=lambda i: self._keep_value(p, p.jokers[i]))
             return next(a for a in by_type[SELL_J] if a.entity == weakest), "verdant_sell"
         for a in by_type.get(USE, []):          # planets held: use them now
@@ -494,6 +494,18 @@ class Teacher:
             if a.cards == bad:
                 return a, "discard_unused"
         return best, "play_best"
+
+    def _verdant_sell(self, p: Public, by_type, obs) -> bool:
+        """Verdant Leaf debuffs every playing card until a joker is sold (jackdaw blind.rs:250, shop.rs:347). The base
+        hand and the jokers still score, so selling is a trade: "if_needed" sells only when the best play on the menu
+        (which scores the debuffed cards as they are) times the hands left cannot reach the chips still needed."""
+        if self.verdant == "never":
+            return False
+        if self.verdant == "always":
+            return p.chips_scored == 0 and p.hands_left == 4 + ("v_grabber" in p.vouchers_owned) \
+                + ("v_nacho_tong" in p.vouchers_owned)
+        top = max([float(obs["menu"][a.index]) for a in by_type.get(PLAY, [])] + [0.0])
+        return top * max(p.hands_left, 1) < 1.0
 
     def _base_score(self, p: Public, cards: tuple) -> float:
         """Score of a play from hand levels and card chips only (used when the menus are off)."""
