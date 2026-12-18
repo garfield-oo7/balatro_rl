@@ -50,15 +50,6 @@ def test_data_dir_is_the_installed_versions_folder():
     assert rv.data_dir("ca0c061") == ROOT / "data" / "jackdaw_ca0c061"
 
 
-def test_scripts_that_compare_live_play_with_recorded_play_read_the_installed_version():
-    """The arm-A harness checks and recorded-row readers must not compare a 42404f6 game with a ca0c061 record."""
-    for name in ("scripted_shop.py", "lookahead_shop_panel.py", "board_matched.py", "shop_sample_size.py"):
-        src = (ROOT / "scripts" / name).read_text()
-        assert '"jackdaw_ca0c061"' not in src and "'jackdaw_ca0c061'" not in src, name
-    fa = (ROOT / "scripts" / "failure_analysis.py").read_text()
-    assert fa.count("jackdaw_ca0c061") == 1                     # only STEP0: the lookahead's games exist on ca0c061 alone
-
-
 def test_results_page_renders_one_upgrade_table_per_version_pair(tmp_path, monkeypatch):
     """The upgrade card becomes a list of version pairs; the cards with entry 27/31/32 pairings keep ca0c061's rows."""
     import build_results_page as page

@@ -105,7 +105,7 @@ that came out of it:
 - **Checkpoints:** train with `--keep-ckpt 2` (newest two, one per million steps, recovery sources), plus
   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
 - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
-  verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
+  verified read-back; `v3_eval.py --summary-only` reads the `.gz`.
 - **Per-game CSVs gzipped** (owner, 24 Nov 2026; `notes/decisions/data_csv_gz/`): every CSV in a
   `data/**/shop_baseline/<cell>/` folder is stored as `<name>.csv.gz`; the tables outside those folders stay plain.
   Code names the logical `<name>.csv` and reads and writes through `scripts/raw_files.py` (`open_text`, `exists`,

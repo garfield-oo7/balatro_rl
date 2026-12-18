@@ -21,10 +21,6 @@ RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
 FLAGS = {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"}
 
 
-def rsp():
-    return pytest.importorskip("rust_shop_panel")
-
-
 # ------------------------------------------------------------------------------------------------ the registry
 def test_rows_are_registered_panel_only_with_shop09s_flags():
     rows = {(r[0], r[2]): r for r in reevaluate.ROWS}
@@ -82,16 +78,6 @@ def put(root: Path, run: str, m: dict | None) -> Path:
     return d
 
 
-def test_manifest_bound_paths():
-    p = rsp()
-    assert p.manifest_bound(f"{RUNS}/shop10v_s1/final.zip")
-    assert p.manifest_bound(f"{RUNS}/shop10v_s3/ckpt/ppo_3503392_steps.zip")
-    for other in (f"{RUNS}/shop04c_s1/final.zip", f"{RUNS}/shop08c_s2/final.zip", f"{RUNS}/shop10vx_s1/final.zip",
-                  f"{RUNS}/shop10v_s1_stopped_final/final.zip", "runs/run07_s1/final.zip", f"{RUNS}/shop10v/final.zip"):
-        assert not p.manifest_bound(other), other
-    assert p.training_run_dir(f"{RUNS}/shop10v_s3/ckpt/ppo_1_steps.zip", Path("/r")) == Path("/r") / RUNS / "shop10v_s3"
-
-
 def test_manifest_version_reads_args_and_engine(tmp_path):
     import v3_play as p                                                # the reader v3_eval uses (AO cut, 18 Dec 2026)
     assert p.training_run_dir(f"{RUNS}/shop10v_s3/ckpt/ppo_1_steps.zip", Path("/r")) == Path("/r") / RUNS / "shop10v_s3"
@@ -113,39 +99,3 @@ def test_manifest_version_reads_args_and_engine(tmp_path):
         p.manifest_obs_version(path, tmp_path)
 
 
-def test_identity_refuses_a_registry_manifest_disagreement(tmp_path):
-    p = rsp()
-    path = f"{RUNS}/shop10v_s2/final.zip"
-    with pytest.raises(SystemExit, match="no training manifest"):      # a missing manifest is refused
-        p.check_trained_version(path, tmp_path)
-    put(tmp_path, "shop10v_s2", manifest(None))                        # trained v1 per the manifest, v2 per the registry
-    with pytest.raises(SystemExit, match="registry says trained on obs v2 but the training manifest says v1"):
-        p.check_trained_version(path, tmp_path)
-    put(tmp_path, "shop10v_s2", manifest("v2"))
-    assert p.check_trained_version(path, tmp_path) is None
-    put(tmp_path, "shop10v_s4", manifest("v2"))                        # an unregistered shop10v model
-    with pytest.raises(SystemExit, match="no trained_obs_version registered"):
-        p.check_trained_version(f"{RUNS}/shop10v_s4/final.zip", tmp_path)
-    # a registry entry that disagrees with a v2 manifest (the registry edited to v1)
-    import reevaluate as rv
-    old = rv.TRAINED_OBS_VERSION[path]
-    try:
-        rv.TRAINED_OBS_VERSION[path] = "v1"
-        with pytest.raises(SystemExit, match="registry says trained on obs v1 but the training manifest says v2"):
-            p.check_trained_version(path, tmp_path)
-    finally:
-        rv.TRAINED_OBS_VERSION[path] = old
-
-
-def test_other_models_read_no_manifest(tmp_path):
-    p = rsp()
-    for path in (f"{RUNS}/shop04c_s1/final.zip", f"{RUNS}/shop08c_s1/final.zip", "runs/run07_s1/final.zip"):
-        assert p.check_trained_version(path, tmp_path) is None          # nothing under tmp_path: never read
-
-
-def test_identity_calls_the_check_first(tmp_path, monkeypatch):
-    """identity() refuses a shop10v model whose run folder has no manifest before hashing anything."""
-    p = rsp()
-    monkeypatch.setattr(p, "ROOT", tmp_path)
-    with pytest.raises(SystemExit, match="no training manifest"):
-        p.identity(f"{RUNS}/shop10v_s1/final.zip", dict(FLAGS), "AO")

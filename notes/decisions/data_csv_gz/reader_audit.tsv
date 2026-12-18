@@ -1,38 +1,8 @@
 file	line	disposition
-scripts/boss_list.py	files = sorted(Path(a.check).glob("*/blinds.csv*"))	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
-scripts/boss_list.py	p.add_argument("--check", default=None, help="a folder whose */blinds.csv(.gz) recorded Boss rows are compared")	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
 scripts/build_results_page.py	<p class="crumbs">Every number comes from <code>data/*.csv</code>, produced by <code>scripts/evaluate.py</code> and the TensorBoard logs. Rebuild with <code>scripts/build_results_page.py</code>. Companions: <a href="lab_notebook.html">lab notebook</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a>.</p>	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
 scripts/build_results_page.py	runs = read("runs.csv")	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
-scripts/round27_record.py	"the control game on every other pair (difference 0 by design, plan section 3; fill.csv)")	README/prose text written into the record folder; no read
-scripts/round27_record.py	**Files.** `shop_baseline/<agent>+shop<arm>/`: `runs.csv` (one row per game), `visits.csv`, `events.csv`,	README/prose text written into the record folder; no read
-scripts/round27_record.py	`blinds.csv.gz`, `hands.csv`, `game_end.csv`, `ao_firings.csv`, `lh_decisions.csv`, `rr_log.csv`, `rr_track.csv`,	README/prose text written into the record folder; no read
-scripts/round27_record.py	`identity.json` (gameplay identity, the thresholds and the engine of each chunk), and `fill.csv` for the treatment.	README/prose text written into the record folder; no read
-scripts/round27_record.py	{played} played games plus {filled} control games copied in. `fill.csv` in each treatment folder gives the source of	README/prose text written into the record folder; no read
-scripts/round29_check.py	R27_FILL = tuple(f"data/round27_rr78_966000/shop_baseline/shop13c_s{k}+ov2+shop{CTRL}/fill.csv" for k in COPIES)	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
-scripts/round29_check.py	bad.append(f"rebuilt provenance differs from fill.csv on {len(set(fill.items()) ^ set(prov.items()))} entries")	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
-scripts/round29_check.py	got = bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
-scripts/round30_check.py	**bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))}))	glob */blinds.csv* already reads both forms (boss_list); check forbids pairs
-scripts/rust_shop_panel.py	"sort_ids; no valuation) into results and offers.csv")	removes a stale plain offers.csv beside the gz writer (either form), or help text
-scripts/rust_shop_panel.py	(d / "offers.csv").unlink(missing_ok=True)   # (either form; a plain one is from before data_csv_gz)	removes a stale plain offers.csv beside the gz writer (either form), or help text
-scripts/shop06_check.py	f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"	path; read through rf.exists / rf.open_text on the next line
-scripts/shop07_check.py	"shop04c_s3": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv")}	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop07_check.py	G0_DIAG_FILES = {"shop04c_s1": (), "shop04c_s2": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv"),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop07_check.py	G0_FILES = {"shop04c_s1": ("+ownshopG1", ("runs.csv", "events.csv", "hand_events.csv", "blinds.csv", "hands.csv", "game_end.csv")),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop07_check.py	bad.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: {len(off)} deals differ from {ref.name} "	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop07_check.py	lines.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: all {len(x)} deals match {ref.name}")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop07_check.py	x, y = run_cols(mine / "runs.csv"), run_cols(ref / "runs.csv")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
-scripts/shop09_check.py	bad.append(f"{folder}/runs.csv: (seed, blinds) pairs differ from the per_seed rows {name}")	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
-scripts/shop09_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
-scripts/shop10_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / sc.read_runs (rf.open_text) / rf.content_sha256
-scripts/shop16_check.py	per[k] = obelisk_stats(_read_csv(d / "blinds.csv"), _read_csv(d / "hands.csv"))	path into _read_csv (rf.open_text); hashes via rf.content_sha256
-scripts/shop_analysis.py	for e in csv.DictReader(open(Path(d) / "events.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
-scripts/shop_analysis.py	for r in csv.DictReader(open(Path(d) / "runs.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
-scripts/shop_log.py	for name, rows in (("events.csv", events), ("runs.csv", runs)):	writes data/*/shop/ (not shop_baseline): stays plain
-tests/test_rs_shop_panel.py	for name in ("events.csv", "hand_events.csv", "visits.csv"):	stream names read through rf.read_bytes / rf.open_text in the loop
-tests/test_shop06_recorder.py	for name, n in (("blinds.csv", 1), ("hands.csv", 1), ("game_end.csv", 1), ("af_changes.csv", 1), ("af_sales.csv", 1)):	stream names read through rf.open_text in the loop
 scripts/disk_report.py	if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and "data" in p.parts[:-3] \	report classifier (counts plain cell CSVs), no read
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for g in rows(d / "runs.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for o in rows(d / "c_opp.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
 notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for r in rows(d / "c_acq.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
-scripts/rust_shop_panel.py	f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"	path into rf.exists / rf.open_text on the next line (Round 33 landing: Stage C record route)
 scripts/branch_inventory.py	TEXT_GLOBS = ("notes/*.md", "notes/*.tsv", "notes/*.txt", "notes/*.json", "data/*.csv", "data/*.tsv",	git grep globs that find text citing a branch name (17 Dec 2026 branch clean-up); reads no stream CSV

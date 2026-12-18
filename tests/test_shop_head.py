@@ -28,14 +28,6 @@ def _fixture_obs() -> tuple[dict, np.ndarray]:
     return obs, np.concatenate([z["mask"] for z in zs])
 
 
-def _shop_obs(n: int = 40) -> tuple[dict, np.ndarray]:
-    """Shop and pack_opening decisions from a scripted game (test_shop_view's player)."""
-    from test_shop_view import _play
-    states = [s for seed in (900000, 900002) for s in _play(seed, with_plain=False)[0] if s[2] in sv.SHOP_PHASES][:n]
-    obs = {k: np.stack([s[0][k] for s in states]) for k in states[0][0]}
-    return obs, np.stack([s[4] for s in states])
-
-
 def _base_model(tmp_path) -> Path:
     """A fresh SlotHeadPolicy model in the run10 encoding (no model file needed), saved like ft01."""
     from sb3_contrib import MaskablePPO
@@ -75,33 +67,6 @@ def test_outside_the_shop_the_distribution_is_the_base_policy_s_bit_for_bit(tmp_
         t = {k: th.as_tensor(v) for k, v in obs.items()}
         tb = {k: v for k, v in t.items() if k in base.observation_space.spaces}
         assert th.equal(base.policy.predict_values(tb), model.policy.predict_values(t))
-
-
-def test_in_the_shop_the_head_scores_the_rows_and_the_model_round_trips(tmp_path):
-    from sb3_contrib import MaskablePPO
-    model, _ = sh.build_from(str(_base_model(tmp_path)), seed=1)
-    with th.no_grad():
-        for p in model.policy.shop_out.parameters():   # zero-initialised last layer: give it weights
-            p.add_(0.1 * th.randn_like(p))
-    obs, mask = _shop_obs()
-    t = {k: th.as_tensor(v) for k, v in obs.items()}
-    with th.no_grad():
-        probs = model.policy.get_distribution(t, action_masks=mask).distribution.probs
-        latent = model.policy.extract_latent(t)
-        head = model.policy.shop_logits(t, latent)
-    legal = th.as_tensor(mask[:, :sv.N_ROWS])
-    want = th.softmax(head.masked_fill(~legal, -th.inf), 1)                 # the head's distribution over legal rows
-    assert th.allclose(probs[:, :sv.N_ROWS], want, atol=1e-6)
-    assert (probs[:, sv.N_ROWS:] == 0).all()                                 # nothing past the cap
-    t2 = dict(t)
-    t2["shop_actions"] = t["shop_actions"].clone()
-    t2["shop_actions"][..., sv.COST] += 1.0
-    with th.no_grad():
-        assert not th.allclose(model.policy.shop_logits(t2, latent), head)   # the rows' features matter
-    model.save(str(tmp_path / "shop.zip"))
-    back = MaskablePPO.load(str(tmp_path / "shop.zip"), device="cpu")
-    assert type(back.policy).__name__ == "ShopHeadPolicy"
-    assert th.equal(_probs(back.policy, obs, mask), _probs(model.policy, obs, mask))
 
 
 def test_the_trunk_ignores_shop_actions(tmp_path):

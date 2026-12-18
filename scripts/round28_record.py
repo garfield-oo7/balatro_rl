@@ -1,10 +1,9 @@
 """Round 28: record the Stage 1 pilot as one row per (copy, deal) pair in data/round28_b1_stage1/pairs.csv, and check
 that the record reproduces the committed readout (notes/decisions/rust_port/round28/stage1/stage1_readout.json).
 
-    round28_record.py build [--rerun OUT] [--b1 OUT] [--data-out DIR]
     round28_record.py check [--data-out DIR]
 
-`build` reads the two raw outs (Stage 1a, the LH2RR78AOa4 reruns; Stage 1b, LH2RR78B1AOa4) through round28_check's
+`build` (removed in the AO cut, 18 Dec 2026, with round28_check.py; it wrote the committed pairs.csv) read the two raw outs (Stage 1a, the LH2RR78AOa4 reruns; Stage 1b, LH2RR78B1AOa4) through round28_check's
 loaders. It refuses unless their results.json sha256 equal the readout's `inputs.rerun` and `inputs.b1`, the pair set
 equals the committed stage1_list.txt, and the pool equals the Round 27 facts TSVs. The control columns come from the
 Stage 1a rerun, as in the readout (the rerun equals the Mac record on all 388 pairs: identity_1a.json). It never
@@ -31,84 +30,13 @@ ROOT = Path(__file__).resolve().parents[1]
 S1 = ROOT / "notes" / "decisions" / "rust_port" / "round28" / "stage1"
 READOUT, LIST = S1 / "stage1_readout.json", S1 / "stage1_list.txt"
 DATA = ROOT / "data" / "round28_b1_stage1"
-RAW = Path("~/personal_projects/balatro_rl/jobs/round28/out").expanduser()
 BLOCKS = {"A": range(964_000, 965_250), "B": range(966_000, 966_600)}
 COPIES = (1, 2, 3)
-KINDS = {"floor": "pool", "illegal": "skip_illegal"}      # any other exit-23 stop: skip_hashed
-WANT_KINDS = {"pool_A": 240, "pool_B": 113, "skip_illegal": 5, "skip_hashed": 30}
 TOL = 1e-9
 FIELDS = ("copy", "deal", "kind", "firing", "boss_key", "control_blinds", "control_won", "b1_blinds", "b1_won",
           "win_diff", "b1_looks", "b1_rerolls", "b1_spend", "b1_trades", "b1_trade_look", "b1_sold", "b1_bought",
           "b1_stop", "b1_stop_cash", "b1_stop_next_price", "control_boss_cash", "b1_boss_cash", "control_boss_chips",
           "b1_boss_chips")
-
-
-def block_of(deal: int) -> str:
-    return next(b for b, r in BLOCKS.items() if deal in r)
-
-
-def boss_row(game: dict, c) -> dict:
-    rows = [x for x in game["blinds"] if c._i(x.get("ante")) == 8 and x.get("slot") == "Boss"]
-    return rows[0] if rows else {}
-
-
-def pair_row(key, ctrl: dict, b1: dict, c) -> dict:
-    k, d = key
-    stop = c.exit23_stop(ctrl)
-    kind = KINDS.get(stop, "skip_hashed") if stop is not None else None
-    if kind is None:
-        raise c.Refused(f"copy {k} deal {d}: no exit-23 firing in the rerun")
-    if kind == "pool":
-        kind = f"pool_{block_of(d)}"
-    log = b1.get("b1_log", [])
-    ev = [e for e in log if e.get("kind") == "eval"]
-    trades = [(i, e) for i, e in enumerate(ev) if e.get("outcome") == "swap" and log[0].get("firing_stop") == "b1_swap"]
-    if len(trades) > 1:
-        raise c.Refused(f"copy {k} deal {d}: {len(trades)} B1 trades")
-    r, cb, bb = b1["row"], boss_row(ctrl, c), boss_row(b1, c)
-    if c._i(r.get("b1_swaps"), 0) != len(trades):
-        raise c.Refused(f"copy {k} deal {d}: b1_swaps {r.get('b1_swaps')} vs {len(trades)} swap rows")
-    t = trades[0][1] if trades else {}
-    return {"copy": k, "deal": d, "kind": kind, "firing": c.kind_of(b1), "boss_key": cb.get("blind_key", ""),
-            "control_blinds": c._i(ctrl["row"]["blinds"]), "control_won": int(ctrl["row"]["won"]),
-            "b1_blinds": c._i(r["blinds"]), "b1_won": int(r["won"]),
-            "win_diff": int(r["won"]) - int(ctrl["row"]["won"]),
-            "b1_looks": len(ev), "b1_rerolls": c._i(r.get("b1_rerolls"), 0),
-            "b1_spend": c._i(log[0].get("firing_spend"), 0) if log else 0, "b1_trades": len(trades),
-            "b1_trade_look": ("first_look" if trades[0][0] == 0 else "after_reroll") if trades else "",
-            "b1_sold": t.get("sell_key", ""), "b1_bought": t.get("buy_key", ""),
-            "b1_stop": log[0].get("firing_stop", "") if log else "",
-            "b1_stop_cash": ev[-1].get("dollars", "") if ev else "",
-            "b1_stop_next_price": ev[-1].get("look_price", "") if ev else "",
-            "control_boss_cash": cb.get("entry_dollars", ""), "b1_boss_cash": bb.get("entry_dollars", ""),
-            "control_boss_chips": cb.get("chips", ""), "b1_boss_chips": bb.get("chips", "")}
-
-
-def cmd_build(a) -> int:
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import round28_check as c
-    R = json.loads(READOUT.read_text())
-    routs, bouts = c.outs_of([a.rerun]), c.outs_of([a.b1])
-    if [o["sha256"] for o in routs] != R["inputs"]["rerun"] or [o["sha256"] for o in bouts] != R["inputs"]["b1"]:
-        raise c.Refused("the raw outs are not the readout's inputs (sha256)")
-    ctrl, dup1 = c.games_of(c.out_jobs(routs), c.CTRL)
-    b1, dup2 = c.games_of(c.out_jobs(bouts), c.TREAT)
-    want = c.keyset(c.parse_list(LIST)[0])
-    if dup1 or dup2 or set(ctrl) != want or set(b1) != want:
-        raise c.Refused("the played pairs are not exactly the committed Stage 1 list")
-    rows = [pair_row(key, ctrl[key], b1[key], c) for key in sorted(want)]
-    kinds = collections.Counter(r["kind"] for r in rows)
-    pool = {(r["copy"], r["deal"]) for r in rows if r["kind"].startswith("pool")}
-    if kinds != WANT_KINDS or pool != c.tsv_pairs():
-        raise c.Refused(f"pair kinds {dict(kinds)} or the pool differ from the plan and the facts TSVs")
-    out = Path(a.data_out) / "pairs.csv"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "x", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    print(f"record: {len(rows)} pairs -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
-    return cmd_check(a)
 
 
 # ------------------------------------------------------------------------------------------------ check
@@ -203,14 +131,10 @@ def cmd_check(a) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("build")
-    b.add_argument("--rerun", default=str(RAW / "stage1a"))
-    b.add_argument("--b1", default=str(RAW / "stage1b"))
-    b.add_argument("--data-out", default=str(DATA))
     c = sub.add_parser("check")
     c.add_argument("--data-out", default=str(DATA))
     a = ap.parse_args(argv)
-    return cmd_build(a) if a.cmd == "build" else cmd_check(a)
+    return cmd_check(a)
 
 
 if __name__ == "__main__":

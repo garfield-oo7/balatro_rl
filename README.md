@@ -121,19 +121,13 @@ Source data in `data/`; reproduce with the scripts above.
 
 | Script | What it does |
 |---|---|
-| `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
 | `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env; the learner runs on the CPU (`--device cpu`, the default) |
 | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
 | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
 | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
 | `scripts/v3_train.py`, `scripts/v3_eval.py` | The current v3 recipe: training (through `train_ppo_baseline.py`) and V3_DEV / panel evaluation; their usage lines are in the docstrings |
 | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
-| `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
 | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
-| `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24); `--run run08 --versus run07` for other recipes' models and the paired comparison (entry 27) |
-| `scripts/failure_analysis.py --run run07 --workers 12` | Why scripted-shop runs end: replays each recorded shop C game and, at the blind it died on, tests other hand players from the same position and the board's ceiling; per-ante-band readouts (entry 27) |
-| `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
-| `scripts/lookahead_shop_panel.py --players lookahead greedy --arms A C --out DIR [--record]` | Step 0 of the run09 campaign: a scripted hand player (lookahead, greedy, greedy-discard) with scripted shop C on the panel, paired against the recorded run07/run08 + C rows; greedy + A is the harness check; `--pilot` for timing; `--record-from DIR` writes the rows (entry 30) |
 | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
 | `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
 | `.venvs/<env>/bin/python -m pytest -q` | The test suite, in the environment AGENTS.md "Setup" names for the current engine |

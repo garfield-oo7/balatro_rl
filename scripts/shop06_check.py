@@ -2,7 +2,6 @@
 `rust_shop_panel.py --out DIR` (or recorded shop_baseline folders); plays nothing, writes only its report.
 
     shop06_check.py gates    --results DIR/results.json [--seeds 300 --seed-offset 100000]
-    shop06_check.py exposure --baseline data/jackdaw_0.2.3/shop_baseline --agents shop04c_s1 shop04c_s2 shop04c_s3
     shop06_check.py readout  --results DIR/results.json [--pair-with G1DIR/results.json] [--out FILE]
 
 **gates** (G1 gates 2 and 3; gate 1 is `panel_compare.py`, gate 4 the acceptance tests), per job, per game:
@@ -15,9 +14,8 @@
 - keys (gate 3): game_end `keys` equals runs `jokers_at_end` (keys only; editions and values not checked).
 Exit 1 on any failure; the report lists the first failures.
 
-**exposure** (plan section 3): per copy, the games of `<agent>+shopAF/runs.csv` with `af_changed > 0`; a copy is
-exposed at >= 30 of its 300 games; any copy below 30 makes the G2 verdict INADEQUATE EXPOSURE. Also the totals of
-removed, changed, step-asides, dead ends, prior sales and invariant violations.
+**exposure** (G2's exposure count) was removed in the AO cut (18 Dec 2026) with fading_ban_rule.py, whose columns it
+read; its verdicts are in the shop06 notes.
 
 **readout** (descriptive; decides nothing): for the blind that ends each game (a lost / truncated / dead-end blind
 row), chips / target by ante and Boss vs not, hands and discards left, jokers held; the same for blinds beaten
@@ -30,13 +28,9 @@ from __future__ import annotations
 
 import argparse
 import collections
-import csv
 import json
 import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import raw_files as rf  # noqa: E402
 
 import numpy as np
 
@@ -128,29 +122,6 @@ def cmd_gates(a) -> int:
     return 1 if bad else 0
 
 
-EXPOSURE_GAMES = 30          # pre-registration / plan section 3: a copy is exposed at >= 30 of its 300 games
-
-
-def cmd_exposure(a) -> int:
-    """Exit 0 when every copy is exposed, 1 otherwise (INADEQUATE EXPOSURE), 2 when a copy's row is incomplete."""
-    import fading_ban_rule as fbr
-    keys = fbr.Tracker.COLUMNS
-    verdict_ok = True
-    seeds = set(range(a.seed_offset, a.seed_offset + a.seeds))
-    for agent in a.agents:
-        f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"
-        rows = list(csv.DictReader(rf.open_text(f))) if rf.exists(f) else []
-        if sorted(int(r["seed"]) for r in rows) != sorted(seeds):
-            print(f"{agent}+shopAF: {len(rows)} rows, not exactly the {len(seeds)} panel deals: no exposure reading")
-            return 2
-        n = sum(int(r["af_changed"]) > 0 for r in rows)
-        tot = {k: sum(int(r[f"af_{k}"]) for r in rows) for k in keys}
-        ok = n >= EXPOSURE_GAMES
-        verdict_ok &= ok
-        print(f"{agent}+shopAF: games with a changed decision {n}/{len(rows)} ({'exposed' if ok else 'BELOW 30'}); "
-              + ", ".join(f"{k} {v}" for k, v in tot.items()))
-    print("exposure gate:", "MET on every copy" if verdict_ok else "NOT MET -> G2 verdict INADEQUATE EXPOSURE")
-    return 0 if verdict_ok else 1
 
 
 def _ratio(r) -> float:
@@ -255,17 +226,12 @@ def main() -> None:
     g.add_argument("--results", required=True)
     g.add_argument("--seeds", type=int, default=300)
     g.add_argument("--seed-offset", type=int, default=100_000)
-    e = sub.add_parser("exposure")
-    e.add_argument("--baseline", default=str(ROOT / "data" / "jackdaw_0.2.3" / "shop_baseline"))
-    e.add_argument("--agents", nargs="+", default=["shop04c_s1", "shop04c_s2", "shop04c_s3"])
-    e.add_argument("--seeds", type=int, default=300)
-    e.add_argument("--seed-offset", type=int, default=100_000)
     r = sub.add_parser("readout")
     r.add_argument("--results", required=True)
     r.add_argument("--pair-with", default=None)
     r.add_argument("--out", default=None)
     a = p.parse_args()
-    sys.exit({"gates": cmd_gates, "exposure": cmd_exposure, "readout": cmd_readout}[a.cmd](a))
+    sys.exit({"gates": cmd_gates, "readout": cmd_readout}[a.cmd](a))
 
 
 if __name__ == "__main__":
