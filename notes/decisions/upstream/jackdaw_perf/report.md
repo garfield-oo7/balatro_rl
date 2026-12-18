@@ -206,14 +206,20 @@ All checks run at final patch `P10` (`05b99a4`), `CARGO_BUILD_JOBS=2`, `--test-t
 
 ---
 
-## 7. Recommendations
+## 7. Upstream 4-PR Packaging & Recommendations
 
-1. **Upstream PRs (`TylerFlar/jackdaw-balatro`, targeting `dev`)**:
-   - All 10 patches are cleanly split in `notes/decisions/upstream/jackdaw_perf/patches/` with draft PR descriptions in `pr_drafts.md`.
-   - **Recommended order for upstream review**:
-     - Tier 1 (smallest, cleanest, highest value per line): **PR 1** (`snapshot::export`), **PR 2** (`snapshot::import` 3.74×), **PR 3** (`debug_set_hand` 4×+), **PR 4** (`Rng` CoW), **PR 10** (`HandSummary`, `truncate13`, `reset_round_picks`, `ActionTable::actions` — directly speeds up upstream `rollout`).
-     - Tier 2 (engine hot paths): **PR 5** (`score_hooks` + `hand_eval`), **PR 6** (`play_hand_fast`), **PR 7** (hybrid `obj_sorted!`), **PR 9** (`discard_fast`).
-     - Tier 3 (larger internal refactor, huge win for search/lookahead callers like `balatro_native`): **PR 8** (CoW `Areas` + `BossCounts`).
-2. **Adopting in `balatro_rl` training**:
-   - **Wait until the No-AO baseline finishes (or explicitly decide to rebase it)** — changing the vendored `jackdaw` wheel changes engine provenance (`official: False` if built from a local patched tree). Once upstream merges these PRs into a new release (e.g. `v1.3.1` / `v1.4.0`), upgrading gives **`~2.15×` faster V3 stepping** on untouched `balatro_native` (and stacks cleanly with the other thread's `balatro_native` optimizations) while keeping `official: True`.
-   - If the owner wants to test the patched engine locally before upstream merges, it should be a deliberate decision with a fresh venv approved by the owner.
+Following upstream `CONTRIBUTING.md` and precedent (`#39` `perf/engine-speedups`), the 10 granular commits in `patches/` have been consolidated into **4 clean, independently verified upstream PR patches** under `notes/decisions/upstream/jackdaw_perf/upstream_prs/` (with `CHANGELOG.md` `"Unreleased"` bullets, exact per-PR benchmarks in `bench_4prs.txt`, and ready-to-paste GitHub PR bodies in `pr_drafts.md`). Combining `P1 + P2 + P7` removes 262 lines of throwaway `snapshot.rs` churn, and decoupling `PR 3` (`P5 + P6 + P9 + P10`) from `PR 4` (`P8`) isolates CoW `Areas`'s trade-off cleanly:
+
+| Upstream PR | Patch (`upstream_prs/`) | Combines | Base | Tests (`jackdaw` / native / golden) | Standalone Gain (`bench_4prs.txt`) |
+| --- | --- | --- | --- | --- | --- |
+| **PR 1: Snapshot & Canon** | `01-pr1-snapshot-canon.patch` | `P1 + P2 + P7` | `dev` (`8a26e59a`) | 184 / 65 / 1,330 | `snapshot()` **3.28×**, `from_snapshot()` **3.82×**, `canon::digest` **1.11×** (1 alloc), `rollout --verify` **1.45×**, V3 **1.35×** |
+| **PR 2: `debug_set_hand` & `Rng` CoW** | `02-pr2-debug-hand-rng-cow.patch` | `P3 + P4` | `dev` (`8a26e59a`) | 185 / 65 / 1,330 | `debug_set_hand` **5.16×** (`0` allocs), `clone` **1.29×**, `Rng` **352 → 56 B**, V3 **1.12×** (**1.61×** with PR 1) |
+| **PR 3: Scoring, HandSummary & Fast Paths** | `03-pr3-scoring-fast-paths.patch` | `P5 + P6 + P9 + P10` | `PR 1 + PR 2` | 194 / 65 / 1,330 | `rollout 100k --deep` **+14.9%**, `PlayHand` **2.03×–2.36×**, `score_bounds_v2` **1.53×**, V3 **1.96×** cumulative |
+| **PR 4: CoW `Areas` & `BossCounts`** | `04-pr4-cow-areas-boss-counts.patch` | `P8` | `PR 3` | 195 / 65 / 1,330 | `clone` **2.39×** (**3.10×** vs base, `-98.6%` B), `clone_from` **4.32×**, `score_bounds_v2` **1.56×**, V3 **2.12×–2.16×** cumulative |
+
+1. **Upstream submission order (`TylerFlar/jackdaw-balatro`, targeting `dev`):**
+   - Open **PR 1** and **PR 2** in parallel on Day 1 (zero shared Rust files).
+   - Once PR 1 & PR 2 merge, open **PR 3** (`+14.9%` on upstream `rollout --deep` and `1.96×` on V3 with zero trade-offs).
+   - Finally open **PR 4** on its own merits so the CoW `Areas` architecture and its explicit trade-off (`+14.9% → +11.0%–12.8%` on non-cloning `rollout` vs `2.39×–4.32×` faster `clone`/`clone_from` and `1.56×` faster `score_bounds_v2`) can be reviewed without delaying PRs 1–3.
+2. **Adopting in `balatro_rl` training:**
+   - **Wait for an official upstream release** (keeping `official: True` and leaving the No-AO baseline untouched). Once upstream merges these PRs into a new release (e.g. `v1.3.1` / `v1.4.0`), upgrading gives **`~2.15×` faster V3 stepping** on untouched `balatro_native` (stacking cleanly with the other thread's `balatro_native` speedups).
