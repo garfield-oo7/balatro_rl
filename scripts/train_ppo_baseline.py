@@ -969,21 +969,39 @@ def main() -> None:
         check_resume_deal_seed(p, args, old_manifest)
         check_resume_reseed(p, args, old_manifest)
     v3_mb = None
+    v3_want_mps = False
     if is_v3(args):
         from v3_buffer import V3_MICROBATCH_SIZE, V3MaskablePPO, V3RolloutBuffer
+        import v3_mps
         v3_mb = int((old_manifest.get("v3") or {}).get("microbatch_size", 0)) if old_manifest is not None else V3_MICROBATCH_SIZE
+        mps_env = os.environ.get("BALATRO_MPS_HYBRID", "1") not in ("", "0", "false", "False")
+        if old_manifest is not None:
+            v3_want_mps = bool((old_manifest.get("v3") or {}).get("mps_hybrid", False))
+            if v3_want_mps:
+                if not mps_env:
+                    p.error("--resume: this run trained with v3.mps_hybrid=True; unset BALATRO_MPS_HYBRID=0 to resume it")
+                if not v3_mps.mps_hybrid_available():
+                    p.error("--resume: this run trained with v3.mps_hybrid=True, which requires MPS with compile_shader")
+        else:
+            v3_want_mps = (
+                mps_env
+                and args.device == "cpu"
+                and args.policy == "v3"
+                and obs_version(args) == "v3"
+                and v3_mps.mps_hybrid_available()
+            )
         policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
         rollout = args.n_envs * args.n_steps
         ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
         manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
                           "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
                                           if getattr(args, "norm_reward", False) else None),
-                          "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
+                          "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb, "mps_hybrid": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
-    if old_manifest is None:
+    if old_manifest is None and not is_v3(args):
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from
@@ -993,6 +1011,7 @@ def main() -> None:
         algo_cls = V3MaskablePPO
         buf_kw["rollout_buffer_class"] = V3RolloutBuffer
         buf_kw["microbatch_size"] = v3_mb
+        buf_kw["mps_hybrid"] = v3_want_mps if start else False
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
         overrides.update(buf_kw)
@@ -1000,6 +1019,16 @@ def main() -> None:
             overrides["seed"] = args.seed
         model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
                                 verbose=1, algo_cls=algo_cls, **overrides)
+        if is_v3(args):
+            retired = bool(getattr(model, "_mps_retired", False))
+            if old_manifest is not None:
+                if v3_want_mps and not retired and not v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer):
+                    p.error("--resume: this run trained with v3.mps_hybrid=True, but the loaded policy/buffer cannot use the MPS hybrid trainer")
+                actual_mps = bool(v3_want_mps and not retired)
+            else:
+                actual_mps = bool(v3_want_mps and not retired and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
+            model.mps_hybrid = actual_mps
+            manifest["v3"]["mps_hybrid"] = actual_mps
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
@@ -1048,6 +1077,9 @@ def main() -> None:
         )
         remaining = args.timesteps
         if is_v3(args):
+            actual_mps = bool(v3_want_mps and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
+            model.mps_hybrid = actual_mps
+            manifest["v3"]["mps_hybrid"] = actual_mps
             v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
             v3t.apply_schedules(model, sched)
             manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
