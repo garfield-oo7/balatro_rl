@@ -1,0 +1,52 @@
+# Performance pass: final checks at the final code (18 Dec 2026, SGT)
+# Branch: perf-pass, code commit: 2a9ff71f, Python: .venvs/py-j130 (jackdaw 1.3.0)
+
+## 1. Full test suite (started Fri Dec 18 15:56:23 +08 2026)
+18 failed, 1133 passed, 132 skipped, 1 warning in 179.21s (0:02:59)
+
+Comparison against main baseline (notes/decisions/v3/ao_cut/proof/final_checks.txt):
+- main (f1009eb2): 18 failed, 1125 passed, 132 skipped (17 baseline failures + 1 environmental test_noao_smoke_check).
+- perf-pass (2a9ff71f): the exact same 18 failures (0 new failures), +8 passed (the 7 new tests in tests/test_v3_perf.py + test_data_csv_gz.py).
+
+Failures (all 18 pre-existing on main):
+FAILED tests/test_noao_smoke_check.py::test_a_smoke_shaped_run_passes
+FAILED tests/test_reevaluate_modes.py::test_agents_without_modes_selects_only_greedy_rows
+FAILED tests/test_rs_honest_ported.py::test_a_face_down_cards_properties_never_reach_the_observation
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[structural_combos-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[draw_gaps-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[keep_sets-baselines.py]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_exchange]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_after_luchador]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_single]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_several]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_all]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discard]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_vampire]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_midas_pareidolia_hand]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L6_twin_play_counters]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discarded_face_down_vampire]
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+FAILED tests/test_shop10_registry.py::test_trained_version_registry
+
+## 2. scripts/gzip_data_csv.py check
+check: every shop_baseline CSV is gzipped, no pairs, no temp files
+
+## 3. Targeted guard and perf suites
+tests/test_ao_rule.py + tests/test_data_csv_gz.py + tests/test_v3_perf.py: 59 passed in 5.03s
+
+## 4. Digest, code pins, and protected paths
+public_view.digest(): ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd
+native_eval.code_pins():
+  native_eval.py:       bfd5239ab1302f84a99e8dbed800351e79c9040f10a52726c35daae3748e4732
+  joker_order_check.py: 6ccb82b557da03959e037eb9c1631a3a9406135c6928be1d42896d44ecbd762f
+git diff f1009eb2..HEAD -- native/ data/ scripts/native_eval.py scripts/joker_order_check.py: empty
+
+## 5. No-AO supervisor dry run (notes/decisions/v3/noao_baseline/dryrun.sh)
+dryrun_exit=0
+CHECK lines: 117
+CHECK FAIL lines: 0
+DRYRUN PASS
+no leftover dry_noao processes
+
+## 6. Final diff review (GPT-6.3-Astra, high reasoning effort)
+notes/decisions/advisor/perf_pass_diff_astra.md: NO BLOCKERS at 2a9ff71f.

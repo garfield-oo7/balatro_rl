@@ -759,11 +759,13 @@ def freeze_trunk(policy) -> list[str]:
 
 
 def load_for_resume(path: str, env, *, device: str = "cpu", freeze: bool = False, tensorboard_log: str | None = None,
-                    verbose: int = 0, **overrides):
-    """MaskablePPO.load with hyperparameter overrides (learning_rate, ent_coef, ...). SB3 applies them before
-    _setup_model, so learning_rate reaches the lr schedule that train() applies to the optimizer every update."""
-    from sb3_contrib import MaskablePPO
-    model = MaskablePPO.load(path, env=env, device=device, tensorboard_log=tensorboard_log, verbose=verbose, **overrides)
+                    verbose: int = 0, algo_cls=None, **overrides):
+    """MaskablePPO.load (or `algo_cls.load`) with hyperparameter overrides (learning_rate, ent_coef, ...). SB3 applies
+    them before _setup_model, so learning_rate reaches the lr schedule that train() applies to the optimizer every update."""
+    if algo_cls is None:
+        from sb3_contrib import MaskablePPO
+        algo_cls = MaskablePPO
+    model = algo_cls.load(path, env=env, device=device, tensorboard_log=tensorboard_log, verbose=verbose, **overrides)
     if freeze:
         freeze_trunk(model.policy)
     return model
@@ -886,13 +888,19 @@ def run_manifest(args) -> dict:
 
 
 def main() -> None:
-    from sb3_contrib import MaskablePPO
-    from stable_baselines3.common.callbacks import CheckpointCallback
-    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
+    import os
 
     p = build_parser()
     args = p.parse_args()
     check_args(p, args)
+
+    if args.torch_threads:
+        os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.callbacks import CheckpointCallback
+    from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
     out = output_dir(args)  # runs/jackdaw_<version>/<name>/: --resume needs it, a new run or --init-from refuses it
 
@@ -936,8 +944,8 @@ def main() -> None:
             env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
                                     out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
         if getattr(args, "norm_reward", False):    # v3: return normalisation (build plan 2.7)
-            from stable_baselines3.common.vec_env import VecNormalize
-            env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
+            from v3_buffer import FastVecNormalize
+            env = FastVecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = SubprocVecEnv(fns)
@@ -951,16 +959,6 @@ def main() -> None:
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
     if hasattr(args, "late_starts"):
         manifest["late_starts"] = env.config()
-    if is_v3(args):
-        policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
-        rollout = args.n_envs * args.n_steps
-        ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
-        manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
-                          "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
-                                          if getattr(args, "norm_reward", False) else None),
-                          "bundle_version": v3t.BUNDLE_VERSION,
-                          "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
-                                            for m in (*map(importlib.import_module, policy_modules), v3t)}}
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -970,18 +968,38 @@ def main() -> None:
             p.error(f"--resume: this run trained with {', '.join(retired)}, retired in the AO cut (18 Dec 2026)")
         check_resume_deal_seed(p, args, old_manifest)
         check_resume_reseed(p, args, old_manifest)
+    v3_mb = None
+    if is_v3(args):
+        from v3_buffer import V3_MICROBATCH_SIZE, V3MaskablePPO, V3RolloutBuffer
+        v3_mb = int((old_manifest.get("v3") or {}).get("microbatch_size", 0)) if old_manifest is not None else V3_MICROBATCH_SIZE
+        policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
+        rollout = args.n_envs * args.n_steps
+        ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
+        manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
+                          "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
+                                          if getattr(args, "norm_reward", False) else None),
+                          "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
+                          "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
+                                            for m in (*map(importlib.import_module, policy_modules), v3t)}}
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None:
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from
+    buf_kw = {}
+    algo_cls = MaskablePPO
+    if is_v3(args):
+        algo_cls = V3MaskablePPO
+        buf_kw["rollout_buffer_class"] = V3RolloutBuffer
+        buf_kw["microbatch_size"] = v3_mb
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
+        overrides.update(buf_kw)
         if reseeded(args):                         # shop19: load's _setup_model seeds from this, not the zip's seed
             overrides["seed"] = args.seed
         model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
-                                verbose=1, **overrides)
+                                verbose=1, algo_cls=algo_cls, **overrides)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
@@ -1011,7 +1029,7 @@ def main() -> None:
         elif args.scored_menu or args.honest_menu:
             from scored_menu import ScoredMenuPolicy
             policy = ScoredMenuPolicy
-        model = MaskablePPO(
+        model = algo_cls(
             policy,
             env,
             n_steps=args.n_steps,
@@ -1025,6 +1043,7 @@ def main() -> None:
             tensorboard_log=str(out / "tb"),
             device=args.device,
             policy_kwargs=policy_kwargs_of(args) or None,
+            **buf_kw,
             **({"gae_lambda": args.gae_lambda} if hasattr(args, "gae_lambda") else {}),
         )
         remaining = args.timesteps

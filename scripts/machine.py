@@ -23,9 +23,12 @@ RESERVE_GB = 1.5          # left for the desktop, the parent process and the pag
 
 
 def cap_torch_threads(n: int) -> None:
-    """ProcessPoolExecutor initializer for the panel scripts (--worker-threads, shop02 Q7): torch.set_num_threads(n)
-    in each worker; 0 leaves torch's default (one thread per core, which oversubscribes the box beside training)."""
+    """ProcessPoolExecutor initializer for the panel scripts (--worker-threads, shop02 Q7): cap Apple Accelerate
+    (VECLIB_MAXIMUM_THREADS), OpenMP and PyTorch intra-op threads in each worker; 0 leaves defaults."""
     if n > 0:
+        s = str(n)
+        os.environ.setdefault("VECLIB_MAXIMUM_THREADS", s)
+        os.environ.setdefault("OMP_NUM_THREADS", s)
         import torch
         torch.set_num_threads(n)
 
