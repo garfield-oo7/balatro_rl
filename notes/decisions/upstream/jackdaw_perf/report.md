@@ -16,8 +16,8 @@
 Checked via the GitHub API on 2026-12-18:
 - `main` head: `8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975` (`v1.3.0`, 5 Dec 2026) — **0 commits after 1.3.0**.
 - `dev` head: `8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975` — **0 commits after 1.3.0**.
-- Open PRs: **0**. Open issues: **0**.
-- Releases: `v1.3.0` is the latest release.
+- **Archive status:** `TylerFlar/jackdaw-balatro` was **archived (read-only) on 2026-12-16 03:45:16Z (`11:45 SGT`)**, alongside `TylerFlar/jackdaw-arena`. No replacement upstream repository exists, so `v1.3.0` (`8a26e59a`) is the final upstream release and GitHub rejects new PRs (`Repository was archived so is read-only`).
+- All 4 clean thematic branches are pushed to the owner's fork `garfield-oo7/jackdaw-balatro`: `perf/snapshot-and-canon` (`75a338e`), `perf/debug-hand-and-rng-cow` (`7c79d16`), `perf/scoring-and-fast-paths` (`f77637f`), and `perf/cow-areas-and-boss-counts` (`f3db6f7`).
 
 Nothing faster has landed upstream since our pinned 1.3.0 bundle. Per upstream `CONTRIBUTING.md`, PRs target `dev`, must pass `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test`, and keep `#![forbid(unsafe_code)]`.
 
@@ -217,9 +217,8 @@ Following upstream `CONTRIBUTING.md` and precedent (`#39` `perf/engine-speedups`
 | **PR 3: Scoring, HandSummary & Fast Paths** | `03-pr3-scoring-fast-paths.patch` | `P5 + P6 + P9 + P10` | `PR 1 + PR 2` | 194 / 65 / 1,330 | `rollout 100k --deep` **+14.9%**, `PlayHand` **2.03×–2.36×**, `score_bounds_v2` **1.53×**, V3 **1.96×** cumulative |
 | **PR 4: CoW `Areas` & `BossCounts`** | `04-pr4-cow-areas-boss-counts.patch` | `P8` | `PR 3` | 195 / 65 / 1,330 | `clone` **2.39×** (**3.10×** vs base, `-98.6%` B), `clone_from` **4.32×**, `score_bounds_v2` **1.56×**, V3 **2.12×–2.16×** cumulative |
 
-1. **Upstream submission order (`TylerFlar/jackdaw-balatro`, targeting `dev`):**
-   - Open **PR 1** and **PR 2** in parallel on Day 1 (zero shared Rust files).
-   - Once PR 1 & PR 2 merge, open **PR 3** (`+14.9%` on upstream `rollout --deep` and `1.96×` on V3 with zero trade-offs).
-   - Finally open **PR 4** on its own merits so the CoW `Areas` architecture and its explicit trade-off (`+14.9% → +11.0%–12.8%` on non-cloning `rollout` vs `2.39×–4.32×` faster `clone`/`clone_from` and `1.56×` faster `score_bounds_v2`) can be reviewed without delaying PRs 1–3.
+1. **Fork release (`garfield-oo7/jackdaw-balatro`, since `TylerFlar/jackdaw-balatro` is archived):**
+   - All 4 verified branches are pushed to `garfield-oo7/jackdaw-balatro`: `perf/snapshot-and-canon` (PR 1), `perf/debug-hand-and-rng-cow` (PR 2), `perf/scoring-and-fast-paths` (PR 3, standalone on `dev`), and `perf/cow-areas-and-boss-counts` (PR 4, stacked on PR 2 + PR 3).
+   - Opening PRs against `garfield-oo7/jackdaw-balatro:dev` runs the full upstream GitHub Actions CI matrix (Linux/Windows Rust + Python 3.12–3.14) and can cut a clean community fork release (`v1.3.1-perf` / `v1.3.0+perf`).
 2. **Adopting in `balatro_rl` training:**
-   - **Wait for an official upstream release** (keeping `official: True` and leaving the No-AO baseline untouched). Once upstream merges these PRs into a new release (e.g. `v1.3.1` / `v1.4.0`), upgrading gives **`~2.15×` faster V3 stepping** on untouched `balatro_native` (stacking cleanly with the other thread's `balatro_native` speedups).
+   - Because upstream `TylerFlar/jackdaw-balatro` is archived and will not release a `v1.3.1`, adopting these speedups in `balatro_rl` requires building from `garfield-oo7/jackdaw-balatro` (decided explicitly by the owner after or alongside the No-AO baseline, with an approved new venv).

@@ -1,11 +1,11 @@
-From d77b33417d9274a30d9e62665f41890bb89dd539 Mon Sep 17 00:00:00 2001
+From f77637f5102374de3f04e31cd9ebc74e4fd2fe83 Mon Sep 17 00:00:00 2001
 From: garfield-oo7 <agamjyot01@gmail.com>
-Date: Fri, 18 Dec 2026 17:35:53 +0530
+Date: Fri, 18 Dec 2026 17:55:35 +0530
 Subject: [PATCH] perf(core,env): speed up scoring dispatch, PlayHand/Discard
  fast paths, HandSummary, and truncate13
 
 ---
- CHANGELOG.md                         |   3 +
+ CHANGELOG.md                         |   6 +
  crates/jackdaw-core/src/action.rs    | 270 +++++++++++++--
  crates/jackdaw-core/src/area.rs      | 328 +++++++++++++++++--
  crates/jackdaw-core/src/blind.rs     |  12 +-
@@ -19,22 +19,25 @@ Subject: [PATCH] perf(core,env): speed up scoring dispatch, PlayHand/Discard
  crates/jackdaw-core/src/run.rs       |   6 +-
  crates/jackdaw-core/src/scoring.rs   | 448 +++++++++++++++++--------
  crates/jackdaw-env/src/gym.rs        |  10 +-
- 14 files changed, 1935 insertions(+), 289 deletions(-)
+ 14 files changed, 1938 insertions(+), 289 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index aedf517..615cd7b 100644
+index 4dd4ccc..fea8675 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -8,6 +8,9 @@ a patch release only fixes them.
+@@ -6,6 +6,12 @@ a patch release only fixes them.
  
- ### Changed
+ ## Unreleased
  
++### Changed
++
 +- Hand evaluation, scoring dispatch, standard `PlayHand`/`Discard` steps, round picks,
 +  `lua::truncate13`, and `ActionTable::actions` run faster (~15% higher `rollout --deep`
 +  throughput and >2x faster `PlayHand` steps). Every run plays identically.
- - `Game::snapshot()`, `Game::from_snapshot()`, and `canon::digest()` run faster with far fewer
-   allocations (about 3.3x faster export, 3.8x faster import, and 1.1x faster isolated digest
-   with a single 64-byte heap allocation). Snapshots, errors, and state hashes are unchanged.
++
+ ## [1.3.0] - 2026-12-04
+ 
+ The engine plays the same runs as 1.2.0, with the same observations, masks, action tables
 diff --git a/crates/jackdaw-core/src/action.rs b/crates/jackdaw-core/src/action.rs
 index bd1397f..fe4f88f 100644
 --- a/crates/jackdaw-core/src/action.rs
@@ -373,7 +376,7 @@ index bd1397f..fe4f88f 100644
      }
  }
 diff --git a/crates/jackdaw-core/src/area.rs b/crates/jackdaw-core/src/area.rs
-index 55bdcea..e32e175 100644
+index c9d3f3b..6ecf09d 100644
 --- a/crates/jackdaw-core/src/area.rs
 +++ b/crates/jackdaw-core/src/area.rs
 @@ -18,6 +18,27 @@ use crate::rng::{Rng, shuffle};
@@ -404,7 +407,7 @@ index 55bdcea..e32e175 100644
      let mut seen_inline = [false; 256];
      let mut seen_spill = Vec::new();
      let seen: &mut [bool] = if n <= seen_inline.len() {
-@@ -840,6 +861,177 @@ impl Areas {
+@@ -779,6 +800,177 @@ impl Areas {
          permute(&mut self.lists[id as usize], order);
      }
  
@@ -582,7 +585,7 @@ index 55bdcea..e32e175 100644
      /// Sort area `id` stably by `cmp`.
      pub fn sort_by(&mut self, id: AreaId, mut cmp: impl FnMut(&Card, &Card) -> std::cmp::Ordering) {
          let cards = &self.cards;
-@@ -989,8 +1181,89 @@ impl Areas {
+@@ -928,8 +1120,89 @@ impl Areas {
          debug_assert_ne!(from, to);
          let mut src = std::mem::take(&mut self.lists[from as usize]);
          let n = src.len();
@@ -672,7 +675,7 @@ index 55bdcea..e32e175 100644
          let mut taken_inline = [false; 256];
          let mut taken_spill = Vec::new();
          let taken: &mut [bool] = if n <= taken_inline.len() {
-@@ -1012,21 +1285,8 @@ impl Areas {
+@@ -951,21 +1224,8 @@ impl Areas {
                      }
                  }
              }
@@ -695,7 +698,7 @@ index 55bdcea..e32e175 100644
          for &p in &order {
              let slot = src[p as usize];
              let c = &mut self.cards[slot as usize];
-@@ -1041,11 +1301,15 @@ impl Areas {
+@@ -980,11 +1240,15 @@ impl Areas {
          } else {
              dst.extend(order.iter().map(|&p| src[p as usize]));
          }
@@ -716,7 +719,7 @@ index 55bdcea..e32e175 100644
          self.lists[from as usize] = src;
          self.align(to);
          moved
-@@ -1415,4 +1679,30 @@ mod tests {
+@@ -1354,4 +1618,30 @@ mod tests {
              assert_eq!(into, areas);
          }
      }
@@ -794,10 +797,10 @@ index 129d3f5..d5aecfe 100644
              self.blind_mut().triggered = true;
              return true;
 diff --git a/crates/jackdaw-core/src/card.rs b/crates/jackdaw-core/src/card.rs
-index 102259e..a22a0c7 100644
+index 1d6fb75..da8d0f4 100644
 --- a/crates/jackdaw-core/src/card.rs
 +++ b/crates/jackdaw-core/src/card.rs
-@@ -243,6 +243,7 @@ pub fn set_base(current: Option<&Base>, front: CardId, initial: bool) -> Base {
+@@ -244,6 +244,7 @@ pub fn set_base(current: Option<&Base>, front: CardId, initial: bool) -> Base {
  }
  
  /// `Card:get_nominal(mod)` for a base and `unique_val`.
@@ -805,7 +808,7 @@ index 102259e..a22a0c7 100644
  pub fn nominal(base: &Base, stone: bool, unique_val: f64, suit_sort: bool) -> f64 {
      let mut mult = if suit_sort { 1000.0 } else { 1.0 };
      if stone {
-@@ -963,6 +964,7 @@ impl Card {
+@@ -954,6 +955,7 @@ impl Card {
      /// `Card:get_nominal(mod)` (card.lua:950): `mod_mult` is 1 for rank sorting, 1000 for suit
      /// sorting. Lua's `unique_val` (`1 - node_id/1603301`) comes from UI node ids, which follow
      /// creation order; the sort id stands in for the node id.
@@ -813,7 +816,7 @@ index 102259e..a22a0c7 100644
      pub fn get_nominal(&self, suit_sort: bool) -> f64 {
          let base = self.base.as_ref().expect("get_nominal on a playing card");
          let unique_val = 1.0 - f64::from(self.sort_id) / 1_603_301.0;
-@@ -999,6 +1001,7 @@ impl Card {
+@@ -990,6 +992,7 @@ impl Card {
      /// `card:is_suit(suit, nil, true)` for each flush suit, as hand-evaluation bits.
      ///
      /// [`Card::is_suit`]'s branches with `flush_calc` set, taken once for all four suits.
@@ -821,7 +824,7 @@ index 102259e..a22a0c7 100644
      pub fn flush_suits(&self, smeared: bool) -> u8 {
          let Some(base) = self.base.as_ref() else {
              return 0;
-@@ -1006,11 +1009,14 @@ impl Card {
+@@ -997,11 +1000,14 @@ impl Card {
          if self.is_stone() {
              return 0;
          }

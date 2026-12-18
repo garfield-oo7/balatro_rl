@@ -1,4 +1,6 @@
-# Ready-to-Submit Upstream Pull Requests for `TylerFlar/jackdaw-balatro`
+# Ready-to-Submit Pull Requests for `jackdaw-balatro` (Fork `garfield-oo7/jackdaw-balatro`)
+
+> **Upstream archive notice (checked 2026-12-18 20:25 SGT):** `TylerFlar/jackdaw-balatro` was **archived (read-only) on 2026-12-16 03:45:16Z (`11:45 SGT`)**, so GitHub rejects new PRs against `TylerFlar/jackdaw-balatro`. All 4 verified branches are already pushed to `garfield-oo7/jackdaw-balatro` (`perf/snapshot-and-canon`, `perf/debug-hand-and-rng-cow`, `perf/scoring-and-fast-paths`, `perf/cow-areas-and-boss-counts`) and can be opened against `garfield-oo7/jackdaw-balatro:dev` to run the full CI matrix and maintain a community performance fork.
 
 Per upstream `CONTRIBUTING.md`, every PR targets the **`dev`** branch, includes an `"Unreleased"` bullet in `CHANGELOG.md`, keeps `#![forbid(unsafe_code)]`, preserves all public APIs, field types, struct-update syntax, error messages, and floating-point bit identity, and was independently verified on its own (`cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --release`, `balatro_native` `cargo test --release`, 1,330/1,330 golden rows, and `rollout 10000 --deep --verify` hash `9f6829b17cda0fff`).
 
