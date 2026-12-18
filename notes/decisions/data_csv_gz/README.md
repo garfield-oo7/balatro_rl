@@ -30,7 +30,8 @@ on `main` while Round 32 runs. The branch carries code, tests and docs only; no 
    notes and read plain CSVs. They are pinned by git blob id and not migrated. To rerun one, check out its
    `last_commit` (or any commit before the conversion commit) in a job copy; some also need retained inputs outside
    git (Round 28's `data_facts.py` reads `runs/` outputs and named refs). Editing one removes it from the frozen set
-   and puts it under the guard.
+   and puts it under the guard. Two AO-cut records (18 Dec 2026) are pinned the same way:
+   `notes/decisions/v3/ao_cut/deletion/kept_edits.patch` and `edit_subcommands.py`, already applied and not run again.
 7. **Conversion tool**, `scripts/gzip_data_csv.py`: `inventory` (every tracked plain cell CSV with its HEAD blob id,
    written atomically before any change; refuses a locally modified file or an existing `.csv.gz`), `convert [--git]`
    (verified gzip, then the plain file is removed; `--git` stages exactly those pairs; a rerun resumes), `verify`
