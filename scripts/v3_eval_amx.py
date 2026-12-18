@@ -41,9 +41,32 @@ import v3_policy
 
 _CPP_PATH = Path(__file__).resolve().with_name("v3_eval_amx.cpp")
 SOFTMAX_TIE_MARGIN = 1e-5  # guarantees argmax(logits) == argmax(softmax(logits)) in float32
+FAST_AMX_MARGIN = 1e-3     # opt-in --fast-amx margin guard (falls back to canonical CPU when top1 - top2 <= 1e-3)
 
 _KEPT_TOP = frozenset({"game", "round_resets", "current_round", "modifiers", "blind", "sim", "phase", "pack", "areas"})
 _KEPT_AREAS = frozenset({"jokers", "consumables", "shop_jokers", "shop_vouchers", "shop_booster", "pack_cards"})
+
+
+class _FastTrunkWeightsC(ctypes.Structure):
+    _fields_ = [
+        ("d_pi", ctypes.c_int), ("d_act", ctypes.c_int), ("ln_eps", ctypes.c_float),
+        ("ln_w", ctypes.c_void_p), ("ln_b", ctypes.c_void_p),
+        ("w1_act", ctypes.c_void_p), ("u_tail", ctypes.c_void_p), ("b1_eff", ctypes.c_void_p),
+        ("w2", ctypes.c_void_p), ("b2", ctypes.c_void_p),
+    ]
+
+
+class _FastShopWeightsC(ctypes.Structure):
+    _fields_ = [
+        ("n_keys", ctypes.c_int), ("key_col", ctypes.c_int), ("ncards_col", ctypes.c_int),
+        ("ctx_dim", ctypes.c_int), ("row_in_dim", ctypes.c_int),
+        ("key_emb", ctypes.c_void_p),
+        ("w_off", ctypes.c_void_p), ("b_off", ctypes.c_void_p),
+        ("w_ctx", ctypes.c_void_p),
+        ("w_row", ctypes.c_void_p), ("b_row", ctypes.c_void_p),
+        ("w_mid", ctypes.c_void_p), ("b_mid", ctypes.c_void_p),
+        ("w_out", ctypes.c_void_p), ("b_out", ctypes.c_float),
+    ]
 
 
 class _NonShopWeightsC(ctypes.Structure):
@@ -121,6 +144,17 @@ def _load_eval_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.eval_nonshop_exact_amx.restype = None
+        lib.eval_trunk_fast_amx.argtypes = [
+            ctypes.POINTER(_FastTrunkWeightsC), ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        lib.eval_trunk_fast_amx.restype = ctypes.c_int
+        lib.eval_shop_fast_amx.argtypes = [
+            ctypes.POINTER(_FastShopWeightsC),
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        lib.eval_shop_fast_amx.restype = None
         lib.strip_snapshot_json.argtypes = [
             ctypes.c_char_p, ctypes.c_int64,
             ctypes.c_char_p, ctypes.c_int64,
@@ -167,6 +201,15 @@ def can_use_eval_amx(model: Any) -> bool:
         return False
     if not (pol.slot_head[0].in_features == 200 and pol.slot_head[0].out_features == 64):
         return False
+    if not (
+        pol.shop_ctx.in_features == 551 and pol.shop_ctx.out_features == 64 and pol.shop_ctx.bias is None
+        and pol.shop_row.in_features == 115 and pol.shop_row.out_features == 64
+        and pol.shop_mid.in_features == 64 and pol.shop_mid.out_features == 64
+        and pol.shop_out.in_features == 64 and pol.shop_out.out_features == 1
+        and pol.shop_offer.in_features == 16 and pol.shop_offer.out_features == 16
+        and pol.key_emb.embedding_dim == 8
+    ):
+        return False
     sp = pol.observation_space.spaces
     expected_shapes = {
         "global": (235,), "v3": (185,), "joker": (8, 15), "hand_card": (8, 15),
@@ -183,9 +226,10 @@ def can_use_eval_amx(model: Any) -> bool:
 
 
 class AMXEvalActor:
-    """0-ULP + Higham-proven exact greedy evaluator for V3Policy (zero batch-size or weight-dependent drift)."""
+    """0-ULP + Higham-proven exact greedy evaluator for V3Policy (with optional `--fast-amx` C++ AMX trunk + shop)."""
 
-    def __init__(self, model: Any, tie_margin: float = SOFTMAX_TIE_MARGIN) -> None:
+    def __init__(self, model: Any, tie_margin: float = SOFTMAX_TIE_MARGIN,
+                 fast_amx: bool = False, fast_amx_margin: float = FAST_AMX_MARGIN) -> None:
         lib = _load_eval_lib()
         if lib is None:
             raise RuntimeError("v3_eval_amx native library is unavailable on this host")
@@ -194,6 +238,8 @@ class AMXEvalActor:
         self.pol.set_training_mode(False)
         self.lib = lib
         self.tie_margin = float(tie_margin)
+        self.fast_amx = bool(fast_amx)
+        self.fast_amx_margin = float(fast_amx_margin)
         self.total_decisions = 0
         self.fallback_count = 0
 
@@ -211,13 +257,27 @@ class AMXEvalActor:
         self.flat_t = th.zeros((1, self.d_pi), dtype=th.float32)
         self.flat_np = self.flat_t.numpy()[0]
         self.pi_slices: list[tuple[str, int, int, int, bool]] = []
+        self.active_slices: list[tuple[str, int, int, bool]] = []
+        active_idx: list[int] = []
+        tail_idx: list[int] = []
         off = 0
+        act_off = 0
         for k in self.pi_keys:
             sz = int(np.prod(pol.observation_space.spaces[k].shape))
             is_m = k in self.menu_set
             w = slot_head.N_SLOTS if is_m else sz
             self.pi_slices.append((k, off, off + w, off + sz, is_m))
+            self.active_slices.append((k, act_off, act_off + w, is_m))
+            active_idx.extend(range(off, off + w))
+            if is_m and sz > w:
+                tail_idx.extend(range(off + w, off + sz))
             off += sz
+            act_off += w
+        self.d_act = act_off
+        self._active_idx = th.tensor(active_idx, dtype=th.long)
+        self._tail_idx = th.tensor(tail_idx, dtype=th.long)
+        self.active_np = np.empty(self.d_act, dtype=np.float32)
+        self.fast_latent_np = np.empty(128, dtype=np.float32)
 
         _, kind = slot_head.layout_tables()
         card_idx, sel_cnt, _ = slot_head._fast_layout_tables()
@@ -236,6 +296,8 @@ class AMXEvalActor:
 
         self._keepalive: list[th.Tensor] = []
         self.W = _NonShopWeightsC()
+        self.T = _FastTrunkWeightsC()
+        self.S = _FastShopWeightsC()
         self._load_weights()
 
     @th.no_grad()
@@ -316,6 +378,69 @@ class AMXEvalActor:
         W.card_cnt = self.card_cnt_u8.data_ptr()
         W.lay_nslots = self.lay_nslots.data_ptr()
 
+        if self.fast_amx:
+            pnet = pol.mlp_extractor.policy_net
+            ln, fc1, fc2 = pnet[0], pnet[1], pnet[3]
+            ln_w_full = ln.weight.detach() if ln.weight is not None else th.ones(self.d_pi, dtype=th.float32)
+            ln_b_full = ln.bias.detach() if ln.bias is not None else th.zeros(self.d_pi, dtype=th.float32)
+            ln_w_act = ln_w_full[self._active_idx].contiguous()
+            ln_b_act = ln_b_full[self._active_idx].contiguous()
+            w1_full = fc1.weight.detach()
+            b1_full = fc1.bias.detach()
+            w1_act = w1_full[:, self._active_idx].contiguous()
+            if len(self._tail_idx) > 0:
+                w1_tail_d = w1_full[:, self._tail_idx].double()
+                u_tail = (w1_tail_d @ ln_w_full[self._tail_idx].double()).to(th.float32).contiguous()
+                b1_eff = (b1_full.double() + (w1_tail_d @ ln_b_full[self._tail_idx].double())).to(th.float32).contiguous()
+            else:
+                u_tail = th.zeros(128, dtype=th.float32)
+                b1_eff = b1_full.contiguous()
+            w2 = fc2.weight.detach().contiguous()
+            b2 = fc2.bias.detach().contiguous()
+
+            key_emb = pol.key_emb.weight.detach().contiguous()
+            w_off = pol.shop_offer.weight.detach().contiguous()
+            b_off = pol.shop_offer.bias.detach().contiguous()
+            w_ctx = pol.shop_ctx.weight.detach().contiguous()
+            w_row = pol.shop_row.weight.detach().contiguous()
+            b_row = pol.shop_row.bias.detach().contiguous()
+            w_mid = pol.shop_mid.weight.detach().contiguous()
+            b_mid = pol.shop_mid.bias.detach().contiguous()
+            w_out = pol.shop_out.weight.detach().reshape(-1).contiguous()
+
+            self._keepalive.extend([
+                ln_w_act, ln_b_act, w1_act, u_tail, b1_eff, w2, b2,
+                key_emb, w_off, b_off, w_ctx, w_row, b_row, w_mid, b_mid, w_out,
+            ])
+            T = self.T
+            T.d_pi = self.d_pi
+            T.d_act = self.d_act
+            T.ln_eps = float(ln.eps)
+            T.ln_w = ln_w_act.data_ptr()
+            T.ln_b = ln_b_act.data_ptr()
+            T.w1_act = w1_act.data_ptr()
+            T.u_tail = u_tail.data_ptr()
+            T.b1_eff = b1_eff.data_ptr()
+            T.w2 = w2.data_ptr()
+            T.b2 = b2.data_ptr()
+
+            S = self.S
+            S.n_keys = int(self.n_keys)
+            S.key_col = int(shop_view.KEY)
+            S.ncards_col = int(shop_view.NCARDS)
+            S.ctx_dim = int(pol.shop_ctx.in_features)
+            S.row_in_dim = int(pol.shop_row.in_features)
+            S.key_emb = key_emb.data_ptr()
+            S.w_off = w_off.data_ptr()
+            S.b_off = b_off.data_ptr()
+            S.w_ctx = w_ctx.data_ptr()
+            S.w_row = w_row.data_ptr()
+            S.b_row = b_row.data_ptr()
+            S.w_mid = w_mid.data_ptr()
+            S.b_mid = b_mid.data_ptr()
+            S.w_out = w_out.data_ptr()
+            S.b_out = float(pol.shop_out.bias.item())
+
     @th.no_grad()
     def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor) -> int:
         """0-ULP bit-exact shop/pack greedy prediction using canonical PyTorch B=1 ops (skips action_net/slot_head)."""
@@ -395,6 +520,10 @@ class AMXEvalActor:
             self.out_margins[0] = -1.0
             return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
+        g = obs["global"]
+        if self.fast_amx:
+            return self._predict_one_fast_amx(obs, mask, m_cont, g)
+
         # 2. Pack active columns into pre-zeroed (1, 12439) buffer -> exact 0-ULP PyTorch B=1 policy_net!
         flat_np = self.flat_np
         for k, s, e, _full_e, is_m in self.pi_slices:
@@ -432,6 +561,69 @@ class AMXEvalActor:
         err_bound = float(self.out_err_bound[0])
         self.out_margins[0] = margin
         if margin <= 2.0 * err_bound + self.tie_margin:
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+        return int(self.out_action[0])
+
+    @staticmethod
+    def _f32_c(arr: np.ndarray) -> np.ndarray:
+        return arr if (arr.dtype == np.float32 and arr.flags.c_contiguous) else np.ascontiguousarray(arr, dtype=np.float32)
+
+    @th.no_grad()
+    def _predict_one_fast_amx(self, obs: dict[str, np.ndarray], mask: np.ndarray,
+                              m_cont: list[np.ndarray], g: np.ndarray) -> int:
+        """Opt-in --fast-amx B=1 C++ AMX policy_net + shop_head / non-shop head with 1e-3 + pre-mask guard."""
+        active_np = self.active_np
+        for k, s, e, is_m in self.active_slices:
+            arr = obs[k]
+            active_np[s:e] = arr[:436] if is_m else arr.ravel()
+        ok = bool(self.lib.eval_trunk_fast_amx(
+            ctypes.byref(self.T), active_np.ctypes.data, self.fast_latent_np.ctypes.data,
+        ))
+        if not ok:
+            self.fallback_count += 1
+            self.out_margins[0] = -1.0
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
+        self.mk_u8[:] = mask
+        gb = self._f32_c(g)
+        ec = self._f32_c(obs["entity_counts"])
+        if g[3] > 0.5 or g[4] > 0.5:
+            jk = self._f32_c(obs["joker"])
+            co = self._f32_c(obs["consumable"])
+            si = self._f32_c(obs["shop_item"])
+            sb = self._f32_c(obs["shop_base"])
+            sc = self._f32_c(obs["shop_cards"])
+            sr = self._f32_c(obs["shop_refs"])
+            self.lib.eval_shop_fast_amx(
+                ctypes.byref(self.S),
+                self.fast_latent_np.ctypes.data, gb.ctypes.data, jk.ctypes.data, co.ctypes.data,
+                ec.ctypes.data, si.ctypes.data, sb.ctypes.data, sc.ctypes.data, sr.ctypes.data,
+                self.mk_u8.ctypes.data,
+                self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
+            )
+            margin = float(self.out_margin[0])
+            guard = float(self.out_err_bound[0])
+            self.out_margins[0] = margin
+            if margin <= max(self.fast_amx_margin, guard):
+                self.fallback_count += 1
+                return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+            return int(self.out_action[0])
+
+        hc = self._f32_c(obs["hand_card"])
+        v3 = self._f32_c(obs["v3"])
+        self.lib.eval_nonshop_exact_amx(
+            ctypes.byref(self.W),
+            self.fast_latent_np.ctypes.data, hc.ctypes.data, ec.ctypes.data, gb.ctypes.data, v3.ctypes.data,
+            m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
+            m_cont[3].ctypes.data, m_cont[4].ctypes.data,
+            self.mk_u8.ctypes.data,
+            self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
+        )
+        margin = float(self.out_margin[0])
+        err_bound = float(self.out_err_bound[0])
+        self.out_margins[0] = margin
+        if margin <= max(self.fast_amx_margin, 2.0 * err_bound + self.tie_margin):
             self.fallback_count += 1
             return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
         return int(self.out_action[0])

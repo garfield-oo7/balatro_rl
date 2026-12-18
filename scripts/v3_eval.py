@@ -474,7 +474,7 @@ def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True) -> 
 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
-         mp_context=None, joker_order: bool = True, batch_size: int = 1) -> dict:
+         mp_context=None, joker_order: bool = True, batch_size: int = 1, fast_amx: bool = False) -> dict:
     from machine import cap_torch_threads
     if block not in BLOCKS:
         raise SystemExit(f"block {block} not in {sorted(BLOCKS)}")
@@ -487,7 +487,8 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
     pin(out, pin_doc(specs, block, n, joker_order))
     jobs = [(s["name"], n, offset) for s in specs]
     src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")},
-                       "joker_order": bool(joker_order), "batch_size": int(batch_size)}
+                       "joker_order": bool(joker_order), "batch_size": int(batch_size),
+                       "fast_amx": bool(fast_amx)}
            for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, src[j[0]]) for j, t in v3_play.chunk_jobs(jobs, chunks)]
@@ -725,6 +726,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--worker-threads", type=int, default=1, help="torch threads per worker (0: torch's default)")
     p.add_argument("--chunks", type=int, default=1, help="split each copy's deals into K jobs")
     p.add_argument("--batch-size", type=int, default=1, help="in-flight games per worker (default 1)")
+    p.add_argument("--fast-amx", action="store_true",
+                   help="opt-in full C++ AMX policy trunk + shop head with 1e-3 margin guard")
     p.add_argument("--summary-only", type=Path, metavar="OUT", help="re-read a finished output and print its readout")
     p.add_argument("--no-joker-order", action="store_true", help="turn the joker-order check off (for timing)")
     a = p.parse_args(argv)
@@ -736,7 +739,7 @@ def main(argv: list[str] | None = None) -> None:
     from machine import resolve_workers
     specs = copy_specs(a.models)
     data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks,
-                joker_order=not a.no_joker_order, batch_size=a.batch_size)
+                joker_order=not a.no_joker_order, batch_size=a.batch_size, fast_amx=a.fast_amx)
     s = summarize(data)
     (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
     report(s, results_arm(data))

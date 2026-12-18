@@ -382,3 +382,79 @@ def test_batched_eval_exact_parity_and_crash_resume(tmp_path, monkeypatch):
     cached_sec = cached_again["results"][0]["seconds"]
     # Non-overlapping checkpoint intervals sum to <= fresh worker elapsed time (with small tolerance for setup overhead)
     assert cached_sec <= fresh_sec * 1.15 + 0.5, f"double-counted seconds: fresh={fresh_sec:.3f}s cached={cached_sec:.3f}s"
+
+
+def test_fast_amx_trunk_shop_and_batch_invariance():
+    """Opt-in --fast-amx (C++ AMX policy_net + shop_head + non-shop head) matches canonical CPU model.predict
+    across shop and non-shop decisions, is strictly batch-size invariant, and falls back on edge cases."""
+    if not eval_amx.amx_eval_available():
+        pytest.skip("AMX eval dylib not built on this host")
+    model = u.driver()
+    actor = eval_amx.AMXEvalActor(model, fast_amx=True)
+    env = ne.make_env(**u.scoring_flags())
+
+    samples = []
+    saw_shop = False
+    saw_nonshop = False
+    for deal in range(TEST_DEAL_OFFSET, TEST_DEAL_OFFSET + 6):
+        obs, _ = env.reset(seed=deal)
+        done = False
+        steps = 0
+        while not done and steps < 60:
+            mask = env.action_masks()
+            a_ref = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
+            a_fast = actor.predict_one(obs, mask)
+            assert a_fast == a_ref, f"fast-amx mismatch at deal={deal} step={steps}: {a_fast} != {a_ref}"
+            if obs["global"][3] > 0.5 or obs["global"][4] > 0.5:
+                saw_shop = True
+            else:
+                saw_nonshop = True
+            if len(samples) < 8:
+                samples.append(({k: v.copy() for k, v in obs.items()}, mask.copy(), a_ref))
+            obs, _, term, trunc, _ = env.step(a_ref)
+            done = term or trunc
+            steps += 1
+    assert saw_nonshop and saw_shop, f"expected both phases (shop={saw_shop}, nonshop={saw_nonshop})"
+
+    # Batch-size invariance: predict_batch matches predict_one identically
+    batch_acts = actor.predict_batch([s[0] for s in samples], [s[1] for s in samples])
+    assert batch_acts == [s[2] for s in samples]
+
+    # Nonzero menu tail triggers fallback cleanly
+    obs0, mask0, a0 = samples[0]
+    bad_tail = {k: v.copy() for k, v in obs0.items()}
+    bad_tail[actor.menu_keys[0]][500] = 1.0
+    fb_before = actor.fallback_count
+    assert actor.predict_one(bad_tail, mask0) == int(model.predict(bad_tail, action_masks=mask0, deterministic=True)[0])
+    assert actor.fallback_count == fb_before + 1
+
+    # Unpopulated legal action in shop triggers fallback cleanly
+    shop_obs = {k: v.copy() for k, v in obs0.items()}
+    shop_obs["global"][:] = 0.0
+    shop_obs["global"][3] = 1.0
+    shop_obs["shop_refs"][:] = 0.0
+    shop_obs["shop_refs"][0, 0] = 1.0
+    shop_mask = np.zeros(2304, dtype=bool)
+    shop_mask[0] = True
+    shop_mask[5] = True  # legal but unpopulated -> must fall back
+    fb_before = actor.fallback_count
+    assert actor.predict_one(shop_obs, shop_mask) == int(model.predict(shop_obs, action_masks=shop_mask, deterministic=True)[0])
+    assert actor.fallback_count == fb_before + 1
+
+
+def test_fast_amx_end_to_end_play_parity(tmp_path, monkeypatch):
+    """End-to-end v3_eval.play(..., fast_amx=True) produces byte-for-byte identical results.json & summary.json."""
+    if not eval_amx.amx_eval_available():
+        pytest.skip("AMX eval dylib not built on this host")
+    n = 10
+    model_path = driver_copy(tmp_path / "runs", "fastamx_s1")
+    specs = ve.copy_specs([model_path])
+    monkeypatch.setitem(ve.BLOCKS, "FAST_AMX_TEST", TEST_DEAL_OFFSET)
+
+    ref = ve.play(specs, "FAST_AMX_TEST", n, tmp_path / "out_default", workers=2, worker_threads=1, chunks=2,
+                  mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=False)
+    fast = ve.play(specs, "FAST_AMX_TEST", n, tmp_path / "out_fast_amx", workers=2, worker_threads=1, chunks=2,
+                   mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=True)
+    assert json.dumps(_strip_seconds(fast), sort_keys=True) == json.dumps(_strip_seconds(ref), sort_keys=True)
+    assert json.dumps(ve.summarize(fast), sort_keys=True) == json.dumps(ve.summarize(ref), sort_keys=True)
+    assert ao_check.failures(fast) == []

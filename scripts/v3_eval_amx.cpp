@@ -19,6 +19,38 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <vector>
+
+struct FastTrunkWeights {
+    int d_pi;             // 12439 (full actor obs width)
+    int d_act;            // 3095 (active columns; tails verified zero)
+    float ln_eps;         // LayerNorm eps (1e-5)
+    const float* ln_w;    // (d_act,) LayerNorm gamma on active indices
+    const float* ln_b;    // (d_act,) LayerNorm beta on active indices
+    const float* w1_act;  // (128, d_act) row-major
+    const float* u_tail;  // (128,) W1[:, tail] @ gamma[tail]
+    const float* b1_eff;  // (128,) b1 + W1[:, tail] @ beta[tail]
+    const float* w2;      // (128, 128) row-major
+    const float* b2;      // (128,)
+};
+
+struct FastShopWeights {
+    int n_keys;           // NUM_CENTER_KEYS
+    int key_col;          // shop_view.KEY (58)
+    int ncards_col;       // shop_view.NCARDS (60)
+    int ctx_dim;          // 551
+    int row_in_dim;       // 115 (108 - 1 + 8)
+    const float* key_emb; // (n_keys + 1, 8)
+    const float* w_off;   // (16, 16)
+    const float* b_off;   // (16,)
+    const float* w_ctx;   // (64, ctx_dim)
+    const float* w_row;   // (64, row_in_dim)
+    const float* b_row;   // (64,)
+    const float* w_mid;   // (64, 64)
+    const float* b_mid;   // (64,)
+    const float* w_out;   // (64,)
+    float        b_out;
+};
 
 struct NonShopWeights {
     int n_actions;   // 2304
@@ -420,6 +452,298 @@ extern "C" void eval_nonshop_exact_amx(
         *out_action = (int64_t)best_a;
         *out_margin = (seen == 1) ? 1e9f : (top1 - top2);
         *out_err_bound = (float)err_bound;
+    }
+}
+
+// ------------------------------------------------------------------------------------------------
+// Opt-in --fast-amx B=1 actor trunk (sparse LayerNorm(12439) -> Linear(128) -> SiLU -> Linear(128)
+// -> SiLU) and shop/pack head in C++ Apple Accelerate AMX. Strictly batch-size invariant (B=1).
+// ------------------------------------------------------------------------------------------------
+extern "C" int eval_trunk_fast_amx(
+    const FastTrunkWeights* __restrict__ T,
+    const float* __restrict__ x_act,       // (d_act,) active columns (tails verified zero)
+    float* __restrict__ out_latent         // (128,) output latent_pi
+) {
+    const int d_pi = T->d_pi;
+    const int d_act = T->d_act;
+    if (d_act <= 0 || d_act > d_pi || d_act > 8192) return 0;
+
+    // Two-pass fp64 mean & variance over active entries + (d_pi - d_act) zero tail entries
+    double sum = 0.0;
+    for (int i = 0; i < d_act; ++i) {
+        float v = x_act[i];
+        if (!std::isfinite(v)) return 0;
+        sum += (double)v;
+    }
+    const double mean = sum / (double)d_pi;
+    const int n_tail = d_pi - d_act;
+    double var_sum = (double)n_tail * mean * mean;
+    for (int i = 0; i < d_act; ++i) {
+        double d = (double)x_act[i] - mean;
+        var_sum += d * d;
+    }
+    const double inv_std = 1.0 / std::sqrt(var_sum / (double)d_pi + (double)T->ln_eps);
+    const float mean_f = (float)mean;
+    const float inv_std_f = (float)inv_std;
+    const float c_tail = (float)(-mean * inv_std);
+
+    alignas(64) float ln_buf[8192];
+    const float* ln_w = T->ln_w;
+    const float* ln_b = T->ln_b;
+    for (int i = 0; i < d_act; ++i) {
+        ln_buf[i] = ((x_act[i] - mean_f) * inv_std_f) * ln_w[i] + ln_b[i];
+    }
+
+    alignas(64) float h1[128];
+    alignas(64) float neg_z[128];
+    alignas(64) float exp_nz[128];
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, d_act, 1.0f, T->w1_act, d_act, ln_buf, 1, 0.0f, h1, 1);
+    for (int j = 0; j < 128; ++j) {
+        float z = h1[j] + T->b1_eff[j] + c_tail * T->u_tail[j];
+        h1[j] = z;
+        neg_z[j] = -z;
+    }
+    int n128 = 128;
+    vvexpf(exp_nz, neg_z, &n128);
+    for (int j = 0; j < 128; ++j) {
+        h1[j] = h1[j] / (1.0f + exp_nz[j]);
+    }
+
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, 128, 1.0f, T->w2, 128, h1, 1, 0.0f, out_latent, 1);
+    for (int j = 0; j < 128; ++j) {
+        float z = out_latent[j] + T->b2[j];
+        out_latent[j] = z;
+        neg_z[j] = -z;
+    }
+    vvexpf(exp_nz, neg_z, &n128);
+    for (int j = 0; j < 128; ++j) {
+        float v = out_latent[j] / (1.0f + exp_nz[j]);
+        if (!std::isfinite(v)) return 0;
+        out_latent[j] = v;
+    }
+    return 1;
+}
+
+extern "C" void eval_shop_fast_amx(
+    const FastShopWeights* __restrict__ S,
+    const float* __restrict__ latent_pi,   // (128,)
+    const float* __restrict__ global_obs,  // (235,)
+    const float* __restrict__ joker,       // (8, 15)
+    const float* __restrict__ consumable,  // (4, 7)
+    const float* __restrict__ entity_cnt,  // (5,)
+    const float* __restrict__ shop_item,   // (10, 9)
+    const float* __restrict__ shop_base,   // (64, 63)
+    const float* __restrict__ shop_cards,  // (32, 15)
+    const float* __restrict__ shop_refs,   // (2304, 4)
+    const uint8_t* __restrict__ mask,      // (2304,)
+    int64_t* __restrict__ out_action,
+    float* __restrict__ out_margin,
+    float* __restrict__ out_guard
+) {
+    // 1. Collect populated shop actions & verify every legal action is populated
+    int pop_a[A_DIM];
+    int n_rows = 0;
+    int n_leg_pop = 0;
+    int n_leg_tot = 0;
+    for (int a = 0; a < A_DIM; ++a) {
+        float r0f = shop_refs[a * 4 + 0];
+        if (!std::isfinite(r0f)) {
+            *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+        }
+        bool pop = (r0f > 0.5f);
+        if (pop) {
+            pop_a[n_rows++] = a;
+            if (mask[a]) ++n_leg_pop;
+        }
+        if (mask[a]) ++n_leg_tot;
+    }
+    if (n_rows == 0 || n_leg_pop == 0 || n_leg_pop != n_leg_tot) {
+        *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+    }
+
+    if (!std::isfinite(entity_cnt[1]) || !std::isfinite(entity_cnt[3])) {
+        *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+    }
+
+    const int n_keys = S->n_keys;
+    const float* key_emb = S->key_emb;
+
+    // 2. Pooled held-joker key embedding (8 floats)
+    alignas(64) float pooled[8];
+    std::memset(pooled, 0, sizeof(pooled));
+    int n_jk = (int)std::lrintf(entity_cnt[1]);
+    if (n_jk < 0) n_jk = 0;
+    if (n_jk > 8) n_jk = 8;
+    for (int i = 0; i < n_jk; ++i) {
+        float kf = joker[i * 15 + 0];
+        if (!std::isfinite(kf)) { *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return; }
+        int k = (int)std::lrintf(kf * (float)n_keys);
+        if (k < 0) k = 0;
+        if (k > n_keys) k = n_keys;
+        const float* ek = key_emb + (size_t)k * 8;
+        for (int j = 0; j < 8; ++j) pooled[j] += ek[j];
+    }
+
+    // 3. Offer pool: sum and max over valid shop_item rows (16 + 16 floats)
+    alignas(64) float off_tot[16];
+    alignas(64) float off_top[16];
+    std::memset(off_tot, 0, sizeof(off_tot));
+    std::memset(off_top, 0, sizeof(off_top));
+    int n_it = (int)std::lrintf(entity_cnt[3]);
+    if (n_it < 0) n_it = 0;
+    if (n_it > 10) n_it = 10;
+    if (n_it > 0) {
+        alignas(64) float off_in[10 * 16];
+        alignas(64) float off_h[10 * 16];
+        for (int i = 0; i < n_it; ++i) {
+            const float* row = shop_item + i * 9;
+            if (!std::isfinite(row[0])) { *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return; }
+            int k = (int)std::lrintf(row[0] * (float)n_keys);
+            if (k < 0) k = 0;
+            if (k > n_keys) k = n_keys;
+            float* dst = off_in + i * 16;
+            std::memcpy(dst, key_emb + (size_t)k * 8, 8 * sizeof(float));
+            std::memcpy(dst + 8, row + 1, 8 * sizeof(float));
+        }
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_it, 16, 16, 1.0f, off_in, 16, S->w_off, 16, 0.0f, off_h, 16);
+        for (int i = 0; i < n_it; ++i) {
+            float* h = off_h + i * 16;
+            for (int j = 0; j < 16; ++j) h[j] += S->b_off[j];
+        }
+        int n_off_el = n_it * 16;
+        vvtanhf(off_h, off_h, &n_off_el);
+        for (int j = 0; j < 16; ++j) off_top[j] = off_h[j];
+        for (int i = 0; i < n_it; ++i) {
+            const float* h = off_h + i * 16;
+            for (int j = 0; j < 16; ++j) {
+                off_tot[j] += h[j];
+                if (h[j] > off_top[j]) off_top[j] = h[j];
+            }
+        }
+    }
+
+    // 4. Context projection: shop_ctx(ctx_in) -> (64,)
+    alignas(64) float ctx_in[551];
+    std::memcpy(ctx_in + 0,   latent_pi,  128 * sizeof(float));
+    std::memcpy(ctx_in + 128, global_obs, 235 * sizeof(float));
+    std::memcpy(ctx_in + 363, joker,      120 * sizeof(float));
+    std::memcpy(ctx_in + 483, consumable,  28 * sizeof(float));
+    std::memcpy(ctx_in + 511, pooled,       8 * sizeof(float));
+    std::memcpy(ctx_in + 519, off_tot,     16 * sizeof(float));
+    std::memcpy(ctx_in + 535, off_top,     16 * sizeof(float));
+    alignas(64) float ctx[64];
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, S->ctx_dim, 1.0f, S->w_ctx, S->ctx_dim, ctx_in, 1, 0.0f, ctx, 1);
+
+    // 5. Build packed row inputs X (n_rows, 115) and score via shop_row -> tanh -> shop_mid -> tanh -> shop_out
+    const int row_in_dim = S->row_in_dim; // 115
+    const int key_col = S->key_col;
+    const int ncards_col = S->ncards_col;
+    alignas(64) float x_stack[128 * 115];
+    alignas(64) float h1_stack[128 * 64];
+    alignas(64) float h2_stack[128 * 64];
+    std::vector<float> x_vec, h1_vec, h2_vec;
+    float* X = x_stack;
+    float* H1 = h1_stack;
+    float* H2 = h2_stack;
+    if (n_rows > 128) {
+        x_vec.resize((size_t)n_rows * (size_t)row_in_dim);
+        h1_vec.resize((size_t)n_rows * 64);
+        h2_vec.resize((size_t)n_rows * 64);
+        X = x_vec.data();
+        H1 = h1_vec.data();
+        H2 = h2_vec.data();
+    }
+
+    alignas(64) float row108[108];
+    for (int ri = 0; ri < n_rows; ++ri) {
+        int a = pop_a[ri];
+        const float* rf = shop_refs + a * 4;
+        if (!std::isfinite(rf[1]) || !std::isfinite(rf[2]) || !std::isfinite(rf[3])) {
+            *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+        }
+        int r0 = (int)std::lrintf(rf[0]);
+        int r1 = (int)std::lrintf(rf[1]);
+        int r2 = (int)std::lrintf(rf[2]);
+        int r3 = (int)std::lrintf(rf[3]);
+        if (r0 < 1 || r0 > 64 || r1 < 0 || r1 > 32 || r2 < 0 || r2 > 32 || r3 < 0 || r3 > 32) {
+            *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+        }
+        std::memcpy(row108, shop_base + (size_t)(r0 - 1) * 63, 63 * sizeof(float));
+        int nc = (r1 > 0) + (r2 > 0) + (r3 > 0);
+        row108[ncards_col] = (float)nc / 5.0f;
+        int rcs[3] = {r1, r2, r3};
+        for (int c = 0; c < 3; ++c) {
+            float* cdst = row108 + 63 + c * 15;
+            if (rcs[c] > 0) {
+                std::memcpy(cdst, shop_cards + (size_t)(rcs[c] - 1) * 15, 15 * sizeof(float));
+            } else {
+                std::memset(cdst, 0, 15 * sizeof(float));
+            }
+        }
+        float rk_f = row108[key_col];
+        if (!std::isfinite(rk_f)) { *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return; }
+        int rk = (int)std::lrintf(rk_f);
+        if (rk < 0) rk = 0;
+        if (rk > n_keys) rk = n_keys;
+
+        float* xd = X + (size_t)ri * (size_t)row_in_dim;
+        std::memcpy(xd, row108, (size_t)key_col * sizeof(float));
+        std::memcpy(xd + key_col, row108 + key_col + 1, (size_t)(107 - key_col) * sizeof(float));
+        std::memcpy(xd + 107, key_emb + (size_t)rk * 8, 8 * sizeof(float));
+    }
+
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, 64, row_in_dim, 1.0f, X, row_in_dim, S->w_row, row_in_dim, 0.0f, H1, 64);
+    alignas(64) float bias_ctx[64];
+    for (int j = 0; j < 64; ++j) bias_ctx[j] = S->b_row[j] + ctx[j];
+    for (int ri = 0; ri < n_rows; ++ri) {
+        float* h = H1 + (size_t)ri * 64;
+        for (int j = 0; j < 64; ++j) h[j] += bias_ctx[j];
+    }
+    int n_h_el = n_rows * 64;
+    vvtanhf(H1, H1, &n_h_el);
+
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, 64, 64, 1.0f, H1, 64, S->w_mid, 64, 0.0f, H2, 64);
+    for (int ri = 0; ri < n_rows; ++ri) {
+        float* h = H2 + (size_t)ri * 64;
+        for (int j = 0; j < 64; ++j) h[j] += S->b_mid[j];
+    }
+    vvtanhf(H2, H2, &n_h_el);
+
+    // 6. Linear output + argmax + SB3 pre-mask logsumexp guard across ALL populated rows
+    int best_a = -1;
+    float top1 = -1e30f;
+    float top2 = -1e30f;
+    float max_all_z = -1e30f;
+    int seen = 0;
+    for (int ri = 0; ri < n_rows; ++ri) {
+        const float* h = H2 + (size_t)ri * 64;
+        float dot = 0.0f;
+        for (int j = 0; j < 64; ++j) dot += h[j] * S->w_out[j];
+        float z = dot + S->b_out;
+        if (!std::isfinite(z)) {
+            *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+        }
+        if (z > max_all_z) max_all_z = z;
+        int a = pop_a[ri];
+        if (mask[a]) {
+            if (seen == 0 || z > top1) {
+                if (seen > 0) top2 = top1;
+                top1 = z;
+                best_a = a;
+            } else if (z > top2) {
+                top2 = z;
+            }
+            ++seen;
+        }
+    }
+    double lse_ub = std::fabs((double)max_all_z) + 7.75;
+    double norm_guard = 8.0 * U32 * (std::fabs((double)top1) + lse_ub + 1.0);
+    if (seen == 0 || !std::isfinite(top1) || !std::isfinite(max_all_z) || ((double)top1 - lse_ub) <= -1e7) {
+        *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f;
+    } else {
+        *out_action = (int64_t)best_a;
+        *out_margin = (seen == 1) ? 1e9f : (top1 - top2);
+        *out_guard = (float)norm_guard;
     }
 }
 

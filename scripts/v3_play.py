@@ -477,10 +477,10 @@ def cached_games(path: Path, ident: dict) -> dict[int, dict]:
     return done
 
 
-_MODEL_CACHE: dict[tuple[str, int, int], tuple] = {}
+_MODEL_CACHE: dict[tuple[str, int, int, bool], tuple] = {}
 
 
-def _load_model_cached(model_path: str):
+def _load_model_cached(model_path: str, fast_amx: bool = False):
     """Load `(model, AMXEvalActor | None)` with a small process-local cache when `MaskablePPO.load` is unpatched."""
     from sb3_contrib import MaskablePPO
     import v3_eval_amx as eval_amx
@@ -491,14 +491,14 @@ def _load_model_cached(model_path: str):
     if unpatched:
         try:
             st = full.stat()
-            key = (str(full), st.st_mtime_ns, st.st_size)
+            key = (str(full), st.st_mtime_ns, st.st_size, bool(fast_amx))
             cached = _MODEL_CACHE.get(key)
             if cached is not None:
                 return cached
         except OSError:
             key = None
     model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
-    actor = eval_amx.AMXEvalActor(model) if eval_amx.can_use_eval_amx(model) else None
+    actor = eval_amx.AMXEvalActor(model, fast_amx=bool(fast_amx)) if eval_amx.can_use_eval_amx(model) else None
     if key is not None:
         if len(_MODEL_CACHE) >= 2:
             _MODEL_CACHE.clear()
@@ -517,13 +517,14 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
         raise SystemExit(f"{agent}: the native route scores obs v3 copies only (obs {flags.get('obs_version', 'v1')})")
     joker_order = bool(source.get("joker_order", True))
     batch_size = max(1, int(source.get("batch_size", 1)))
+    fast_amx = bool(source.get("fast_amx", False))
     ident = identity(model_path, flags, source["trained_obs_version"], joker_order)
     path = None if not ckpt else Path(ckpt) / f"{agent}_{ARM}{tag}.jsonl"
     done: dict[int, dict] = {}
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         done = cached_games(path, ident)
-    model, actor = _load_model_cached(model_path)
+    model, actor = _load_model_cached(model_path, fast_amx=fast_amx)
     refuse_scripted_policy(model, f"{agent} {ARM} {model_path}")
     seeds = list(range(offset, offset + n))
     remaining = [s for s in seeds if s not in done]

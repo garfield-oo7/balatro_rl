@@ -130,4 +130,27 @@ For a 3-copy `V3_DEV` panel (3,000 games) launched with `--workers 12 --chunks 4
 - **Shipped Proven Zero-Drift (`12w`, before `rust-sim-turbo`):** projected **~55–65 games/s** (`jo=True`) -> 3,000 games in **~46–55 seconds** (**~5.5× faster** than baseline `4w`, **~15× faster** than baseline `1w`), and **~85–100 games/s** with `--no-joker-order` (~30–35 seconds).
 - **Once `rust-sim-turbo` lands** (e.g., 5× faster Rust `step`/`snapshot`/`replay_play_orders`), the Python+JSON layer is no longer the bottleneck:
   - Proven Zero-Drift (`12w`) projects to **~170–210 games/s** (~15–18 seconds for 3,000 games).
-  - If the owner also wants an opt-in `--fast-amx` flag (C++ AMX `policy_net` + `shop_head` with `1e-3` margin guard, which had `0 / 27,026` mismatches on all 3 real models but lacks a weight-independent proof against adversarial cancellation), `12w` after `rust-sim-turbo` would project to **~300–400 games/s** (~8–10 seconds for 3,000 games).
+  - With the opt-in `--fast-amx` flag (implemented below per owner approval on 2026-12-18 22:50 SGT), `12w` after `rust-sim-turbo` projects to **~300–400 games/s** (~8–10 seconds for 3,000 games).
+
+---
+
+## 6. Opt-In `--fast-amx` Full C++ AMX Path (Owner Decision, 2026-12-18 22:59 SGT)
+
+Per the owner's decision ("let's go with this approach and then see what happens"), we kept the Astra Round 3 PASS **Proven Zero-Drift Hybrid** as the default (`fast_amx=False`) and added the explicit opt-in `--fast-amx` flag on `scripts/v3_eval.py` (`fast_amx: bool = False` in `v3_eval.play`, `v3_play.run_job`, and `AMXEvalActor`).
+
+### Implementation (`scripts/v3_eval_amx.cpp`, `scripts/v3_eval_amx.py`)
+- **`eval_trunk_fast_amx` (strictly `B=1`, batch-size invariant):** Exploits the zero-tail identity of `LayerNorm(12439) -> Linear(12439, 128) -> SiLU -> Linear(128, 128) -> SiLU` after `check_menu_tails_zero`. Uses a two-pass fp64 mean/variance over the 3,099 active inputs + 9,340 zero tail slots, multiplies only the `128 × 3,099` active matrix via Apple Accelerate `cblas_sgemv` (4× fewer FLOPs than dense `12,439`), adds precomputed `u_tail` / `b1_eff`, and vectorizes `SiLU` via `vvexpf`.
+- **`eval_shop_fast_amx` (strictly `B=1`, batch-size invariant):** Runs `key_emb` pooling, `shop_offer` (`cblas_sgemm` + `vvtanhf`), `shop_ctx` (`cblas_sgemv`), and packed `shop_row -> tanh -> shop_mid -> tanh -> shop_out` directly in C++ AMX, with finiteness checks, unpopulated-legal fallback, and SB3 pre-mask `logsumexp` guard across all populated rows.
+- **Safety net:** Falls back to canonical CPU `model.predict(..., deterministic=True)` whenever `margin <= max(1e-3, proven_guard)` (preserving the Higham non-shop bound and SB3 pre-mask `logsumexp` guards on top of the `1e-3` trunk/shop margin guard).
+
+### Verification & Head-to-Head Results
+- **3-Copy 200-Deal Decision-by-Decision Parity (`v3_0_short_s1/s2/s3`):** `25,843` decisions, **`0` mismatches (`100.000%` identical)**, `563` guarded fallbacks (`2.18%`).
+- **200-Deal End-to-End Parity (`Default` vs `--fast-amx`, `v3_0_short_s1`, `4w`, `jo=True`):** `results.json` and `summary.json` are **100% byte-for-byte identical** (excluding `seconds`), `ao_check` PASS.
+- **Pure Inference Speedup (`5,403` steps, 40 real deals, 1 core, head-to-head):**
+  - Canonical `model.predict()`: `2.415s`
+  - Default Proven Zero-Drift Hybrid: `0.755s` (**`3.20×` faster** than canonical)
+  - Opt-in `--fast-amx`: `0.364s` (**`6.63×` faster** than canonical, **`2.07×` faster** than Default Hybrid)
+- **End-to-End Head-to-Head (`v3_0_short_s1`, host load `5.8–8.3` during sibling runs, `ao_check` PASS on all):**
+  - `4w jo=True` (`n=200`): Default `8.17 g/s e2e` (`10.10` steady) vs `--fast-amx` **`10.56 g/s e2e` (`13.27` steady, `+31%` steady-state even before `rust-sim-turbo`)**.
+  - `4w jo=False` (`n=200`): Default `12.09 g/s e2e` (`15.59` steady) vs `--fast-amx` **`13.51 g/s e2e` (`17.30` steady)**.
+- **Test suite & pins:** `115 passed, 1 skipped` (`test_v3_eval_perf.py`, `test_v3_eval.py`, `test_v3_play.py`, `test_ao_rule.py`, `test_jackdaw_pin.py`, `test_native_eval.py`); `gzip_data_csv.py check` PASS; `native_eval.code_pins()` and `public_view.digest()` unchanged.
