@@ -1,0 +1,835 @@
+# Independent Verification of 4 Thematic Upstream PRs
+# Compute budget: <= 2 cores (CARGO_BUILD_JOBS=2, --test-threads=2), < 2 GB RAM
+# SGT start: 2026-12-18 19:40:44 +08
+# Host uptime: 17:10  up 15 days, 50 mins, 1 user, load averages: 1.85 2.53 4.43
+
+================ PR1 (pr1-snapshot-canon @ c4e3200) ================
+fmt: PASS
+    Checking jackdaw-env v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-env)
+    Checking jackdaw-bot v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-bot)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.80s
+clippy: PASS
+[jackdaw cargo test --release]
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_bot-9f60bdd13996284a)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/session.rs (native/third_party/jackdaw/target/release/deps/session-797640814daa03d3)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_core-043f4567dbb1dca8)
+test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+     Running tests/hand_eval_luajit.rs (native/third_party/jackdaw/target/release/deps/hand_eval_luajit-64cd6cd7279bc092)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/perf.rs (native/third_party/jackdaw/target/release/deps/perf-a71627db0843fd15)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/rebuild.rs (native/third_party/jackdaw/target/release/deps/rebuild-6813ef692db24ebf)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+     Running tests/replace_views.rs (native/third_party/jackdaw/target/release/deps/replace_views-e8e5726b1fbcb79e)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s
+     Running tests/rng_luajit.rs (native/third_party/jackdaw/target/release/deps/rng_luajit-e6d4dd7f061aeab0)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rng_luajit_bulk.rs (native/third_party/jackdaw/target/release/deps/rng_luajit_bulk-44ed0039708eb455)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+     Running tests/score_events.rs (native/third_party/jackdaw/target/release/deps/score_events-b2cd8e830c3dcfc3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_data-2ff6035dc6abdc04)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_env-fff45a46d3c80fef)
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running unittests src/main.rs (native/third_party/jackdaw/target/release/deps/xtask-ffcc8ff8f63f2257)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[balatro_native cargo test --release]
+     Running unittests src/lib.rs (native/target/release/deps/balatro_native-10e0a1f5b56526f7)
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests/D_discard.rs (native/target/release/deps/D_discard-fe144205afa0277d)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/E_fixtures.rs (native/target/release/deps/E_fixtures-cc4bcbf79c50dcb3)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/E_inject.rs (native/target/release/deps/E_inject-3d4da2e6a34731fa)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/F_vector.rs (native/target/release/deps/F_vector-5f6837f75ecef627)
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.98s
+     Running tests/O_fixtures.rs (native/target/release/deps/O_fixtures-d61bfe42cb5ec527)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/S_fixtures.rs (native/target/release/deps/S_fixtures-1bd3417d286d23b0)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/V2_public.rs (native/target/release/deps/V2_public-3370f63ba0a5b66a)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/W2_pyint.rs (native/target/release/deps/W2_pyint-118af4eea9c26047)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W3_not_ported.rs (native/target/release/deps/W3_not_ported-9058b2ee18d62cff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/b_fixtures.rs (native/target/release/deps/b_fixtures-a7364bfb72819130)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_fixtures.rs (native/target/release/deps/base_fixtures-ec3a8d0ecc48a930)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_g0.rs (native/target/release/deps/base_g0-8702b727ceb18bc2)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/c_combos.rs (native/target/release/deps/c_combos-faca245158d657dd)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/c_fixtures.rs (native/target/release/deps/c_fixtures-4c877ec868e64ac1)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/c_injected.rs (native/target/release/deps/c_injected-8c127708bdc67b24)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/nprng_vectors.rs (native/target/release/deps/nprng_vectors-a2f332bc54c38edf)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[verify_golden]
+verify_golden: checked=1330 (resets=72, steps=1258) mismatches=0
+[rollout 10000 --deep --verify]
+verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.277 s: 36163 steps/s (27.652 us/step), checksum 9603
+[profile_v3 300 --repeats 1 --verify]
+profile_v3: steps=300 repeats=1 median=3693.7 steps/s [min 3693.7, max 3693.7] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+
+================ PR2 (pr2-debug-hand-rng-cow @ 0d0d235) ================
+fmt: PASS
+    Checking jackdaw-env v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-env)
+    Checking jackdaw-bot v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-bot)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.76s
+clippy: PASS
+[jackdaw cargo test --release]
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_bot-9f60bdd13996284a)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/session.rs (native/third_party/jackdaw/target/release/deps/session-797640814daa03d3)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_core-043f4567dbb1dca8)
+test result: ok. 61 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+     Running tests/hand_eval_luajit.rs (native/third_party/jackdaw/target/release/deps/hand_eval_luajit-64cd6cd7279bc092)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/perf.rs (native/third_party/jackdaw/target/release/deps/perf-a71627db0843fd15)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/rebuild.rs (native/third_party/jackdaw/target/release/deps/rebuild-6813ef692db24ebf)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.14s
+     Running tests/replace_views.rs (native/third_party/jackdaw/target/release/deps/replace_views-e8e5726b1fbcb79e)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.83s
+     Running tests/rng_luajit.rs (native/third_party/jackdaw/target/release/deps/rng_luajit-e6d4dd7f061aeab0)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rng_luajit_bulk.rs (native/third_party/jackdaw/target/release/deps/rng_luajit_bulk-44ed0039708eb455)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+     Running tests/score_events.rs (native/third_party/jackdaw/target/release/deps/score_events-b2cd8e830c3dcfc3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.80s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_data-2ff6035dc6abdc04)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_env-fff45a46d3c80fef)
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+     Running unittests src/main.rs (native/third_party/jackdaw/target/release/deps/xtask-ffcc8ff8f63f2257)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[balatro_native cargo test --release]
+     Running unittests src/lib.rs (native/target/release/deps/balatro_native-10e0a1f5b56526f7)
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests/D_discard.rs (native/target/release/deps/D_discard-fe144205afa0277d)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/E_fixtures.rs (native/target/release/deps/E_fixtures-cc4bcbf79c50dcb3)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/E_inject.rs (native/target/release/deps/E_inject-3d4da2e6a34731fa)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/F_vector.rs (native/target/release/deps/F_vector-5f6837f75ecef627)
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.40s
+     Running tests/O_fixtures.rs (native/target/release/deps/O_fixtures-d61bfe42cb5ec527)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/S_fixtures.rs (native/target/release/deps/S_fixtures-1bd3417d286d23b0)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/V2_public.rs (native/target/release/deps/V2_public-3370f63ba0a5b66a)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/W2_pyint.rs (native/target/release/deps/W2_pyint-118af4eea9c26047)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W3_not_ported.rs (native/target/release/deps/W3_not_ported-9058b2ee18d62cff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/b_fixtures.rs (native/target/release/deps/b_fixtures-a7364bfb72819130)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_fixtures.rs (native/target/release/deps/base_fixtures-ec3a8d0ecc48a930)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_g0.rs (native/target/release/deps/base_g0-8702b727ceb18bc2)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running tests/c_combos.rs (native/target/release/deps/c_combos-faca245158d657dd)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/c_fixtures.rs (native/target/release/deps/c_fixtures-4c877ec868e64ac1)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/c_injected.rs (native/target/release/deps/c_injected-8c127708bdc67b24)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/nprng_vectors.rs (native/target/release/deps/nprng_vectors-a2f332bc54c38edf)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[verify_golden]
+verify_golden: checked=1330 (resets=72, steps=1258) mismatches=0
+[rollout 10000 --deep --verify]
+verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.383 s: 26130 steps/s (38.270 us/step), checksum 9603
+[profile_v3 300 --repeats 1 --verify]
+profile_v3: steps=300 repeats=1 median=3221.8 steps/s [min 3221.8, max 3221.8] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+
+================ PR12 (pr12-merged @ 0777b7b) ================
+fmt: PASS
+    Checking jackdaw-env v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-env)
+    Checking jackdaw-bot v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-bot)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.39s
+clippy: PASS
+
+================ PR3 (pr3-scoring-fast-paths @ 71cbb84) ================
+fmt: PASS
+    Checking jackdaw-env v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-env)
+    Checking jackdaw-bot v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-bot)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.22s
+clippy: PASS
+[jackdaw cargo test --release]
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_bot-9f60bdd13996284a)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/session.rs (native/third_party/jackdaw/target/release/deps/session-797640814daa03d3)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_core-043f4567dbb1dca8)
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running tests/hand_eval_luajit.rs (native/third_party/jackdaw/target/release/deps/hand_eval_luajit-64cd6cd7279bc092)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/perf.rs (native/third_party/jackdaw/target/release/deps/perf-a71627db0843fd15)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/rebuild.rs (native/third_party/jackdaw/target/release/deps/rebuild-6813ef692db24ebf)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+     Running tests/replace_views.rs (native/third_party/jackdaw/target/release/deps/replace_views-e8e5726b1fbcb79e)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+     Running tests/rng_luajit.rs (native/third_party/jackdaw/target/release/deps/rng_luajit-e6d4dd7f061aeab0)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rng_luajit_bulk.rs (native/third_party/jackdaw/target/release/deps/rng_luajit_bulk-44ed0039708eb455)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+     Running tests/score_events.rs (native/third_party/jackdaw/target/release/deps/score_events-b2cd8e830c3dcfc3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_data-2ff6035dc6abdc04)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_env-fff45a46d3c80fef)
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+     Running unittests src/main.rs (native/third_party/jackdaw/target/release/deps/xtask-ffcc8ff8f63f2257)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[balatro_native cargo test --release]
+     Running unittests src/lib.rs (native/target/release/deps/balatro_native-10e0a1f5b56526f7)
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+     Running tests/D_discard.rs (native/target/release/deps/D_discard-fe144205afa0277d)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/E_fixtures.rs (native/target/release/deps/E_fixtures-cc4bcbf79c50dcb3)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/E_inject.rs (native/target/release/deps/E_inject-3d4da2e6a34731fa)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/F_vector.rs (native/target/release/deps/F_vector-5f6837f75ecef627)
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.26s
+     Running tests/O_fixtures.rs (native/target/release/deps/O_fixtures-d61bfe42cb5ec527)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/S_fixtures.rs (native/target/release/deps/S_fixtures-1bd3417d286d23b0)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/V2_public.rs (native/target/release/deps/V2_public-3370f63ba0a5b66a)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W2_pyint.rs (native/target/release/deps/W2_pyint-118af4eea9c26047)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W3_not_ported.rs (native/target/release/deps/W3_not_ported-9058b2ee18d62cff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/b_fixtures.rs (native/target/release/deps/b_fixtures-a7364bfb72819130)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_fixtures.rs (native/target/release/deps/base_fixtures-ec3a8d0ecc48a930)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_g0.rs (native/target/release/deps/base_g0-8702b727ceb18bc2)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/c_combos.rs (native/target/release/deps/c_combos-faca245158d657dd)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/c_fixtures.rs (native/target/release/deps/c_fixtures-4c877ec868e64ac1)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/c_injected.rs (native/target/release/deps/c_injected-8c127708bdc67b24)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/nprng_vectors.rs (native/target/release/deps/nprng_vectors-a2f332bc54c38edf)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[verify_golden]
+verify_golden: checked=1330 (resets=72, steps=1258) mismatches=0
+[rollout 10000 --deep --verify]
+verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.261 s: 38361 steps/s (26.068 us/step), checksum 9603
+[profile_v3 300 --repeats 1 --verify]
+profile_v3: steps=300 repeats=1 median=4491.2 steps/s [min 4491.2, max 4491.2] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+
+================ PR4 (pr4-cow-areas-boss-counts @ 8ea4519) ================
+fmt: PASS
+    Checking jackdaw-env v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-env)
+    Checking jackdaw-bot v1.3.0 (/Users/garfield007/.t3/worktrees/balatro_rl/jackdaw-perf-e8b955bc3e03c362/native/third_party/jackdaw/crates/jackdaw-bot)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 3.01s
+clippy: PASS
+[jackdaw cargo test --release]
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_bot-9f60bdd13996284a)
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/session.rs (native/third_party/jackdaw/target/release/deps/session-797640814daa03d3)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_core-043f4567dbb1dca8)
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+     Running tests/hand_eval_luajit.rs (native/third_party/jackdaw/target/release/deps/hand_eval_luajit-64cd6cd7279bc092)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running tests/perf.rs (native/third_party/jackdaw/target/release/deps/perf-a71627db0843fd15)
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/rebuild.rs (native/third_party/jackdaw/target/release/deps/rebuild-6813ef692db24ebf)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+     Running tests/replace_views.rs (native/third_party/jackdaw/target/release/deps/replace_views-e8e5726b1fbcb79e)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.53s
+     Running tests/rng_luajit.rs (native/third_party/jackdaw/target/release/deps/rng_luajit-e6d4dd7f061aeab0)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/rng_luajit_bulk.rs (native/third_party/jackdaw/target/release/deps/rng_luajit_bulk-44ed0039708eb455)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+     Running tests/score_events.rs (native/third_party/jackdaw/target/release/deps/score_events-b2cd8e830c3dcfc3)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_data-2ff6035dc6abdc04)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (native/third_party/jackdaw/target/release/deps/jackdaw_env-fff45a46d3c80fef)
+test result: ok. 53 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+     Running unittests src/main.rs (native/third_party/jackdaw/target/release/deps/xtask-ffcc8ff8f63f2257)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[balatro_native cargo test --release]
+     Running unittests src/lib.rs (native/target/release/deps/balatro_native-10e0a1f5b56526f7)
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running tests/D_discard.rs (native/target/release/deps/D_discard-fe144205afa0277d)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/E_fixtures.rs (native/target/release/deps/E_fixtures-cc4bcbf79c50dcb3)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/E_inject.rs (native/target/release/deps/E_inject-3d4da2e6a34731fa)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/F_vector.rs (native/target/release/deps/F_vector-5f6837f75ecef627)
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.94s
+     Running tests/O_fixtures.rs (native/target/release/deps/O_fixtures-d61bfe42cb5ec527)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/S_fixtures.rs (native/target/release/deps/S_fixtures-1bd3417d286d23b0)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/V2_public.rs (native/target/release/deps/V2_public-3370f63ba0a5b66a)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W2_pyint.rs (native/target/release/deps/W2_pyint-118af4eea9c26047)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/W3_not_ported.rs (native/target/release/deps/W3_not_ported-9058b2ee18d62cff)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/b_fixtures.rs (native/target/release/deps/b_fixtures-a7364bfb72819130)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_fixtures.rs (native/target/release/deps/base_fixtures-ec3a8d0ecc48a930)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/base_g0.rs (native/target/release/deps/base_g0-8702b727ceb18bc2)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+     Running tests/c_combos.rs (native/target/release/deps/c_combos-faca245158d657dd)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running tests/c_fixtures.rs (native/target/release/deps/c_fixtures-4c877ec868e64ac1)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/c_injected.rs (native/target/release/deps/c_injected-8c127708bdc67b24)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/nprng_vectors.rs (native/target/release/deps/nprng_vectors-a2f332bc54c38edf)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[verify_golden]
+verify_golden: checked=1330 (resets=72, steps=1258) mismatches=0
+[rollout 10000 --deep --verify]
+verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.259 s: 38653 steps/s (25.871 us/step), checksum 9603
+[profile_v3 300 --repeats 1 --verify]
+profile_v3: steps=300 repeats=1 median=5762.4 steps/s [min 5762.4, max 5762.4] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+
+# SGT end: 2026-12-18 20:02:34 +08
+# Host uptime: 17:32  up 15 days,  1:12, 1 user, load averages: 3.14 4.27 4.28
+
+================================================================================
+# PER-PR ISOLATED & CUMULATIVE BENCHMARKS (base, PR1, PR2, PR12, PR3, PR4)
+# Compute budget: 1 core for timing, < 1 GB RAM
+# SGT start: 2026-12-18 20:02:52 +08
+# Host uptime: 17:32  up 15 days,  1:12, 1 user, load averages: 2.58 4.09 4.22
+
+=== B1. 6-WAY INTERLEAVED 10K V3 ROLLOUT (5 rounds, --repeats 1, 1 core) ===
+--- Round 1 (17:32  up 15 days,  1:12, 1 user, load averages: 2.58 4.09 4.22) ---
+base  profile_v3: steps=10000 repeats=1 median=3122.3 steps/s [min 3122.3, max 3122.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR1   profile_v3: steps=10000 repeats=1 median=4251.8 steps/s [min 4251.8, max 4251.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR2   profile_v3: steps=10000 repeats=1 median=3542.3 steps/s [min 3542.3, max 3542.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR12  profile_v3: steps=10000 repeats=1 median=4999.5 steps/s [min 4999.5, max 4999.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR3   profile_v3: steps=10000 repeats=1 median=6122.9 steps/s [min 6122.9, max 6122.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR4   profile_v3: steps=10000 repeats=1 median=6619.8 steps/s [min 6619.8, max 6619.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- Round 2 (17:33  up 15 days,  1:13, 1 user, load averages: 2.53 4.01 4.18) ---
+base  profile_v3: steps=10000 repeats=1 median=3137.9 steps/s [min 3137.9, max 3137.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR1   profile_v3: steps=10000 repeats=1 median=4177.2 steps/s [min 4177.2, max 4177.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR2   profile_v3: steps=10000 repeats=1 median=3502.2 steps/s [min 3502.2, max 3502.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR12  profile_v3: steps=10000 repeats=1 median=5087.7 steps/s [min 5087.7, max 5087.7] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR3   profile_v3: steps=10000 repeats=1 median=6286.3 steps/s [min 6286.3, max 6286.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR4   profile_v3: steps=10000 repeats=1 median=6693.5 steps/s [min 6693.5, max 6693.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- Round 3 (17:33  up 15 days,  1:13, 1 user, load averages: 2.48 3.92 4.15) ---
+base  profile_v3: steps=10000 repeats=1 median=3173.4 steps/s [min 3173.4, max 3173.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR1   profile_v3: steps=10000 repeats=1 median=4289.9 steps/s [min 4289.9, max 4289.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR2   profile_v3: steps=10000 repeats=1 median=3522.1 steps/s [min 3522.1, max 3522.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR12  profile_v3: steps=10000 repeats=1 median=5094.8 steps/s [min 5094.8, max 5094.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR3   profile_v3: steps=10000 repeats=1 median=6186.1 steps/s [min 6186.1, max 6186.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR4   profile_v3: steps=10000 repeats=1 median=6311.2 steps/s [min 6311.2, max 6311.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- Round 4 (17:33  up 15 days,  1:13, 1 user, load averages: 2.59 3.88 4.13) ---
+base  profile_v3: steps=10000 repeats=1 median=3081.5 steps/s [min 3081.5, max 3081.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR1   profile_v3: steps=10000 repeats=1 median=4262.4 steps/s [min 4262.4, max 4262.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR2   profile_v3: steps=10000 repeats=1 median=3660.4 steps/s [min 3660.4, max 3660.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR12  profile_v3: steps=10000 repeats=1 median=5136.0 steps/s [min 5136.0, max 5136.0] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR3   profile_v3: steps=10000 repeats=1 median=6322.5 steps/s [min 6322.5, max 6322.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR4   profile_v3: steps=10000 repeats=1 median=6682.9 steps/s [min 6682.9, max 6682.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- Round 5 (17:33  up 15 days,  1:13, 1 user, load averages: 2.67 3.83 4.11) ---
+base  profile_v3: steps=10000 repeats=1 median=3190.6 steps/s [min 3190.6, max 3190.6] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR1   profile_v3: steps=10000 repeats=1 median=4205.0 steps/s [min 4205.0, max 4205.0] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR2   profile_v3: steps=10000 repeats=1 median=3454.3 steps/s [min 3454.3, max 3454.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR12  profile_v3: steps=10000 repeats=1 median=4699.9 steps/s [min 4699.9, max 4699.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR3   profile_v3: steps=10000 repeats=1 median=5833.7 steps/s [min 5833.7, max 5833.7] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+PR4   profile_v3: steps=10000 repeats=1 median=6498.4 steps/s [min 6498.4, max 6498.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+
+=== B2. UPSTREAM ROLLOUT 100K --DEEP (base, PR1, PR2, PR3, PR4 x 5 rounds, 1 core) ===
+--- Round 1 (17:34  up 15 days,  1:14, 1 user, load averages: 2.65 3.79 4.09) ---
+base  100000 steps, 6113 episodes (best ante 7) in 0.599 s: 166851 steps/s (5.993 us/step), checksum 96532
+PR1   100000 steps, 6113 episodes (best ante 7) in 0.586 s: 170508 steps/s (5.865 us/step), checksum 96532
+PR2   100000 steps, 6113 episodes (best ante 7) in 0.599 s: 166979 steps/s (5.989 us/step), checksum 96532
+PR3   100000 steps, 6113 episodes (best ante 7) in 0.522 s: 191680 steps/s (5.217 us/step), checksum 96532
+PR4   100000 steps, 6113 episodes (best ante 7) in 0.543 s: 184068 steps/s (5.433 us/step), checksum 96532
+--- Round 2 (17:34  up 15 days,  1:14, 1 user, load averages: 2.76 3.79 4.09) ---
+base  100000 steps, 6113 episodes (best ante 7) in 0.602 s: 166229 steps/s (6.016 us/step), checksum 96532
+PR1   100000 steps, 6113 episodes (best ante 7) in 0.595 s: 168085 steps/s (5.949 us/step), checksum 96532
+PR2   100000 steps, 6113 episodes (best ante 7) in 0.601 s: 166422 steps/s (6.009 us/step), checksum 96532
+PR3   100000 steps, 6113 episodes (best ante 7) in 0.526 s: 190066 steps/s (5.261 us/step), checksum 96532
+PR4   100000 steps, 6113 episodes (best ante 7) in 0.533 s: 187591 steps/s (5.331 us/step), checksum 96532
+--- Round 3 (17:34  up 15 days,  1:14, 1 user, load averages: 2.76 3.79 4.09) ---
+base  100000 steps, 6113 episodes (best ante 7) in 0.598 s: 167294 steps/s (5.977 us/step), checksum 96532
+PR1   100000 steps, 6113 episodes (best ante 7) in 0.659 s: 151709 steps/s (6.592 us/step), checksum 96532
+PR2   100000 steps, 6113 episodes (best ante 7) in 0.649 s: 154040 steps/s (6.492 us/step), checksum 96532
+PR3   100000 steps, 6113 episodes (best ante 7) in 0.524 s: 190951 steps/s (5.237 us/step), checksum 96532
+PR4   100000 steps, 6113 episodes (best ante 7) in 0.546 s: 183089 steps/s (5.462 us/step), checksum 96532
+--- Round 4 (17:34  up 15 days,  1:14, 1 user, load averages: 3.18 3.86 4.11) ---
+base  100000 steps, 6113 episodes (best ante 7) in 0.616 s: 162303 steps/s (6.161 us/step), checksum 96532
+PR1   100000 steps, 6113 episodes (best ante 7) in 0.592 s: 168822 steps/s (5.923 us/step), checksum 96532
+PR2   100000 steps, 6113 episodes (best ante 7) in 0.587 s: 170289 steps/s (5.872 us/step), checksum 96532
+PR3   100000 steps, 6113 episodes (best ante 7) in 0.534 s: 187137 steps/s (5.344 us/step), checksum 96532
+PR4   100000 steps, 6113 episodes (best ante 7) in 0.555 s: 180110 steps/s (5.552 us/step), checksum 96532
+--- Round 5 (17:34  up 15 days,  1:14, 1 user, load averages: 3.40 3.90 4.12) ---
+base  100000 steps, 6113 episodes (best ante 7) in 0.622 s: 160646 steps/s (6.225 us/step), checksum 96532
+PR1   100000 steps, 6113 episodes (best ante 7) in 0.641 s: 155937 steps/s (6.413 us/step), checksum 96532
+PR2   100000 steps, 6113 episodes (best ante 7) in 0.581 s: 172081 steps/s (5.811 us/step), checksum 96532
+PR3   100000 steps, 6113 episodes (best ante 7) in 0.535 s: 186765 steps/s (5.354 us/step), checksum 96532
+PR4   100000 steps, 6113 episodes (best ante 7) in 0.537 s: 186303 steps/s (5.368 us/step), checksum 96532
+
+=== B3. UPSTREAM ROLLOUT 10K --DEEP --VERIFY (base, PR1, PR3, PR4 x 3 rounds, 1 core) ===
+--- Round 1 (17:34  up 15 days,  1:14, 1 user, load averages: 3.40 3.90 4.12) ---
+base  verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.422 s: 23671 steps/s (42.246 us/step), checksum 9603
+PR1   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.292 s: 34285 steps/s (29.168 us/step), checksum 9603
+PR3   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.280 s: 35771 steps/s (27.956 us/step), checksum 9603
+PR4   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.279 s: 35822 steps/s (27.916 us/step), checksum 9603
+--- Round 2 (17:34  up 15 days,  1:14, 1 user, load averages: 3.61 3.93 4.13) ---
+base  verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.427 s: 23412 steps/s (42.713 us/step), checksum 9603
+PR1   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.294 s: 34019 steps/s (29.395 us/step), checksum 9603
+PR3   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.263 s: 37952 steps/s (26.349 us/step), checksum 9603
+PR4   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.259 s: 38558 steps/s (25.935 us/step), checksum 9603
+--- Round 3 (17:34  up 15 days,  1:14, 1 user, load averages: 3.61 3.93 4.13) ---
+base  verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.384 s: 26029 steps/s (38.419 us/step), checksum 9603
+PR1   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.262 s: 38182 steps/s (26.190 us/step), checksum 9603
+PR3   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.255 s: 39272 steps/s (25.463 us/step), checksum 9603
+PR4   verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.257 s: 38885 steps/s (25.717 us/step), checksum 9603
+
+=== B4. MICRO-BENCHMARKS (--repeats 5) & ALLOC_STATS (base, PR1, PR2, PR12, PR3, PR4) ===
+--- micro_bench [base] (17:34  up 15 days,  1:14, 1 user, load averages: 3.61 3.93 4.13) ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            744.1 ns/op  [min    730.5, max    753.5]  (20000x5)
+  Game::clone_from (warmed)                      547.1 ns/op  [min    543.6, max    552.3]  (20000x5)
+  clone + step_in_place(PlayHand 5)             2836.5 ns/op  [min   2768.1, max   2953.4]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        2565.8 ns/op  [min   2511.3, max   2579.6]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           3676.7 ns/op  [min   3639.8, max   3757.1]  (5000x5)
+  clone + step_in_place(Discard 3)              1694.1 ns/op  [min   1690.5, max   1762.3]  (5000x5)
+  clone + debug_set_hand(8)                     4395.0 ns/op  [min   4349.5, max   4433.9]  (10000x5)
+  clone_from + debug_set_hand(8)                3852.8 ns/op  [min   3834.9, max   3883.7]  (10000x5)
+  ActionMask::compute (hand)                      33.0 ns/op  [min     32.9, max     33.1]  (20000x5)
+  ActionMask::compute (shop)                      19.9 ns/op  [min     19.9, max     20.1]  (20000x5)
+  Encoder::encode (hand)                         276.6 ns/op  [min    265.3, max    282.9]  (20000x5)
+  Encoder::encode (shop)                         108.2 ns/op  [min    107.8, max    108.6]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.2]  (50000x5)
+  Game::new_run                                 4070.3 ns/op  [min   4056.0, max   4171.8]  (2000x5)
+  Game::snapshot()                            347929.4 ns/op  [min 336432.5, max 386284.1]  (1000x5)
+  Game::from_snapshot(&val)                   459737.8 ns/op  [min 449478.3, max 478308.0]  (1000x5)
+  canon::digest(&snap) [isolated]             189675.5 ns/op  [min 187820.5, max 191018.6]  (1000x5)
+  canon::digest(&hand_game.snapshot())        547842.4 ns/op  [min 534913.4, max 555520.1]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       24824.8 ns/op  [min  24666.0, max  25666.5]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           625914.6 ns/op  [min 610612.5, max 631116.7]  (20x5)
+--- alloc_stats [base] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   8.0 allocs/op    66240.0 bytes/op
+  clone_from + debug_set_hand(8)                10.0 allocs/op    66553.0 bytes/op
+  clone + debug_set_hand(8)                     22.0 allocs/op    88880.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            8893.0 allocs/op   895175.0 bytes/op
+  Game::from_snapshot(&val)                   7145.0 allocs/op   372973.0 bytes/op
+  canon::digest(&snap) [isolated]              335.0 allocs/op   158192.0 bytes/op
+  canon::digest(&game.snapshot())             9228.0 allocs/op  1053367.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- micro_bench [PR1] (17:34  up 15 days,  1:14, 1 user, load averages: 4.42 4.10 4.19) ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            752.2 ns/op  [min    743.0, max    764.2]  (20000x5)
+  Game::clone_from (warmed)                      556.9 ns/op  [min    554.8, max    566.7]  (20000x5)
+  clone + step_in_place(PlayHand 5)             2928.5 ns/op  [min   2872.4, max   2955.1]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        2631.6 ns/op  [min   2615.8, max   2714.5]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           3814.2 ns/op  [min   3764.5, max   3877.9]  (5000x5)
+  clone + step_in_place(Discard 3)              1742.1 ns/op  [min   1721.8, max   1811.6]  (5000x5)
+  clone + debug_set_hand(8)                     4540.9 ns/op  [min   4484.0, max   4581.9]  (10000x5)
+  clone_from + debug_set_hand(8)                3997.6 ns/op  [min   3970.4, max   4084.1]  (10000x5)
+  ActionMask::compute (hand)                      33.0 ns/op  [min     31.8, max     35.6]  (20000x5)
+  ActionMask::compute (shop)                      19.5 ns/op  [min     19.5, max     20.5]  (20000x5)
+  Encoder::encode (hand)                         274.9 ns/op  [min    270.8, max    285.3]  (20000x5)
+  Encoder::encode (shop)                         113.9 ns/op  [min    111.7, max    127.0]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.2]  (50000x5)
+  Game::new_run                                 4289.2 ns/op  [min   4261.1, max   4310.5]  (2000x5)
+  Game::snapshot()                            105971.7 ns/op  [min 104302.8, max 107082.8]  (1000x5)
+  Game::from_snapshot(&val)                   120482.8 ns/op  [min 118748.4, max 120926.3]  (1000x5)
+  canon::digest(&snap) [isolated]             170553.5 ns/op  [min 170110.2, max 171000.2]  (1000x5)
+  canon::digest(&hand_game.snapshot())        278256.3 ns/op  [min 277643.8, max 278946.7]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       24266.5 ns/op  [min  24195.0, max  25376.7]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           619391.7 ns/op  [min 606400.0, max 646406.2]  (20x5)
+--- alloc_stats [PR1] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   8.0 allocs/op    66240.0 bytes/op
+  clone_from + debug_set_hand(8)                10.0 allocs/op    66553.0 bytes/op
+  clone + debug_set_hand(8)                     22.0 allocs/op    88880.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            3653.0 allocs/op   456199.0 bytes/op
+  Game::from_snapshot(&val)                     45.0 allocs/op    54060.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3654.0 allocs/op   456263.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- micro_bench [PR2] (17:34  up 15 days,  1:14, 1 user, load averages: 4.23 4.06 4.17) ---
+=== Struct sizes (bytes) ===
+  Game:        2992
+  GameState:   2568
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            575.9 ns/op  [min    568.9, max    659.1]  (20000x5)
+  Game::clone_from (warmed)                      443.3 ns/op  [min    442.9, max    455.1]  (20000x5)
+  clone + step_in_place(PlayHand 5)             2684.6 ns/op  [min   2658.1, max   2722.7]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        2429.4 ns/op  [min   2420.4, max   2473.5]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           3318.9 ns/op  [min   3286.0, max   3355.8]  (5000x5)
+  clone + step_in_place(Discard 3)              1532.7 ns/op  [min   1510.6, max   1563.3]  (5000x5)
+  clone + debug_set_hand(8)                      927.1 ns/op  [min    890.3, max    939.0]  (10000x5)
+  clone_from + debug_set_hand(8)                 746.7 ns/op  [min    713.5, max    775.1]  (10000x5)
+  ActionMask::compute (hand)                      32.5 ns/op  [min     31.9, max     33.5]  (20000x5)
+  ActionMask::compute (shop)                      19.8 ns/op  [min     19.5, max     20.0]  (20000x5)
+  Encoder::encode (hand)                         272.9 ns/op  [min    271.8, max    281.4]  (20000x5)
+  Encoder::encode (shop)                         107.5 ns/op  [min    106.7, max    108.2]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.3]  (50000x5)
+  Game::new_run                                 4203.0 ns/op  [min   4172.9, max   4314.6]  (2000x5)
+  Game::snapshot()                            332549.5 ns/op  [min 329199.9, max 332691.1]  (1000x5)
+  Game::from_snapshot(&val)                   470764.3 ns/op  [min 450420.3, max 478388.4]  (1000x5)
+  canon::digest(&snap) [isolated]             194589.5 ns/op  [min 190862.6, max 195479.1]  (1000x5)
+  canon::digest(&hand_game.snapshot())        539134.6 ns/op  [min 529038.5, max 560181.2]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       24970.6 ns/op  [min  22408.1, max  26149.4]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           490318.8 ns/op  [min 483906.2, max 520568.8]  (20x5)
+--- alloc_stats [PR2] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            7.0 allocs/op    19505.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         2.0 allocs/op      332.0 bytes/op
+  clone + step_in_place(PlayHand 5)             12.0 allocs/op    20389.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 0.0 allocs/op        0.0 bytes/op
+  clone + debug_set_hand(8)                      7.0 allocs/op    19505.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 13.0 allocs/op    24192.0 bytes/op
+  Game::snapshot()                            8893.0 allocs/op   895175.0 bytes/op
+  Game::from_snapshot(&val)                   7147.0 allocs/op   373317.0 bytes/op
+  canon::digest(&snap) [isolated]              335.0 allocs/op   158192.0 bytes/op
+  canon::digest(&game.snapshot())             9228.0 allocs/op  1053367.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- micro_bench [PR12] (17:34  up 15 days,  1:14, 1 user, load averages: 4.34 4.09 4.18) ---
+=== Struct sizes (bytes) ===
+  Game:        2992
+  GameState:   2568
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            580.8 ns/op  [min    578.2, max    585.5]  (20000x5)
+  Game::clone_from (warmed)                      451.9 ns/op  [min    449.4, max    457.2]  (20000x5)
+  clone + step_in_place(PlayHand 5)             2698.7 ns/op  [min   2682.8, max   2717.5]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        2551.3 ns/op  [min   2443.9, max   3051.0]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           3390.5 ns/op  [min   3375.5, max   3689.4]  (5000x5)
+  clone + step_in_place(Discard 3)              1588.8 ns/op  [min   1507.7, max   1608.5]  (5000x5)
+  clone + debug_set_hand(8)                      915.4 ns/op  [min    906.4, max    962.7]  (10000x5)
+  clone_from + debug_set_hand(8)                 746.4 ns/op  [min    721.8, max    795.4]  (10000x5)
+  ActionMask::compute (hand)                      33.5 ns/op  [min     33.2, max     34.1]  (20000x5)
+  ActionMask::compute (shop)                      19.5 ns/op  [min     19.5, max     19.6]  (20000x5)
+  Encoder::encode (hand)                         280.6 ns/op  [min    278.6, max    282.2]  (20000x5)
+  Encoder::encode (shop)                         108.0 ns/op  [min    107.6, max    112.9]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.3]  (50000x5)
+  Game::new_run                                 4173.3 ns/op  [min   4131.0, max   4209.3]  (2000x5)
+  Game::snapshot()                            100302.9 ns/op  [min  99572.3, max 100659.0]  (1000x5)
+  Game::from_snapshot(&val)                   115380.6 ns/op  [min 113913.0, max 117146.3]  (1000x5)
+  canon::digest(&snap) [isolated]             170668.4 ns/op  [min 170174.6, max 173107.6]  (1000x5)
+  canon::digest(&hand_game.snapshot())        278485.2 ns/op  [min 274354.6, max 288296.2]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       22378.8 ns/op  [min  22064.2, max  22595.2]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           494608.3 ns/op  [min 489720.8, max 502395.8]  (20x5)
+--- alloc_stats [PR12] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            7.0 allocs/op    19505.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         2.0 allocs/op      332.0 bytes/op
+  clone + step_in_place(PlayHand 5)             12.0 allocs/op    20389.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 0.0 allocs/op        0.0 bytes/op
+  clone + debug_set_hand(8)                      7.0 allocs/op    19505.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 13.0 allocs/op    24192.0 bytes/op
+  Game::snapshot()                            3653.0 allocs/op   456199.0 bytes/op
+  Game::from_snapshot(&val)                     47.0 allocs/op    54404.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3654.0 allocs/op   456263.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- micro_bench [PR3] (17:34  up 15 days,  1:14, 1 user, load averages: 4.64 4.16 4.21) ---
+=== Struct sizes (bytes) ===
+  Game:        2992
+  GameState:   2568
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            590.2 ns/op  [min    582.5, max    600.4]  (20000x5)
+  Game::clone_from (warmed)                      459.7 ns/op  [min    451.0, max    463.9]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1326.6 ns/op  [min   1301.1, max   1357.6]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1079.4 ns/op  [min   1032.7, max   1135.0]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           1931.6 ns/op  [min   1925.5, max   2005.1]  (5000x5)
+  clone + step_in_place(Discard 3)              1456.2 ns/op  [min   1320.3, max   1833.3]  (5000x5)
+  clone + debug_set_hand(8)                      951.2 ns/op  [min    779.6, max    992.7]  (10000x5)
+  clone_from + debug_set_hand(8)                 784.1 ns/op  [min    716.3, max    788.9]  (10000x5)
+  ActionMask::compute (hand)                      33.4 ns/op  [min     32.9, max     33.7]  (20000x5)
+  ActionMask::compute (shop)                      19.5 ns/op  [min     19.5, max     22.0]  (20000x5)
+  Encoder::encode (hand)                         284.8 ns/op  [min    279.3, max    285.7]  (20000x5)
+  Encoder::encode (shop)                         114.3 ns/op  [min    109.1, max    119.3]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.3]  (50000x5)
+  Game::new_run                                 4339.5 ns/op  [min   4217.8, max   4483.9]  (2000x5)
+  Game::snapshot()                            108822.6 ns/op  [min 105163.6, max 112565.9]  (1000x5)
+  Game::from_snapshot(&val)                   120394.2 ns/op  [min 117777.2, max 121901.6]  (1000x5)
+  canon::digest(&snap) [isolated]             175092.8 ns/op  [min 174339.5, max 183061.0]  (1000x5)
+  canon::digest(&hand_game.snapshot())        281262.1 ns/op  [min 279688.2, max 286556.9]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       14647.5 ns/op  [min  14337.3, max  15002.3]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           302541.7 ns/op  [min 299447.9, max 312089.6]  (20x5)
+--- alloc_stats [PR3] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            7.0 allocs/op    19505.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           0.0 allocs/op        0.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         0.0 allocs/op        0.0 bytes/op
+  clone + step_in_place(PlayHand 5)              8.0 allocs/op    19525.0 bytes/op
+  step_in_place(Discard 3) [isolated]            0.0 allocs/op        0.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 0.0 allocs/op        0.0 bytes/op
+  clone + debug_set_hand(8)                      7.0 allocs/op    19505.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 13.0 allocs/op    24192.0 bytes/op
+  Game::snapshot()                            3653.0 allocs/op   456199.0 bytes/op
+  Game::from_snapshot(&val)                     47.0 allocs/op    54404.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3654.0 allocs/op   456263.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- micro_bench [PR4] (17:34  up 15 days,  1:15, 1 user, load averages: 4.51 4.14 4.20) ---
+=== Struct sizes (bytes) ===
+  Game:        3040
+  GameState:   2616
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       616
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            246.9 ns/op  [min    242.3, max    254.5]  (20000x5)
+  Game::clone_from (warmed)                      106.3 ns/op  [min    105.9, max    110.8]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1044.5 ns/op  [min   1010.0, max   1082.8]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)         854.5 ns/op  [min    851.8, max    909.5]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           1374.0 ns/op  [min   1344.9, max   1386.5]  (5000x5)
+  clone + step_in_place(Discard 3)              1187.3 ns/op  [min   1177.0, max   1205.0]  (5000x5)
+  clone + debug_set_hand(8)                     1085.4 ns/op  [min   1079.6, max   1118.8]  (10000x5)
+  clone_from + debug_set_hand(8)                 932.5 ns/op  [min    901.9, max    939.0]  (10000x5)
+  ActionMask::compute (hand)                      39.5 ns/op  [min     38.8, max     41.1]  (20000x5)
+  ActionMask::compute (shop)                      26.8 ns/op  [min     26.2, max     27.7]  (20000x5)
+  Encoder::encode (hand)                         289.5 ns/op  [min    287.0, max    299.2]  (20000x5)
+  Encoder::encode (shop)                         115.6 ns/op  [min    114.3, max    119.1]  (20000x5)
+  StateSummary::of                                 3.2 ns/op  [min      3.2, max      3.2]  (50000x5)
+  Game::new_run                                 4315.5 ns/op  [min   4272.1, max   4424.1]  (2000x5)
+  Game::snapshot()                            105317.4 ns/op  [min 104723.9, max 105778.2]  (1000x5)
+  Game::from_snapshot(&val)                   120421.6 ns/op  [min 118798.9, max 123785.6]  (1000x5)
+  canon::digest(&snap) [isolated]             174230.3 ns/op  [min 173401.7, max 177141.0]  (1000x5)
+  canon::digest(&hand_game.snapshot())        287780.1 ns/op  [min 284301.8, max 296105.7]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                        9389.6 ns/op  [min   9218.3, max   9727.7]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           244829.2 ns/op  [min 243343.8, max 257552.1]  (20x5)
+--- alloc_stats [PR4] ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            2.0 allocs/op      313.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           0.0 allocs/op        0.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         0.0 allocs/op        0.0 bytes/op
+  clone + step_in_place(PlayHand 5)              3.0 allocs/op     3913.0 bytes/op
+  step_in_place(Discard 3) [isolated]            0.0 allocs/op        0.0 bytes/op
+  debug_set_hand(8) [isolated]                   4.0 allocs/op    19008.0 bytes/op
+  clone_from + debug_set_hand(8)                 4.0 allocs/op    19008.0 bytes/op
+  clone + debug_set_hand(8)                      6.0 allocs/op    19321.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 17.0 allocs/op    24340.0 bytes/op
+  Game::snapshot()                            3653.0 allocs/op   456199.0 bytes/op
+  Game::from_snapshot(&val)                     48.0 allocs/op    54424.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3654.0 allocs/op   456263.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+
+# SGT end: 2026-12-18 20:04:58 +08
+# Host uptime: 17:34  up 15 days,  1:15, 1 user, load averages: 4.95 4.24 4.23

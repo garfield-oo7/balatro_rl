@@ -1,0 +1,2830 @@
+From f77637f5102374de3f04e31cd9ebc74e4fd2fe83 Mon Sep 17 00:00:00 2001
+From: garfield-oo7 <agamjyot01@gmail.com>
+Date: Fri, 18 Dec 2026 17:55:35 +0530
+Subject: [PATCH] perf(core,env): speed up scoring dispatch, PlayHand/Discard
+ fast paths, HandSummary, and truncate13
+
+---
+ CHANGELOG.md                         |   6 +
+ crates/jackdaw-core/src/action.rs    | 270 +++++++++++++--
+ crates/jackdaw-core/src/area.rs      | 328 +++++++++++++++++--
+ crates/jackdaw-core/src/blind.rs     |  12 +-
+ crates/jackdaw-core/src/card.rs      |  16 +-
+ crates/jackdaw-core/src/cards.rs     |  60 +++-
+ crates/jackdaw-core/src/flow.rs      | 170 +++++++++-
+ crates/jackdaw-core/src/hand_eval.rs | 473 ++++++++++++++++++++++++++-
+ crates/jackdaw-core/src/joker/mod.rs | 220 ++++++++++++-
+ crates/jackdaw-core/src/lua.rs       | 100 +++++-
+ crates/jackdaw-core/src/round.rs     | 108 +++---
+ crates/jackdaw-core/src/run.rs       |   6 +-
+ crates/jackdaw-core/src/scoring.rs   | 448 +++++++++++++++++--------
+ crates/jackdaw-env/src/gym.rs        |  10 +-
+ 14 files changed, 1938 insertions(+), 289 deletions(-)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 4dd4ccc..fea8675 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,12 @@ a patch release only fixes them.
+ 
+ ## Unreleased
+ 
++### Changed
++
++- Hand evaluation, scoring dispatch, standard `PlayHand`/`Discard` steps, round picks,
++  `lua::truncate13`, and `ActionTable::actions` run faster (~15% higher `rollout --deep`
++  throughput and >2x faster `PlayHand` steps). Every run plays identically.
++
+ ## [1.3.0] - 2026-12-04
+ 
+ The engine plays the same runs as 1.2.0, with the same observations, masks, action tables
+diff --git a/crates/jackdaw-core/src/action.rs b/crates/jackdaw-core/src/action.rs
+index bd1397f..fe4f88f 100644
+--- a/crates/jackdaw-core/src/action.rs
++++ b/crates/jackdaw-core/src/action.rs
+@@ -201,9 +201,10 @@ impl Game {
+     /// callers that drop the run then, like the envs' hot paths.
+     pub fn step_in_place(&mut self, action: &Action) -> Result<(), StepError> {
+         self.trace.clear();
+-        self.apply(action)?;
+-        self.settle();
+-        if self.poll_hand_size() {
++        if !self.apply(action)? {
++            self.settle();
++        }
++        if !self.gs.modifiers.is_empty() && self.poll_hand_size() {
+             self.settle();
+         }
+         self.settle_juice();
+@@ -216,9 +217,10 @@ impl Game {
+     pub fn step(&mut self, action: &Action) -> Result<(), StepError> {
+         let mut next = self.clone();
+         next.trace.clear();
+-        next.apply(action)?;
+-        next.settle();
+-        if next.poll_hand_size() {
++        if !next.apply(action)? {
++            next.settle();
++        }
++        if !next.gs.modifiers.is_empty() && next.poll_hand_size() {
+             next.settle();
+         }
+         next.settle_juice();
+@@ -310,31 +312,26 @@ impl Game {
+     }
+ 
+     /// The hand's sort ids for a play or discard selection (BalatroBot highlights them).
+-    fn select(&mut self, cards: &[usize]) -> Result<Vec<u32>, StepError> {
+-        let hand = self.gs.areas.ids(AreaId::Hand);
++    fn select(&mut self, cards: &[usize]) -> Result<crate::area::Ids, StepError> {
++        let hand = self.gs.areas.hand();
+         if cards.is_empty() {
+             return illegal("select at least one card");
+         }
+         if cards.len() > HAND_HIGHLIGHT_LIMIT {
+             return illegal("select at most five cards");
+         }
+-        let mut ids = Vec::with_capacity(cards.len());
++        let mut ids = crate::area::Ids::from_slice(&[]);
+         for &i in cards {
+-            let Some(&id) = hand.get(i) else {
++            let Some(c) = hand.get(i) else {
+                 return illegal(format!("hand index {i} out of range"));
+             };
+-            if ids.contains(&id) {
++            if ids.contains(&c.sort_id) {
+                 return illegal(format!("hand index {i} selected twice"));
+             }
+-            ids.push(id);
++            ids.push(c.sort_id);
+         }
+         // Cerulean Bell's card can't be unselected.
+-        if let Some(forced) = self
+-            .gs
+-            .areas
+-            .hand()
+-            .iter()
+-            .find(|c| c.ability.forced_selection)
++        if let Some(forced) = hand.iter().find(|c| c.ability.forced_selection)
+             && !ids.contains(&forced.sort_id)
+         {
+             return illegal("the forced card (Cerulean Bell) must be selected");
+@@ -342,7 +339,114 @@ impl Game {
+         Ok(ids)
+     }
+ 
+-    fn apply(&mut self, action: &Action) -> Result<(), StepError> {
++    /// Validate a play/discard selection and return the hand positions in ascending order.
++    fn select_positions(
++        &self,
++        cards: &[usize],
++    ) -> Result<([usize; HAND_HIGHLIGHT_LIMIT], usize), StepError> {
++        let hand = self.gs.areas.hand();
++        let n = cards.len();
++        if n == 0 {
++            return illegal("select at least one card");
++        }
++        if n > HAND_HIGHLIGHT_LIMIT {
++            return illegal("select at most five cards");
++        }
++        let hlen = hand.len();
++        let mut pos = [0usize; HAND_HIGHLIGHT_LIMIT];
++        for (k, &i) in cards.iter().enumerate() {
++            if i >= hlen {
++                return illegal(format!("hand index {i} out of range"));
++            }
++            if pos[..k].contains(&i) {
++                return illegal(format!("hand index {i} selected twice"));
++            }
++            pos[k] = i;
++        }
++        // Cerulean Bell's card can't be unselected.
++        if let Some(fi) = hand.iter().position(|c| c.ability.forced_selection)
++            && !pos[..n].contains(&fi)
++        {
++            return illegal("the forced card (Cerulean Bell) must be selected");
++        }
++        // Sort the <= 5 positions ascending.
++        for i in 1..n {
++            let v = pos[i];
++            let mut j = i;
++            while j > 0 && v < pos[j - 1] {
++                pos[j] = pos[j - 1];
++                j -= 1;
++            }
++            pos[j] = v;
++        }
++        Ok((pos, n))
++    }
++
++    fn can_fast_play_hand(&self) -> bool {
++        self.gs.areas.play().is_empty()
++            && self.gs.areas.discard().len() + 5 <= 500
++            && self.rt.queue.is_empty()
++            && self.rt.highlighted.is_empty()
++            && self.gs.modifiers.is_empty()
++            && self.gs.tags.is_empty()
++            && self.gs.current_round.hands_played >= 0.0
++            && self.hand_limit() >= 1.0
++            && !matches!(
++                self.active_boss_name(),
++                "The Hook"
++                    | "Crimson Heart"
++                    | "The Fish"
++                    | "The Tooth"
++                    | "Cerulean Bell"
++                    | "The Wheel"
++                    | "The Mark"
++                    | "The House"
++                    | "The Serpent"
++            )
++    }
++
++    fn can_fast_discard(&self, sorted_pos: &[usize]) -> bool {
++        if !self.gs.areas.play().is_empty()
++            || self.gs.areas.discard().len() + sorted_pos.len() > 500
++            || !self.rt.queue.is_empty()
++            || !self.rt.highlighted.is_empty()
++            || !self.gs.modifiers.is_empty()
++            || !self.gs.tags.is_empty()
++            || self.gs.current_round.discards_used.is_nan()
++            || self.gs.current_round.discards_used < 0.0
++            || self.gs.current_round.hands_played.is_nan()
++            || self.gs.current_round.hands_played < 0.0
++            || self.hand_limit().is_nan()
++            || self.hand_limit() < 1.0
++        {
++            return false;
++        }
++        if self.gs.blind.as_ref().is_some_and(|b| {
++            !b.disabled
++                && !matches!(
++                    b.key,
++                    None | Some(jackdaw_data::blinds::BL_SMALL | jackdaw_data::blinds::BL_BIG)
++                )
++        }) {
++            return false;
++        }
++        for j in self.gs.areas.jokers() {
++            if (crate::joker::center_score_hooks(j.center) & crate::joker::HOOK_DISCARD) != 0 {
++                return false;
++            }
++        }
++        let hand = self.gs.areas.hand();
++        for &pos in sorted_pos {
++            let c = &hand[pos];
++            if c.seal == Some(crate::card::Seal::Purple) || c.base.is_none() {
++                return false;
++            }
++        }
++        true
++    }
++
++    /// Apply `action`. Returns `Ok(true)` when the action already settled completely.
++    fn apply(&mut self, action: &Action) -> Result<bool, StepError> {
+         match action {
+             Action::SelectBlind => {
+                 self.require(LuaState::BlindSelect)?;
+@@ -353,8 +457,13 @@ impl Game {
+                 if self.gs.current_round.hands_left <= 0.0 {
+                     return illegal("no hands left");
+                 }
++                if self.can_fast_play_hand() {
++                    let (pos, n) = self.select_positions(cards)?;
++                    return Ok(self.play_hand_fast(&pos[..n]));
++                }
+                 let ids = self.select(cards)?;
+-                self.rt.highlighted = ids;
++                self.rt.highlighted.clear();
++                self.rt.highlighted.extend_from_slice(&ids);
+                 self.play_cards_from_highlighted();
+             }
+             Action::Discard(cards) => {
+@@ -362,8 +471,13 @@ impl Game {
+                 if self.gs.current_round.discards_left <= 0.0 {
+                     return illegal("no discards left");
+                 }
++                let (pos, n) = self.select_positions(cards)?;
++                if self.can_fast_discard(&pos[..n]) {
++                    return Ok(self.discard_fast(&pos[..n]));
++                }
+                 let ids = self.select(cards)?;
+-                self.rt.highlighted = ids;
++                self.rt.highlighted.clear();
++                self.rt.highlighted.extend_from_slice(&ids);
+                 self.parse_highlighted();
+                 self.discard_cards_from_highlighted(false);
+             }
+@@ -558,6 +672,118 @@ impl Game {
+                 self.use_consumable_card(id, AreaId::Consumables);
+             }
+         }
+-        Ok(())
++        Ok(false)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::canon;
++    use crate::run::RunSpec;
++
++    #[test]
++    fn fast_play_and_discard_match_queued_path_and_edited_boss_snapshot() {
++        let spec = RunSpec {
++            back: jackdaw_data::centers::B_RED,
++            stake: 1,
++            seed: "FASTPATH1".into(),
++            challenge: None,
++        };
++        let mut g = Game::new_run(&spec).unwrap();
++        g.step(&Action::SelectBlind).unwrap();
++        assert!(g.can_fast_play_hand());
++        assert!(g.can_fast_discard(&[0, 1, 2]));
++
++        // Compare fast PlayHand against queued PlayHand (forced via a no-op modifier key).
++        let mut fast = g.clone();
++        fast.step(&Action::PlayHand(vec![0, 1, 2, 3, 4])).unwrap();
++        let mut slow = g.clone();
++        slow.gs
++            .modifiers
++            .insert("__force_slow".into(), crate::state::LuaValue::Bool(false));
++        assert!(!slow.can_fast_play_hand());
++        slow.step(&Action::PlayHand(vec![0, 1, 2, 3, 4])).unwrap();
++        slow.gs.modifiers.remove("__force_slow");
++        assert_eq!(
++            canon::digest(&fast.snapshot()),
++            canon::digest(&slow.snapshot())
++        );
++
++        // Compare fast Discard against queued Discard.
++        let mut fast_d = g.clone();
++        fast_d.step(&Action::Discard(vec![0, 1, 2])).unwrap();
++        let mut slow_d = g.clone();
++        slow_d
++            .gs
++            .modifiers
++            .insert("__force_slow".into(), crate::state::LuaValue::Bool(false));
++        assert!(!slow_d.can_fast_discard(&[0, 1, 2]));
++        slow_d.step(&Action::Discard(vec![0, 1, 2])).unwrap();
++        slow_d.gs.modifiers.remove("__force_slow");
++        assert_eq!(
++            canon::digest(&fast_d.snapshot()),
++            canon::digest(&slow_d.snapshot())
++        );
++
++        // Snapshot with a Boss Blind key (`bl_eye`) whose `boss` flag was edited to `false`:
++        // `blind_debuff_hand` and `can_fast_discard` must still treat it as The Eye.
++        let mut snap = g.snapshot();
++        snap["blind"]["key"] = serde_json::json!("bl_eye");
++        snap["blind"]["boss"] = serde_json::json!(false);
++        let mut edited = Game::from_snapshot(&snap).unwrap();
++        assert!(!edited.can_fast_discard(&[0, 1]));
++        edited.step(&Action::PlayHand(vec![0])).unwrap(); // High Card recorded in eye_hands
++        let chips_before = edited.gs.chips;
++        edited.step(&Action::PlayHand(vec![0])).unwrap(); // Repeat High Card -> debuffed by The Eye
++        assert_eq!(edited.gs.chips, chips_before);
++        assert!(edited.gs.sim.last_score.unwrap().debuffed);
++
++        // Deck limit refresh before draw after `replace_state`: deck > old deck_limit.
++        let mut bigger = g.clone();
++        let mut extra_card = bigger.gs.areas.deck()[0];
++        extra_card.sort_id = bigger.gs.next_sort_id();
++        bigger.gs.areas.push(AreaId::Deck, extra_card);
++        let deck_len = bigger.gs.areas.deck().len() as f64;
++        let bigger_snap = bigger.snapshot();
++        let mut fast_lim = g.clone();
++        fast_lim.rt.areas.deck_limit = deck_len - 1.0;
++        fast_lim.replace_state(&bigger_snap).unwrap();
++        let mut slow_lim = fast_lim.clone();
++        slow_lim
++            .gs
++            .modifiers
++            .insert("__force_slow".into(), crate::state::LuaValue::Bool(false));
++        fast_lim.step(&Action::Discard(vec![0])).unwrap();
++        slow_lim.step(&Action::Discard(vec![0])).unwrap();
++        assert_eq!(fast_lim.rt.areas.deck_limit, deck_len);
++        assert_eq!(fast_lim.rt.areas.deck_limit, slow_lim.rt.areas.deck_limit);
++
++        let mut fast_lim_p = g.clone();
++        fast_lim_p.rt.areas.deck_limit = deck_len - 1.0;
++        fast_lim_p.replace_state(&bigger_snap).unwrap();
++        let mut slow_lim_p = fast_lim_p.clone();
++        slow_lim_p
++            .gs
++            .modifiers
++            .insert("__force_slow".into(), crate::state::LuaValue::Bool(false));
++        fast_lim_p.step(&Action::PlayHand(vec![0])).unwrap();
++        slow_lim_p.step(&Action::PlayHand(vec![0])).unwrap();
++        assert_eq!(fast_lim_p.rt.areas.deck_limit, deck_len);
++        assert_eq!(
++            fast_lim_p.rt.areas.deck_limit,
++            slow_lim_p.rt.areas.deck_limit
++        );
++
++        // Fractional hand_size < 1.0 must bypass both fast paths.
++        let mut frac = g.clone();
++        frac.gs.hand_size = 0.5;
++        assert!(!frac.can_fast_play_hand());
++        assert!(!frac.can_fast_discard(&[0]));
++
++        // Card with missing base must bypass fast discard.
++        let mut nobase = g.clone();
++        nobase.gs.areas.hand_mut()[0].base = None;
++        assert!(!nobase.can_fast_discard(&[0]));
+     }
+ }
+diff --git a/crates/jackdaw-core/src/area.rs b/crates/jackdaw-core/src/area.rs
+index c9d3f3b..6ecf09d 100644
+--- a/crates/jackdaw-core/src/area.rs
++++ b/crates/jackdaw-core/src/area.rs
+@@ -18,6 +18,27 @@ use crate::rng::{Rng, shuffle};
+ /// of the positions). Each cycle of the permutation moves its items once, plus one copy.
+ pub(crate) fn permute<T: Copy>(items: &mut [T], order: &[usize]) {
+     let n = items.len();
++    if n <= 64 {
++        let mut seen = 0u64;
++        for start in 0..n {
++            if (seen & (1u64 << start)) != 0 {
++                continue;
++            }
++            let first = items[start];
++            let mut k = start;
++            loop {
++                seen |= 1u64 << k;
++                let from = order[k];
++                if from == start {
++                    items[k] = first;
++                    break;
++                }
++                items[k] = items[from];
++                k = from;
++            }
++        }
++        return;
++    }
+     let mut seen_inline = [false; 256];
+     let mut seen_spill = Vec::new();
+     let seen: &mut [bool] = if n <= seen_inline.len() {
+@@ -779,6 +800,177 @@ impl Areas {
+         permute(&mut self.lists[id as usize], order);
+     }
+ 
++    /// Sort `Hand` in place for hands of up to 16 cards, matching `flow::sort_hand`'s exact
++    /// one-card-prefix insertion rule (including equal-key ties) and finite-nominal check.
++    pub(crate) fn sort_hand_small(&mut self, suit_sort: bool) {
++        let list = &mut self.lists[AreaId::Hand as usize];
++        let n = list.len();
++        debug_assert!((2..=16).contains(&n));
++        let cards = &self.cards;
++        let mut pairs = [(0.0f64, 0u32); 16];
++        for (p, &slot) in pairs[..n].iter_mut().zip(list.iter()) {
++            let key = cards[slot as usize].get_nominal(suit_sort);
++            assert!(!key.is_nan(), "nominals are finite");
++            *p = (key, slot);
++        }
++        // Match `sort_hand`'s original single-card-appended fast path: when the first `n - 1`
++        // cards are strictly descending, insert the last card at the first slot `<= last`
++        // (placing an equal last key before its equal).
++        if pairs[..n - 1].windows(2).all(|w| w[0].0 > w[1].0) {
++            let last = pairs[n - 1];
++            let at = pairs[..n - 1].partition_point(|&(k, _)| k > last.0);
++            if at != n - 1 {
++                list.copy_within(at..n - 1, at + 1);
++                list[at] = last.1;
++            }
++            return;
++        }
++        // Stable insertion sort descending (matches `slice::sort_by` on finite `f64` keys).
++        for i in 1..n {
++            let cur = pairs[i];
++            let mut j = i;
++            while j > 0 && cur.0 > pairs[j - 1].0 {
++                pairs[j] = pairs[j - 1];
++                j -= 1;
++            }
++            pairs[j] = cur;
++        }
++        for (dst, &(_, slot)) in list.iter_mut().zip(&pairs[..n]) {
++            *dst = slot;
++        }
++    }
++
++    /// Move cards at strictly ascending hand positions `sorted_pos` from `Hand` to `Play`,
++    /// updating `times_played` and `played_this_ante` in the same pass.
++    pub(crate) fn play_from_hand_positions(&mut self, sorted_pos: &[usize]) {
++        let mut hand = std::mem::take(&mut self.lists[AreaId::Hand as usize]);
++        let play = &mut self.lists[AreaId::Play as usize];
++        play.reserve(sorted_pos.len());
++        let mut take_mask = 0u64;
++        for &pos in sorted_pos {
++            let slot = hand[pos];
++            let c = &mut self.cards[slot as usize];
++            if let Some(b) = c.base.as_mut() {
++                b.times_played += 1.0;
++            }
++            c.ability.played_this_ante = true;
++            land(c, AreaId::Play, false);
++            self.home[slot as usize] = AreaId::Play as u8;
++            play.push(slot);
++            if pos < 64 {
++                take_mask |= 1u64 << pos;
++            }
++        }
++        if hand.len() <= 64 {
++            let mut idx = 0usize;
++            hand.retain(|_| {
++                let keep = (take_mask & (1u64 << idx)) == 0;
++                idx += 1;
++                keep
++            });
++        } else {
++            let mut cur = 0usize;
++            let mut pi = 0usize;
++            hand.retain(|_| {
++                let drop = pi < sorted_pos.len() && sorted_pos[pi] == cur;
++                if drop {
++                    pi += 1;
++                }
++                cur += 1;
++                !drop
++            });
++        }
++        self.lists[AreaId::Hand as usize] = hand;
++    }
++
++    /// Move every card currently in `Play` to `Discard` in bulk (when none shattered/destroyed).
++    pub(crate) fn discard_all_play(&mut self) {
++        let mut play = std::mem::take(&mut self.lists[AreaId::Play as usize]);
++        for &slot in &play {
++            let c = &mut self.cards[slot as usize];
++            c.facing = Facing::Back;
++            self.home[slot as usize] = AreaId::Discard as u8;
++        }
++        let discard = &mut self.lists[AreaId::Discard as usize];
++        if discard.is_empty() {
++            std::mem::swap(discard, &mut play);
++        } else {
++            discard.extend_from_slice(&play);
++            play.clear();
++        }
++        self.lists[AreaId::Play as usize] = play;
++    }
++
++    /// Draw `count` cards from the top of `Deck` into `Hand` directly without building `Ids`.
++    pub(crate) fn draw_deck_to_hand_fast(&mut self, count: usize, stay_flipped: bool) {
++        let mut deck = std::mem::take(&mut self.lists[AreaId::Deck as usize]);
++        let n = deck.len();
++        let count = count.min(n);
++        if count > 0 {
++            let start = n - count;
++            for &slot in deck[start..].iter().rev() {
++                let c = &mut self.cards[slot as usize];
++                land(c, AreaId::Hand, stay_flipped);
++                self.home[slot as usize] = AreaId::Hand as u8;
++            }
++            self.lists[AreaId::Hand as usize].extend(deck[start..].iter().rev().copied());
++            deck.truncate(start);
++        }
++        self.lists[AreaId::Deck as usize] = deck;
++    }
++
++    /// Move cards at strictly ascending hand positions `sorted_pos` from `Hand` to `Discard`,
++    /// marking `ability.discarded = true` and `facing = Back` in one pass.
++    pub(crate) fn discard_from_hand_positions(&mut self, sorted_pos: &[usize]) {
++        let mut hand = std::mem::take(&mut self.lists[AreaId::Hand as usize]);
++        let mut discard = std::mem::take(&mut self.lists[AreaId::Discard as usize]);
++        let mut take_mask = 0u64;
++        for &pos in sorted_pos {
++            let slot = hand[pos];
++            let c = &mut self.cards[slot as usize];
++            c.ability.discarded = true;
++            c.facing = Facing::Back;
++            self.home[slot as usize] = AreaId::Discard as u8;
++            discard.push(slot);
++            if pos < 64 {
++                take_mask |= 1u64 << pos;
++            }
++        }
++        if hand.len() <= 64 {
++            let mut idx = 0usize;
++            hand.retain(|_| {
++                let keep = (take_mask & (1u64 << idx)) == 0;
++                idx += 1;
++                keep
++            });
++        } else {
++            let mut cur = 0usize;
++            let mut pi = 0usize;
++            hand.retain(|_| {
++                let drop = pi < sorted_pos.len() && sorted_pos[pi] == cur;
++                if drop {
++                    pi += 1;
++                }
++                cur += 1;
++                !drop
++            });
++        }
++        self.lists[AreaId::Hand as usize] = hand;
++        self.lists[AreaId::Discard as usize] = discard;
++    }
++
++    /// Clear `ability.forced_selection` on every playing card, scanning read-only first.
++    pub(crate) fn clear_forced_selection(&mut self) {
++        let mask = AreaId::PLAYING
++            .iter()
++            .fold(0u16, |m, &a| m | (1 << a as u16));
++        for (c, &h) in self.cards.iter_mut().zip(&self.home) {
++            if h != FREE && (mask & (1 << h)) != 0 && c.ability.forced_selection {
++                c.ability.forced_selection = false;
++            }
++        }
++    }
++
+     /// Sort area `id` stably by `cmp`.
+     pub fn sort_by(&mut self, id: AreaId, mut cmp: impl FnMut(&Card, &Card) -> std::cmp::Ordering) {
+         let cards = &self.cards;
+@@ -928,8 +1120,89 @@ impl Areas {
+         debug_assert_ne!(from, to);
+         let mut src = std::mem::take(&mut self.lists[from as usize]);
+         let n = src.len();
++        if let Draw::Next(count) = draw {
++            let count = count.min(n);
++            let mut moved = Ids::from_slice(&[]);
++            if matches!(from.kind(), AreaType::Deck | AreaType::Discard) {
++                let start = n - count;
++                for &slot in src[start..].iter().rev() {
++                    let c = &mut self.cards[slot as usize];
++                    moved.push(c.sort_id);
++                    land(c, to, stay_flipped);
++                    self.home[slot as usize] = to as u8;
++                }
++                let dst = &mut self.lists[to as usize];
++                if to.kind() == AreaType::Deck {
++                    dst.splice(0..0, src[start..].iter().copied());
++                } else {
++                    dst.extend(src[start..].iter().rev().copied());
++                }
++                src.truncate(start);
++            } else {
++                for &slot in &src[..count] {
++                    let c = &mut self.cards[slot as usize];
++                    moved.push(c.sort_id);
++                    land(c, to, stay_flipped);
++                    self.home[slot as usize] = to as u8;
++                }
++                let dst = &mut self.lists[to as usize];
++                if to.kind() == AreaType::Deck {
++                    dst.splice(0..0, src[..count].iter().rev().copied());
++                } else {
++                    dst.extend_from_slice(&src[..count]);
++                }
++                src.drain(..count);
++            }
++            self.lists[from as usize] = src;
++            self.align(to);
++            return moved;
++        }
+         // The positions in `from` of the cards that move, in the order they move.
+         let mut order = Ids::from_slice(&[]);
++        let mut moved = Ids::from_slice(&[]);
++        if n <= 64 {
++            let mut taken = 0u64;
++            match draw {
++                Draw::Cards(ids) => {
++                    for &id in ids {
++                        if let Some(slot) = self.slot_of(id)
++                            && let Some(p) = src.iter().position(|&s| s as usize == slot)
++                            && (taken & (1u64 << p)) == 0
++                        {
++                            taken |= 1u64 << p;
++                            order.push(p as u32);
++                        }
++                    }
++                }
++                Draw::Next(_) => unreachable!(),
++            }
++            for &p in &order {
++                let slot = src[p as usize];
++                let c = &mut self.cards[slot as usize];
++                moved.push(c.sort_id);
++                land(c, to, stay_flipped);
++                self.home[slot as usize] = to as u8;
++            }
++            let dst = &mut self.lists[to as usize];
++            if to.kind() == AreaType::Deck {
++                dst.splice(0..0, order.iter().rev().map(|&p| src[p as usize]));
++            } else {
++                dst.extend(order.iter().map(|&p| src[p as usize]));
++            }
++            if order.len() == n {
++                src.clear();
++            } else {
++                let mut at = 0usize;
++                src.retain(|_| {
++                    let keep = (taken & (1u64 << at)) == 0;
++                    at += 1;
++                    keep
++                });
++            }
++            self.lists[from as usize] = src;
++            self.align(to);
++            return moved;
++        }
+         let mut taken_inline = [false; 256];
+         let mut taken_spill = Vec::new();
+         let taken: &mut [bool] = if n <= taken_inline.len() {
+@@ -951,21 +1224,8 @@ impl Areas {
+                     }
+                 }
+             }
+-            Draw::Next(count) => {
+-                let count = count.min(n);
+-                for k in 0..count {
+-                    // `remove_card()`: the last card of a deck or discard pile, else the first.
+-                    let p = if matches!(from.kind(), AreaType::Deck | AreaType::Discard) {
+-                        n - 1 - k
+-                    } else {
+-                        k
+-                    };
+-                    taken[p] = true;
+-                    order.push(p as u32);
+-                }
+-            }
++            Draw::Next(_) => unreachable!(),
+         }
+-        let mut moved = Ids::from_slice(&[]);
+         for &p in &order {
+             let slot = src[p as usize];
+             let c = &mut self.cards[slot as usize];
+@@ -980,11 +1240,15 @@ impl Areas {
+         } else {
+             dst.extend(order.iter().map(|&p| src[p as usize]));
+         }
+-        let mut at = 0;
+-        src.retain(|_| {
+-            at += 1;
+-            !taken[at - 1]
+-        });
++        if order.len() == n {
++            src.clear();
++        } else {
++            let mut at = 0;
++            src.retain(|_| {
++                at += 1;
++                !taken[at - 1]
++            });
++        }
+         self.lists[from as usize] = src;
+         self.align(to);
+         moved
+@@ -1354,4 +1618,30 @@ mod tests {
+             assert_eq!(into, areas);
+         }
+     }
++
++    #[test]
++    fn sort_hand_small_preserves_prefix_tie_rule() {
++        let mut tied = Areas::default();
++        let mut c1 = card(1, Facing::Front);
++        let mut c2 = card(2, Facing::Front);
++        c1.base.as_mut().unwrap().suit_nominal_original = 1e30;
++        c2.base.as_mut().unwrap().suit_nominal_original = 1e30;
++        tied.push(AreaId::Hand, c1);
++        tied.push(AreaId::Hand, c2);
++        tied.sort_hand_small(false);
++        assert_eq!(tied.hand()[0].sort_id, 2);
++        assert_eq!(tied.hand()[1].sort_id, 1);
++    }
++
++    #[test]
++    #[should_panic(expected = "nominals are finite")]
++    fn sort_hand_small_panics_on_nan_nominal() {
++        let mut areas = Areas::default();
++        let c1 = card(1, Facing::Front);
++        let mut c2 = card(2, Facing::Front);
++        c2.base.as_mut().unwrap().suit_nominal_original = f64::NAN;
++        areas.push(AreaId::Hand, c1);
++        areas.push(AreaId::Hand, c2);
++        areas.sort_hand_small(false);
++    }
+ }
+diff --git a/crates/jackdaw-core/src/blind.rs b/crates/jackdaw-core/src/blind.rs
+index 129d3f5..d5aecfe 100644
+--- a/crates/jackdaw-core/src/blind.rs
++++ b/crates/jackdaw-core/src/blind.rs
+@@ -5,7 +5,7 @@ use jackdaw_data::{BlindId, Value, blinds};
+ use crate::area::AreaId;
+ use crate::event::Event;
+ use crate::game::Game;
+-use crate::hand_eval::{HandType, PokerHands};
++use crate::hand_eval::HandType;
+ use crate::state::{BlindSlot, BlindState};
+ 
+ /// What `Blind:debuff_card` reads besides the card (blind.lua:624-652): the blind's debuff
+@@ -255,11 +255,11 @@ impl Game {
+     }
+ 
+     /// `Blind:debuff_hand(cards, hand, handname, check)` (blind.lua:519-570). `cards` is the
+-    /// number of cards in the hand.
++    /// number of cards in the hand, `hands_mask` has bit `1 << h.index()` for each contained hand.
+     pub(crate) fn blind_debuff_hand(
+         &mut self,
+         cards: usize,
+-        hands: &PokerHands,
++        hands_mask: u16,
+         handname: HandType,
+         check: bool,
+     ) -> bool {
+@@ -269,13 +269,17 @@ impl Game {
+         if b.disabled {
+             return false;
+         }
++        if matches!(b.key, None | Some(blinds::BL_SMALL | blinds::BL_BIG)) {
++            self.blind_mut().triggered = false;
++            return false;
++        }
+         let name = self.blind_name();
+         let debuff = self.blind_debuff();
+         let get = |k: &str| jackdaw_data::lookup(debuff, k);
+         // `self.debuff` is always a table, so this block always runs.
+         self.blind_mut().triggered = false;
+         if let Some(Value::Str(h)) = get("hand")
+-            && hands.contains(HandType::from_name(h).expect("boss hand"))
++            && (hands_mask & (1u16 << HandType::from_name(h).expect("boss hand").index())) != 0
+         {
+             self.blind_mut().triggered = true;
+             return true;
+diff --git a/crates/jackdaw-core/src/card.rs b/crates/jackdaw-core/src/card.rs
+index 1d6fb75..da8d0f4 100644
+--- a/crates/jackdaw-core/src/card.rs
++++ b/crates/jackdaw-core/src/card.rs
+@@ -244,6 +244,7 @@ pub fn set_base(current: Option<&Base>, front: CardId, initial: bool) -> Base {
+ }
+ 
+ /// `Card:get_nominal(mod)` for a base and `unique_val`.
++#[inline]
+ pub fn nominal(base: &Base, stone: bool, unique_val: f64, suit_sort: bool) -> f64 {
+     let mut mult = if suit_sort { 1000.0 } else { 1.0 };
+     if stone {
+@@ -954,6 +955,7 @@ impl Card {
+     /// `Card:get_nominal(mod)` (card.lua:950): `mod_mult` is 1 for rank sorting, 1000 for suit
+     /// sorting. Lua's `unique_val` (`1 - node_id/1603301`) comes from UI node ids, which follow
+     /// creation order; the sort id stands in for the node id.
++    #[inline]
+     pub fn get_nominal(&self, suit_sort: bool) -> f64 {
+         let base = self.base.as_ref().expect("get_nominal on a playing card");
+         let unique_val = 1.0 - f64::from(self.sort_id) / 1_603_301.0;
+@@ -990,6 +992,7 @@ impl Card {
+     /// `card:is_suit(suit, nil, true)` for each flush suit, as hand-evaluation bits.
+     ///
+     /// [`Card::is_suit`]'s branches with `flush_calc` set, taken once for all four suits.
++    #[inline]
+     pub fn flush_suits(&self, smeared: bool) -> u8 {
+         let Some(base) = self.base.as_ref() else {
+             return 0;
+@@ -997,11 +1000,14 @@ impl Card {
+         if self.is_stone() {
+             return 0;
+         }
+-        let wild = !self.debuff && self.name() == "Wild Card";
+-        Suit::ALL
+-            .into_iter()
+-            .filter(|&s| wild || (smeared && base.suit.is_red() == s.is_red()) || base.suit == s)
+-            .fold(0, |acc, s| acc | s.flush_bit())
++        if !self.debuff && self.center == centers::M_WILD {
++            return 0x0F;
++        }
++        if smeared {
++            if base.suit.is_red() { 0b1010 } else { 0b0101 }
++        } else {
++            base.suit.flush_bit()
++        }
+     }
+ 
+     /// `Card:is_face(from_boss)` (card.lua:964): `pareidolia` is `next(find_joker("Pareidolia"))`.
+diff --git a/crates/jackdaw-core/src/cards.rs b/crates/jackdaw-core/src/cards.rs
+index 9381e45..0f138ef 100644
+--- a/crates/jackdaw-core/src/cards.rs
++++ b/crates/jackdaw-core/src/cards.rs
+@@ -247,13 +247,36 @@ impl Game {
+         // reads them, so the port doesn't keep them.
+     }
+ 
+-    /// One frame of `Card:update` for every card (card.lua:4157-4248): the values some cards keep
+-    /// fresh every frame. Lua runs it after the frame's event and state handler, so a card's
+-    /// code sees the values as of the end of the previous event.
+-    pub(crate) fn update_cards(&mut self) {
+-        // `G.deck.config.card_limit`: an emplace that overfills the deck raised it
+-        // (cardarea.lua:47-51), and this frame's `CardArea:update` lowers it to the run's
+-        // playing cards (cardarea.lua:263). Only BalatroBot's view reads it.
++    /// Fast check for whether any `NOT_PLAYING` area holds one of the eight centers with
++    /// per-frame `Card:update` values (`update_cards`).
++    pub(crate) fn has_update_cards(&self) -> bool {
++        use jackdaw_data::centers::{
++            C_TEMPERANCE, J_CLOUD_9, J_DRIVERS_LICENSE, J_STEEL_JOKER, J_STENCIL, J_STONE,
++            J_SWASHBUCKLER, J_THROWBACK,
++        };
++        for a in AreaId::NOT_PLAYING {
++            for c in self.gs.areas.get(a) {
++                if matches!(
++                    c.center,
++                    J_STEEL_JOKER
++                        | J_STONE
++                        | J_CLOUD_9
++                        | J_DRIVERS_LICENSE
++                        | J_STENCIL
++                        | J_SWASHBUCKLER
++                        | J_THROWBACK
++                        | C_TEMPERANCE
++                ) {
++                    return true;
++                }
++            }
++        }
++        false
++    }
++
++    /// Refresh `G.deck.config.card_limit` (`cardarea.lua:47-51, 263`). Only BalatroBot's view
++    /// reads it.
++    pub(crate) fn update_deck_limit(&mut self) {
+         let deck = self.gs.areas.deck().len() as f64;
+         let playing = (AreaId::PLAYING
+             .into_iter()
+@@ -262,6 +285,13 @@ impl Game {
+             + self.gs.sim.pending_deck_bottom.len()) as f64;
+         let memo = &mut self.rt.areas;
+         memo.deck_limit = memo.deck_limit.max(deck).min(playing);
++    }
++
++    /// One frame of `Card:update` for every card (card.lua:4157-4248): the values some cards keep
++    /// fresh every frame. Lua runs it after the frame's event and state handler, so a card's
++    /// code sees the values as of the end of the previous event.
++    pub(crate) fn update_cards(&mut self) {
++        self.update_deck_limit();
+         // `if self.ability.perma_debuff then self.debuff = true end` (card.lua:4158) needs no
+         // pass here: set_debuff never clears a perma_debuff card's debuff, the copies (Death,
+         // copy_card) carry the debuff with the ability, and a snapshot load runs the pass once
+@@ -310,10 +340,20 @@ impl Game {
+             .filter(|c| c.set() == CenterSet::Joker)
+             .map(|c| c.sell_cost)
+             .sum();
+-        let sells: Vec<(u32, f64)> = if present & 32 != 0 {
+-            jokers.iter().map(|c| (c.sort_id, c.sell_cost)).collect()
++        let mut sells_inline = [(0u32, 0.0f64); 16];
++        let sells_spill: Vec<(u32, f64)>;
++        let sells: &[(u32, f64)] = if present & 32 != 0 {
++            if jokers.len() <= sells_inline.len() {
++                for (dst, c) in sells_inline.iter_mut().zip(jokers.iter()) {
++                    *dst = (c.sort_id, c.sell_cost);
++                }
++                &sells_inline[..jokers.len()]
++            } else {
++                sells_spill = jokers.iter().map(|c| (c.sort_id, c.sell_cost)).collect();
++                &sells_spill
++            }
+         } else {
+-            Vec::new()
++            &[]
+         };
+         let skips = self.gs.skips;
+         for a in AreaId::NOT_PLAYING {
+diff --git a/crates/jackdaw-core/src/flow.rs b/crates/jackdaw-core/src/flow.rs
+index eac6e0e..0f72485 100644
+--- a/crates/jackdaw-core/src/flow.rs
++++ b/crates/jackdaw-core/src/flow.rs
+@@ -45,7 +45,7 @@ impl Game {
+         let cards = self.eval_cards(self.rt.highlighted.iter().filter_map(|&id| areas.card(id)));
+         let info = get_poker_hand_info(&cards, self.eval_flags());
+         if let Some(text) = info.hand {
+-            self.blind_debuff_hand(cards.len(), &info.poker_hands, text, true);
++            self.blind_debuff_hand(cards.len(), info.poker_hands.mask(), text, true);
+         }
+     }
+ 
+@@ -366,13 +366,14 @@ impl Game {
+     /// `G.hand:sort()` with `G.hand.config.sort` (cardarea.lua:577-590).
+     pub(crate) fn sort_hand(&mut self) {
+         let suit = self.gs.hand_sort == HandSort::SuitDesc;
++        let n = self.gs.areas.hand().len();
++        if (2..=16).contains(&n) {
++            self.gs.areas.sort_hand_small(suit);
++            return;
++        }
+         let hand = self.gs.areas.hand();
+-        // get_nominal is unique per card (unique_val), so the order is total and every correct
+-        // sort gives the same hand. After a draw only the new last card is out of place: move it
+-        // into position.
+-        let n = hand.len();
+         let mut keys = [0.0; 64];
+-        if (2..=keys.len()).contains(&n) {
++        if (17..=keys.len()).contains(&n) {
+             for (k, c) in keys.iter_mut().zip(hand.iter()) {
+                 *k = c.get_nominal(suit);
+             }
+@@ -450,14 +451,159 @@ impl Game {
+         self.queue(Event::PlayHandQueued);
+     }
+ 
++    /// Fast path for `Action::PlayHand` on standard blinds with no queued events, modifiers,
++    /// or tags: executes `Hand -> Play`, `evaluate_play`, `Play -> Discard`, `Deck -> Hand`, and
++    /// `sort_hand` directly without allocating `rt.highlighted` or `rt.queue`. Returns `true`
++    /// when the play fully settled back into `SelectingHand`, or `false` when normal `settle()`
++    /// must finish (e.g. a joker queued an event, a card shattered, or the blind ended).
++    pub(crate) fn play_hand_fast(&mut self, sorted_pos: &[usize]) -> bool {
++        if let Some(b) = self.gs.blind.as_mut() {
++            b.triggered = false;
++        }
++        self.clear_forced_selection();
++        self.set_state(LuaState::HandPlayed, true);
++        self.gs.current_round.hands_left += -1.0;
++        self.gs.areas.play_from_hand_positions(sorted_pos);
++        // Match the pre-scoring per-frame `Card:update` pass (including `deck_limit` refresh
++        // before cards are drawn from the deck).
++        let had_update = self.has_update_cards();
++        let non_playing_before = self.gs.areas.jokers().len() + self.gs.areas.consumables().len();
++        let next_sort_before = self.gs.sim.next_sort_id;
++        if had_update {
++            self.update_cards();
++        } else {
++            self.update_deck_limit();
++        }
++
++        let deferred_chips = self.evaluate_play_inner(true);
++        let needs_update = had_update
++            || self.gs.sim.next_sort_id != next_sort_before
++            || (self.gs.areas.jokers().len() + self.gs.areas.consumables().len())
++                != non_playing_before;
++        let any_gone = self
++            .gs
++            .areas
++            .play()
++            .iter()
++            .any(|c| c.shattered || c.destroyed);
++        if let Some(new_chips) = deferred_chips
++            && self.rt.queue.is_empty()
++            && !any_gone
++        {
++            self.gs.chips = new_chips;
++            self.gs.areas.discard_all_play();
++            self.gs.hands_played += 1.0;
++            self.gs.current_round.hands_played += 1.0;
++            let blind_chips = self.gs.blind.as_ref().map_or(0.0, |b| b.chips);
++            if crate::lua::sub(self.gs.chips, blind_chips) >= 0.0
++                || self.gs.current_round.hands_left < 1.0
++            {
++                self.set_state(LuaState::NewRound, false);
++                if needs_update {
++                    self.update_cards();
++                } else {
++                    self.update_deck_limit();
++                }
++                return false;
++            }
++            if self.hand_limit() <= 0.0 && self.gs.areas.hand().is_empty() {
++                self.set_state(LuaState::GameOver, false);
++                if needs_update {
++                    self.update_cards();
++                } else {
++                    self.update_deck_limit();
++                }
++                return false;
++            }
++            let deck = self.gs.areas.deck().len() as i64;
++            let space = deck
++                .min(self.hand_limit() as i64 - self.gs.areas.hand().len() as i64)
++                .max(0) as usize;
++            if space > 0 {
++                self.gs.areas.draw_deck_to_hand_fast(space, false);
++                self.sort_hand();
++            }
++            if let Some(b) = self.gs.blind.as_mut() {
++                b.prepped = false;
++            }
++            if !self.gs.areas.hand().is_empty() || !self.gs.areas.deck().is_empty() {
++                self.set_state(LuaState::SelectingHand, true);
++                if needs_update {
++                    self.update_cards();
++                } else {
++                    self.update_deck_limit();
++                }
++                return true;
++            }
++            self.set_state(LuaState::SelectingHand, false);
++            if needs_update {
++                self.update_cards();
++            } else {
++                self.update_deck_limit();
++            }
++            return false;
++        }
++        // Fallback: preserve exact queue order `[AfterPlay, StateIncomplete, <events queued by
++        // evaluate_play>, SetChips]`.
++        if let Some(new_chips) = deferred_chips {
++            self.queue(Event::SetChips(new_chips));
++        }
++        self.rt.queue.push_front(Event::StateIncomplete);
++        self.rt.queue.push_front(Event::AfterPlay);
++        false
++    }
++
++    /// Fast path for `Action::Discard` on non-boss/disabled blinds with no discard jokers,
++    /// Purple Seals, modifiers, or tags. Returns `true` when fully settled into `SelectingHand`.
++    pub(crate) fn discard_fast(&mut self, sorted_pos: &[usize]) -> bool {
++        if let Some(b) = self.gs.blind.as_mut()
++            && !b.disabled
++        {
++            b.triggered = false;
++        }
++        self.clear_forced_selection();
++        if self.trace.enabled {
++            let hand = self.gs.areas.hand();
++            let mut ids = crate::area::Ids::from_slice(&[]);
++            for &pos in sorted_pos {
++                ids.push(hand[pos].sort_id);
++            }
++            self.trace_discard(&ids, false);
++        }
++        self.gs.areas.discard_from_hand_positions(sorted_pos);
++        // Match the queued path's pre-draw per-frame `deck_limit` refresh before `Deck` shrinks.
++        self.update_deck_limit();
++        self.ease_discard_now(-1.0);
++        self.gs.current_round.discards_used += 1.0;
++        if self.hand_limit() <= 0.0 && self.gs.areas.hand().is_empty() {
++            self.set_state(LuaState::GameOver, false);
++            self.update_cards();
++            return false;
++        }
++        let deck = self.gs.areas.deck().len() as i64;
++        let space = deck
++            .min(self.hand_limit() as i64 - self.gs.areas.hand().len() as i64)
++            .max(0) as usize;
++        if space > 0 {
++            self.gs.areas.draw_deck_to_hand_fast(space, false);
++            self.sort_hand();
++        }
++        if let Some(b) = self.gs.blind.as_mut() {
++            b.prepped = false;
++        }
++        if !self.gs.areas.hand().is_empty() || !self.gs.areas.deck().is_empty() {
++            self.set_state(LuaState::SelectingHand, true);
++            self.update_cards();
++            return true;
++        }
++        self.set_state(LuaState::SelectingHand, false);
++        self.update_cards();
++        false
++    }
++
+     /// `ability.forced_selection = nil` on every playing card (state_events.lua:384, 459).
+     fn clear_forced_selection(&mut self) {
+-        // Clearing a flag: any order does.
+-        self.gs.areas.for_each_card_mut(|a, c| {
+-            if c.ability.forced_selection && AreaId::PLAYING.contains(&a) {
+-                c.ability.forced_selection = false;
+-            }
+-        });
++        self.gs.areas.clear_forced_selection();
+     }
+ 
+     /// `G.FUNCS.discard_cards_from_highlighted(e, hook)` (state_events.lua:379-448).
+diff --git a/crates/jackdaw-core/src/hand_eval.rs b/crates/jackdaw-core/src/hand_eval.rs
+index 7951843..1cd13a7 100644
+--- a/crates/jackdaw-core/src/hand_eval.rs
++++ b/crates/jackdaw-core/src/hand_eval.rs
+@@ -245,6 +245,29 @@ impl PokerHands {
+         !self.get(hand).is_empty()
+     }
+ 
++    /// Bitmask of all contained poker hands (`1 << hand.index()`).
++    pub(crate) fn mask(&self) -> u16 {
++        let mut m = 0u16;
++        for h in HandType::ALL {
++            if self.contains(h) {
++                m |= 1u16 << h.index();
++            }
++        }
++        m
++    }
++
++    /// Build a `PokerHands` whose `contains(h)` bits match `mask` (used only when a held joker
++    /// inspects `ctx.has_hand`).
++    pub(crate) fn from_mask(mask: u16) -> PokerHands {
++        let mut r = PokerHands::default();
++        for h in HandType::ALL {
++            if (mask & (1u16 << h.index())) != 0 {
++                r.by_type[h.index()].len = 1;
++            }
++        }
++        r
++    }
++
+     fn set(&mut self, hand: HandType, groups: Groups) {
+         self.by_type[hand.index()] = groups;
+     }
+@@ -261,20 +284,73 @@ pub struct EvalFlags {
+ 
+ /// `get_X_same(num, hand)` for num 2, 3, 4 and 5 (in that order), from one pass over the hand.
+ fn get_x_same_all(hand: &[EvalCard]) -> [Groups; 4] {
+-    let mut count = [0usize; 15];
++    let mut ret = [Groups::default(); 4];
++    if hand.len() < 2 {
++        return ret;
++    }
++    let mut count = [0u8; 15];
++    let mut rank_mask = 0u16;
++    let mut max_count = 0u8;
++    if hand.len() <= 5 {
++        let mut at = [[0u8; 5]; 15];
++        for (i, c) in hand.iter().enumerate() {
++            if let Some(id) = c.id {
++                let id = id as usize;
++                let k = count[id] as usize;
++                at[id][k] = i as u8;
++                let n = count[id] + 1;
++                count[id] = n;
++                rank_mask |= 1u16 << id;
++                if n > max_count {
++                    max_count = n;
++                }
++            }
++        }
++        if max_count < 2 {
++            return ret;
++        }
++        let top = (max_count as usize).min(5);
++        for num in 2..=top {
++            let slot = &mut ret[num - 2];
++            let mut m = rank_mask;
++            while m != 0 {
++                let id = (15 - m.leading_zeros()) as usize;
++                m &= !(1u16 << id);
++                if count[id] as usize == num {
++                    let mut g = Group::default();
++                    for &i in &at[id][..num] {
++                        g.push(usize::from(i));
++                    }
++                    slot.push(g);
++                }
++            }
++        }
++        return ret;
++    }
+     let mut at = [[0u8; MAX_CARDS]; 15];
+     for (i, c) in hand.iter().enumerate() {
+         if let Some(id) = c.id {
+             let id = id as usize;
+-            at[id][count[id]] = i as u8;
+-            count[id] += 1;
++            at[id][count[id] as usize] = i as u8;
++            let n = count[id] + 1;
++            count[id] = n;
++            rank_mask |= 1u16 << id;
++            if n > max_count {
++                max_count = n;
++            }
+         }
+     }
+-    // Lua keeps, per id, the group built from the first card of that id: its positions in order.
+-    let mut ret = [Groups::default(); 4];
+-    for (slot, num) in ret.iter_mut().zip(2..=5) {
+-        for id in (1..=14).rev() {
+-            if count[id] == num {
++    if max_count < 2 {
++        return ret;
++    }
++    let top = (max_count as usize).min(5);
++    for num in 2..=top {
++        let slot = &mut ret[num - 2];
++        let mut m = rank_mask;
++        while m != 0 {
++            let id = (15 - m.leading_zeros()) as usize;
++            m &= !(1u16 << id);
++            if count[id] as usize == num {
+                 let mut g = Group::default();
+                 for &i in &at[id][..num] {
+                     g.push(usize::from(i));
+@@ -291,6 +367,17 @@ fn get_flush(hand: &[EvalCard], flags: EvalFlags) -> Groups {
+     if hand.len() > 5 || hand.len() < need {
+         return Groups::default();
+     }
++    if need == 5 {
++        let common = hand.iter().fold(0x0Fu8, |m, c| m & c.flush_suits);
++        if common == 0 {
++            return Groups::default();
++        }
++        let mut t = Group::default();
++        for i in 0..5 {
++            t.push(i);
++        }
++        return Groups::single(t);
++    }
+     for bit in 0..4 {
+         let mut t = Group::default();
+         for (i, c) in hand.iter().enumerate() {
+@@ -310,6 +397,24 @@ fn get_straight(hand: &[EvalCard], flags: EvalFlags) -> Groups {
+     if hand.len() > 5 || hand.len() < need {
+         return Groups::default();
+     }
++    let mut rmask = 0u16;
++    for c in hand {
++        if let Some(id) = c.id
++            && id > 1
++            && id < 15
++        {
++            rmask |= 1u16 << id;
++        }
++    }
++    if (rmask.count_ones() as usize) < need {
++        return Groups::default();
++    }
++    if !flags.shortcut && need == 5 {
++        let ext = rmask | ((rmask >> 13) & 2);
++        if (ext & (ext >> 1) & (ext >> 2) & (ext >> 3) & (ext >> 4)) == 0 {
++            return Groups::default();
++        }
++    }
+     let mut ids = [Group::default(); 15];
+     for (i, c) in hand.iter().enumerate() {
+         if let Some(id) = c.id
+@@ -480,6 +585,276 @@ pub fn get_poker_hand_info(hand: &[EvalCard], flags: EvalFlags) -> HandInfo {
+     }
+ }
+ 
++/// Compact result of poker-hand evaluation for scoring: the best hand, a 12-bit containment mask
++/// (`1 << hand.index()`), the winning scoring group, and the Royal Flush flag (12 bytes instead
++/// of `HandInfo`'s ~596 bytes).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) struct HandSummary {
++    pub hand: Option<HandType>,
++    pub mask: u16,
++    pub scoring: Group,
++    pub royal: bool,
++}
++
++/// Evaluate `cards` directly into a [`HandSummary`] without constructing `EvalCards` or the
++/// 588-byte `PokerHands` table. Exact match with [`get_poker_hand_info`] for every hand.
++pub(crate) fn get_poker_hand_summary_from_cards(
++    cards: crate::area::Cards<'_>,
++    smeared: bool,
++    flags: EvalFlags,
++) -> HandSummary {
++    use HandType::*;
++    let n = cards.len();
++    if n == 0 {
++        return HandSummary {
++            hand: None,
++            mask: 0,
++            scoring: Group::default(),
++            royal: false,
++        };
++    }
++    if n > 5 {
++        let eval_cards: EvalCards = cards
++            .iter()
++            .map(|c| EvalCard {
++                id: c.get_id(),
++                flush_suits: c.flush_suits(smeared),
++                nominal: c.get_nominal(false),
++            })
++            .collect();
++        let info = get_poker_hand_info(&eval_cards, flags);
++        return HandSummary {
++            hand: info.hand,
++            mask: info.poker_hands.mask(),
++            scoring: info.scoring,
++            royal: info.royal,
++        };
++    }
++
++    let mut ids = [None; 5];
++    let mut count = [0u8; 15];
++    let mut rank_mask = 0u16;
++    for (i, c) in cards.iter().enumerate() {
++        // Match `eval_cards` -> `Card::get_nominal` panic behavior on accepted snapshots whose
++        // played card has no `base`.
++        let _ = c.base.as_ref().expect("get_nominal on a playing card");
++        let id = c.get_id();
++        ids[i] = id;
++        if let Some(r) = id {
++            count[r as usize] += 1;
++            rank_mask |= 1u16 << r;
++        }
++    }
++
++    // Extract rank groups (highest rank first). In <= 5 cards there is at most one 5/4/3-of-a-kind
++    // and at most two distinct pairs.
++    let (mut r5, mut r4, mut r3, mut r2_hi, mut r2_lo) = (0u8, 0u8, 0u8, 0u8, 0u8);
++    let mut m = rank_mask;
++    while m != 0 {
++        let r = (15 - m.leading_zeros()) as u8;
++        m &= !(1u16 << r);
++        match count[r as usize] {
++            5 => r5 = r,
++            4 => r4 = r,
++            3 => r3 = r,
++            2 => {
++                if r2_hi == 0 {
++                    r2_hi = r;
++                } else {
++                    r2_lo = r;
++                }
++            }
++            _ => {}
++        }
++    }
++
++    let need = if flags.four_fingers { 4 } else { 5 };
++    let flush_group: Option<Group> = if n < need {
++        None
++    } else if need == 5 {
++        let mut common = 0x0Fu8;
++        for c in cards {
++            common &= c.flush_suits(smeared);
++            if common == 0 {
++                break;
++            }
++        }
++        if common != 0 {
++            let mut g = Group::default();
++            for i in 0..5 {
++                g.push(i);
++            }
++            Some(g)
++        } else {
++            None
++        }
++    } else {
++        let mut fs = [0u8; 5];
++        for (dst, c) in fs[..n].iter_mut().zip(cards) {
++            *dst = c.flush_suits(smeared);
++        }
++        let mut found = None;
++        for bit in 0..4 {
++            let mut g = Group::default();
++            for (i, &f) in fs[..n].iter().enumerate() {
++                if f & (1 << bit) != 0 {
++                    g.push(i);
++                }
++            }
++            if g.len() >= need {
++                found = Some(g);
++                break;
++            }
++        }
++        found
++    };
++
++    let straight_group: Option<Group> = if n < need || (rank_mask.count_ones() as usize) < need {
++        None
++    } else {
++        let mut possible = true;
++        if !flags.shortcut && need == 5 {
++            let ext = rank_mask | ((rank_mask >> 13) & 2);
++            if (ext & (ext >> 1) & (ext >> 2) & (ext >> 3) & (ext >> 4)) == 0 {
++                possible = false;
++            }
++        }
++        if !possible {
++            None
++        } else {
++            let mut t = Group::default();
++            let mut straight_length = 0usize;
++            let mut straight = false;
++            let mut skipped_rank = false;
++            for j in 1..=14usize {
++                let rank = if j == 1 { 14 } else { j };
++                if (rank_mask & (1u16 << rank)) != 0 {
++                    straight_length += 1;
++                    skipped_rank = false;
++                    for (i, &id) in ids[..n].iter().enumerate() {
++                        if id == Some(rank as u8) {
++                            t.push(i);
++                        }
++                    }
++                } else if flags.shortcut && !skipped_rank && j != 14 {
++                    skipped_rank = true;
++                } else {
++                    straight_length = 0;
++                    skipped_rank = false;
++                    if !straight {
++                        t = Group::default();
++                    }
++                    if straight {
++                        break;
++                    }
++                }
++                if straight_length >= need {
++                    straight = true;
++                }
++            }
++            straight.then_some(t)
++        }
++    };
++
++    let has_5 = r5 != 0;
++    let has_4 = r4 != 0;
++    let has_3 = r3 != 0;
++    let has_2 = r2_hi != 0;
++    let has_flush = flush_group.is_some();
++    let has_straight = straight_group.is_some();
++
++    let mut mask = 1u16 << HighCard.index();
++    if has_5 && has_flush {
++        mask |= 1u16 << FlushFive.index();
++    }
++    if has_3 && has_2 && has_flush {
++        mask |= 1u16 << FlushHouse.index();
++    }
++    if has_5 {
++        mask |= 1u16 << FiveOfAKind.index();
++    }
++    if has_flush && has_straight {
++        mask |= 1u16 << StraightFlush.index();
++    }
++    if has_4 || has_5 {
++        mask |= 1u16 << FourOfAKind.index();
++    }
++    if has_3 && has_2 {
++        mask |= 1u16 << FullHouse.index();
++    }
++    if has_flush {
++        mask |= 1u16 << Flush.index();
++    }
++    if has_straight {
++        mask |= 1u16 << Straight.index();
++    }
++    if has_3 || has_4 || has_5 {
++        mask |= 1u16 << ThreeOfAKind.index();
++    }
++    if r2_lo != 0 || (has_3 && has_2) {
++        mask |= 1u16 << TwoPair.index();
++    }
++    if has_2 || has_3 || has_4 || has_5 {
++        mask |= 1u16 << Pair.index();
++    }
++
++    let best = HandType::ALL[mask.trailing_zeros() as usize];
++    let group_of = |target: u8| {
++        let mut g = Group::default();
++        for (i, &id) in ids[..n].iter().enumerate() {
++            if id == Some(target) {
++                g.push(i);
++            }
++        }
++        g
++    };
++    let scoring = match best {
++        FlushFive | FiveOfAKind => group_of(r5),
++        FlushHouse | FullHouse => concat(&group_of(r3), &group_of(r2_hi)),
++        StraightFlush => {
++            let f = flush_group.unwrap();
++            let mut ret = f;
++            for &i in straight_group.unwrap().as_slice() {
++                if !f.contains(i as usize) {
++                    ret.push(i as usize);
++                }
++            }
++            ret
++        }
++        FourOfAKind => group_of(r4),
++        Flush => flush_group.unwrap(),
++        Straight => straight_group.unwrap(),
++        ThreeOfAKind => group_of(r3),
++        TwoPair => concat(&group_of(r2_hi), &group_of(r2_lo)),
++        Pair => group_of(r2_hi),
++        HighCard => {
++            let mut best_i = 0usize;
++            let mut best_nom = cards[0].get_nominal(false);
++            for i in 1..n {
++                let nom = cards[i].get_nominal(false);
++                if nom > best_nom {
++                    best_nom = nom;
++                    best_i = i;
++                }
++            }
++            let mut g = Group::default();
++            g.push(best_i);
++            g
++        }
++    };
++    let royal = best == StraightFlush
++        && scoring
++            .as_slice()
++            .iter()
++            .all(|&i| ids[i as usize].is_some_and(|id| id >= 10));
++    HandSummary {
++        hand: Some(best),
++        mask,
++        scoring,
++        royal,
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -518,4 +893,86 @@ mod tests {
+         assert_eq!(info.hand, None);
+         assert!(info.scoring.is_empty());
+     }
++
++    #[test]
++    fn summary_from_cards_matches_get_poker_hand_info() {
++        use crate::area::Cards;
++        use crate::card::{Card, CostContext, Rank, Suit};
++        use jackdaw_data::centers;
++
++        let mut rng: u64 = 0x51a7_cafe_1234_5678;
++        let mut next = || {
++            rng ^= rng << 13;
++            rng ^= rng >> 7;
++            rng ^= rng << 17;
++            rng
++        };
++        let centers_pool = [centers::C_BASE, centers::M_STONE, centers::M_WILD];
++        for smeared in [false, true] {
++            for four_fingers in [false, true] {
++                for shortcut in [false, true] {
++                    let flags = EvalFlags {
++                        four_fingers,
++                        shortcut,
++                    };
++                    for case in 0..400u32 {
++                        let len = (next() % 7) as usize; // 0..=6 cards (tests fast 0..=5 and >5 fallback)
++                        let mut cards = Vec::with_capacity(len);
++                        for k in 0..len {
++                            let suit = Suit::ALL[(next() % 4) as usize];
++                            let rank = Rank::ALL[(next() % 13) as usize];
++                            let center = centers_pool[(next() % 8).min(2) as usize];
++                            let front = crate::card::Base::front_for(suit, rank);
++                            let mut c = Card::new(
++                                case * 10 + k as u32 + 1,
++                                center,
++                                Some(front),
++                                0.0,
++                                &CostContext::default(),
++                            );
++                            c.debuff = next() % 7 == 0;
++                            cards.push(c);
++                        }
++                        let eval: EvalCards = cards
++                            .iter()
++                            .map(|c| EvalCard {
++                                id: c.get_id(),
++                                flush_suits: c.flush_suits(smeared),
++                                nominal: c.get_nominal(false),
++                            })
++                            .collect();
++                        let want = get_poker_hand_info(&eval, flags);
++                        let got = get_poker_hand_summary_from_cards(
++                            Cards::from_slice(&cards),
++                            smeared,
++                            flags,
++                        );
++                        assert_eq!(got.hand, want.hand);
++                        assert_eq!(got.mask, want.poker_hands.mask());
++                        assert_eq!(got.scoring, want.scoring);
++                        assert_eq!(got.royal, want.royal);
++                    }
++                }
++            }
++        }
++    }
++
++    #[test]
++    #[should_panic(expected = "get_nominal on a playing card")]
++    fn summary_from_cards_panics_on_missing_base_even_with_pair() {
++        use crate::area::Cards;
++        use crate::card::{Card, CostContext, Rank, Suit};
++        use jackdaw_data::centers;
++
++        let f1 = crate::card::Base::front_for(Suit::Spades, Rank::Ace);
++        let f2 = crate::card::Base::front_for(Suit::Hearts, Rank::Ace);
++        let c1 = Card::new(1, centers::C_BASE, Some(f1), 0.0, &CostContext::default());
++        let c2 = Card::new(2, centers::C_BASE, Some(f2), 0.0, &CostContext::default());
++        let c3 = Card::new(3, centers::C_BASE, None, 0.0, &CostContext::default());
++        let _ = get_poker_hand_summary_from_cards(
++            Cards::from_slice(&[c1, c2, c3]),
++            false,
++            EvalFlags::default(),
++        );
++    }
+ }
+diff --git a/crates/jackdaw-core/src/joker/mod.rs b/crates/jackdaw-core/src/joker/mod.rs
+index 224db93..d114b49 100644
+--- a/crates/jackdaw-core/src/joker/mod.rs
++++ b/crates/jackdaw-core/src/joker/mod.rs
+@@ -161,21 +161,98 @@ enum Dispatch {
+     Unported,
+ }
+ 
+-/// [`Dispatch`] by center index.
+-static DISPATCH: std::sync::LazyLock<Vec<Dispatch>> = std::sync::LazyLock::new(|| {
++/// Scoring-phase hooks a joker can react to during `evaluate_play`. Lets `scoring.rs` skip
++/// per-card and O(J^2) joker loops when no held joker handles that hook.
++pub(crate) const HOOK_BEFORE: u16 = 1 << 0;
++pub(crate) const HOOK_REP_PLAY: u16 = 1 << 1;
++pub(crate) const HOOK_IND_PLAY: u16 = 1 << 2;
++pub(crate) const HOOK_IND_HAND: u16 = 1 << 3;
++pub(crate) const HOOK_REP_HAND: u16 = 1 << 4;
++pub(crate) const HOOK_OTHER_JOKER: u16 = 1 << 5;
++pub(crate) const HOOK_DESTROYING: u16 = 1 << 6;
++pub(crate) const HOOK_REMOVE_CARDS: u16 = 1 << 7;
++pub(crate) const HOOK_DEBUFFED: u16 = 1 << 8;
++pub(crate) const HOOK_AFTER: u16 = 1 << 9;
++pub(crate) const HOOK_DISCARD: u16 = 1 << 10;
++/// Set for jokers that query `ctx.has_hand` (either in their own handler or via `config.type`).
++pub(crate) const HOOK_USES_HANDS: u16 = 1 << 11;
++const HOOK_ALL: u16 = (1 << 12) - 1;
++
++/// Scoring and discard hooks for a joker center key. Any joker not listed only reacts outside
++/// scoring/discards or during `JokerMain` (which always runs).
++fn score_hooks_for(key: &str) -> u16 {
++    match key {
++        "j_blueprint" | "j_brainstorm" => HOOK_ALL,
++        // Kind::Before
++        "j_ride_the_bus" | "j_space" | "j_square" | "j_obelisk" | "j_midas_mask" | "j_vampire"
++        | "j_dna" | "j_todo_list" => HOOK_BEFORE,
++        "j_runner" | "j_trousers" => HOOK_BEFORE | HOOK_USES_HANDS,
++        "j_superposition" | "j_seance" => HOOK_USES_HANDS,
++        "j_green_joker" => HOOK_BEFORE | HOOK_DISCARD,
++        // Kind::PreDiscard / Kind::Discard
++        "j_burnt" | "j_faceless" | "j_mail" | "j_trading" | "j_castle" | "j_hit_the_road"
++        | "j_ramen" | "j_yorick" => HOOK_DISCARD,
++        // Kind::Repetition (Play)
++        "j_hack" | "j_dusk" | "j_sock_and_buskin" | "j_hanging_chad" => HOOK_REP_PLAY,
++        "j_selzer" => HOOK_REP_PLAY | HOOK_AFTER,
++        // Kind::Repetition (Hand)
++        "j_mime" => HOOK_REP_HAND,
++        // Kind::Individual (Play)
++        "j_greedy_joker" | "j_lusty_joker" | "j_wrathful_joker" | "j_gluttenous_joker"
++        | "j_8_ball" | "j_fibonacci" | "j_scary_face" | "j_even_steven" | "j_odd_todd"
++        | "j_scholar" | "j_business" | "j_hiker" | "j_photograph" | "j_lucky_cat" | "j_ancient"
++        | "j_walkie_talkie" | "j_smiley" | "j_ticket" | "j_rough_gem" | "j_bloodstone"
++        | "j_arrowhead" | "j_onyx_agate" | "j_idol" | "j_triboulet" | "j_wee" => HOOK_IND_PLAY,
++        // Kind::Individual (Hand)
++        "j_shoot_the_moon" | "j_baron" | "j_reserved_parking" | "j_raised_fist" => HOOK_IND_HAND,
++        // Kind::OtherJoker
++        "j_baseball" => HOOK_OTHER_JOKER,
++        // Kind::DestroyingCard
++        "j_sixth_sense" => HOOK_DESTROYING,
++        // Kind::RemovePlayingCards
++        "j_glass" | "j_caino" => HOOK_REMOVE_CARDS,
++        // Kind::DebuffedHand
++        "j_matador" => HOOK_DEBUFFED,
++        // Kind::After
++        "j_ice_cream" => HOOK_AFTER,
++        _ => 0,
++    }
++}
++
++/// [`Dispatch`] and its scoring hook mask, by center index.
++static DISPATCH: std::sync::LazyLock<Vec<(Dispatch, u16)>> = std::sync::LazyLock::new(|| {
+     jackdaw_data::CENTERS
+         .iter()
+-        .map(|c| match c.key {
+-            "j_blueprint" => Dispatch::Blueprint,
+-            "j_brainstorm" => Dispatch::Brainstorm,
+-            key if PASSIVE.contains(&key) => Dispatch::Passive,
+-            key => lookup(key).map_or(Dispatch::Unported, Dispatch::Calc),
++        .map(|c| {
++            let uses_hands = if c
++                .config("type")
++                .and_then(|v| v.as_str())
++                .is_some_and(|s| HandType::from_name(s).is_some())
++            {
++                HOOK_USES_HANDS
++            } else {
++                0
++            };
++            match c.key {
++                "j_blueprint" => (Dispatch::Blueprint, HOOK_ALL),
++                "j_brainstorm" => (Dispatch::Brainstorm, HOOK_ALL),
++                key if PASSIVE.contains(&key) => (Dispatch::Passive, uses_hands),
++                key => match lookup(key) {
++                    Some(f) => (Dispatch::Calc(f), score_hooks_for(key) | uses_hands),
++                    None => (Dispatch::Unported, HOOK_ALL),
++                },
++            }
+         })
+         .collect()
+ });
+ 
+ fn dispatch(center: CenterId) -> Dispatch {
+-    DISPATCH[usize::from(center.0)]
++    DISPATCH[usize::from(center.0)].0
++}
++
++#[inline]
++pub(crate) fn center_score_hooks(center: CenterId) -> u16 {
++    DISPATCH[usize::from(center.0)].1
+ }
+ 
+ /// Jokers with no branch of their own in `calculate_joker`: their effects are passive
+@@ -411,3 +488,130 @@ impl Game {
+         None
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn score_hooks_match_all_joker_keys() {
++        // Every key listed in `score_hooks_for` must be a real joker center in jackdaw-data.
++        const HOOKED_KEYS: &[&str] = &[
++            "j_blueprint",
++            "j_brainstorm",
++            "j_ride_the_bus",
++            "j_space",
++            "j_runner",
++            "j_square",
++            "j_trousers",
++            "j_green_joker",
++            "j_obelisk",
++            "j_midas_mask",
++            "j_vampire",
++            "j_dna",
++            "j_todo_list",
++            "j_hack",
++            "j_dusk",
++            "j_sock_and_buskin",
++            "j_hanging_chad",
++            "j_selzer",
++            "j_mime",
++            "j_greedy_joker",
++            "j_lusty_joker",
++            "j_wrathful_joker",
++            "j_gluttenous_joker",
++            "j_8_ball",
++            "j_fibonacci",
++            "j_scary_face",
++            "j_even_steven",
++            "j_odd_todd",
++            "j_scholar",
++            "j_business",
++            "j_hiker",
++            "j_photograph",
++            "j_lucky_cat",
++            "j_ancient",
++            "j_walkie_talkie",
++            "j_smiley",
++            "j_ticket",
++            "j_rough_gem",
++            "j_bloodstone",
++            "j_arrowhead",
++            "j_onyx_agate",
++            "j_idol",
++            "j_triboulet",
++            "j_wee",
++            "j_shoot_the_moon",
++            "j_baron",
++            "j_reserved_parking",
++            "j_raised_fist",
++            "j_baseball",
++            "j_sixth_sense",
++            "j_glass",
++            "j_caino",
++            "j_matador",
++            "j_ice_cream",
++            "j_burnt",
++            "j_faceless",
++            "j_mail",
++            "j_trading",
++            "j_castle",
++            "j_hit_the_road",
++            "j_ramen",
++            "j_yorick",
++        ];
++        for &key in HOOKED_KEYS {
++            let c = jackdaw_data::center_by_key(key)
++                .unwrap_or_else(|| panic!("unknown joker key {key:?} in score_hooks_for"));
++            assert_eq!(c.get().set, CenterSet::Joker, "{key} is not a joker");
++            assert_ne!(center_score_hooks(c), 0, "{key} has zero hooks");
++        }
++        // Every non-zero scoring/discard hook entry in DISPATCH for ported jokers must be in
++        // HOOKED_KEYS (excluding HOOK_USES_HANDS which is derived from `config.type` too).
++        for (i, c) in jackdaw_data::CENTERS.iter().enumerate() {
++            if c.set == CenterSet::Joker {
++                let id = CenterId(i as u16);
++                let h = center_score_hooks(id);
++                if (h & !HOOK_USES_HANDS) != 0 {
++                    assert!(
++                        HOOKED_KEYS.contains(&c.key),
++                        "hooked joker {} missing from HOOKED_KEYS",
++                        c.key
++                    );
++                }
++                if c.config("type")
++                    .and_then(|v| v.as_str())
++                    .is_some_and(|s| HandType::from_name(s).is_some())
++                {
++                    assert_ne!(
++                        h & HOOK_USES_HANDS,
++                        0,
++                        "hand-typed joker {} missing HOOK_USES_HANDS",
++                        c.key
++                    );
++                }
++            }
++        }
++        for key in [
++            "j_superposition",
++            "j_seance",
++            "j_runner",
++            "j_trousers",
++            "j_blueprint",
++            "j_brainstorm",
++        ] {
++            let c = jackdaw_data::center_by_key(key).unwrap();
++            assert_ne!(
++                center_score_hooks(c) & HOOK_USES_HANDS,
++                0,
++                "{key} missing HOOK_USES_HANDS"
++            );
++        }
++        // `Ctx` keeps only public fields so struct-update syntax remains valid downstream.
++        let ctx = Ctx {
++            hook: true,
++            ..Ctx::new(Kind::PreDiscard)
++        };
++        assert!(ctx.hook);
++    }
++}
+diff --git a/crates/jackdaw-core/src/lua.rs b/crates/jackdaw-core/src/lua.rs
+index 44d6d25..d340e24 100644
+--- a/crates/jackdaw-core/src/lua.rs
++++ b/crates/jackdaw-core/src/lua.rs
+@@ -125,22 +125,32 @@ pub fn truncate13(x: f64) -> f64 {
+     };
+     let shift = (-exp) as u32;
+     let scaled = u128::from(mant) * 10_000_000_000_000u128; // < 2^97
+-    let q = if shift >= 128 {
++    let q: u64 = if shift <= 63 {
++        // Common case (~99.95% of uniform [0, 1) draws: a >= 2^-11, so 53 <= shift <= 63).
++        // Avoids 128-bit variable shifts, subtracts, and compares.
++        let lo = scaled as u64;
++        let hi = (scaled >> 64) as u64;
++        let q = (hi << (64 - shift)) | (lo >> shift);
++        let rem = lo & ((1u64 << shift) - 1);
++        let half = 1u64 << (shift - 1);
++        q + u64::from(rem > half || (rem == half && (q & 1) == 1))
++    } else if shift >= 128 {
+         0 // scaled < 2^97 <= 2^(shift-1): rounds down to zero
+     } else {
+         let q = scaled >> shift;
+         let rem = scaled - (q << shift);
+         let half = 1u128 << (shift - 1);
+-        if rem > half || (rem == half && q & 1 == 1) {
++        let q = if rem > half || (rem == half && q & 1 == 1) {
+             q + 1
+         } else {
+             q
+-        }
++        };
++        q as u64
+     };
+     // q <= 10^13 < 2^53, so both operands are exact and the quotient is correctly rounded,
+     // which is exactly what reading the decimal string back yields. (Through u64: converting
+     // a u128 is a library call.)
+-    let r = (q as u64 as f64) / 1e13;
++    let r = (q as f64) / 1e13;
+     if x < 0.0 { -r } else { r }
+ }
+ 
+@@ -414,4 +424,86 @@ mod tests {
+         assert_eq!(truncate13(1.0 + 1.0 / 16384.0), 1.000_061_035_156_2);
+         assert_eq!(truncate13(-(1.0 + 1.0 / 16384.0)), -1.000_061_035_156_2);
+     }
++
++    #[test]
++    fn truncate13_fast_path_is_bit_exact() {
++        fn reference_lt1(x: f64) -> f64 {
++            if x.is_nan() {
++                return default_nan();
++            }
++            if x.is_infinite() || x == 0.0 {
++                return x;
++            }
++            let a = x.abs();
++            let bits = a.to_bits();
++            let biased = ((bits >> 52) & 0x7FF) as i32;
++            let frac = bits & ((1u64 << 52) - 1);
++            let (mant, exp) = if biased == 0 {
++                (frac, -1074)
++            } else {
++                (frac | (1u64 << 52), biased - 1075)
++            };
++            let shift = (-exp) as u32;
++            let scaled = u128::from(mant) * 10_000_000_000_000u128;
++            let q = if shift >= 128 {
++                0
++            } else {
++                let q = scaled >> shift;
++                let rem = scaled - (q << shift);
++                let half = 1u128 << (shift - 1);
++                if rem > half || (rem == half && q & 1 == 1) {
++                    q + 1
++                } else {
++                    q
++                }
++            };
++            let r = (q as u64 as f64) / 1e13;
++            if x < 0.0 { -r } else { r }
++        }
++
++        let mut cases: Vec<f64> = vec![
++            0.0,
++            -0.0,
++            f64::MIN_POSITIVE,
++            f64::from_bits(1),
++            f64::from_bits(0x3FEF_FFFF_FFFF_FFFF), // largest double < 1.0
++            0.5,
++            0.25,
++            1.0 / 16384.0,
++            3.0 / 16384.0,
++            0.000_000_000_000_05,
++            0.000_000_000_000_15,
++            2f64.powi(-11),
++            2f64.powi(-12),
++            2f64.powi(-53),
++        ];
++        // Exhaustively sweep boundary shifts 53..=66 around 2^(-k).
++        for exp in 1..=20i32 {
++            let base = 2f64.powi(-exp);
++            let b = base.to_bits();
++            for d in [0u64, 1, 2, 3, (1 << 52) - 1] {
++                cases.push(f64::from_bits(b + d));
++                cases.push(-f64::from_bits(b + d));
++            }
++        }
++        // Pseudorandom sweep across (-1, 1).
++        let mut s: u64 = 0xdead_beef_0123_4567;
++        for _ in 0..20_000 {
++            s ^= s << 13;
++            s ^= s >> 7;
++            s ^= s << 17;
++            let x = (s >> 11) as f64 / ((1u64 << 53) as f64);
++            cases.push(x);
++            cases.push(-x);
++            cases.push(x * 2f64.powi(-10));
++        }
++        for x in cases {
++            assert_eq!(
++                truncate13(x).to_bits(),
++                reference_lt1(x).to_bits(),
++                "mismatch at {x:e} ({:#018x})",
++                x.to_bits()
++            );
++        }
++    }
+ }
+diff --git a/crates/jackdaw-core/src/round.rs b/crates/jackdaw-core/src/round.rs
+index 1437d84..3a6ecdf 100644
+--- a/crates/jackdaw-core/src/round.rs
++++ b/crates/jackdaw-core/src/round.rs
+@@ -242,10 +242,7 @@ impl Game {
+         if self.gs.round_resets.temp_reroll_cost.take().is_some() {
+             self.calculate_reroll_cost(true);
+         }
+-        self.reset_idol_card();
+-        self.reset_mail_rank();
+-        self.reset_ancient_card();
+-        self.reset_castle_card();
++        self.reset_round_picks(false);
+         for a in AreaId::PLAYING {
+             self.gs.areas.get_mut(a).for_each(|c| {
+                 c.ability.discarded = false;
+@@ -254,13 +251,34 @@ impl Game {
+         }
+     }
+ 
+-    /// A per-round pick (`pseudorandom_element` with `pseudoseed(key .. ante)`) among the
+-    /// playing cards that aren't Stone Cards, drawn only when there is one.
+-    fn non_stone_pick(&mut self, key: &str) -> Option<crate::card::Base> {
+-        // Marble's pending stones are Stone Cards: the areas hold every other playing card.
+-        // The candidates' sort ids as a bitmap (sort ids stay below the next one to hand out).
++    /// Pick the `r`-th set bit's playing-card base from a precomputed sort-id bitmap.
++    fn pick_from_bitmap(&self, bits: &[u64], mut r: u32) -> crate::card::Base {
++        let mut pick = 0;
++        for (w, &word) in bits.iter().enumerate() {
++            let ones = word.count_ones();
++            if r < ones {
++                let mut word = word;
++                for _ in 0..r {
++                    word &= word - 1;
++                }
++                pick = (w * 64) as u32 + word.trailing_zeros();
++                break;
++            }
++            r -= ones;
++        }
++        self.gs
++            .areas
++            .card(pick)
++            .and_then(|c| c.base)
++            .expect("playing card")
++    }
++
++    /// Run `reset_idol_card`, `reset_mail_rank`, `reset_ancient_card`, and `reset_castle_card`
++    /// in exact RNG order while building the non-stone sort-id bitmap only once.
++    pub(crate) fn reset_round_picks(&mut self, clear_ancient: bool) {
++        use crate::card::{Rank, Suit};
+         let words = (self.gs.sim.next_sort_id as usize).div_ceil(64).max(1);
+-        let mut inline = [0u64; 32];
++        let mut inline = [0u64; 4];
+         let mut spill: Vec<u64> = Vec::new();
+         let bits: &mut [u64] = if words <= inline.len() {
+             &mut inline[..words]
+@@ -268,7 +286,7 @@ impl Game {
+             spill.resize(words, 0);
+             &mut spill
+         };
+-        let mut n = 0;
++        let mut n = 0usize;
+         for c in self.playing_cards() {
+             if !c.is_stone() {
+                 let id = c.sort_id as usize;
+@@ -276,31 +294,28 @@ impl Game {
+                 n += 1;
+             }
+         }
+-        if n == 0 {
+-            return None;
++        self.gs.current_round.idol_card = (Suit::Spades, Rank::Ace);
++        if n > 0 {
++            let r = crate::rng::element_index(n, self.ante_seed("idol")) as u32;
++            let base = self.pick_from_bitmap(bits, r);
++            self.gs.current_round.idol_card = (base.suit, base.value);
+         }
+-        // `pseudorandom_element` sorts cards by sort id: the pick is the r-th smallest.
+-        let mut r = crate::rng::element_index(n, self.ante_seed(key)) as u32;
+-        let mut pick = 0;
+-        for (w, &word) in bits.iter().enumerate() {
+-            let ones = word.count_ones();
+-            if r < ones {
+-                let mut word = word;
+-                for _ in 0..r {
+-                    word &= word - 1;
+-                }
+-                pick = (w * 64) as u32 + word.trailing_zeros();
+-                break;
+-            }
+-            r -= ones;
++        self.gs.current_round.mail_card = Rank::Ace;
++        if n > 0 {
++            let r = crate::rng::element_index(n, self.ante_seed("mail")) as u32;
++            let base = self.pick_from_bitmap(bits, r);
++            self.gs.current_round.mail_card = base.value;
++        }
++        if clear_ancient {
++            self.gs.current_round.ancient_card = None;
++        }
++        self.reset_ancient_card();
++        self.gs.current_round.castle_card = Suit::Spades;
++        if n > 0 {
++            let r = crate::rng::element_index(n, self.ante_seed("cas")) as u32;
++            let base = self.pick_from_bitmap(bits, r);
++            self.gs.current_round.castle_card = base.suit;
+         }
+-        Some(
+-            self.gs
+-                .areas
+-                .card(pick)
+-                .and_then(|c| c.base)
+-                .expect("playing card"),
+-        )
+     }
+ 
+     /// `pseudoseed(key .. ante)`.
+@@ -309,23 +324,6 @@ impl Game {
+         self.gs.rng.seed(&k)
+     }
+ 
+-    /// `reset_idol_card()` (common_events.lua:2271-2286).
+-    pub(crate) fn reset_idol_card(&mut self) {
+-        use crate::card::{Rank, Suit};
+-        self.gs.current_round.idol_card = (Suit::Spades, Rank::Ace);
+-        if let Some(base) = self.non_stone_pick("idol") {
+-            self.gs.current_round.idol_card = (base.suit, base.value);
+-        }
+-    }
+-
+-    /// `reset_mail_rank()` (common_events.lua:2288-2301).
+-    pub(crate) fn reset_mail_rank(&mut self) {
+-        self.gs.current_round.mail_card = crate::card::Rank::Ace;
+-        if let Some(base) = self.non_stone_pick("mail") {
+-            self.gs.current_round.mail_card = base.value;
+-        }
+-    }
+-
+     /// `reset_ancient_card()` (common_events.lua:2303-2310).
+     pub(crate) fn reset_ancient_card(&mut self) {
+         use crate::card::Suit;
+@@ -342,14 +340,6 @@ impl Game {
+         self.gs.current_round.ancient_card = Some(suits[crate::rng::element_index(n, seed)]);
+     }
+ 
+-    /// `reset_castle_card()` (common_events.lua:2312-2324).
+-    pub(crate) fn reset_castle_card(&mut self) {
+-        self.gs.current_round.castle_card = crate::card::Suit::Spades;
+-        if let Some(base) = self.non_stone_pick("cas") {
+-            self.gs.current_round.castle_card = base.suit;
+-        }
+-    }
+-
+     /// `G.FUNCS.evaluate_round()` (state_events.lua:1135-1208): the cash-out total. With
+     /// recording on, each `add_round_eval_row` it makes is a [`CashOutRow`] of
+     /// [`Game::last_cash_out`].
+diff --git a/crates/jackdaw-core/src/run.rs b/crates/jackdaw-core/src/run.rs
+index 4d88a4d..6df8f57 100644
+--- a/crates/jackdaw-core/src/run.rs
++++ b/crates/jackdaw-core/src/run.rs
+@@ -335,11 +335,7 @@ impl Game {
+         let rr = &g.gs.round_resets;
+         g.gs.current_round.discards_left = rr.discards;
+         g.gs.current_round.hands_left = rr.hands;
+-        g.reset_idol_card();
+-        g.reset_mail_rank();
+-        g.gs.current_round.ancient_card = None;
+-        g.reset_ancient_card();
+-        g.reset_castle_card();
++        g.reset_round_picks(true);
+         // `G.GAME.blind = Blind(...)`, `set_blind(nil, nil, true)`, `reset_blinds()`.
+         g.set_blind(None, false);
+         g.reset_blinds();
+diff --git a/crates/jackdaw-core/src/scoring.rs b/crates/jackdaw-core/src/scoring.rs
+index e77fccb..1b67a27 100644
+--- a/crates/jackdaw-core/src/scoring.rs
++++ b/crates/jackdaw-core/src/scoring.rs
+@@ -8,8 +8,11 @@ use crate::area::Ids;
+ use crate::card::Card;
+ use crate::event::Event;
+ use crate::game::Game;
+-use crate::hand_eval::{EvalCard, EvalCards, EvalFlags, HandType, PokerHands, get_poker_hand_info};
+-use crate::joker::{Ctx, Kind};
++use crate::hand_eval::{EvalCard, EvalCards, EvalFlags, HandType, PokerHands};
++use crate::joker::{
++    Ctx, HOOK_AFTER, HOOK_BEFORE, HOOK_DEBUFFED, HOOK_DESTROYING, HOOK_IND_HAND, HOOK_IND_PLAY,
++    HOOK_OTHER_JOKER, HOOK_REMOVE_CARDS, HOOK_REP_HAND, HOOK_REP_PLAY, HOOK_USES_HANDS, Kind,
++};
+ use crate::lua;
+ use crate::state::LastScore;
+ use crate::trace::{ScoreEvent, ScoreKind};
+@@ -222,17 +225,58 @@ impl Game {
+         ctx.full_hand = &s.full_hand;
+         ctx.scoring_hand = &s.scoring_hand;
+         ctx.scoring_name = Some(s.text);
+-        ctx.poker_hands = Some(&s.poker_hands);
++        ctx.poker_hands = s.poker_hands.as_ref();
+         ctx
+     }
+ 
+     /// `G.FUNCS.evaluate_play()` (state_events.lua:571-1086).
+     pub(crate) fn evaluate_play(&mut self) {
++        self.evaluate_play_inner(false);
++    }
++
++    /// Inner `evaluate_play`. When `defer_set_chips` is true and no other events are queued (nor
++    /// `HOOK_AFTER` / `debuff_played_cards` present), returns `Some(new_chips)` without pushing
++    /// `Event::SetChips` to `self.rt.queue`, avoiding `VecDeque` allocation on the fast path.
++    pub(crate) fn evaluate_play_inner(&mut self, defer_set_chips: bool) -> Option<f64> {
+         let full_hand = self.gs.areas.ids(AreaId::Play);
+-        let info = get_poker_hand_info(&self.eval_cards(self.gs.areas.play()), self.eval_flags());
+-        let Some(text) = info.hand else {
+-            return;
+-        };
++        // Single pass over jokers for scoring hooks and passive flags; also scan consumables
++        // for the four passive flags so accepted snapshots with jokers in `areas.consumables`
++        // match `Game::has_joker_center`, while keeping hook dispatch scoped to `areas.jokers`.
++        let (mut four_fingers, mut shortcut, mut smeared, mut splash) =
++            (false, false, false, false);
++        let mut hooks = 0u16;
++        for j in self.gs.areas.jokers() {
++            hooks |= crate::joker::center_score_hooks(j.center);
++            if !j.debuff {
++                match j.center {
++                    jackdaw_data::centers::J_FOUR_FINGERS => four_fingers = true,
++                    jackdaw_data::centers::J_SHORTCUT => shortcut = true,
++                    jackdaw_data::centers::J_SMEARED => smeared = true,
++                    jackdaw_data::centers::J_SPLASH => splash = true,
++                    _ => {}
++                }
++            }
++        }
++        for c in self.gs.areas.consumables() {
++            if !c.debuff {
++                match c.center {
++                    jackdaw_data::centers::J_FOUR_FINGERS => four_fingers = true,
++                    jackdaw_data::centers::J_SHORTCUT => shortcut = true,
++                    jackdaw_data::centers::J_SMEARED => smeared = true,
++                    jackdaw_data::centers::J_SPLASH => splash = true,
++                    _ => {}
++                }
++            }
++        }
++        let info = crate::hand_eval::get_poker_hand_summary_from_cards(
++            self.gs.areas.play(),
++            smeared,
++            EvalFlags {
++                four_fingers,
++                shortcut,
++            },
++        );
++        let text = info.hand?;
+         let h = self.gs.hand_mut(text);
+         h.played += 1.0;
+         h.played_this_round += 1.0;
+@@ -242,30 +286,46 @@ impl Game {
+         // The scoring hand: the best hand's cards, plus every played Stone Card (or every
+         // played card with Splash), in play order.
+         let mut scoring = Ids::from_slice(&[]);
+-        for &i in info.scoring.as_slice() {
+-            scoring.push(full_hand[i as usize]);
+-        }
+-        if self.has_joker_center(jackdaw_data::centers::J_SPLASH) {
++        if splash {
+             scoring = full_hand.clone();
++        } else if full_hand.len() <= 8 {
++            let mut mask = 0u8;
++            for &i in info.scoring.as_slice() {
++                mask |= 1u8 << i;
++            }
++            for (i, c) in self.gs.areas.play().iter().enumerate() {
++                if c.is_stone() {
++                    mask |= 1u8 << i;
++                }
++            }
++            for (i, &id) in full_hand.iter().enumerate() {
++                if (mask & (1u8 << i)) != 0 {
++                    scoring.push(id);
++                }
++            }
+         } else {
++            for &i in info.scoring.as_slice() {
++                scoring.push(full_hand[i as usize]);
++            }
+             for c in self.gs.areas.play() {
+                 if c.is_stone() && !scoring.contains(&c.sort_id) {
+                     scoring.push(c.sort_id);
+                 }
+             }
++            scoring.sort_by_key(|id| full_hand.iter().position(|p| p == id));
+         }
+-        scoring.sort_by_key(|id| full_hand.iter().position(|p| p == id));
++        let poker_hands = (hooks & HOOK_USES_HANDS != 0).then(|| PokerHands::from_mask(info.mask));
+         let s = Scoring {
+             full_hand,
+             scoring_hand: scoring,
+             text,
+-            poker_hands: info.poker_hands,
++            poker_hands,
+         };
+         let full_hand = &s.full_hand;
+         let scoring = &s.scoring_hand;
+         self.trace_play(text, full_hand, scoring);
+-        // One effect list, refilled for each card: the first entry is the card's own effect.
+-        let mut effects: Vec<Effect> = Vec::with_capacity(1 + self.gs.areas.jokers().len());
++        // Joker effects per card: empty until a joker triggers (zero allocations in the common case).
++        let mut joker_effects: Vec<Effect> = Vec::new();
+         // Recording only: the joker each later effect came from, and what repeats a card (one
+         // entry per repetition). Empty vectors don't allocate.
+         let mut whose: Vec<u32> = Vec::new();
+@@ -274,26 +334,28 @@ impl Game {
+ 
+         let mut mult;
+         let mut hand_chips;
+-        let debuffed = self.blind_debuff_hand(full_hand.len(), &info.poker_hands, text, false);
++        let debuffed = self.blind_debuff_hand(full_hand.len(), info.mask, text, false);
+         if !debuffed {
+-            for j in self.gs.areas.ids(AreaId::Jokers) {
+-                let mut ctx = self.scoring_ctx(Kind::Before, &s);
+-                ctx.cardarea = Some(AreaId::Jokers);
+-                let Some(e) = self.eval_joker(j, &mut ctx) else {
+-                    continue;
+-                };
+-                let by = Some(e.card.unwrap_or(j));
+-                if let Some(x) = e.dollars {
+-                    // To Do List: paid as it triggers.
+-                    let h = self.gs.hand(text);
+-                    let (c, m) = (h.chips, h.mult);
+-                    self.record(|| ScoreEvent::new(ScoreKind::Joker, by, c, m).dollars(x));
+-                }
+-                if e.level_up {
+-                    self.level_up_hand(text, 1.0);
+-                    let h = self.gs.hand(text);
+-                    let (level, c, m) = (h.level, h.chips, h.mult);
+-                    self.record(|| ScoreEvent::new(ScoreKind::LevelUp, by, c, m).level(level));
++            if hooks & HOOK_BEFORE != 0 {
++                for j in self.gs.areas.ids(AreaId::Jokers) {
++                    let mut ctx = self.scoring_ctx(Kind::Before, &s);
++                    ctx.cardarea = Some(AreaId::Jokers);
++                    let Some(e) = self.eval_joker(j, &mut ctx) else {
++                        continue;
++                    };
++                    let by = Some(e.card.unwrap_or(j));
++                    if let Some(x) = e.dollars {
++                        // To Do List: paid as it triggers.
++                        let h = self.gs.hand(text);
++                        let (c, m) = (h.chips, h.mult);
++                        self.record(|| ScoreEvent::new(ScoreKind::Joker, by, c, m).dollars(x));
++                    }
++                    if e.level_up {
++                        self.level_up_hand(text, 1.0);
++                        let h = self.gs.hand(text);
++                        let (level, c, m) = (h.level, h.chips, h.mult);
++                        self.record(|| ScoreEvent::new(ScoreKind::LevelUp, by, c, m).level(level));
++                    }
+                 }
+             }
+             mult = mod_mult(self.gs.hand(text).mult);
+@@ -325,15 +387,17 @@ impl Game {
+                         again.extend(std::iter::repeat_n(id, n));
+                     }
+                 }
+-                for j in self.gs.areas.ids(AreaId::Jokers) {
+-                    let mut ctx = self.scoring_ctx(Kind::Repetition, &s);
+-                    ctx.cardarea = Some(AreaId::Play);
+-                    ctx.other_card = Some(id);
+-                    if let Some(e) = self.eval_joker(j, &mut ctx) {
+-                        let n = e.repetitions.unwrap_or(0.0) as usize;
+-                        reps += n;
+-                        if tracing {
+-                            again.extend(std::iter::repeat_n(e.card.unwrap_or(j), n));
++                if hooks & HOOK_REP_PLAY != 0 {
++                    for j in self.gs.areas.ids(AreaId::Jokers) {
++                        let mut ctx = self.scoring_ctx(Kind::Repetition, &s);
++                        ctx.cardarea = Some(AreaId::Play);
++                        ctx.other_card = Some(id);
++                        if let Some(e) = self.eval_joker(j, &mut ctx) {
++                            let n = e.repetitions.unwrap_or(0.0) as usize;
++                            reps += n;
++                            if tracing {
++                                again.extend(std::iter::repeat_n(e.card.unwrap_or(j), n));
++                            }
+                         }
+                     }
+                 }
+@@ -344,24 +408,29 @@ impl Game {
+                             ScoreEvent::new(ScoreKind::Retrigger, by, hand_chips, mult).target(id)
+                         });
+                     }
+-                    effects.clear();
++                    joker_effects.clear();
+                     whose.clear();
+-                    effects.push(self.eval_played_card(id));
+-                    for k in self.gs.areas.ids(AreaId::Jokers) {
+-                        let mut ctx = self.scoring_ctx(Kind::Individual, &s);
+-                        ctx.cardarea = Some(AreaId::Play);
+-                        ctx.other_card = Some(id);
+-                        if let Some(e) = self.calculate_joker(k, &mut ctx) {
+-                            effects.push(e);
+-                            if tracing {
+-                                whose.push(k);
++                    let card_eff = self.eval_played_card(id);
++                    if hooks & HOOK_IND_PLAY != 0 {
++                        for k in self.gs.areas.ids(AreaId::Jokers) {
++                            let mut ctx = self.scoring_ctx(Kind::Individual, &s);
++                            ctx.cardarea = Some(AreaId::Play);
++                            ctx.other_card = Some(id);
++                            if let Some(e) = self.calculate_joker(k, &mut ctx) {
++                                joker_effects.push(e);
++                                if tracing {
++                                    whose.push(k);
++                                }
+                             }
+                         }
+                     }
+                     if let Some(c) = self.gs.areas.card_mut(id) {
+                         c.lucky_trigger = false;
+                     }
+-                    for (n, e) in effects.iter().enumerate() {
++                    for (n, e) in std::iter::once(&card_eff)
++                        .chain(joker_effects.iter())
++                        .enumerate()
++                    {
+                         // The card's own bonus, or a joker's effect on it.
+                         let (kind, by, on) = if n == 0 {
+                             (ScoreKind::Card, Some(id), None)
+@@ -432,7 +501,19 @@ impl Game {
+                 }
+             }
+ 
++            let has_hand_ind = hooks & HOOK_IND_HAND != 0;
++            let has_hand_rep = hooks & HOOK_REP_HAND != 0;
+             for id in self.gs.areas.ids(AreaId::Hand) {
++                // Fast skip when no held-card joker is active and the card has no held-card effect.
++                if !has_hand_ind
++                    && self
++                        .gs
++                        .areas
++                        .card(id)
++                        .is_some_and(|c| c.get_chip_h_mult() <= 0.0 && c.get_chip_h_x_mult() <= 0.0)
++                {
++                    continue;
++                }
+                 let mut reps = 1usize;
+                 let mut j = 0;
+                 again.clear();
+@@ -443,49 +524,66 @@ impl Game {
+                             ScoreEvent::new(ScoreKind::Retrigger, by, hand_chips, mult).target(id)
+                         });
+                     }
+-                    effects.clear();
++                    joker_effects.clear();
+                     whose.clear();
+-                    effects.push(self.eval_held_card(id));
+-                    for k in self.gs.areas.ids(AreaId::Jokers) {
+-                        let mut ctx = self.scoring_ctx(Kind::Individual, &s);
+-                        ctx.cardarea = Some(AreaId::Hand);
+-                        ctx.other_card = Some(id);
+-                        if let Some(e) = self.calculate_joker(k, &mut ctx) {
+-                            effects.push(e);
+-                            if tracing {
+-                                whose.push(k);
++                    let card_eff = self.eval_held_card(id);
++                    if has_hand_ind {
++                        for k in self.gs.areas.ids(AreaId::Jokers) {
++                            let mut ctx = self.scoring_ctx(Kind::Individual, &s);
++                            ctx.cardarea = Some(AreaId::Hand);
++                            ctx.other_card = Some(id);
++                            if let Some(e) = self.calculate_joker(k, &mut ctx) {
++                                joker_effects.push(e);
++                                if tracing {
++                                    whose.push(k);
++                                }
+                             }
+                         }
+                     }
+                     if j == 0 {
+-                        let has_effect = !effects[0].is_empty() || effects.len() > 1;
++                        let card_non_empty = !card_eff.is_empty();
++                        let has_effect = card_non_empty || !joker_effects.is_empty();
+                         if has_effect && let Some(n) = self.red_seal_repetitions(id) {
+                             reps += n;
+                             if tracing {
+                                 again.extend(std::iter::repeat_n(id, n));
+                             }
+                         }
+-                        let jokers = self.gs.areas.ids(AreaId::Jokers);
+-                        let card_effects: Vec<bool> = if jokers.is_empty() {
+-                            Vec::new()
+-                        } else {
+-                            effects.iter().map(|e| !e.is_empty()).collect()
+-                        };
+-                        for k in jokers {
+-                            let mut ctx = self.scoring_ctx(Kind::Repetition, &s);
+-                            ctx.cardarea = Some(AreaId::Hand);
+-                            ctx.other_card = Some(id);
+-                            ctx.card_effects = &card_effects;
+-                            if let Some(e) = self.eval_joker(k, &mut ctx) {
+-                                let n = e.repetitions.unwrap_or(0.0) as usize;
+-                                reps += n;
+-                                if tracing {
+-                                    again.extend(std::iter::repeat_n(e.card.unwrap_or(k), n));
++                        if has_hand_rep {
++                            let n_eff = 1 + joker_effects.len();
++                            let mut ce_inline = [false; 16];
++                            let mut ce_spill = Vec::new();
++                            let card_effects: &[bool] = if n_eff <= ce_inline.len() {
++                                ce_inline[0] = card_non_empty;
++                                for (dst, e) in ce_inline[1..n_eff].iter_mut().zip(&joker_effects) {
++                                    *dst = !e.is_empty();
++                                }
++                                &ce_inline[..n_eff]
++                            } else {
++                                ce_spill.reserve(n_eff);
++                                ce_spill.push(card_non_empty);
++                                ce_spill.extend(joker_effects.iter().map(|e| !e.is_empty()));
++                                &ce_spill
++                            };
++                            for k in self.gs.areas.ids(AreaId::Jokers) {
++                                let mut ctx = self.scoring_ctx(Kind::Repetition, &s);
++                                ctx.cardarea = Some(AreaId::Hand);
++                                ctx.other_card = Some(id);
++                                ctx.card_effects = card_effects;
++                                if let Some(e) = self.eval_joker(k, &mut ctx) {
++                                    let n = e.repetitions.unwrap_or(0.0) as usize;
++                                    reps += n;
++                                    if tracing {
++                                        again.extend(std::iter::repeat_n(e.card.unwrap_or(k), n));
++                                    }
+                                 }
+                             }
+                         }
+                     }
+-                    for (n, e) in effects.iter().enumerate() {
++                    for (n, e) in std::iter::once(&card_eff)
++                        .chain(joker_effects.iter())
++                        .enumerate()
++                    {
+                         // The held card's own bonus, or a joker's effect on it.
+                         let (kind, by, on) = if n == 0 {
+                             (ScoreKind::Held, Some(id), None)
+@@ -516,6 +614,7 @@ impl Game {
+ 
+             let jokers = self.gs.areas.ids(AreaId::Jokers);
+             let consumables = self.gs.areas.ids(AreaId::Consumables);
++            let has_other_joker = hooks & HOOK_OTHER_JOKER != 0;
+             for id in jokers.iter().chain(consumables.iter()).copied() {
+                 let edition = self.edition_mods(id);
+                 let ed_event = |c, m| ScoreEvent::new(ScoreKind::Edition, Some(id), c, m);
+@@ -551,23 +650,25 @@ impl Game {
+                         self.record(|| ev(hand_chips, mult).dollars(x));
+                     }
+                 }
+-                for v in self.gs.areas.ids(AreaId::Jokers) {
+-                    let mut ctx = self.scoring_ctx(Kind::OtherJoker, &s);
+-                    ctx.other_joker = Some(id);
+-                    if let Some(e) = self.calculate_joker(v, &mut ctx) {
+-                        let by = Some(e.card.unwrap_or(v));
+-                        let ev = |c, m| ScoreEvent::new(ScoreKind::Joker, by, c, m).target(id);
+-                        if let Some(m) = e.mult_mod {
+-                            mult = mod_mult(lua::add(mult, m));
+-                            self.record(|| ev(hand_chips, mult).mult(m));
+-                        }
+-                        if let Some(c) = e.chip_mod {
+-                            hand_chips = self.mod_chips(lua::add(hand_chips, c));
+-                            self.record(|| ev(hand_chips, mult).chips(c));
+-                        }
+-                        if let Some(x) = e.xmult_mod {
+-                            mult = mod_mult(lua::mul(mult, x));
+-                            self.record(|| ev(hand_chips, mult).x_mult(x));
++                if has_other_joker {
++                    for v in self.gs.areas.ids(AreaId::Jokers) {
++                        let mut ctx = self.scoring_ctx(Kind::OtherJoker, &s);
++                        ctx.other_joker = Some(id);
++                        if let Some(e) = self.calculate_joker(v, &mut ctx) {
++                            let by = Some(e.card.unwrap_or(v));
++                            let ev = |c, m| ScoreEvent::new(ScoreKind::Joker, by, c, m).target(id);
++                            if let Some(m) = e.mult_mod {
++                                mult = mod_mult(lua::add(mult, m));
++                                self.record(|| ev(hand_chips, mult).mult(m));
++                            }
++                            if let Some(c) = e.chip_mod {
++                                hand_chips = self.mod_chips(lua::add(hand_chips, c));
++                                self.record(|| ev(hand_chips, mult).chips(c));
++                            }
++                            if let Some(x) = e.xmult_mod {
++                                mult = mod_mult(lua::mul(mult, x));
++                                self.record(|| ev(hand_chips, mult).x_mult(x));
++                            }
+                         }
+                     }
+                 }
+@@ -584,15 +685,18 @@ impl Game {
+             }
+ 
+             let mut destroyed = Vec::new();
++            let has_destroying = hooks & HOOK_DESTROYING != 0;
+             for &id in scoring {
+                 let mut hit = false;
+-                for j in self.gs.areas.ids(AreaId::Jokers) {
+-                    let mut ctx = Ctx::new(Kind::DestroyingCard);
+-                    ctx.destroying_card = Some(id);
+-                    ctx.full_hand = full_hand;
+-                    if self.calculate_joker(j, &mut ctx).is_some() {
+-                        hit = true;
+-                        break;
++                if has_destroying {
++                    for j in self.gs.areas.ids(AreaId::Jokers) {
++                        let mut ctx = Ctx::new(Kind::DestroyingCard);
++                        ctx.destroying_card = Some(id);
++                        ctx.full_hand = full_hand;
++                        if self.calculate_joker(j, &mut ctx).is_some() {
++                            hit = true;
++                            break;
++                        }
+                     }
+                 }
+                 let glass = self.gs.areas.card(id).and_then(|c| {
+@@ -624,11 +728,13 @@ impl Game {
+                     });
+                 }
+             }
+-            for j in self.gs.areas.ids(AreaId::Jokers) {
+-                let mut ctx = Ctx::new(Kind::RemovePlayingCards);
+-                ctx.cardarea = Some(AreaId::Jokers);
+-                ctx.removed = &destroyed;
+-                self.eval_joker(j, &mut ctx);
++            if hooks & HOOK_REMOVE_CARDS != 0 {
++                for j in self.gs.areas.ids(AreaId::Jokers) {
++                    let mut ctx = Ctx::new(Kind::RemovePlayingCards);
++                    ctx.cardarea = Some(AreaId::Jokers);
++                    ctx.removed = &destroyed;
++                    self.eval_joker(j, &mut ctx);
++                }
+             }
+             for id in destroyed {
+                 self.queue(Event::RemoveCard(id));
+@@ -642,31 +748,45 @@ impl Game {
+             mult = mod_mult(0.0);
+             hand_chips = self.mod_chips(0.0);
+             self.record(|| ScoreEvent::new(ScoreKind::NotAllowed, None, hand_chips, mult));
+-            for j in self.gs.areas.ids(AreaId::Jokers) {
+-                let mut ctx = self.scoring_ctx(Kind::DebuffedHand, &s);
+-                ctx.cardarea = Some(AreaId::Jokers);
+-                if let Some(e) = self.eval_joker(j, &mut ctx)
+-                    && let Some(x) = e.dollars
+-                {
+-                    // Matador: paid as it triggers.
+-                    let by = Some(e.card.unwrap_or(j));
+-                    self.record(|| {
+-                        ScoreEvent::new(ScoreKind::Joker, by, hand_chips, mult).dollars(x)
+-                    });
++            if hooks & HOOK_DEBUFFED != 0 {
++                for j in self.gs.areas.ids(AreaId::Jokers) {
++                    let mut ctx = self.scoring_ctx(Kind::DebuffedHand, &s);
++                    ctx.cardarea = Some(AreaId::Jokers);
++                    if let Some(e) = self.eval_joker(j, &mut ctx)
++                        && let Some(x) = e.dollars
++                    {
++                        // Matador: paid as it triggers.
++                        let by = Some(e.card.unwrap_or(j));
++                        self.record(|| {
++                            ScoreEvent::new(ScoreKind::Joker, by, hand_chips, mult).dollars(x)
++                        });
++                    }
+                 }
+             }
+         }
+ 
+         let total = lua::floor(lua::mul(hand_chips, mult));
+-        self.queue(Event::SetChips(lua::add(self.gs.chips, total)));
+-        for j in self.gs.areas.ids(AreaId::Jokers) {
+-            let mut ctx = self.scoring_ctx(Kind::After, &s);
+-            ctx.cardarea = Some(AreaId::Jokers);
+-            self.eval_joker(j, &mut ctx);
+-        }
+-        if self.gs.modifier("debuff_played_cards").is_some() {
+-            self.queue(Event::PermaDebuff(scoring.to_vec()));
+-        }
++        let new_chips = lua::add(self.gs.chips, total);
++        let deferred = if defer_set_chips
++            && self.rt.queue.is_empty()
++            && hooks & HOOK_AFTER == 0
++            && self.gs.modifiers.is_empty()
++        {
++            Some(new_chips)
++        } else {
++            self.queue(Event::SetChips(new_chips));
++            if hooks & HOOK_AFTER != 0 {
++                for j in self.gs.areas.ids(AreaId::Jokers) {
++                    let mut ctx = self.scoring_ctx(Kind::After, &s);
++                    ctx.cardarea = Some(AreaId::Jokers);
++                    self.eval_joker(j, &mut ctx);
++                }
++            }
++            if self.gs.modifier("debuff_played_cards").is_some() {
++                self.queue(Event::PermaDebuff(scoring.to_vec()));
++            }
++            None
++        };
+         self.gs.sim.last_score = Some(LastScore {
+             hand_type: text,
+             chips: hand_chips,
+@@ -676,6 +796,7 @@ impl Game {
+             dollars: self.rt.dollar_buffer,
+             debuffed,
+         });
++        deferred
+     }
+ }
+ 
+@@ -684,5 +805,68 @@ struct Scoring {
+     full_hand: Ids,
+     scoring_hand: Ids,
+     text: HandType,
+-    poker_hands: PokerHands,
++    poker_hands: Option<PokerHands>,
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::action::Action;
++    use crate::debug::{AddKey, AddSpec};
++    use crate::run::RunSpec;
++
++    #[test]
++    fn passive_joker_in_consumables_area_still_applies() {
++        for id in [
++            jackdaw_data::centers::J_FOUR_FINGERS,
++            jackdaw_data::centers::J_SHORTCUT,
++            jackdaw_data::centers::J_SMEARED,
++            jackdaw_data::centers::J_SPLASH,
++        ] {
++            assert_eq!(jackdaw_data::same_name_centers(id), &[id]);
++        }
++
++        let spec = RunSpec {
++            back: jackdaw_data::centers::B_RED,
++            stake: 1,
++            seed: "SPLASH1".into(),
++            challenge: None,
++        };
++        let mut g = Game::new_run(&spec).unwrap();
++        g.step(&Action::SelectBlind).unwrap();
++        g.debug_add(&AddSpec::new(AddKey::Joker(
++            jackdaw_data::centers::J_SPLASH,
++        )))
++        .unwrap();
++
++        // Move Splash from areas.jokers to areas.consumables via snapshot import.
++        let mut snap = g.snapshot();
++        let splash = snap["areas"]["jokers"]
++            .as_array_mut()
++            .unwrap()
++            .pop()
++            .unwrap();
++        snap["areas"]["consumables"]
++            .as_array_mut()
++            .unwrap()
++            .push(splash);
++        let mut g = Game::from_snapshot(&snap).unwrap();
++        assert!(g.gs.areas.jokers().is_empty());
++        assert_eq!(g.gs.areas.consumables().len(), 1);
++
++        // Pick two cards of distinct ranks from hand (first two non-matching ranks).
++        let hand = g.gs.areas.hand();
++        let c1 = &hand[0];
++        let (idx2, c2) = hand
++            .iter()
++            .enumerate()
++            .find(|(_, c)| c.get_id() != c1.get_id())
++            .expect("hand has two distinct ranks");
++        let expected_chips = 5.0 + c1.get_chip_bonus() + c2.get_chip_bonus();
++
++        g.step(&Action::PlayHand(vec![0, idx2])).unwrap();
++        let score = g.gs.sim.last_score.as_ref().expect("hand scored");
++        assert_eq!(score.hand_type, HandType::HighCard);
++        assert_eq!(score.chips, expected_chips);
++    }
+ }
+diff --git a/crates/jackdaw-env/src/gym.rs b/crates/jackdaw-env/src/gym.rs
+index ee59c48..330fa12 100644
+--- a/crates/jackdaw-env/src/gym.rs
++++ b/crates/jackdaw-env/src/gym.rs
+@@ -423,7 +423,15 @@ impl ActionTable {
+                     match words {
+                         None => out.extend(sels.iter().map(|&s| make(s))),
+                         Some((a, b)) => {
+-                            out.extend(set_bits(&self.bits[a..b]).map(|i| make(sels[i])));
++                            for (w, &word) in self.bits[a..b].iter().enumerate() {
++                                let mut bits = word;
++                                let base = w * 64;
++                                while bits != 0 {
++                                    let i = base + bits.trailing_zeros() as usize;
++                                    bits &= bits - 1;
++                                    out.push(make(sels[i]));
++                                }
++                            }
+                         }
+                     }
+                 }
+-- 
+2.54.0 (Apple Git-157)
+

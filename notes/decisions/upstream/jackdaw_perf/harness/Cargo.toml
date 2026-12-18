@@ -1,0 +1,18 @@
+[package]
+name = "jackdaw_perf_harness"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+balatro_native = { path = "../../../../../native/crates/balatro_native" }
+jackdaw-core = { path = "../../../../../native/third_party/jackdaw/crates/jackdaw-core" }
+jackdaw-data = { path = "../../../../../native/third_party/jackdaw/crates/jackdaw-data" }
+jackdaw-env = { path = "../../../../../native/third_party/jackdaw/crates/jackdaw-env" }
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+sha2 = "0.10"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+debug = "line-tables-only"

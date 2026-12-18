@@ -1,0 +1,174 @@
+From 3472dafb5e4359c2a9ad013701a1e4553a72b04c Mon Sep 17 00:00:00 2001
+From: garfield-oo7 <agamjyot01@gmail.com>
+Date: Fri, 18 Dec 2026 11:39:41 +0530
+Subject: [PATCH 03/10] perf(core): move cards in place in Game::debug_set_hand
+
+---
+ crates/jackdaw-core/src/area.rs  | 61 +++++++++++++++++++++++++++++++
+ crates/jackdaw-core/src/debug.rs | 63 ++++++++++++++------------------
+ 2 files changed, 88 insertions(+), 36 deletions(-)
+
+diff --git a/crates/jackdaw-core/src/area.rs b/crates/jackdaw-core/src/area.rs
+index c9d3f3b..55bdcea 100644
+--- a/crates/jackdaw-core/src/area.rs
++++ b/crates/jackdaw-core/src/area.rs
+@@ -757,6 +757,67 @@ impl Areas {
+         self.lists[id as usize].swap(i, j);
+     }
+ 
++    /// Move cards between `Hand` and `Deck` in place so `Hand` holds `sort_ids` in that order,
++    /// and `Deck` holds the remaining deck cards (in order) followed by the remaining hand cards
++    /// (in order). Deck cards entering the hand turn face up (`wheel_flipped = false`); hand cards
++    /// entering the deck turn face down (`view_epoch += 1`). Transactional on error.
++    pub(crate) fn set_hand_from_deck(&mut self, sort_ids: &[u32]) -> Result<(), String> {
++        const MARKED: u8 = u8::MAX - 1;
++        let hand_id = AreaId::Hand as u8;
++        let deck_id = AreaId::Deck as u8;
++        debug_assert_ne!(MARKED, FREE);
++
++        // Validate every sort id before mutating anything.
++        for (i, &id) in sort_ids.iter().enumerate() {
++            if sort_ids[..i].contains(&id) {
++                return Err(format!("card {id} is given twice"));
++            }
++            let Some(slot) = self.slot_of(id) else {
++                return Err(format!("card {id} is not in the hand or the deck"));
++            };
++            let home = self.home[slot];
++            if home != hand_id && home != deck_id {
++                return Err(format!("card {id} is not in the hand or the deck"));
++            }
++        }
++
++        let mut old_hand = std::mem::take(&mut self.lists[AreaId::Hand as usize]);
++        let mut old_deck = std::mem::take(&mut self.lists[AreaId::Deck as usize]);
++
++        for &id in sort_ids {
++            let slot = self.slot_of(id).expect("validated slot");
++            if self.home[slot] == deck_id {
++                let c = &mut self.cards[slot];
++                c.facing = Facing::Front;
++                c.wheel_flipped = false;
++            }
++            self.home[slot] = MARKED;
++        }
++
++        old_deck.retain(|&s| self.home[s as usize] != MARKED);
++        for &s in &old_hand {
++            if self.home[s as usize] != MARKED {
++                let c = &mut self.cards[s as usize];
++                c.facing = Facing::Back;
++                // Into the deck: the player's view loses track of it, as with any card there.
++                c.view_epoch = c.view_epoch.wrapping_add(1);
++                self.home[s as usize] = deck_id;
++                old_deck.push(s);
++            }
++        }
++
++        old_hand.clear();
++        for &id in sort_ids {
++            let slot = self.slot_of(id).expect("validated slot");
++            self.home[slot] = hand_id;
++            old_hand.push(slot as u32);
++        }
++
++        self.lists[AreaId::Hand as usize] = old_hand;
++        self.lists[AreaId::Deck as usize] = old_deck;
++        Ok(())
++    }
++
+     /// Keep the cards of area `id` for which `keep` holds, in order; take the others out.
+     pub fn retain(&mut self, id: AreaId, mut keep: impl FnMut(&Card) -> bool) {
+         let mut list = std::mem::take(&mut self.lists[id as usize]);
+diff --git a/crates/jackdaw-core/src/debug.rs b/crates/jackdaw-core/src/debug.rs
+index 0e5b64a..9f88766 100644
+--- a/crates/jackdaw-core/src/debug.rs
++++ b/crates/jackdaw-core/src/debug.rs
+@@ -28,7 +28,7 @@ use serde_json::Value;
+ 
+ use crate::action::Action;
+ use crate::area::AreaId;
+-use crate::card::{EditionKind, Facing, Seal};
++use crate::card::{EditionKind, Seal};
+ use crate::game::{Game, LuaState, StepError};
+ use crate::rng::RollBound;
+ use crate::state::{BlindSlot, Phase};
+@@ -321,42 +321,32 @@ impl Game {
+                 self.gs.phase.name()
+             )));
+         }
+-        let hand = self.gs.areas.hand().to_vec();
+-        let deck = self.gs.areas.deck().to_vec();
+-        let mut new_hand = Vec::with_capacity(sort_ids.len());
+-        for (i, &id) in sort_ids.iter().enumerate() {
+-            if sort_ids[..i].contains(&id) {
+-                return Err(StepError::Illegal(format!("card {id} is given twice")));
+-            }
+-            let card = if let Some(c) = hand.iter().find(|c| c.sort_id == id) {
+-                *c
+-            } else if let Some(c) = deck.iter().find(|c| c.sort_id == id) {
+-                let mut c = *c;
+-                c.facing = Facing::Front;
+-                c.wheel_flipped = false;
+-                c
+-            } else {
+-                return Err(StepError::Illegal(format!(
+-                    "card {id} is not in the hand or the deck"
+-                )));
+-            };
+-            new_hand.push(card);
++        let had_highlights = !self.rt.highlighted.is_empty();
++        let any_old_forced = self
++            .gs
++            .areas
++            .hand()
++            .iter()
++            .any(|c| c.ability.forced_selection);
++        let was_forced = if had_highlights && any_old_forced {
++            self.forced_cards()
++        } else {
++            Vec::new()
++        };
++        self.gs
++            .areas
++            .set_hand_from_deck(sort_ids)
++            .map_err(StepError::Illegal)?;
++        if had_highlights
++            || self
++                .gs
++                .areas
++                .hand()
++                .iter()
++                .any(|c| c.ability.forced_selection)
++        {
++            self.refresh_highlights(&was_forced);
+         }
+-        let taken = |c: &&crate::card::Card| sort_ids.contains(&c.sort_id);
+-        let mut new_deck: Vec<_> = deck.iter().filter(|c| !taken(c)).copied().collect();
+-        new_deck.extend(hand.iter().filter(|c| !taken(c)).map(|c| {
+-            let mut c = *c;
+-            c.facing = Facing::Back;
+-            // Into the deck: the player's view loses track of it, as with any card there.
+-            c.view_epoch = c.view_epoch.wrapping_add(1);
+-            c
+-        }));
+-        let was_forced = self.forced_cards();
+-        // Empty the deck first: a card is in one area at a time.
+-        self.gs.areas.clear(AreaId::Deck);
+-        self.gs.areas.set(AreaId::Hand, new_hand);
+-        self.gs.areas.set(AreaId::Deck, new_deck);
+-        self.refresh_highlights(&was_forced);
+         self.load_card_passes();
+         Ok(())
+     }
+@@ -494,6 +484,7 @@ impl Game {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    use crate::card::Facing;
+     use crate::run::RunSpec;
+ 
+     fn run(seed: &str) -> Game {
+-- 
+2.54.0 (Apple Git-157)
+
