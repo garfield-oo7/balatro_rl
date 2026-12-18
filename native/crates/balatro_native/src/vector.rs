@@ -17,6 +17,17 @@ use crate::native::{NativeEnv, Obs, StepOut};
 use crate::pool::Pool;
 use crate::types::{Info, ObsError};
 
+/// Metadata from [`NativeVecEnv::step_in_place`]: current observations stay in each env's `last_obs()`,
+/// avoiding per-step `Obs` heap allocation on the ~98% non-terminal steps.
+pub struct VecStepMeta {
+    pub reward: f64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub info: Info,
+    pub terminal_obs: Option<Obs>,
+    pub reset_info: Option<Info>,
+}
+
 /// One env's part of a vector step: the step itself and, when it ended the episode, the autoreset's result.
 pub struct VecStep {
     /// `(obs, reward, terminated, truncated, info)` of the step; `obs` is the terminal observation when the
@@ -108,6 +119,36 @@ impl NativeVecEnv {
     pub fn reset(&mut self, seeds: &[Option<u128>]) -> Vec<Result<(Obs, Info), ObsError>> {
         assert_eq!(seeds.len(), self.envs.len(), "one seed per env");
         self.map(&|i, env| env.reset(seeds[i]))
+    }
+
+    /// Zero-Obs-alloc [`NativeVecEnv::step`]: updates each env's internal `obs_buf` in place and clones
+    /// `terminal_obs` only on episode boundaries (~2% of steps). Read current observations via `env(i).last_obs()`.
+    pub fn step_in_place(&mut self, actions: &[usize]) -> Vec<Result<VecStepMeta, ObsError>> {
+        assert_eq!(actions.len(), self.envs.len(), "one action per env");
+        self.map(&|i, env| {
+            let (obs_ref, meta) = env.step_ref(actions[i])?;
+            let (terminal_obs, reset_info) = if meta.terminated || meta.truncated {
+                let term_obs = obs_ref.clone();
+                let (_, ri) = env.reset_ref(None)?;
+                (Some(term_obs), Some(ri))
+            } else {
+                (None, None)
+            };
+            Ok(VecStepMeta {
+                reward: meta.reward,
+                terminated: meta.terminated,
+                truncated: meta.truncated,
+                info: meta.info,
+                terminal_obs,
+                reset_info,
+            })
+        })
+    }
+
+    /// Zero-Obs-alloc [`NativeVecEnv::reset`]: updates each env's internal `obs_buf` in place.
+    pub fn reset_in_place(&mut self, seeds: &[Option<u128>]) -> Vec<Result<Info, ObsError>> {
+        assert_eq!(seeds.len(), self.envs.len(), "one seed per env");
+        self.map(&|i, env| Ok(env.reset_ref(seeds[i])?.1))
     }
 
     /// Every env's `action_masks()` in env order (`indices` select and order them).

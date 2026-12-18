@@ -10,18 +10,99 @@ use pyo3::prelude::*;
 use pyo3::types::{PyByteArray, PyDict, PyList};
 
 use crate::native::{EnvConfig, NativeEnv, Obs, RewardMode};
-use crate::py::{RngTuple, bool_bytes, err, info_dict, make_base, obs_dict, rng_from_tuple, rng_tuple, table_list};
+use crate::py::{RngTuple, bool_bytes, err, f32_as_ne_bytes, info_dict, make_base, obs_dict, rng_from_tuple, rng_tuple, table_list};
 use crate::public::ObsVersion;
 use crate::types::{ENTITY_KEYS, ObsError};
 use crate::vector::NativeVecEnv;
 
-/// All envs' rows of one key as one fresh bytearray.
+/// All envs' rows of one key as one fresh bytearray (bulk native-endian memcpy).
 fn stacked<'py>(py: Python<'py>, rows: &[&Obs], key: impl Fn(&Obs) -> &[f32]) -> Bound<'py, PyByteArray> {
     let len = rows.first().map_or(0, |o| key(o).len());
-    PyByteArray::new_with(py, rows.len() * len * 4, |buf| {
-        for (chunk, o) in buf.chunks_exact_mut(len * 4).zip(rows) {
-            for (dst, x) in chunk.chunks_exact_mut(4).zip(key(o)) {
-                dst.copy_from_slice(&x.to_ne_bytes());
+    let row_bytes = len * 4;
+    PyByteArray::new_with(py, rows.len() * row_bytes, |buf| {
+        if row_bytes > 0 {
+            for (chunk, o) in buf.chunks_exact_mut(row_bytes).zip(rows) {
+                chunk.copy_from_slice(f32_as_ne_bytes(key(o)));
+            }
+        }
+        Ok(())
+    })
+    .expect("bytearray")
+}
+
+/// All envs' rows of one key, sliced to `..prefix_len`, as one fresh bytearray.
+fn stacked_prefix<'py>(py: Python<'py>, rows: &[&Obs], prefix_len: usize, key: impl Fn(&Obs) -> &[f32]) -> Bound<'py, PyByteArray> {
+    let len = rows.first().map_or(0, |o| key(o).len().min(prefix_len));
+    let row_bytes = len * 4;
+    PyByteArray::new_with(py, rows.len() * row_bytes, |buf| {
+        if row_bytes > 0 {
+            for (chunk, o) in buf.chunks_exact_mut(row_bytes).zip(rows) {
+                chunk.copy_from_slice(f32_as_ne_bytes(&key(o)[..len]));
+            }
+        }
+        Ok(())
+    })
+    .expect("bytearray")
+}
+
+/// All envs' `shop_refs` packed as `uint8` (`n * actions * 4` bytes; values are 0..=64, saving 75% bandwidth).
+fn stacked_u8<'py>(py: Python<'py>, rows: &[&Obs], key: impl Fn(&Obs) -> &[f32]) -> Bound<'py, PyByteArray> {
+    let len = rows.first().map_or(0, |o| key(o).len());
+    PyByteArray::new_with(py, rows.len() * len, |buf| {
+        if len > 0 {
+            for (chunk, o) in buf.chunks_exact_mut(len).zip(rows) {
+                for (dst, &x) in chunk.iter_mut().zip(key(o)) {
+                    *dst = x as u8;
+                }
+            }
+        }
+        Ok(())
+    })
+    .expect("bytearray")
+}
+
+/// The compact stacked observation dict: `menu*` truncated to `menu_len` floats (e.g. 436) and `shop_refs` as `uint8`.
+fn stacked_obs_compact<'py>(py: Python<'py>, rows: &[&Obs], menu_len: usize) -> PyResult<Bound<'py, PyDict>> {
+    let d = PyDict::new(py);
+    d.set_item("global", stacked(py, rows, |o| &o.base.global))?;
+    for (k, name) in ENTITY_KEYS.iter().enumerate() {
+        d.set_item(*name, stacked(py, rows, |o| o.base.entity(k)))?;
+    }
+    d.set_item("entity_counts", stacked(py, rows, |o| &o.base.entity_counts))?;
+    d.set_item("hand_summary", stacked(py, rows, |o| &o.hand_summary))?;
+    d.set_item("menu", stacked_prefix(py, rows, menu_len, |o| &o.menu))?;
+    d.set_item("menu_high", stacked_prefix(py, rows, menu_len, |o| &o.menu_high))?;
+    d.set_item("menu_hidden", stacked_prefix(py, rows, menu_len, |o| &o.menu_hidden))?;
+    if rows.first().is_some_and(|o| o.menu_discard.is_some()) {
+        d.set_item("menu_discard", stacked_prefix(py, rows, menu_len, |o| o.menu_discard.as_deref().expect("discard menu")))?;
+        d.set_item("menu_discard_ratio", stacked_prefix(py, rows, menu_len, |o| o.menu_discard_ratio.as_deref().expect("discard menu")))?;
+    }
+    if rows.first().is_some_and(|o| o.shop_actions.is_some()) {
+        d.set_item("shop_actions", stacked(py, rows, |o| o.shop_actions.as_deref().expect("shop rows")))?;
+    }
+    if rows.first().is_some_and(|o| o.shop_refs.is_some()) {
+        d.set_item("shop_base", stacked(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").base))?;
+        d.set_item("shop_cards", stacked(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").cards))?;
+        d.set_item("shop_refs", stacked_u8(py, rows, |o| &o.shop_refs.as_ref().expect("v3 shop keys").refs))?;
+    }
+    if rows.first().is_some_and(|o| o.v3.is_some()) {
+        d.set_item("v3", stacked(py, rows, |o| o.v3.as_deref().expect("v3 key")))?;
+    }
+    if rows.first().is_some_and(|o| o.hand_refs.is_some()) {
+        d.set_item("hand_refs", stacked(py, rows, |o| o.hand_refs.as_deref().expect("hand_refs key")))?;
+    }
+    Ok(d)
+}
+
+/// Pack all envs' action masks directly into one fresh `PyByteArray` (`n * actions` 0/1 bytes).
+fn masks_all_bytes<'py>(py: Python<'py>, masks: &[Vec<bool>]) -> Bound<'py, PyByteArray> {
+    let a = masks.first().map_or(0, Vec::len);
+    PyByteArray::new_with(py, masks.len() * a, |buf| {
+        if a > 0 {
+            for (chunk, m) in buf.chunks_exact_mut(a).zip(masks) {
+                for (dst, &x) in chunk.iter_mut().zip(m) {
+                    *dst = u8::from(x);
+                }
             }
         }
         Ok(())
@@ -172,10 +253,42 @@ impl PyNativeVecEnv {
         if seeds.len() != v.len() {
             return Err(PyValueError::new_err("one seed (or None) per env"));
         }
-        let out = first_err(py.detach(|| v.reset(&seeds)))?;
-        let rows: Vec<&Obs> = out.iter().map(|(o, _)| o).collect();
-        let infos: Vec<_> = out.iter().map(|(_, i)| info_dict(py, i)).collect::<PyResult<_>>()?;
-        Ok((stacked_obs(py, &rows)?, PyList::new(py, infos)?))
+        let infos_raw = first_err(py.detach(|| v.reset_in_place(&seeds)))?;
+        let guards: Vec<_> = (0..v.len()).map(|i| v.env(i)).collect();
+        let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
+        let obs = stacked_obs(py, &rows)?;
+        drop(guards);
+        let infos: Vec<_> = infos_raw.iter().map(|i| info_dict(py, i)).collect::<PyResult<_>>()?;
+        Ok((obs, PyList::new(py, infos)?))
+    }
+
+    /// Compact reset: `(obs, masks, infos)` where `menu*` is sliced to `..menu_len` and `shop_refs` is `uint8`.
+    #[pyo3(signature = (seeds, menu_len=436))]
+    #[allow(clippy::type_complexity)]
+    fn reset_compact<'py>(
+        &mut self,
+        py: Python<'py>,
+        seeds: Vec<Option<u128>>,
+        menu_len: usize,
+    ) -> PyResult<(Bound<'py, PyDict>, Bound<'py, PyByteArray>, Bound<'py, PyList>)> {
+        let v = self.vec_mut()?;
+        if seeds.len() != v.len() {
+            return Err(PyValueError::new_err("one seed (or None) per env"));
+        }
+        let n = v.len();
+        let (infos_raw, masks) = py.detach(|| -> Result<(Vec<crate::types::Info>, Vec<Vec<bool>>), ObsError> {
+            let infos = v.reset_in_place(&seeds).into_iter().collect::<Result<Vec<_>, _>>()?;
+            let idx: Vec<usize> = (0..n).collect();
+            let masks = v.action_masks(&idx)?;
+            Ok((infos, masks))
+        }).map_err(err)?;
+        let guards: Vec<_> = (0..n).map(|i| v.env(i)).collect();
+        let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
+        let obs = stacked_obs_compact(py, &rows, menu_len)?;
+        drop(guards);
+        let mask_ba = masks_all_bytes(py, &masks);
+        let infos: Vec<_> = infos_raw.iter().map(|i| info_dict(py, i)).collect::<PyResult<_>>()?;
+        Ok((obs, mask_ba, PyList::new(py, infos)?))
     }
 
     /// One vector step with autoreset: `(obs, rewards, terminated, truncated, infos, terminal_obs, reset_infos)`.
@@ -199,22 +312,24 @@ impl PyNativeVecEnv {
         if actions.len() != v.len() {
             return Err(PyValueError::new_err("one action per env"));
         }
-        let out = first_err(py.detach(|| v.step(&actions)))?;
-        let rows: Vec<&Obs> = out.iter().map(|s| s.obs()).collect();
+        let out = first_err(py.detach(|| v.step_in_place(&actions)))?;
+        let guards: Vec<_> = (0..v.len()).map(|i| v.env(i)).collect();
+        let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
         let obs = stacked_obs(py, &rows)?;
-        let rewards = out.iter().map(|s| s.step.reward).collect();
-        let term = out.iter().map(|s| s.step.terminated).collect();
-        let trunc = out.iter().map(|s| s.step.truncated).collect();
-        let infos: Vec<_> = out.iter().map(|s| info_dict(py, &s.step.info)).collect::<PyResult<_>>()?;
+        drop(guards);
+        let rewards = out.iter().map(|s| s.reward).collect();
+        let term = out.iter().map(|s| s.terminated).collect();
+        let trunc = out.iter().map(|s| s.truncated).collect();
+        let infos: Vec<_> = out.iter().map(|s| info_dict(py, &s.info)).collect::<PyResult<_>>()?;
         let mut terminal = Vec::with_capacity(out.len());
         let mut reset_infos = Vec::with_capacity(out.len());
         for s in &out {
-            match &s.reset {
-                Some((_, ri)) => {
-                    terminal.push(obs_dict(py, &s.step.obs)?.into_any());
+            match (&s.terminal_obs, &s.reset_info) {
+                (Some(tobs), Some(ri)) => {
+                    terminal.push(obs_dict(py, tobs)?.into_any());
                     reset_infos.push(info_dict(py, ri)?.into_any());
                 }
-                None => {
+                _ => {
                     terminal.push(py.None().into_bound(py));
                     reset_infos.push(py.None().into_bound(py));
                 }
@@ -223,14 +338,70 @@ impl PyNativeVecEnv {
         Ok((obs, rewards, term, trunc, PyList::new(py, infos)?, PyList::new(py, terminal)?, PyList::new(py, reset_infos)?))
     }
 
+    /// Compact vector step with autoreset and bundled `action_masks`:
+    /// `(obs, masks, rewards, terminated, truncated, infos, terminal_obs, reset_infos)`.
+    /// `menu*` is sliced to `..menu_len` floats (default 436) and `shop_refs` is `uint8` (1 byte/ref instead of 4).
+    #[pyo3(signature = (actions, menu_len=436))]
+    #[allow(clippy::type_complexity)]
+    fn step_compact<'py>(
+        &mut self,
+        py: Python<'py>,
+        actions: Vec<usize>,
+        menu_len: usize,
+    ) -> PyResult<(
+        Bound<'py, PyDict>,
+        Bound<'py, PyByteArray>,
+        Vec<f64>,
+        Vec<bool>,
+        Vec<bool>,
+        Bound<'py, PyList>,
+        Bound<'py, PyList>,
+        Bound<'py, PyList>,
+    )> {
+        let v = self.vec_mut()?;
+        if actions.len() != v.len() {
+            return Err(PyValueError::new_err("one action per env"));
+        }
+        let n = v.len();
+        let (out, masks) = py.detach(|| -> Result<(Vec<crate::vector::VecStepMeta>, Vec<Vec<bool>>), ObsError> {
+            let out = v.step_in_place(&actions).into_iter().collect::<Result<Vec<_>, _>>()?;
+            let idx: Vec<usize> = (0..n).collect();
+            let masks = v.action_masks(&idx)?;
+            Ok((out, masks))
+        }).map_err(err)?;
+        let guards: Vec<_> = (0..n).map(|i| v.env(i)).collect();
+        let rows: Vec<&Obs> = guards.iter().map(|g| g.last_obs()).collect();
+        let obs = stacked_obs_compact(py, &rows, menu_len)?;
+        drop(guards);
+        let mask_ba = masks_all_bytes(py, &masks);
+        let rewards = out.iter().map(|s| s.reward).collect();
+        let term = out.iter().map(|s| s.terminated).collect();
+        let trunc = out.iter().map(|s| s.truncated).collect();
+        let infos: Vec<_> = out.iter().map(|s| info_dict(py, &s.info)).collect::<PyResult<_>>()?;
+        let mut terminal = Vec::with_capacity(out.len());
+        let mut reset_infos = Vec::with_capacity(out.len());
+        for s in &out {
+            match (&s.terminal_obs, &s.reset_info) {
+                (Some(tobs), Some(ri)) => {
+                    terminal.push(obs_dict(py, tobs)?.into_any());
+                    reset_infos.push(info_dict(py, ri)?.into_any());
+                }
+                _ => {
+                    terminal.push(py.None().into_bound(py));
+                    reset_infos.push(py.None().into_bound(py));
+                }
+            }
+        }
+        Ok((obs, mask_ba, rewards, term, trunc, PyList::new(py, infos)?, PyList::new(py, terminal)?, PyList::new(py, reset_infos)?))
+    }
+
     /// The masks of the envs in `indices`, one fresh bytearray of `len(indices) x actions` 0/1 bytes.
     fn action_masks_all<'py>(&self, py: Python<'py>, indices: Vec<usize>) -> PyResult<Bound<'py, PyByteArray>> {
         for &i in &indices {
             self.index(i)?;
         }
         let masks = self.vec()?.action_masks(&indices).map_err(err)?;
-        let flat: Vec<bool> = masks.into_iter().flatten().collect();
-        Ok(bool_bytes(py, &flat))
+        Ok(masks_all_bytes(py, &masks))
     }
 
     /// Drop the envs and stop the pool's threads. Arrays returned earlier stay valid (they are Python-owned).
@@ -243,8 +414,9 @@ impl PyNativeVecEnv {
     #[pyo3(signature = (i, seed=None))]
     fn reset_one<'py>(&mut self, py: Python<'py>, i: usize, seed: Option<u128>) -> PyResult<(Bound<'py, PyDict>, Bound<'py, PyDict>)> {
         let i = self.index(i)?;
-        let (o, info) = self.vec()?.env(i).reset(seed).map_err(err)?;
-        Ok((obs_dict(py, &o)?, info_dict(py, &info)?))
+        let mut guard = self.vec()?.env(i);
+        let (o, info) = guard.reset_ref(seed).map_err(err)?;
+        Ok((obs_dict(py, o)?, info_dict(py, &info)?))
     }
 
     #[allow(clippy::type_complexity)]
@@ -255,8 +427,9 @@ impl PyNativeVecEnv {
         a: usize,
     ) -> PyResult<(Bound<'py, PyDict>, f64, bool, bool, Bound<'py, PyDict>)> {
         let i = self.index(i)?;
-        let s = self.vec()?.env(i).step(a).map_err(err)?;
-        Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
+        let mut guard = self.vec()?.env(i);
+        let (o, s) = guard.step_ref(a).map_err(err)?;
+        Ok((obs_dict(py, o)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
     }
 
     /// shop26 Stage C: env i alone, one scripted SwapJokersLeft at index `a` moving the joker `sort_id`

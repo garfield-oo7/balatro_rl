@@ -30,12 +30,12 @@
 //! Errors: a deck or face-up hand card with no `base` raises in Python (`RANK_ID[None]` / `None.id`); here it is
 //! `ObsError::Value`. Playing cards always carry a base, so this is unreachable on real states.
 
-use jackdaw_core::card::{Card, Facing};
+use jackdaw_core::card::{Card, Facing, Suit};
 use jackdaw_core::game::Game;
 use jackdaw_core::state::Phase;
 
 use crate::pyint::PyInt;
-use crate::types::{Bounds, N_HONEST, ObsError, SUITS};
+use crate::types::{Bounds, N_HONEST, ObsError};
 
 /// `hand_features.N_FEATURES`.
 pub const N_FEATURES: usize = 46;
@@ -76,9 +76,15 @@ fn div(a: i128, b: i128) -> Result<f64, ObsError> {
 }
 
 /// `(rank_id, SUITS index)` of a card: `RANK_ID[c.rank]` (2..14, ace 14) and `SUITS.index(c.suit)`.
+#[inline]
 fn rank_suit(c: &Card, area: &str) -> Result<(u8, usize), ObsError> {
     let b = c.base.as_ref().ok_or_else(|| ObsError::Value(format!("{area} card {} has no base (RANK_ID[None])", c.sort_id)))?;
-    let s = SUITS.iter().position(|&n| n == b.suit.name()).expect("jackdaw suit is one of SUITS");
+    let s = match b.suit {
+        Suit::Spades => 0,
+        Suit::Hearts => 1,
+        Suit::Clubs => 2,
+        Suit::Diamonds => 3,
+    };
     Ok((b.value.id(), s))
 }
 

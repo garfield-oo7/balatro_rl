@@ -83,38 +83,98 @@ fn subsample<T>(items: Vec<T>, budget: usize, rng: &mut NpRng) -> Vec<T> {
     idx.into_iter().map(|i| slots[i].take().expect("distinct indices")).collect()
 }
 
+/// Recycle `cards: Option<Vec<u32>>` buffers from an old `table` into `pool` before refilling.
+pub fn recycle_table(table: &mut Vec<TableEntry>, pool: &mut Vec<Vec<u32>>) {
+    for mut e in table.drain(..) {
+        if let Some(mut v) = e.cards.take() {
+            v.clear();
+            pool.push(v);
+        }
+    }
+}
+
+#[inline]
+fn take_cards(pool: &mut Vec<Vec<u32>>, cap: usize) -> Vec<u32> {
+    pool.pop().unwrap_or_else(|| Vec::with_capacity(cap))
+}
+
 /// `itertools.combinations(pool, k)` for `k` in `first..stop`, each in lexicographic order (`_card_combos` with
 /// `required=None`), appended to `out` as `(t, e, combo)` entries. `k = 0` gives one empty selection.
-fn push_combos(out: &mut Vec<TableEntry>, t: u8, e: Option<u32>, pool: &[u32], first: usize, stop: usize) {
+fn push_combos_pooled(
+    out: &mut Vec<TableEntry>,
+    vec_pool: &mut Vec<Vec<u32>>,
+    t: u8,
+    e: Option<u32>,
+    pool: &[u32],
+    first: usize,
+    stop: usize,
+) {
     let n = pool.len();
-    let mut idx: Vec<usize> = Vec::with_capacity(n);
+    let mut idx = [0usize; 16];
+    let mut idx_spill: Vec<usize> = Vec::new();
     for k in first..stop {
         if k > n {
             break;
         }
-        idx.clear();
-        idx.extend(0..k);
-        loop {
-            out.push(TableEntry { action_type: t, entity: e, cards: Some(idx.iter().map(|&i| pool[i]).collect()) });
-            // Next combination (itertools' algorithm): the rightmost index not at its maximum.
-            let Some(i) = (0..k).rev().find(|&i| idx[i] != i + n - k) else { break };
-            idx[i] += 1;
-            for j in i + 1..k {
-                idx[j] = idx[j - 1] + 1;
+        if k <= idx.len() {
+            for (j, slot) in idx[..k].iter_mut().enumerate() {
+                *slot = j;
+            }
+            loop {
+                let mut cards = take_cards(vec_pool, k);
+                cards.extend(idx[..k].iter().map(|&i| pool[i]));
+                out.push(TableEntry { action_type: t, entity: e, cards: Some(cards) });
+                let Some(i) = (0..k).rev().find(|&i| idx[i] != i + n - k) else { break };
+                idx[i] += 1;
+                for j in i + 1..k {
+                    idx[j] = idx[j - 1] + 1;
+                }
+            }
+        } else {
+            idx_spill.clear();
+            idx_spill.extend(0..k);
+            loop {
+                let mut cards = take_cards(vec_pool, k);
+                cards.extend(idx_spill.iter().map(|&i| pool[i]));
+                out.push(TableEntry { action_type: t, entity: e, cards: Some(cards) });
+                let Some(i) = (0..k).rev().find(|&i| idx_spill[i] != i + n - k) else { break };
+                idx_spill[i] += 1;
+                for j in i + 1..k {
+                    idx_spill[j] = idx_spill[j - 1] + 1;
+                }
             }
         }
     }
 }
 
+#[cfg(test)]
+fn push_combos(out: &mut Vec<TableEntry>, t: u8, e: Option<u32>, pool: &[u32], first: usize, stop: usize) {
+    let mut vp = Vec::new();
+    push_combos_pooled(out, &mut vp, t, e, pool, first, stop);
+}
+
 /// `_card_actions(t, e, legal_cards, min_select, max_select, rng)` (the unfiltered form): every combo of sizes
 /// `_selection_sizes(n, min, max)`, subsampled to `CARD_COMBO_BUDGET` when there are more.
-fn card_actions(t: u8, e: Option<u32>, legal: &[u32], min_select: usize, max_select: usize, rng: &mut NpRng)
-    -> Vec<TableEntry> {
+#[allow(clippy::too_many_arguments)]
+fn push_card_actions(
+    out: &mut Vec<TableEntry>,
+    vec_pool: &mut Vec<Vec<u32>>,
+    t: u8,
+    e: Option<u32>,
+    legal: &[u32],
+    min_select: usize,
+    max_select: usize,
+    rng: &mut NpRng,
+) {
     let upper = legal.len().min(max_select);
     let lower = min_select.min(upper);
-    let mut v = Vec::new();
-    push_combos(&mut v, t, e, legal, lower, upper + 1);
-    subsample(v, CARD_COMBO_BUDGET, rng)
+    let start = out.len();
+    push_combos_pooled(out, vec_pool, t, e, legal, lower, upper + 1);
+    let added = out.len() - start;
+    if added > CARD_COMBO_BUDGET {
+        let tail = out.split_off(start);
+        out.extend(subsample(tail, CARD_COMBO_BUDGET, rng));
+    }
 }
 
 /// `_enumerate_actions(mask, info)` for the live `game` at `phase`, with the vanilla `mask` of that state
@@ -128,7 +188,10 @@ pub fn enumerate(
     rng: &mut NpRng,
     max_actions: usize,
 ) -> Result<Vec<TableEntry>, ObsError> {
-    enumerate_with(game, mask, phase, rng, max_actions, false).map(|(t, _)| t)
+    let mut actions = Vec::with_capacity(512);
+    let mut pool = Vec::new();
+    enumerate_into(game, mask, phase, rng, max_actions, false, &mut actions, &mut pool)?;
+    Ok(actions)
 }
 
 /// obs v3 (build plan 2.2, 2.4): [`enumerate`] with types 21 (RerollBoss) and 22 (BuyAndUse) enumerated (edit (a)
@@ -143,17 +206,25 @@ pub fn enumerate_v3(
     rng: &mut NpRng,
     max_actions: usize,
 ) -> Result<(Vec<TableEntry>, bool), ObsError> {
-    enumerate_with(game, mask, phase, rng, max_actions, true)
+    let mut actions = Vec::with_capacity(512);
+    let mut pool = Vec::new();
+    let sub = enumerate_into(game, mask, phase, rng, max_actions, true, &mut actions, &mut pool)?;
+    Ok((actions, sub))
 }
 
-fn enumerate_with(
+/// Zero-allocation table enumeration reusing `actions` and a `Vec<u32>` card buffer pool.
+#[allow(clippy::too_many_arguments)]
+pub fn enumerate_into(
     game: &Game,
     mask: &ActionMask,
     phase: Phase,
     rng: &mut NpRng,
     max_actions: usize,
     v3: bool,
-) -> Result<(Vec<TableEntry>, bool), ObsError> {
+    actions: &mut Vec<TableEntry>,
+    vec_pool: &mut Vec<Vec<u32>>,
+) -> Result<bool, ObsError> {
+    recycle_table(actions, vec_pool);
     let areas = &game.gs.areas;
     let n_hand = mask.card_mask.len();
     let n_jokers = areas.jokers().len();
@@ -164,7 +235,6 @@ fn enumerate_with(
     let legal_of = |m: &ActionMask| -> Vec<u32> {
         m.card_mask.iter().enumerate().filter(|(_, b)| **b).map(|(i, _)| i as u32).collect()
     };
-    let mut actions: Vec<TableEntry> = Vec::with_capacity(512);
 
     for ti in 0..NUM_ACTION_TYPES {
         let t = ti as u8;
@@ -205,8 +275,7 @@ fn enumerate_with(
             }
         } else if is_card_only(t) {
             let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
-            let v = card_actions(t, None, legal, mask.min_card_select, mask.max_card_select, rng);
-            actions.extend(v);
+            push_card_actions(actions, vec_pool, t, None, legal, mask.min_card_select, mask.max_card_select, rng);
         } else if let Some(area) = targeted_area(t) {
             let Some(em) = mask.entity_mask(at) else { continue };
             let cards = areas.get(area);
@@ -216,14 +285,15 @@ fn enumerate_with(
                 let (min_cards, max_cards, needs) = consumable_target_info(card);
                 if needs && card.center.key() != AURA_KEY {
                     let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
-                    let v = card_actions(t, Some(e as u32), legal, min_cards, max_cards, rng);
-                    actions.extend(v);
+                    push_card_actions(actions, vec_pool, t, Some(e as u32), legal, min_cards, max_cards, rng);
                 } else if card.center.key() == AURA_KEY {
                     // Edit (c): `_is_aura` (e < len(cards) holds: the card exists), then one entry per editionless
                     // hand card of the live hand view.
                     for (i, c) in areas.hand().iter().enumerate() {
                         if c.edition.is_none() {
-                            actions.push(TableEntry::new(t, Some(e as u32), Some(vec![i as u32])));
+                            let mut cards = take_cards(vec_pool, 1);
+                            cards.push(i as u32);
+                            actions.push(TableEntry::new(t, Some(e as u32), Some(cards)));
                         }
                     }
                 } else {
@@ -234,15 +304,19 @@ fn enumerate_with(
     }
 
     if !v3 {
-        return Ok((subsample(actions, max_actions, rng), false));
+        if actions.len() > max_actions {
+            let taken = std::mem::take(actions);
+            *actions = subsample(taken, max_actions, rng);
+        }
+        return Ok(false);
     }
     if actions.len() <= max_actions {
-        return Ok((actions, false));
+        return Ok(false);
     }
     let keep = actions.iter().filter(|e| is_card_only(e.action_type)).count();
     let rest = actions.split_off(keep);
     actions.extend(subsample(rest, max_actions - keep, rng));
-    Ok((actions, true))
+    Ok(true)
 }
 
 /// v3.1 `hand_refs` (`notes/decisions/v3/v31/build_plan.md` section 2, `hand_cap=32`): row i (`HAND_REF_ROWS_V31` x

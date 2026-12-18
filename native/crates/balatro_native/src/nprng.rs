@@ -302,14 +302,40 @@ impl NpRng {
     /// `Generator.choice(n, size=k, replace=False)` with `p=None`, `shuffle=True`: `k` distinct values
     /// of `range(n)` in numpy's order (not sorted). Panics when `k > n`, where numpy raises.
     pub fn choice(&mut self, n: usize, k: usize) -> Vec<usize> {
+        let mut out = Vec::with_capacity(k);
+        self.choice_into(n, k, &mut out);
+        out
+    }
+
+    /// [`NpRng::choice`] writing into a caller-owned `Vec<usize>` (zero allocations for `k <= 16`).
+    pub fn choice_into(&mut self, n: usize, k: usize, dst: &mut Vec<usize>) {
         assert!(k <= n, "choice: Cannot take a larger sample than population when replace is False");
+        dst.clear();
+        if k == 0 {
+            return;
+        }
         let (n64, k64) = (n as u64, k as u64);
         if n > 10_000 && k > n / 50 {
             // Tail shuffle: shuffle the last k slots of arange(n), keep them.
             let mut idx: Vec<u64> = (0..n64).collect();
             let first = (n - k).max(1);
             self.shuffle_int(first, &mut idx);
-            return idx[n - k..].iter().map(|&v| v as usize).collect();
+            dst.extend(idx[n - k..].iter().map(|&v| v as usize));
+            return;
+        }
+        if k <= 16 {
+            // Floyd's algorithm on the stack: zero heap allocations, zero SipHash.
+            let mut buf = [0u64; 16];
+            for (len, j) in ((n64 - k64)..n64).enumerate() {
+                let v = self.bounded(j);
+                let v = if buf[..len].contains(&v) { j } else { v };
+                buf[len] = v;
+            }
+            if k > 1 {
+                self.shuffle_int(1, &mut buf[..k]);
+            }
+            dst.extend(buf[..k].iter().map(|&v| v as usize));
+            return;
         }
         // Floyd's algorithm. numpy's open-addressing hash set only answers "seen before?".
         let mut out: Vec<u64> = Vec::with_capacity(k);
@@ -323,7 +349,7 @@ impl NpRng {
         if k > 1 {
             self.shuffle_int(1, &mut out);
         }
-        out.into_iter().map(|v| v as usize).collect()
+        dst.extend(out.into_iter().map(|v| v as usize));
     }
 }
 

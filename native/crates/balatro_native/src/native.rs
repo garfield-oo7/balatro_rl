@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -187,9 +187,39 @@ pub struct Obs {
     pub hand_refs: Option<Vec<f32>>,
 }
 
+impl Obs {
+    /// Pre-allocated zeroed observation sized for `cfg` (reused across steps in `NativeEnv::obs_buf`).
+    pub fn blank(cfg: &EnvConfig) -> Obs {
+        let a = cfg.actions;
+        let shop_refs = (cfg.shop_actions && cfg.obs_version == ObsVersion::V3).then(|| shop::ShopRefs::blank(a));
+        let v3 = (cfg.obs_version == ObsVersion::V3).then(|| vec![0.0f32; crate::types::D_V3]);
+        Obs {
+            base: BaseObs::with_caps(cfg.max_counts()),
+            hand_summary: [0.0f32; N_HONEST],
+            menu: vec![0.0f32; a],
+            menu_high: vec![0.0f32; a],
+            menu_hidden: vec![0.0f32; a],
+            menu_discard: cfg.discard_menu.then(|| vec![0.0f32; a]),
+            menu_discard_ratio: cfg.discard_menu.then(|| vec![0.0f32; a]),
+            shop_actions: None,
+            shop_refs,
+            v3,
+            hand_refs: None,
+        }
+    }
+}
+
 /// One step's result: `(obs, reward, terminated, truncated, info)`.
 pub struct StepOut {
     pub obs: Obs,
+    pub reward: f64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub info: Info,
+}
+
+/// Non-observation metadata from [`NativeEnv::step_ref`] (the observation lives in `env.last_obs()`).
+pub struct StepMeta {
     pub reward: f64,
     pub terminated: bool,
     pub truncated: bool,
@@ -202,8 +232,22 @@ pub struct NativeEnv {
     pub ws: WrapperState,
     /// `CompatGymEnv._action_table`.
     pub table: Vec<TableEntry>,
+    /// Recycled `Vec<u32>` card buffers for `self.table` (eliminates ~220 allocs/step in `enumerate`).
+    table_pool: Vec<Vec<u32>>,
     /// RunWrapper `_last_obs`: the base observation after ObsCompat, before the [232] fix.
     last_base: BaseObs,
+    /// Reusable observation buffer updated in place by `reset_ref` / `step_ref` (eliminates ~105 KB/step alloc+madvise).
+    obs_buf: Obs,
+    menu_dirty: usize,
+    discard_dirty: usize,
+    shop_dirty_base: usize,
+    shop_dirty_cards: usize,
+    shop_dirty_refs: usize,
+    /// Cached `Scorer` and combo buffer for `score_bounds_v2`.
+    honest_scorer: Option<bounds::Scorer>,
+    honest_combos: Vec<crate::combos::SmallCombo>,
+    /// Cached `DiscardBatchScorer` and scratch buffers for `compute_discard_menu_v2`.
+    discard_scratch: discard::DiscardScratch,
     /// The bounds behind the current observation (fixtures, the oracle).
     pub bounds: Option<Bounds>,
     /// The discard menu's crc32 seed when it drew for the current observation.
@@ -230,13 +274,24 @@ impl NativeEnv {
     pub fn with_base(cfg: EnvConfig, base: BaseEnv) -> NativeEnv {
         let cap = base.max_steps;
         let last_base = BaseObs::with_caps(cfg.max_counts());
+        let obs_buf = Obs::blank(&cfg);
         NativeEnv {
             cfg,
             base,
             cap,
             ws: WrapperState::default(),
-            table: Vec::new(),
+            table: Vec::with_capacity(512),
+            table_pool: Vec::with_capacity(512),
             last_base,
+            obs_buf,
+            menu_dirty: 0,
+            discard_dirty: 0,
+            shop_dirty_base: 0,
+            shop_dirty_cards: 0,
+            shop_dirty_refs: 0,
+            honest_scorer: None,
+            honest_combos: Vec::with_capacity(16),
+            discard_scratch: discard::DiscardScratch::default(),
             bounds: None,
             dseed: None,
             over_cap: OverCap::default(),
@@ -246,32 +301,37 @@ impl NativeEnv {
         }
     }
 
-    /// A zeroed base observation with this env's entity caps.
-    fn blank_base(&self) -> BaseObs {
-        BaseObs::with_caps(self.cfg.max_counts())
+    /// Borrow the observation written by the latest `reset_ref` / `step_ref` / `reset` / `step`.
+    pub fn last_obs(&self) -> &Obs {
+        &self.obs_buf
     }
 
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
-        self.table = if done {
-            Vec::new()
+        if done {
+            table::recycle_table(&mut self.table, &mut self.table_pool);
         } else {
             let actions = self.cfg.actions;
             let v3 = self.cfg.obs_version == ObsVersion::V3;
             let (game, mask, rng) = self.base.table_inputs()?;
+            let subsampled = table::enumerate_into(
+                game,
+                mask,
+                game.gs.phase,
+                rng,
+                actions,
+                v3,
+                &mut self.table,
+                &mut self.table_pool,
+            )?;
             if v3 {
-                // build plan 2.2, 2.4: RerollBoss and BuyAndUse; PlayHand/Discard never subsampled
-                let (table, subsampled) = table::enumerate_v3(game, mask, game.gs.phase, rng, actions)?;
                 self.subsampled += i64::from(subsampled);
-                table
-            } else {
-                table::enumerate(game, mask, game.gs.phase, rng, actions)?
             }
-        };
+        }
         Ok(())
     }
 
-    /// `env.reset(seed=...)` through the whole stack.
-    pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
+    /// `env.reset(seed=...)` updating `self.obs_buf` in place (zero per-step `Obs` heap allocations).
+    pub fn reset_ref(&mut self, seed: Option<u128>) -> Result<(&Obs, Info), ObsError> {
         // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
         self.ws.obs_compat.new_episode();
         self.subsampled = 0;
@@ -283,28 +343,45 @@ impl NativeEnv {
             self.base.np_rng = NpRng::default_rng(public::S9_SEED);
         }
         self.enumerate(false)?;
-        let mut obs = self.blank_base();
-        self.base.encode(&mut obs)?;
-        self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
+        self.base.encode(&mut self.last_base)?;
+        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
         // RunWrapper.reset
         self.ws.run.reset(self.base.game()?)?;
-        self.last_base = obs;
         // HandSummaryWrapper.reset
         self.ws.score_check = obscompat::ScoreCheck::default();
         self.ws.memo.reset();
         self.hand_ref_overflow = 0;
-        let mut out = self.augment()?;
+        self.augment_in_place()?;
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
-        self.augment_shop(&mut out)?;
-        Ok((out, info))
+        self.augment_shop_in_place()?;
+        Ok((&self.obs_buf, info))
+    }
+
+    /// `env.reset(seed=...)` through the whole stack.
+    pub fn reset(&mut self, seed: Option<u128>) -> Result<(Obs, Info), ObsError> {
+        let (_, info) = self.reset_ref(seed)?;
+        Ok((self.obs_buf.clone(), info))
+    }
+
+    /// `env.step(a)` updating `self.obs_buf` in place (zero per-step `Obs` heap allocations).
+    pub fn step_ref(&mut self, a: usize) -> Result<(&Obs, StepMeta), ObsError> {
+        let meta = self.step_ref_with(a, false)?;
+        Ok((&self.obs_buf, meta))
     }
 
     /// `env.step(a)` through the whole stack.
     pub fn step(&mut self, a: usize) -> Result<StepOut, ObsError> {
-        self.step_with(a, false)
+        let meta = self.step_ref_with(a, false)?;
+        Ok(StepOut {
+            obs: self.obs_buf.clone(),
+            reward: meta.reward,
+            terminated: meta.terminated,
+            truncated: meta.truncated,
+            info: meta.info,
+        })
     }
 
     /// shop26 Stage C (`stageC_prereg.md` section 3): one scripted SwapJokersLeft at table index `a`, moving the joker
@@ -354,6 +431,17 @@ impl NativeEnv {
     }
 
     fn step_with(&mut self, a: usize, scripted: bool) -> Result<StepOut, ObsError> {
+        let meta = self.step_ref_with(a, scripted)?;
+        Ok(StepOut {
+            obs: self.obs_buf.clone(),
+            reward: meta.reward,
+            terminated: meta.terminated,
+            truncated: meta.truncated,
+            info: meta.info,
+        })
+    }
+
+    fn step_ref_with(&mut self, a: usize, scripted: bool) -> Result<StepMeta, ObsError> {
         // HandSummaryWrapper.step: the pending check and the memo, before the step.
         let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
         if a < self.table.len() {
@@ -365,19 +453,17 @@ impl NativeEnv {
             let table_len = self.table.len();
             self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?
         } else {
-            let entry = self.table[a].clone();
+            let action_type = self.table[a].action_type;
             if !scripted {
-                self.ws.run.before_step(&entry, self.base.game()?.gs.phase, rules);
+                self.ws.run.before_step(&self.table[a], self.base.game()?.gs.phase, rules);
             }
             // CompatGymEnv.step
-            let st = self.base.step(&entry)?;
+            let st = self.base.step(&self.table[a])?;
             self.enumerate(st.terminated || st.truncated)?;
-            let mut obs = self.blank_base();
-            self.base.encode(&mut obs)?;
+            self.base.encode(&mut self.last_base)?;
             let prev = self.base.prev_state;
-            self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, prev.as_ref(), Some(entry.action_type))?;
+            self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, prev.as_ref(), Some(action_type))?;
             let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
-            self.last_base = obs;
             let game = self.base.game()?;
             let (r, term, trunc) = if scripted {
                 self.ws.run.after_scripted_step(rules, game, prev.as_ref(), st.terminated, st.truncated, &mut info)?
@@ -392,12 +478,12 @@ impl NativeEnv {
         } else if terminated || truncated {
             obscompat::score_counters_info(&self.ws.score_check, &mut info);
         }
-        let mut obs = self.augment()?;
+        self.augment_in_place()?;
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
         }
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
-        if self.augment_shop(&mut obs)? && (terminated || truncated) {
+        if self.augment_shop_in_place()? && (terminated || truncated) {
             if self.cfg.obs_version == ObsVersion::V3 {
                 info_set(&mut info, "shop/ref_overflow", InfoValue::int(self.ref_overflow));
                 info_set(&mut info, "table/subsampled", InfoValue::int(self.subsampled));
@@ -406,7 +492,7 @@ impl NativeEnv {
                 info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
-        Ok(StepOut { obs, reward, terminated, truncated, info })
+        Ok(StepMeta { reward, terminated, truncated, info })
     }
 
     /// G9 injection (W3, `build/inject_steps.py`, additive): replace the live game's state with `snapshot_text` the
@@ -425,40 +511,60 @@ impl NativeEnv {
         crate::engine::replace_state(&mut g, &v)?;
         self.base.set_game(g);
         self.enumerate(false)?;
-        let mut obs = self.blank_base();
-        self.base.encode(&mut obs)?;
-        self.ws.obs_compat.apply(&mut obs.global, self.base.game()?, None, None)?;
-        self.last_base = obs;
-        let mut out = self.augment()?;
-        self.augment_shop(&mut out)?;
-        Ok(out)
+        self.base.encode(&mut self.last_base)?;
+        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
+        self.augment_in_place()?;
+        self.augment_shop_in_place()?;
+        Ok(self.obs_buf.clone())
     }
 
-    /// `_augment_honest(obs, cache, phase)` on the last base observation.
-    fn augment(&mut self) -> Result<Obs, ObsError> {
+    /// `_augment_honest(obs, cache, phase)` updating `self.obs_buf` in place.
+    fn augment_in_place(&mut self) -> Result<(), ObsError> {
         if self.cfg.obs_version.is_public() {
-            return self.augment_v2();
+            return self.augment_v2_in_place();
         }
         let a = self.cfg.actions;
         let game = self.base.game()?;
         let phase = game.gs.phase;
-        let mut base = self.last_base.clone();
-        let mut glob: [f32; D_GLOBAL] = base.global;
-        hide_in_base_obs(&mut glob, game);
-        base.global = glob;
+        self.obs_buf.base.clone_from(&self.last_base);
+        hide_in_base_obs(&mut self.obs_buf.base.global, game);
         let bounds = bounds::score_bounds(game, phase)?;
-        self.ws.scored = bounds
-            .as_ref()
-            .map(|b| b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect())
-            .unwrap_or_default();
-        let mut hand_summary = [0.0f32; N_HONEST];
-        honest::hand_summary(game, phase, bounds.as_ref(), &mut hand_summary)?;
-        let (mut menu, mut menu_high, mut menu_hidden) = (vec![0.0f32; a], vec![0.0f32; a], vec![0.0f32; a]);
-        menus::compute_honest_menus(&self.table, bounds.as_ref(), game, &mut menu, &mut menu_high, &mut menu_hidden)?;
-        let (mut md, mut mr) = (None, None);
+        self.ws.scored.clear();
+        if let Some(b) = &bounds {
+            for e in &b.entries {
+                self.ws.scored.push((e.combo.clone(), (e.low.clone(), e.high.clone())));
+            }
+        }
+        self.obs_buf.hand_summary.fill(0.0);
+        honest::hand_summary(game, phase, bounds.as_ref(), &mut self.obs_buf.hand_summary)?;
+        if self.menu_dirty > 0 {
+            let n = self.menu_dirty.min(a);
+            self.obs_buf.menu[..n].fill(0.0);
+            self.obs_buf.menu_high[..n].fill(0.0);
+            self.obs_buf.menu_hidden[..n].fill(0.0);
+            self.menu_dirty = 0;
+        }
+        let menu_span = self.table.len().min(a);
+        self.menu_dirty = menu_span;
+        menus::compute_honest_menus(
+            &self.table,
+            bounds.as_ref(),
+            game,
+            &mut self.obs_buf.menu,
+            &mut self.obs_buf.menu_high,
+            &mut self.obs_buf.menu_hidden,
+        )?;
         self.dseed = None;
         if self.cfg.discard_menu {
-            let (mut p, mut r) = (vec![0.0f32; a], vec![0.0f32; a]);
+            let p = self.obs_buf.menu_discard.as_mut().expect("discard_menu allocated");
+            let r = self.obs_buf.menu_discard_ratio.as_mut().expect("discard_menu allocated");
+            if self.discard_dirty > 0 {
+                let n = self.discard_dirty.min(a);
+                p[..n].fill(0.0);
+                r[..n].fill(0.0);
+                self.discard_dirty = 0;
+            }
+            self.discard_dirty = menu_span;
             self.dseed = discard::compute_discard_menu(
                 game,
                 phase,
@@ -466,57 +572,76 @@ impl NativeEnv {
                 &self.table,
                 self.cfg.discard_draws,
                 &self.ws.memo,
-                &mut p,
-                &mut r,
+                p,
+                r,
             )?;
-            md = Some(p);
-            mr = Some(r);
+            if self.dseed.is_none() {
+                self.discard_dirty = 0;
+            }
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3: None, hand_refs: None })
+        Ok(())
     }
 
-    /// obs v2 (and v3, which adds the `v3` key): `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
-    /// observation, in its order: `hide_in_base_obs`; the gates F and J, the fail-closed check (an error whose message
-    /// starts with `FaceDownOutsideGate`) and the score suppression; the base scatter (global, hand_card, pack_card);
-    /// `score_bounds_v2` (computed even when scores are off, as Python does, so its errors surface alike); `_scored`
-    /// only when scores are allowed (H7: the one state update); the summary, the menus (score menus zeroed when not
-    /// allowed, `menu_hidden` kept) and the discard menu (only when allowed and F is off).
-    fn augment_v2(&mut self) -> Result<Obs, ObsError> {
+    /// obs v2 (and v3, which adds the `v3` key) updating `self.obs_buf` in place.
+    fn augment_v2_in_place(&mut self) -> Result<(), ObsError> {
         let a = self.cfg.actions;
         let game = self.base.game()?;
         let phase = game.gs.phase;
-        let mut base = self.last_base.clone();
-        let mut glob: [f32; D_GLOBAL] = base.global;
-        hide_in_base_obs(&mut glob, game);
-        base.global = glob;
+        self.obs_buf.base.clone_from(&self.last_base);
+        hide_in_base_obs(&mut self.obs_buf.base.global, game);
         let g = public::gates(game)?;
         // v3 (build plan 2.3): the gates key on hidden cards actually present (`public::hidden_mode`)
         let mode = (self.cfg.obs_version == ObsVersion::V3).then(|| public::hidden_mode(game));
         match mode {
-            Some(m) => public::scatter_base_v3(&mut base, game, m)?,
-            None => public::scatter_base(&mut base, game, g.f_on)?,
+            Some(m) => public::scatter_base_v3(&mut self.obs_buf.base, game, m)?,
+            None => public::scatter_base(&mut self.obs_buf.base, game, g.f_on)?,
         }
-        let bounds = bounds::score_bounds_v2(game, phase)?;
-        self.ws.scored = match (&bounds, g.allowed) {
-            (Some(b), true) => b.entries.iter().map(|e| (e.combo.clone(), (e.low.clone(), e.high.clone()))).collect(),
-            _ => Default::default(),
-        };
-        let mut hand_summary = [0.0f32; N_HONEST];
-        honest::hand_summary_v2(game, bounds.as_ref(), g.f_on, g.allowed, &mut hand_summary)?;
+        let bounds = bounds::score_bounds_v2_cached(game, phase, &mut self.honest_scorer, &mut self.honest_combos)?;
+        self.ws.scored.clear();
+        if g.allowed
+            && let Some(b) = &bounds
+        {
+            for e in &b.entries {
+                self.ws.scored.push((e.combo.clone(), (e.low.clone(), e.high.clone())));
+            }
+        }
+        self.obs_buf.hand_summary.fill(0.0);
+        honest::hand_summary_v2(game, bounds.as_ref(), g.f_on, g.allowed, &mut self.obs_buf.hand_summary)?;
         if let Some(m) = mode {
-            public::tallies_v3(&mut hand_summary, game, m)?;
+            public::tallies_v3(&mut self.obs_buf.hand_summary, game, m)?;
         }
-        let (mut menu, mut menu_high, mut menu_hidden) = (vec![0.0f32; a], vec![0.0f32; a], vec![0.0f32; a]);
-        menus::compute_honest_menus(&self.table, bounds.as_ref(), game, &mut menu, &mut menu_high, &mut menu_hidden)?;
+        if self.menu_dirty > 0 {
+            let n = self.menu_dirty.min(a);
+            self.obs_buf.menu[..n].fill(0.0);
+            self.obs_buf.menu_high[..n].fill(0.0);
+            self.obs_buf.menu_hidden[..n].fill(0.0);
+            self.menu_dirty = 0;
+        }
+        let menu_span = self.table.len().min(a);
+        self.menu_dirty = menu_span;
+        menus::compute_honest_menus(
+            &self.table,
+            bounds.as_ref(),
+            game,
+            &mut self.obs_buf.menu,
+            &mut self.obs_buf.menu_high,
+            &mut self.obs_buf.menu_hidden,
+        )?;
         if !g.allowed {
-            menu.fill(0.0);
-            menu_high.fill(0.0);
+            self.obs_buf.menu[..menu_span].fill(0.0);
+            self.obs_buf.menu_high[..menu_span].fill(0.0);
         }
-        let (mut md, mut mr) = (None, None);
         self.dseed = None;
         if self.cfg.discard_menu {
-            let (mut p, mut r) = (vec![0.0f32; a], vec![0.0f32; a]);
+            let p = self.obs_buf.menu_discard.as_mut().expect("discard_menu allocated");
+            let r = self.obs_buf.menu_discard_ratio.as_mut().expect("discard_menu allocated");
+            if self.discard_dirty > 0 {
+                let n = self.discard_dirty.min(a);
+                p[..n].fill(0.0);
+                r[..n].fill(0.0);
+                self.discard_dirty = 0;
+            }
             // v3: the menu runs when no card is hidden, gated on the live discards_left (the memo is kept, not read)
             let live;
             let (open, memo) = match mode {
@@ -529,54 +654,60 @@ impl NativeEnv {
                 None => (!g.f_on, &self.ws.memo),
             };
             if g.allowed && open {
-                self.dseed = discard::compute_discard_menu_v2(
+                self.discard_dirty = menu_span;
+                let (dseed, dirty) = discard::compute_discard_menu_v2_cached(
                     game,
                     phase,
                     bounds.as_ref(),
                     &self.table,
                     self.cfg.discard_draws,
                     memo,
-                    &mut p,
-                    &mut r,
+                    p,
+                    r,
+                    &mut self.discard_scratch,
                 )?;
+                self.dseed = dseed;
+                self.discard_dirty = dirty;
             }
-            md = Some(p);
-            mr = Some(r);
         }
         self.bounds = bounds;
-        let v3 = match mode {
-            Some(m) => Some(public::v3_key(game, m)?),
-            None => None,
-        };
-        let hand_refs = if self.cfg.hand_refs() {
+        if let Some(m) = mode {
+            let v3 = self.obs_buf.v3.as_mut().expect("v3 allocated");
+            public::v3_key_into(game, m, v3)?;
+        }
+        if self.cfg.hand_refs() {
             let (refs, overflow) = table::hand_refs_v31(&self.table, phase)?;
             self.hand_ref_overflow += i64::from(overflow);
-            Some(refs)
-        } else {
-            None
-        };
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3, hand_refs })
+            self.obs_buf.hand_refs = Some(refs);
+        }
+        Ok(())
     }
 
-    /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
-    /// game and table. Returns whether the wrapper is on.
-    fn augment_shop(&mut self, obs: &mut Obs) -> Result<bool, ObsError> {
+    /// `ShopActionsWrapper._augment` updating `self.obs_buf` in place. Returns whether the wrapper is on.
+    fn augment_shop_in_place(&mut self) -> Result<bool, ObsError> {
         if !self.cfg.shop_actions {
             return Ok(false);
         }
         let game = self.base.game()?;
         if self.cfg.obs_version == ObsVersion::V3 {
-            // build plan 2.2: the reference-stored shop keys; an entry left without a ref is counted
-            let r = shop::shop_refs_v3(game, &self.table, self.cfg.actions)?;
+            let r = self.obs_buf.shop_refs.as_mut().expect("v3 shop_refs allocated");
+            shop::shop_refs_v3_into(
+                game,
+                &self.table,
+                self.cfg.actions,
+                r,
+                &mut self.shop_dirty_base,
+                &mut self.shop_dirty_cards,
+                &mut self.shop_dirty_refs,
+            )?;
             self.ref_overflow += i64::from(r.overflow);
-            obs.shop_refs = Some(r);
             return Ok(true);
         }
         let cap = self.cfg.shop_rows();
         if shop::SHOP_PHASES.contains(&game.gs.phase) {
             self.over_cap.observe(game.gs.phase, self.table.len(), cap);
         }
-        obs.shop_actions = Some(match self.cfg.obs_version {
+        self.obs_buf.shop_actions = Some(match self.cfg.obs_version {
             ObsVersion::V3 => unreachable!("obs v3 returned above"),
             ObsVersion::V2 => shop::shop_actions_public(game, &self.table, cap, self.cfg.shop_swaps)?,
             ObsVersion::V1 => shop::shop_actions(game, &self.table, cap, self.cfg.shop_swaps)?,

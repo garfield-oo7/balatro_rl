@@ -171,7 +171,7 @@ impl PublicKey {
         out.push_str(", ");
         py_repr_str(out, self.seal)?;
         out.push_str(if self.debuff { ", True, " } else { ", False, " });
-        out.push_str(&py_float_repr(self.bonus));
+        py_float_repr_into(self.bonus, out);
         out.push(')');
         Ok(())
     }
@@ -200,6 +200,23 @@ pub(crate) fn py_repr(s: &str) -> String {
         return format!("{s:?}");
     }
     o
+}
+
+/// Append Python's `repr(float)` directly into `out` (zero allocations for `0.0`, `-0.0`, non-finite).
+pub fn py_float_repr_into(x: f64, out: &mut String) {
+    if x.is_nan() {
+        out.push_str("nan");
+        return;
+    }
+    if x.is_infinite() {
+        out.push_str(if x > 0.0 { "inf" } else { "-inf" });
+        return;
+    }
+    if x == 0.0 {
+        out.push_str(if x.is_sign_negative() { "-0.0" } else { "0.0" });
+        return;
+    }
+    out.push_str(&py_float_repr(x));
 }
 
 /// Python's `repr(float)`: the shortest round-trip digits, fixed notation for decimal exponents -4..16, else
@@ -263,6 +280,22 @@ pub fn public_pool<'a>(deck: impl IntoIterator<Item = &'a Card>) -> Result<Vec<&
     Ok(keyed.into_iter().map(|(_, c)| c).collect())
 }
 
+/// Zero-allocation [`public_pool`] writing sorted `sort_id`s into reusable buffers.
+pub(crate) fn public_pool_sort_ids_into(
+    deck: jackdaw_core::area::Cards<'_>,
+    keyed: &mut Vec<(PublicKey, u32)>,
+    out: &mut Vec<u32>,
+) -> Result<(), ObsError> {
+    keyed.clear();
+    out.clear();
+    for c in deck.iter() {
+        keyed.push((PublicKey::of(c)?, c.sort_id));
+    }
+    keyed.sort_by(|a, b| a.0.py_cmp(&b.0)); // slice::sort_by is stable
+    out.extend(keyed.iter().map(|&(_, id)| id));
+    Ok(())
+}
+
 /// The `repr` key of `state_seed_v2(hand, deck_len, need, gs)`:
 /// `([public_key(c) for c in hand], deck_len, need, hands_left, discards_left)`.
 pub fn state_seed_v2_key(
@@ -293,6 +326,27 @@ pub fn state_seed_v2(
     discards_left: &PyInt,
 ) -> Result<u32, ObsError> {
     Ok(crate::nprng::crc32(state_seed_v2_key(hand, deck_len, need, hands_left, discards_left)?.as_bytes()))
+}
+
+/// Zero-allocation [`state_seed_v2`] directly over `jackdaw_core::area::Cards` and a reusable `String` buffer.
+pub(crate) fn state_seed_v2_area(
+    hand: jackdaw_core::area::Cards<'_>,
+    deck_len: usize,
+    need: &PyInt,
+    hands_left: &PyInt,
+    discards_left: &PyInt,
+    buf: &mut String,
+) -> Result<u32, ObsError> {
+    buf.clear();
+    buf.push_str("([");
+    for (i, c) in hand.iter().enumerate() {
+        if i > 0 {
+            buf.push_str(", ");
+        }
+        PublicKey::of(c)?.repr_into(buf)?;
+    }
+    let _ = write!(buf, "], {deck_len}, {need}, {hands_left}, {discards_left})");
+    Ok(crate::nprng::crc32(buf.as_bytes()))
 }
 
 // ------------------------------------------------------------------------------------------------- gates
@@ -474,8 +528,9 @@ pub fn scatter_global(g: &mut [f32; D_GLOBAL], game: &Game, f_on: bool) -> Resul
         }
     }
     let deck = areas.deck();
-    let hand: Vec<&Card> = areas.hand().iter().collect();
-    if deck.iter().any(is_stone) || hand.iter().any(|c| is_stone(c) && !is_face_down(c)) {
+    let hand_area = areas.hand();
+    if deck.iter().any(is_stone) || hand_area.iter().any(|c| is_stone(c) && !is_face_down(c)) {
+        let hand: Vec<&Card> = hand_area.iter().collect();
         let (fp, sp, suit, count, gaps) = draws_public(&hand)?;
         g[PROX0] = fp as f32;
         g[PROX0 + 1] = sp as f32;
@@ -566,14 +621,18 @@ pub fn deck_tallies(f: &mut [f32], game: &Game, f_on: bool) -> Result<(), ObsErr
             if is_stone(c) {
                 continue;
             }
-            let (r, s) = rank_suit(c)?;
-            let ri = i32::from(r) - 2;
+            let b = c.base.as_ref().ok_or_else(|| ObsError::Value(format!("card {} has no base (RANK_ID[None])", c.sort_id)))?;
+            let ri = i32::from(b.id()) - 2;
             if (0..13).contains(&ri) {
                 f[28 + ri as usize] += quarter;
             }
-            if let Some(si) = ["Spades", "Hearts", "Clubs", "Diamonds"].iter().position(|&x| x == s) {
-                f[41 + si] += thirteenth;
-            }
+            let si = match b.suit {
+                jackdaw_core::card::Suit::Spades => 0,
+                jackdaw_core::card::Suit::Hearts => 1,
+                jackdaw_core::card::Suit::Clubs => 2,
+                jackdaw_core::card::Suit::Diamonds => 3,
+            };
+            f[41 + si] += thirteenth;
         }
     }
     f[45] = PyInt::from(deck.len()).truediv(&PyInt::from(52i64))? as f32;
@@ -713,11 +772,47 @@ pub fn scatter_global_v3(g: &mut [f32; D_GLOBAL], game: &Game, mode: HiddenMode)
 /// `scatter_base_v3`: [`scatter_base`] with [`scatter_global_v3`] for the global block.
 pub fn scatter_base_v3(base: &mut BaseObs, game: &Game, mode: HiddenMode) -> Result<(), ObsError> {
     scatter_global_v3(&mut base.global, game, mode)?;
-    let hand: Vec<&Card> = game.gs.areas.hand().iter().collect();
-    scrub_card_rows(base.entity_mut(0), &hand);
-    let pack: Vec<&Card> = game.gs.areas.pack_cards().iter().collect();
-    scrub_card_rows(&mut base.pack_card, &pack);
+    scrub_card_rows_area(base.entity_mut(0), game.gs.areas.hand());
+    scrub_card_rows_area(&mut base.pack_card, game.gs.areas.pack_cards());
     Ok(())
+}
+
+/// Zero-allocation [`scrub_card_rows`] directly over a `jackdaw_core::area::Cards` view.
+fn scrub_card_rows_area(rows: &mut [f32], cards: jackdaw_core::area::Cards<'_>) {
+    let cap = rows.len() / CARD_W;
+    let n = cards.len().min(cap);
+    for r in 0..cap {
+        rows[r * CARD_W + TIMES_PLAYED_COL] = 0.0;
+    }
+    let mut first_up: Option<usize> = None;
+    let mut all_up_stone = true;
+    for (i, c) in cards.iter().enumerate() {
+        let up = !is_face_down(c);
+        let stone = is_stone(c);
+        if i < n && up && stone {
+            for col in STONE_ROW_COLS {
+                rows[i * CARD_W + col] = 0.0;
+            }
+        }
+        if up {
+            if first_up.is_none() {
+                first_up = Some(i);
+            }
+            if !stone {
+                all_up_stone = false;
+            }
+        }
+    }
+    if let Some(first) = first_up
+        && all_up_stone
+    {
+        for r in 0..n {
+            rows[r * CARD_W + SCORING_COL] = 0.0;
+        }
+        if first < n {
+            rows[first * CARD_W + SCORING_COL] = 1.0;
+        }
+    }
 }
 
 /// `tallies_v3(f, game, mode)`: `hand_summary[28:46]` rewritten (zeroed first). Open: v2's tallies over the draw pile;
@@ -762,8 +857,34 @@ fn tag_offered(state: &str) -> bool {
 
 /// `v3_key(d, mode)`: the `v3` key (build plan 2.1), every value public (zero when not applicable).
 pub fn v3_key(game: &Game, mode: HiddenMode) -> Result<Vec<f32>, ObsError> {
-    use jackdaw_core::state::BlindSlot;
     let mut v = vec![0.0f32; crate::types::D_V3];
+    v3_key_into(game, mode, &mut v)?;
+    Ok(v)
+}
+
+/// Zero-allocation [`v3_key`] writing into a caller-provided slice of length `D_V3` (zeroed first).
+pub fn v3_key_into(game: &Game, mode: HiddenMode, v: &mut [f32]) -> Result<(), ObsError> {
+    use jackdaw_core::card::{EditionKind, Seal};
+    use jackdaw_core::hand_eval::HandType;
+    use jackdaw_core::state::BlindSlot;
+    use jackdaw_data::centers::{M_BONUS, M_GLASS, M_GOLD, M_LUCKY, M_MULT, M_STEEL, M_STONE, M_WILD};
+
+    const HAND_ORDER: [HandType; 12] = [
+        HandType::HighCard,
+        HandType::Pair,
+        HandType::TwoPair,
+        HandType::ThreeOfAKind,
+        HandType::Straight,
+        HandType::Flush,
+        HandType::FullHouse,
+        HandType::FourOfAKind,
+        HandType::StraightFlush,
+        HandType::FiveOfAKind,
+        HandType::FlushHouse,
+        HandType::FlushFive,
+    ];
+
+    v.fill(0.0);
     let gs = &game.gs;
     let rr = &gs.round_resets;
     // [0:28] the ante's Boss Blind; [28:56] the live boss in hand play and round eval
@@ -787,17 +908,46 @@ pub fn v3_key(game: &Game, mode: HiddenMode) -> Result<Vec<f32>, ObsError> {
     }
     // [104:120] the unseen pool by enhancement, edition and seal, and its size (zero when Concealed)
     if mode != HiddenMode::Concealed {
-        let pool = unseen_pool(game, mode);
         let (mut enh, mut edi, mut seal) = ([0usize; 8], [0usize; 3], [0usize; 4]);
-        for c in &pool {
-            if let Some(i) = index_of(&V3_ENHANCEMENTS, c.center.key()) {
-                enh[i] += 1;
+        let mut pool_len = 0usize;
+        let mut tally = |c: &Card| {
+            pool_len += 1;
+            match c.center {
+                M_BONUS => enh[0] += 1,
+                M_MULT => enh[1] += 1,
+                M_WILD => enh[2] += 1,
+                M_GLASS => enh[3] += 1,
+                M_STEEL => enh[4] += 1,
+                M_STONE => enh[5] += 1,
+                M_GOLD => enh[6] += 1,
+                M_LUCKY => enh[7] += 1,
+                _ => {}
             }
-            if let Some(i) = c.edition.as_ref().and_then(|e| index_of(&V3_EDITIONS, e.kind.name())) {
-                edi[i] += 1;
+            if let Some(e) = &c.edition {
+                match e.kind {
+                    EditionKind::Foil => edi[0] += 1,
+                    EditionKind::Holo => edi[1] += 1,
+                    EditionKind::Polychrome => edi[2] += 1,
+                    _ => {}
+                }
             }
-            if let Some(i) = c.seal.and_then(|s| index_of(&V3_SEALS, s.name())) {
-                seal[i] += 1;
+            if let Some(s) = c.seal {
+                match s {
+                    Seal::Gold => seal[0] += 1,
+                    Seal::Red => seal[1] += 1,
+                    Seal::Blue => seal[2] += 1,
+                    Seal::Purple => seal[3] += 1,
+                }
+            }
+        };
+        for c in gs.areas.deck().iter() {
+            tally(c);
+        }
+        if mode == HiddenMode::Pool {
+            for c in gs.areas.hand().iter() {
+                if is_face_down(c) {
+                    tally(c);
+                }
             }
         }
         let per52 = |n: usize| (n as f64 / 52.0) as f32;
@@ -810,62 +960,61 @@ pub fn v3_key(game: &Game, mode: HiddenMode) -> Result<Vec<f32>, ObsError> {
         for (i, n) in seal.into_iter().enumerate() {
             v[V3_SEAL + i] = per52(n);
         }
-        v[V3_POOL] = per52(pool.len());
+        v[V3_POOL] = per52(pool_len);
     }
     // [120] The Fool's card
     if let Some(c) = gs.last_tarot_planet {
         v[V3_FOOL] = (f64::from(crate::shop::center_key_id(c.key())) / f64::from(crate::shop::num_center_keys())) as f32;
     }
     // [121:134] Obelisk: the most-played hand(s) and the lead over the next count
-    let played: Vec<f64> =
-        crate::honest::HAND_TYPES.iter().map(|&n| hand_played(game, n)).collect::<Result<_, _>>()?;
-    let mut sorted = played.clone();
-    sorted.sort_by(|a, b| b.partial_cmp(a).unwrap_or(Ordering::Equal));
-    if sorted[0] > 0.0 {
+    let mut played = [0.0f64; 12];
+    let (mut top0, mut top1) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for (i, &h) in HAND_ORDER.iter().enumerate() {
+        let p = gs.hand(h).played;
+        played[i] = p;
+        if p >= top0 {
+            top1 = top0;
+            top0 = p;
+        } else if p > top1 {
+            top1 = p;
+        }
+    }
+    if top0 > 0.0 {
         for (i, &p) in played.iter().enumerate() {
-            if p == sorted[0] {
+            if p == top0 {
                 v[V3_OBELISK + i] = 1.0;
             }
         }
-        v[V3_OBELISK_LEAD] = ((sorted[0] - sorted[1]) / 10.0) as f32;
+        v[V3_OBELISK_LEAD] = ((top0 - top1) / 10.0) as f32;
     }
     // [134:184] the held conditional jokers' public conditions (any facing: the player knows what it holds)
     let cr = &gs.current_round;
     let jokers = gs.areas.jokers();
-    let held = |k: &str| jokers.iter().any(|j| j.center.key() == k);
     let rank_i = |r: jackdaw_core::card::Rank| usize::from(r.id()) - 2;
-    if held("j_mail") {
-        v[V3_MAIL + rank_i(cr.mail_card)] = 1.0;
-    }
-    if held("j_castle") {
-        v[V3_CASTLE + suit_enc(cr.castle_card.name())?] = 1.0;
-    }
-    if held("j_ancient")
-        && let Some(s) = cr.ancient_card
-    {
-        v[V3_ANCIENT + suit_enc(s.name())?] = 1.0;
-    }
-    if held("j_idol") {
-        v[V3_IDOL_RANK + rank_i(cr.idol_card.1)] = 1.0;
-        v[V3_IDOL_SUIT + suit_enc(cr.idol_card.0.name())?] = 1.0;
-    }
-    for j in jokers.iter().filter(|j| j.center.key() == "j_todo_list") {
-        if let Some(i) = j.ability.to_do_poker_hand.and_then(|h| index_of(&crate::honest::HAND_TYPES, h.name())) {
-            v[V3_TODO + i] = 1.0;
+    for j in jokers.iter() {
+        match j.center.key() {
+            "j_mail" => v[V3_MAIL + rank_i(cr.mail_card)] = 1.0,
+            "j_castle" => v[V3_CASTLE + suit_enc(cr.castle_card.name())?] = 1.0,
+            "j_ancient" => {
+                if let Some(s) = cr.ancient_card {
+                    v[V3_ANCIENT + suit_enc(s.name())?] = 1.0;
+                }
+            }
+            "j_idol" => {
+                v[V3_IDOL_RANK + rank_i(cr.idol_card.1)] = 1.0;
+                v[V3_IDOL_SUIT + suit_enc(cr.idol_card.0.name())?] = 1.0;
+            }
+            "j_todo_list" => {
+                if let Some(i) = j.ability.to_do_poker_hand.and_then(|h| index_of(&crate::honest::HAND_TYPES, h.name())) {
+                    v[V3_TODO + i] = 1.0;
+                }
+            }
+            _ => {}
         }
     }
     // [184] the hand length (public: the player sees every card in hand, face down or not)
     v[V3_HAND] = (gs.areas.hand().len().min(16) as f64 / 16.0) as f32;
-    Ok(v)
-}
-
-/// `hands[name].played` of the hand type named `name`.
-fn hand_played(game: &Game, name: &str) -> Result<f64, ObsError> {
-    jackdaw_core::hand_eval::HandType::ALL
-        .into_iter()
-        .find(|h| h.name() == name)
-        .map(|h| game.gs.hand(h).played)
-        .ok_or_else(|| ObsError::Value(format!("unknown hand type {name}")))
+    Ok(())
 }
 
 #[cfg(test)]
