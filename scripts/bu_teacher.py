@@ -30,7 +30,7 @@ import numpy as np
 PLAY, DISCARD, SELECT, SKIP, CASH_OUT, REROLL, NEXT_ROUND, SKIP_PACK, BUY, SELL_J, SELL_C, USE, REDEEM, OPEN, PICK = range(15)
 REROLL_BOSS, BUY_USE = 21, 22
 
-TEACHER_VERSION = 5
+TEACHER_VERSION = 6
 
 # ------------------------------------------------------------------------------------------------ public state
 RANKS = {"2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9, "10": 10, "Jack": 11, "Queen": 12,
@@ -260,6 +260,10 @@ SUIT_TAROT = {"c_star": "Diamonds", "c_moon": "Clubs", "c_sun": "Hearts", "c_wor
 TAROT_MAX = {"c_chariot": 1, "c_justice": 1, "c_magician": 2, "c_empress": 2, "c_heirophant": 2, "c_devil": 1,
              "c_lovers": 1, "c_star": 3, "c_moon": 3, "c_sun": 3, "c_world": 3, "c_strength": 2, "c_hanged_man": 2,
              "c_death": 2}
+#: tags worth skipping a blind for, with the last ante to do it (prereg section 3: skips only on a safe board; never
+#: Orbital, whose hand obs v3 does not show)
+SKIP_TAGS = {"tag_negative": 8, "tag_rare": 6, "tag_polychrome": 6, "tag_holo": 4, "tag_investment": 5,
+             "tag_economy": 5, "tag_charm": 4, "tag_buffoon": 5, "tag_voucher": 6, "tag_double": 4}
 #: Boss blinds worth a Director's Cut reroll
 BAD_BOSSES = {"bl_needle", "bl_wall", "bl_flint", "bl_psychic", "bl_eye", "bl_mouth", "bl_arm", "bl_ox", "bl_water",
               "bl_plant", "bl_manacle", "bl_tooth"}
@@ -433,6 +437,11 @@ class Teacher:
     def blind_select(self, p, by_type, obs):
         if (REROLL_BOSS in by_type and p.boss_choice in BAD_BOSSES and p.dollars >= 10):
             return by_type[REROLL_BOSS][0], "reroll_boss"
+        which = p.blind_on_deck
+        tag = p.blind_tags.get(which, "")
+        if SKIP in by_type and which in ("Small", "Big") and tag in SKIP_TAGS and p.ante <= SKIP_TAGS[tag] \
+                and self._safe(p):
+            return by_type[SKIP][0], "skip_for_tag"
         if SELECT in by_type:
             return by_type[SELECT][0], "select_blind"
         return self.fallback(p, by_type, obs)
@@ -589,9 +598,10 @@ class Teacher:
         # 4. planets for the main hand
         for a in by_type.get(BUY_USE, []):
             it = p.shop[a.entity]
-            if it.key in PLANET_HAND and self._planet_gain(p, it.key, mh) >= 0.1 \
-                    and p.dollars - it.cost >= (floor if safe else min(floor, 5)):
-                return a, "buy_planet"
+            if it.key in PLANET_HAND:
+                g, left = self._planet_gain(p, it.key, mh), p.dollars - it.cost
+                if (g >= 0.05 and left >= floor) or (g >= 0.15 and left >= (floor - 10 if safe else 3)):
+                    return a, "buy_planet"
             if it.key in ("c_hermit", "c_temperance") and p.dollars - it.cost >= 0 \
                     and (it.key != "c_hermit" or p.dollars - it.cost >= 6):
                 return a, "buy_use_tarot"

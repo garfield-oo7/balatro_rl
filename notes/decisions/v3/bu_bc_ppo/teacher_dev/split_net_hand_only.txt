@@ -1,0 +1,3 @@
+{'key:c_': 1.26, 'key:j_': 4.09, 'blind_select:SelectBlind': 11.26, 'blind_select:RerollBoss': 0.07, 'pack_opening:PickPackCard': 5.48, 'pack_opening:SkipPack': 1.71, 'shop:UseConsumable': 0.06, 'shop:RedeemVoucher': 0.61, 'shop:OpenBooster': 6.79, 'shop:BuyAndUse': 1.26, 'shop:Reroll': 6.23, 'shop:NextRound': 10.26, 'shop:BuyCard': 4.09}
+median $ at shop entry by ante {1: 9, 2: 16, 3: 30, 4: 32, 5: 32, 6: 36, 7: 26, 8: 24}
+{"mode": "net_hand_only", "games": 200, "blinds_mean": 10.26, "wins": 3, "win_rate": 0.015}

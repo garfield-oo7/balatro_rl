@@ -1,0 +1,3 @@
+{'key:c_': 1.22, 'key:j_': 3.98, 'blind_select:SelectBlind': 10.89, 'blind_select:RerollBoss': 0.1, 'pack_opening:PickPackCard': 5.38, 'pack_opening:SkipPack': 1.84, 'shop:UseConsumable': 0.06, 'shop:RedeemVoucher': 0.58, 'shop:OpenBooster': 6.92, 'shop:BuyAndUse': 1.22, 'shop:Reroll': 6.5, 'shop:NextRound': 9.89, 'shop:BuyCard': 3.98}
+median $ at shop entry by ante {1: 9, 2: 18, 3: 31, 4: 35, 5: 31, 6: 30, 7: 34, 8: 34}
+{"mode": "teacher", "games": 200, "blinds_mean": 9.89, "wins": 0, "win_rate": 0.0}
