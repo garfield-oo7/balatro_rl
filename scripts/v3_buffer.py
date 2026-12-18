@@ -22,7 +22,8 @@ import torch as th
 from gymnasium import spaces
 from sb3_contrib import MaskablePPO
 from sb3_contrib.common.maskable.buffers import MaskableDictRolloutBuffer, MaskableDictRolloutBufferSamples
-from stable_baselines3.common.utils import explained_variance
+from sb3_contrib.common.maskable.utils import get_action_masks, is_masking_supported
+from stable_baselines3.common.utils import explained_variance, obs_as_tensor
 from stable_baselines3.common.vec_env import VecNormalize
 
 MENU_PREFIX_KEYS = frozenset({"menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"})
@@ -38,6 +39,19 @@ class FastVecNormalize(VecNormalize):
         if not self.norm_obs:
             return obs
         return super().normalize_obs(obs)
+
+
+def _float_to_u8_into(arr: np.ndarray, dst: np.ndarray) -> bool:
+    """Zero-allocation exact float32->uint8 write into `dst`; returns False if widening to float32 is needed."""
+    try:
+        import v3_amx
+    except ImportError:
+        u8 = arr.astype(np.uint8)
+        if np.array_equal(u8.astype(np.float32), arr):
+            dst[...] = u8
+            return True
+        return False
+    return v3_amx.float_to_u8_exact(arr, dst)
 
 
 class V3RolloutBuffer(MaskableDictRolloutBuffer):
@@ -116,6 +130,7 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         value: th.Tensor,
         log_prob: th.Tensor,
         action_masks: np.ndarray | None = None,
+        _menu_tail_zero: bool = False,
     ) -> None:
         if len(log_prob.shape) == 0:
             log_prob = log_prob.reshape(-1, 1)
@@ -130,16 +145,13 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             arr = np.asarray(obs[key])
             if key in self._menu_prefix:
                 prefix, _ = self._menu_prefix[key]
-                if arr[:, prefix:].any():
+                if (not _menu_tail_zero) and arr[:, prefix:].any():
                     self._widen_menu_key(key)
                     self.observations[key][pos] = arr
                 else:
                     self.observations[key][pos] = arr[:, :prefix]
             elif key in self._uint8_keys:
-                u8 = arr.astype(np.uint8)
-                if np.array_equal(u8, arr):
-                    self.observations[key][pos] = u8
-                else:
+                if not _float_to_u8_into(arr, self.observations[key][pos]):
                     self._widen_uint8_key(key)
                     self.observations[key][pos] = arr
             else:
@@ -214,9 +226,22 @@ class V3MaskablePPO(MaskablePPO):
     pre-Package-B checkpoint resumed under `V3MaskablePPO` keeps its exact pre-B update arithmetic.
     """
 
-    def __init__(self, *args, microbatch_size: int | None = None, **kwargs) -> None:
+    def __init__(
+        self,
+        *args,
+        microbatch_size: int | None = None,
+        mps_hybrid: bool = False,
+        amx_actor: bool = False,
+        **kwargs,
+    ) -> None:
         init_setup = kwargs.get("_init_setup_model", True)
         self.microbatch_size = int((V3_MICROBATCH_SIZE if init_setup else 0) if microbatch_size is None else microbatch_size)
+        self.mps_hybrid = bool(mps_hybrid)
+        self.amx_actor = bool(amx_actor)
+        self._mps_retired = False
+        self._widened_menu_keys: list[str] = []
+        self._mps_trainer = None
+        self._fast_rollout_actor = None
         super().__init__(*args, **kwargs)
 
     def _setup_model(self) -> None:
@@ -227,9 +252,211 @@ class V3MaskablePPO(MaskablePPO):
             self.rollout_buffer_class = None
         if hasattr(self.policy, "_fast_slot_head"):
             self.policy._fast_slot_head = self.microbatch_size > 0
+        # Restore per-checkpoint menu widening and MPS/AMX retirement before any rollout/update runs.
+        widened = list(getattr(self, "_widened_menu_keys", ()) or ())
+        if widened and isinstance(self.rollout_buffer, V3RolloutBuffer):
+            for k in widened:
+                if k in self.rollout_buffer._menu_prefix:
+                    self.rollout_buffer._widen_menu_key(k)
+        if getattr(self, "_mps_retired", False):
+            self.mps_hybrid = False
+            self.amx_actor = False
+        self._mps_trainer = None
+        self._fast_rollout_actor = None
+
+    def _record_widened_menus(self) -> None:
+        buf = getattr(self, "rollout_buffer", None)
+        pol = getattr(self, "policy", None)
+        if isinstance(buf, V3RolloutBuffer) and pol is not None and hasattr(pol, "menu_keys"):
+            widened = set(getattr(self, "_widened_menu_keys", ()) or ())
+            widened.update(k for k in pol.menu_keys if k not in buf._menu_prefix)
+            self._widened_menu_keys = sorted(widened)
+
+    def _ensure_mps_hybrid(self):
+        """Lazily initialize the MPS trainer mirror & fast CPU/AMX rollout actor when `self.mps_hybrid` is enabled."""
+        if not self.mps_hybrid or getattr(self, "_mps_retired", False):
+            return None
+        if self._mps_trainer is not None:
+            return self._mps_trainer
+        import v3_mps
+        if not v3_mps.can_use_mps_hybrid(self.policy, self.rollout_buffer):
+            return None
+        bs = self.batch_size or (self.rollout_buffer.buffer_size * self.rollout_buffer.n_envs)
+        self._mps_trainer = v3_mps.V3MPSHybridTrainer(self.policy, batch_size=bs)
+        actor = None
+        if getattr(self, "amx_actor", False):
+            import v3_amx
+            if v3_amx.can_use_amx_actor(self.policy, self.rollout_buffer):
+                actor = v3_amx.AMXRolloutActor(self.policy)
+        if actor is None:
+            actor = v3_mps.FastCPURolloutActor(self.policy)
+        self._fast_rollout_actor = actor
+        return self._mps_trainer
+
+    def _retire_mps_hybrid(self) -> None:
+        """Transfer latest weights + Adam state from MPS to CPU and permanently retire MPS/AMX."""
+        if self._mps_trainer is not None:
+            self._mps_trainer.sync_weights_to_cpu()
+            self._mps_trainer.sync_optimizer_to_cpu()
+            self._mps_trainer = None
+        self._fast_rollout_actor = None
+        self.mps_hybrid = False
+        self.amx_actor = False
+        self._mps_retired = True
+        self._record_widened_menus()
+
+    def _excluded_save_params(self) -> list[str]:
+        return super()._excluded_save_params() + ["_mps_trainer", "_fast_rollout_actor", "mps_hybrid", "amx_actor"]
+
+    def save(self, *args, **kwargs) -> None:
+        self._record_widened_menus()
+        if getattr(self, "_widened_menu_keys", None) and (self.mps_hybrid or self._mps_trainer is not None):
+            self._retire_mps_hybrid()
+        elif self._mps_trainer is not None:
+            self._mps_trainer.sync_weights_to_cpu()
+            self._mps_trainer.sync_optimizer_to_cpu()
+        return super().save(*args, **kwargs)
+
+    def collect_rollouts(
+        self,
+        env,
+        callback,
+        rollout_buffer,
+        n_rollout_steps: int,
+        use_masking: bool = True,
+    ) -> bool:
+        if not (self.mps_hybrid and use_masking and isinstance(rollout_buffer, V3RolloutBuffer)):
+            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+        if len(rollout_buffer._menu_prefix) != len(self.policy.menu_keys):
+            self._retire_mps_hybrid()
+            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+        tr = self._ensure_mps_hybrid()
+        actor = self._fast_rollout_actor
+        if tr is None or actor is None:
+            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+
+        assert self._last_obs is not None, "No previous observation was provided"
+        if not is_masking_supported(env):
+            raise ValueError("Environment does not support action masking. Consider using ActionMasker wrapper")
+
+        self.policy.set_training_mode(False)
+        actor.refresh_weights()
+        rollout_buffer.reset()
+        callback.on_rollout_start()
+
+        n_steps = 0
+        prev_threads = th.get_num_threads()
+        if prev_threads > 1:
+            th.set_num_threads(1)
+        try:
+            while n_steps < n_rollout_steps:
+                with th.no_grad():
+                    action_masks = get_action_masks(env)
+                    menu_tail_zero = len(rollout_buffer._menu_prefix) == len(self.policy.menu_keys) and not any(
+                        self._last_obs[k][:, MENU_PREFIX_LEN:].any() for k in self.policy.menu_keys
+                    )
+                    if menu_tail_zero:
+                        actions_t, values, log_probs = actor.forward_rollout(self._last_obs, action_masks)
+                    else:
+                        obs_tensor = obs_as_tensor(self._last_obs, self.device)
+                        actions_t, values, log_probs = self.policy(obs_tensor, action_masks=action_masks)
+
+                actions = actions_t.cpu().numpy()
+                new_obs, rewards, dones, infos = env.step(actions)
+                self.num_timesteps += env.num_envs
+
+                callback.update_locals(locals())
+                if not callback.on_step():
+                    return False
+
+                self._update_info_buffer(infos, dones)
+                n_steps += 1
+
+                if isinstance(self.action_space, spaces.Discrete):
+                    actions = actions.reshape(-1, 1)
+
+                for idx, done in enumerate(dones):
+                    if (
+                        done
+                        and infos[idx].get("terminal_observation") is not None
+                        and infos[idx].get("TimeLimit.truncated", False)
+                    ):
+                        terminal_obs = self.policy.obs_to_tensor(infos[idx]["terminal_observation"])[0]
+                        with th.no_grad():
+                            terminal_value = self.policy.predict_values(terminal_obs)[0]
+                        rewards[idx] += self.gamma * terminal_value
+
+                rollout_buffer.add(
+                    self._last_obs,
+                    actions,
+                    rewards,
+                    self._last_episode_starts,
+                    values,
+                    log_probs,
+                    action_masks=action_masks,
+                    _menu_tail_zero=menu_tail_zero,
+                )
+                self._last_obs = new_obs
+                self._last_episode_starts = dones
+
+            with th.no_grad():
+                values = actor.predict_values(new_obs)
+        finally:
+            if th.get_num_threads() != prev_threads:
+                th.set_num_threads(prev_threads)
+
+        rollout_buffer.compute_returns_and_advantage(last_values=values, dones=dones)
+        callback.on_rollout_end()
+        return True
 
     def train(self) -> None:
         buf = self.rollout_buffer
+        if self.mps_hybrid and isinstance(buf, V3RolloutBuffer):
+            if len(buf._menu_prefix) != len(self.policy.menu_keys):
+                # Menu widened past 436: transfer MPS weights + Adam moments and retire mirror before CPU update.
+                self._retire_mps_hybrid()
+            else:
+                tr = self._ensure_mps_hybrid()
+                if tr is not None:
+                    self.policy.set_training_mode(True)
+                    self._update_learning_rate(self.policy.optimizer)
+                    tr.set_lr(float(self.policy.optimizer.param_groups[0]["lr"]))
+                    clip_range = self.clip_range(self._current_progress_remaining)
+                    clip_range_vf = self.clip_range_vf(self._current_progress_remaining) if self.clip_range_vf is not None else None
+                    assert buf.full
+                    if not buf.generator_ready:
+                        for tensor in ("actions", "values", "log_probs", "advantages", "returns"):
+                            buf.__dict__[tensor] = buf.swap_and_flatten(buf.__dict__[tensor])
+                        buf.generator_ready = True
+                    bs = self.batch_size or (buf.buffer_size * buf.n_envs)
+                    res = tr.train_epochs(
+                        buf,
+                        batch_size=bs,
+                        n_epochs=self.n_epochs,
+                        clip_range=clip_range,
+                        clip_range_vf=clip_range_vf,
+                        ent_coef=self.ent_coef,
+                        vf_coef=self.vf_coef,
+                        max_grad_norm=self.max_grad_norm,
+                        normalize_advantage=self.normalize_advantage,
+                        target_kl=self.target_kl,
+                        verbose=self.verbose,
+                    )
+                    self._n_updates += res["n_epochs_ran"]
+                    explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
+                    self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
+                    self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
+                    self.logger.record("train/value_loss", np.mean(res["value_losses"]))
+                    self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
+                    self.logger.record("train/clip_fraction", np.mean(res["clip_fractions"]))
+                    self.logger.record("train/loss", res["loss_val"])
+                    self.logger.record("train/explained_variance", explained_var)
+                    self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
+                    self.logger.record("train/clip_range", clip_range)
+                    if clip_range_vf is not None:
+                        self.logger.record("train/clip_range_vf", clip_range_vf)
+                    return
+
         if (
             self.microbatch_size <= 0
             or self.batch_size is None

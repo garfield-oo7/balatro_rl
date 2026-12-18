@@ -916,16 +916,50 @@ def main() -> None:
     was_policy = (json.loads(first.read_text()).get("args") or {}).get("policy") if args.resume and first.exists() else None
     if was_policy in V3_POLICIES and not is_v3(args):
         p.error(f"--resume: the run was launched with --policy {was_policy}; resume it with the first launch's flags")
+    v3_mb = None
+    v3_want_mps = False
+    v3_want_amx = False
+    v3_resume_manifest = None
     if is_v3(args):
         import v3_train as v3t
+        import v3_mps
+        import v3_amx
         sched = v3t.schedules_of(args)
         if args.resume:                            # refused before the env is built or anything is written
             if not (out / "manifest.json").exists():
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
-            check_resume_v3(p, args, json.loads((out / "manifest.json").read_text()))
+            v3_resume_manifest = json.loads((out / "manifest.json").read_text())
+            check_resume_v3(p, args, v3_resume_manifest)
             bundle = v3t.load_bundle(args.resume)
             if bundle["schedules"] != sched.config():
                 p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
+        mps_env = os.environ.get("BALATRO_MPS_HYBRID", "1") not in ("", "0", "false", "False")
+        amx_env = os.environ.get("BALATRO_AMX_ACTOR", "1") not in ("", "0", "false", "False")
+        if v3_resume_manifest is not None:
+            old_v3 = v3_resume_manifest.get("v3") or {}
+            v3_want_mps = bool(old_v3.get("mps_hybrid", False))
+            v3_want_amx = bool(old_v3.get("amx_actor", False))
+            if v3_want_mps:
+                if not mps_env:
+                    p.error("--resume: this run trained with v3.mps_hybrid=True; unset BALATRO_MPS_HYBRID=0 to resume it")
+                if not v3_mps.mps_hybrid_available():
+                    p.error("--resume: this run trained with v3.mps_hybrid=True, which requires MPS with compile_shader")
+            if v3_want_amx:
+                if not v3_want_mps:
+                    p.error("--resume: manifest recorded v3.amx_actor=True without v3.mps_hybrid=True")
+                if not amx_env:
+                    p.error("--resume: this run trained with v3.amx_actor=True; unset BALATRO_AMX_ACTOR=0 to resume it")
+                if not v3_amx.amx_actor_available():
+                    p.error("--resume: this run trained with v3.amx_actor=True, which requires Apple Silicon Accelerate AMX")
+        else:
+            v3_want_mps = (
+                mps_env
+                and args.device == "cpu"
+                and args.policy == "v3"
+                and obs_version(args) == "v3"
+                and v3_mps.mps_hybrid_available()
+            )
+            v3_want_amx = v3_want_mps and amx_env and v3_amx.amx_actor_available()
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
@@ -968,7 +1002,6 @@ def main() -> None:
             p.error(f"--resume: this run trained with {', '.join(retired)}, retired in the AO cut (18 Dec 2026)")
         check_resume_deal_seed(p, args, old_manifest)
         check_resume_reseed(p, args, old_manifest)
-    v3_mb = None
     if is_v3(args):
         from v3_buffer import V3_MICROBATCH_SIZE, V3MaskablePPO, V3RolloutBuffer
         v3_mb = int((old_manifest.get("v3") or {}).get("microbatch_size", 0)) if old_manifest is not None else V3_MICROBATCH_SIZE
@@ -979,11 +1012,12 @@ def main() -> None:
                           "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
                                           if getattr(args, "norm_reward", False) else None),
                           "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
+                          "mps_hybrid": False, "amx_actor": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
-    if old_manifest is None:
+    if old_manifest is None and not is_v3(args):
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from
@@ -993,6 +1027,8 @@ def main() -> None:
         algo_cls = V3MaskablePPO
         buf_kw["rollout_buffer_class"] = V3RolloutBuffer
         buf_kw["microbatch_size"] = v3_mb
+        buf_kw["mps_hybrid"] = v3_want_mps if start else False
+        buf_kw["amx_actor"] = v3_want_amx if start else False
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
         overrides.update(buf_kw)
@@ -1000,6 +1036,22 @@ def main() -> None:
             overrides["seed"] = args.seed
         model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
                                 verbose=1, algo_cls=algo_cls, **overrides)
+        if is_v3(args):
+            retired = bool(getattr(model, "_mps_retired", False))
+            if old_manifest is not None:
+                if v3_want_mps and not retired and not v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer):
+                    p.error("--resume: this run trained with v3.mps_hybrid=True, but the loaded policy/buffer cannot use the MPS hybrid trainer")
+                if v3_want_amx and not retired and not v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer):
+                    p.error("--resume: this run trained with v3.amx_actor=True, but the loaded policy/buffer cannot use the AMX rollout actor")
+                actual_mps = bool(v3_want_mps and not retired)
+                actual_amx = bool(v3_want_amx and not retired)
+            else:
+                actual_mps = bool(v3_want_mps and not retired and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
+                actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
+            model.mps_hybrid = actual_mps
+            model.amx_actor = actual_amx
+            manifest["v3"]["mps_hybrid"] = actual_mps
+            manifest["v3"]["amx_actor"] = actual_amx
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
@@ -1048,6 +1100,12 @@ def main() -> None:
         )
         remaining = args.timesteps
         if is_v3(args):
+            actual_mps = bool(v3_want_mps and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
+            actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
+            model.mps_hybrid = actual_mps
+            model.amx_actor = actual_amx
+            manifest["v3"]["mps_hybrid"] = actual_mps
+            manifest["v3"]["amx_actor"] = actual_amx
             v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
             v3t.apply_schedules(model, sched)
             manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
