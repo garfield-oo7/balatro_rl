@@ -242,7 +242,7 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
 
 
 def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path | None, ident: dict,
-                        batch_size: int) -> dict[int, dict]:
+                        batch_size: int, fast_amx: bool = False) -> dict[int, dict]:
     """Play `seeds` across `min(batch_size, len(seeds))` in-flight envs with batched AMX greedy inference.
     Returns `{seed: {"row": ..., "events": ..., "hand_events": ..., **got}}`; writes each finished game to `ckpt_path`."""
     from jackdaw.env import ActionType
@@ -320,9 +320,11 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                     finished[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
                     if ckpt_f is not None:
                         now = time.perf_counter()
-                        ckpt_f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
-                                                 "hand_events": hand_ev, **got,
-                                                 "seconds": now - last_ckpt_t}) + "\n")
+                        rec_line = {"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
+                                    "hand_events": hand_ev, **got, "seconds": now - last_ckpt_t}
+                        if fast_amx:
+                            rec_line["fast_amx"] = True
+                        ckpt_f.write(json.dumps(rec_line) + "\n")
                         ckpt_f.flush()
                         last_ckpt_t = now
                     nxt = next(seed_iter, None)
@@ -455,11 +457,12 @@ def refuse_scripted_policy(model, where: str) -> None:
         raise SystemExit(f"{where}: arm {ARM} plays the network's own choices; this policy has sell_rule {rule!r}")
 
 
-def cached_games(path: Path, ident: dict) -> dict[int, dict]:
+def cached_games(path: Path, ident: dict, fast_amx: bool = False) -> dict[int, dict]:
     """The reusable lines of a checkpoint file, by deal (a repeated deal keeps its last line)."""
     done: dict[int, dict] = {}
     if not path.exists():
         return done
+    want_fast = bool(fast_amx)
     for i, line in enumerate(open(path)):
         if not line.strip():
             continue
@@ -469,6 +472,9 @@ def cached_games(path: Path, ident: dict) -> dict[int, dict]:
             raise SystemExit(f"{path} line {i + 1} is not a whole JSON line ({e}); the cell cannot be resumed: restart "
                              f"the whole --out from its deal list into a new --out") from None
         if d.get("thresholds") == THRESHOLDS and d.get("identity") == ident:
+            if d.get("fast_amx", False) is not want_fast:
+                raise SystemExit(f"{path}: cached games from another inference mode "
+                                 f"(fast_amx={d.get('fast_amx', False)!r} != {want_fast!r}); use a new --out")
             if any(k not in d for k in GAME_STREAMS):
                 raise SystemExit(f"{path}: cached games without the recorder streams; use a new --out")
             done[d["row"]["seed"]] = d
@@ -523,7 +529,7 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
     done: dict[int, dict] = {}
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        done = cached_games(path, ident)
+        done = cached_games(path, ident, fast_amx=fast_amx)
     model, actor = _load_model_cached(model_path, fast_amx=fast_amx)
     refuse_scripted_policy(model, f"{agent} {ARM} {model_path}")
     seeds = list(range(offset, offset + n))
@@ -535,7 +541,7 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
     if remaining:
         make_slot = lambda: reader_stack(eval_amx.make_fast_env(**flags), f"v3_play {agent} {ARM}", joker_order)  # noqa: E731
         if actor is not None and batch_size > 1 and len(remaining) > 1:
-            played = _play_games_batched(make_slot, actor, remaining, path, ident, batch_size)
+            played = _play_games_batched(make_slot, actor, remaining, path, ident, batch_size, fast_amx=fast_amx)
         else:
             env, rec, mech, jo = make_slot()
             ckpt_f = open(path, "a") if path is not None else None
@@ -549,9 +555,11 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
                     hand_ev = list(env.events)
                     played[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
                     if ckpt_f is not None:
-                        ckpt_f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
-                                                 "hand_events": hand_ev, **got,
-                                                 "seconds": time.perf_counter() - t1}) + "\n")
+                        rec_line = {"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
+                                    "hand_events": hand_ev, **got, "seconds": time.perf_counter() - t1}
+                        if fast_amx:
+                            rec_line["fast_amx"] = True
+                        ckpt_f.write(json.dumps(rec_line) + "\n")
                         ckpt_f.flush()
             finally:
                 if ckpt_f is not None:

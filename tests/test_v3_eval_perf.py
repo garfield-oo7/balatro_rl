@@ -472,3 +472,57 @@ def test_lazy_snap_dict_bool_avoids_expand():
     d2 = eval_amx._LazySnapDict({"game": {"dollars": 4}, "areas": {}}, raw_only_deck)  # noqa: SLF001
     assert bool(d2["areas"]) is True
     assert d2._expanded is True  # noqa: SLF001
+
+
+def test_fast_amx_cross_mode_resume_refused_and_same_mode_resumes(tmp_path, monkeypatch):
+    """Astra Round 4 regression: v3_eval.json and checkpoint JSONL lines pin fast_amx mode so cross-mode resumes
+    are refused in both directions while same-mode restarts resume cleanly."""
+    if not eval_amx.amx_eval_available():
+        pytest.skip("AMX eval dylib not built on this host")
+    model_path = driver_copy(tmp_path / "runs", "modepin_s1")
+    specs = ve.copy_specs([model_path])
+    monkeypatch.setitem(ve.BLOCKS, "MODEPIN_TEST", TEST_DEAL_OFFSET)
+
+    # 1. Start with fast_amx=True (n=2): v3_eval.json and ckpt lines both mark fast_amx=True
+    out_fast = tmp_path / "out_fast"
+    ve.play(specs, "MODEPIN_TEST", 2, out_fast, workers=1, worker_threads=1, chunks=1,
+            mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=True)
+    assert json.loads((out_fast / "v3_eval.json").read_text()).get("fast_amx") is True
+    ckpt_fast = out_fast / "ckpt" / "modepin_s1_V3.jsonl"
+    lines_fast = [json.loads(ln) for ln in ckpt_fast.read_text().splitlines() if ln.strip()]
+    assert len(lines_fast) == 2 and all(ln.get("fast_amx") is True for ln in lines_fast)
+
+    # Cross-mode restart (fast_amx=True -> False) refused at v3_eval.play AND at v3_play.run_job directly
+    with pytest.raises(SystemExit, match="pins another evaluation"):
+        ve.play(specs, "MODEPIN_TEST", 2, out_fast, workers=1, worker_threads=1, chunks=1,
+                mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=False)
+    src_def = {**{k: specs[0][k] for k in ("model", "flags", "trained_obs_version")},
+               "joker_order": True, "batch_size": 1, "fast_amx": False}
+    with pytest.raises(SystemExit, match="another inference mode"):
+        v3_play.run_job(("modepin_s1", 2, TEST_DEAL_OFFSET), str(out_fast / "ckpt"), "", src_def)
+
+    # Same-mode restart (fast_amx=True -> True) resumes cleanly without duplicating lines
+    res_same = ve.play(specs, "MODEPIN_TEST", 2, out_fast, workers=1, worker_threads=1, chunks=1,
+                       mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=True)
+    assert len(res_same["results"][0]["rows"]) == 2
+    assert len([ln for ln in ckpt_fast.read_text().splitlines() if ln.strip()]) == 2
+
+    # 2. Start with fast_amx=False (default): v3_eval.json and ckpt lines omit fast_amx
+    out_def = tmp_path / "out_def"
+    ve.play(specs, "MODEPIN_TEST", 2, out_def, workers=1, worker_threads=1, chunks=1,
+            mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=False)
+    assert "fast_amx" not in json.loads((out_def / "v3_eval.json").read_text())
+
+    # Cross-mode restart (fast_amx=False -> True) refused at v3_eval.play AND at v3_play.run_job directly
+    with pytest.raises(SystemExit, match="pins another evaluation"):
+        ve.play(specs, "MODEPIN_TEST", 2, out_def, workers=1, worker_threads=1, chunks=1,
+                mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=True)
+    src_fast = {**{k: specs[0][k] for k in ("model", "flags", "trained_obs_version")},
+                "joker_order": True, "batch_size": 1, "fast_amx": True}
+    with pytest.raises(SystemExit, match="another inference mode"):
+        v3_play.run_job(("modepin_s1", 2, TEST_DEAL_OFFSET), str(out_def / "ckpt"), "", src_fast)
+
+    # Same-mode restart (fast_amx=False -> False) resumes cleanly
+    res_def_same = ve.play(specs, "MODEPIN_TEST", 2, out_def, workers=1, worker_threads=1, chunks=1,
+                           mp_context=mp.get_context("spawn"), joker_order=True, batch_size=1, fast_amx=False)
+    assert len(res_def_same["results"][0]["rows"]) == 2

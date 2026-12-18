@@ -152,3 +152,15 @@ Round 1 blockers 2 and 3 are resolved. The tail scan compares floats directly. T
 **PASS.** Both Round 2 blockers are resolved. The slot head now sums the products before adding the bias. Its error bound covers the bias and the final addition to the action score. The non-shop guard accounts for all 2,304 logits, including masked actions. The shop guard checks all populated rows before masking and calls `model.predict` when rounding could change the winner.
 
 I ran `tests/test_v3_eval_perf.py::test_astra_round2_slot_bias_and_premask_normalization` in py-j130. All three cases took the canonical fallback for both single predictions and batches of two. The hand chose discard 218. The reset and synthetic shop each chose action 0. I ran only this regression, with no panel or training run.
+
+## Round 4 review of `ceb85987` against `23de550f`
+
+**BLOCKERS FOUND.** A default restart can silently reuse games played with `--fast-amx`. A partially completed panel can therefore mix the two modes even when the restart requests the exact path.
+
+`scripts/v3_eval.py:487-491` passes the mode to workers but omits it from the output pin. In `scripts/v3_play.py:520-530`, the model cache key distinguishes the modes, but the checkpoint identity does not. The worker accepts matching rows before loading the actor and skips those deals.
+
+I reproduced this in py-j130 with the real `run_job` checkpoint writer and reader backed by an in-memory file. I stubbed game play to return a marked row after checking `actor.fast_amx`. I repeated the same job with the flag omitted. Both calls returned the marked row with identical identities. The stub ran only on the first call. This demonstrates cross-mode reuse without assuming any difference in model predictions.
+
+Pin the mode in `v3_eval.json` and check it on each checkpoint line. A separate checkpoint field can preserve the existing results format. Test that both directions of a mode change refuse reuse and that same-mode restarts still resume. Existing unmarked outputs from this revision cannot establish which mode produced them.
+
+I found no other blocker. The fast trunk and shop regression, Round 2 guard regression, and lazy dictionary checks passed. I also checked empty and stripped-only dictionaries and synthetic shops with 1, 128, 129, and 2,304 populated rows. Single and batched predictions matched the CPU on those inputs. The diff against `main` leaves the pinned files untouched and adds no scripted play. I ran no panel or training job.

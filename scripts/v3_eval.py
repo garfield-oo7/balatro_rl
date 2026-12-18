@@ -452,25 +452,29 @@ def pin(out: Path, doc: dict) -> None:
     if path.exists():
         old = json.loads(path.read_text())
         if old != doc:
-            raise SystemExit(f"{path} pins another evaluation ({old['block']} n={old['n']}, copies "
-                             f"{sorted(old['copies'])}); use a new --out")
+            raise SystemExit(f"{path} pins another evaluation ({old['block']} n={old['n']}, "
+                             f"fast_amx={bool(old.get('fast_amx', False))}, copies {sorted(old['copies'])}); "
+                             f"use a new --out")
         return
     out.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=2, sort_keys=True))
 
 
-def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True) -> dict:
+def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True, fast_amx: bool = False) -> dict:
     """What DIR/v3_eval.json pins (module docstring): block, deals, arm, route, the engine block, the scoring code's
-    sha256s, the mechanics row's version, the joker-order check's setting, and per copy its model, manifest, flags and
-    the training module sha256 of every manifest entry."""
+    sha256s, the mechanics row's version, the joker-order check's setting, optional fast_amx mode, and per copy its
+    model, manifest, flags and the training module sha256 of every manifest entry."""
     import joker_order_check as joc
     import native_eval as ne
-    return {"block": block, "seed_offset": BLOCKS[block], "n": n, "arm": one_arm(s["arm"] for s in specs),
-            "route": "native", "engine": ne.engine_block(), "code": ne.code_pins(), "mech": {"version": MECH_VERSION},
-            "joker_order": {"on": bool(joker_order), **joc.config()},
-            "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
-                                                     "trained_obs_version", "training_module_sha256s")}
-                       for s in specs}}
+    doc = {"block": block, "seed_offset": BLOCKS[block], "n": n, "arm": one_arm(s["arm"] for s in specs),
+           "route": "native", "engine": ne.engine_block(), "code": ne.code_pins(), "mech": {"version": MECH_VERSION},
+           "joker_order": {"on": bool(joker_order), **joc.config()},
+           "copies": {s["name"]: {k: s[k] for k in ("model", "model_sha256", "manifest_sha256", "flags",
+                                                    "trained_obs_version", "training_module_sha256s")}
+                      for s in specs}}
+    if fast_amx:
+        doc["fast_amx"] = True
+    return doc
 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
@@ -484,7 +488,7 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
         raise SystemExit(f"--batch-size {batch_size} must be >= 1")
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
-    pin(out, pin_doc(specs, block, n, joker_order))
+    pin(out, pin_doc(specs, block, n, joker_order, fast_amx=bool(fast_amx)))
     jobs = [(s["name"], n, offset) for s in specs]
     src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")},
                        "joker_order": bool(joker_order), "batch_size": int(batch_size),
