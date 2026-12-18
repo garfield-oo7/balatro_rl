@@ -107,13 +107,30 @@ class RecordingNativeVecEnv(NativeVecEnv):
         self.prefixes = list(seed_prefixes)
         self.moves: list[list] = [[] for _ in range(self.num_envs)]
         self.deal_log = None if deal_log is None else Path(deal_log)
+        self._deal_fh = None
+
+    def _write_deal_row(self, row: dict) -> None:
+        if self.deal_log is None:
+            return
+        if self._deal_fh is None or self._deal_fh.closed:
+            self._deal_fh = open(self.deal_log, "a", buffering=1)
+        self._deal_fh.write(json.dumps(row) + "\n")
+
+    def _flush_deal_log(self) -> None:
+        if self._deal_fh is not None and not self._deal_fh.closed:
+            self._deal_fh.flush()
+
+    def close(self) -> None:
+        if self._deal_fh is not None and not self._deal_fh.closed:
+            self._deal_fh.close()
+            self._deal_fh = None
+        super().close()
 
     def _started(self, i: int, event: str) -> None:
         self.moves[i] = []
         if self.deal_log is not None:
-            with open(self.deal_log, "a") as f:
-                f.write(json.dumps({"env": i, "deal": self.game_seed_of(i), "episode_count": self._vec.episode_count(i),
-                                    "event": event}) + "\n")
+            self._write_deal_row({"env": i, "deal": self.game_seed_of(i), "episode_count": self._vec.episode_count(i),
+                                  "event": event})
 
     def reset(self):
         obs = super().reset()
@@ -133,6 +150,7 @@ class RecordingNativeVecEnv(NativeVecEnv):
 
     # ---- the bundle's per-env record and its replay
     def env_record(self, i: int) -> dict:
+        self._flush_deal_log()
         return {"prefix": self.prefixes[i], "episode_count": int(self._vec.episode_count(i)), "deal": self.game_seed_of(i),
                 "moves": list(self.moves[i]), **self._live(i)}
 
@@ -166,9 +184,9 @@ class RecordingNativeVecEnv(NativeVecEnv):
         if bad:
             raise SystemExit(f"--resume: env {i} deal {rec['deal']} did not replay exactly (bundle, replay): {bad}")
         if self.deal_log is not None:
-            with open(self.deal_log, "a") as f:
-                f.write(json.dumps({"env": i, "deal": rec["deal"], "episode_count": rec["episode_count"],
-                                    "event": "resume", "moves": len(rec["moves"])}) + "\n")
+            self._write_deal_row({"env": i, "deal": rec["deal"], "episode_count": rec["episode_count"],
+                                  "event": "resume", "moves": len(rec["moves"])})
+            self._flush_deal_log()
         return obs
 
     def stack(self, per_env: list[dict]) -> OrderedDict:

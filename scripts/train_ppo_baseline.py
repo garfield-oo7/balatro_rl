@@ -936,8 +936,8 @@ def main() -> None:
             env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
                                     out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
         if getattr(args, "norm_reward", False):    # v3: return normalisation (build plan 2.7)
-            from stable_baselines3.common.vec_env import VecNormalize
-            env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
+            from v3_buffer import FastVecNormalize
+            env = FastVecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
     elif args.subproc:
         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
         env = SubprocVecEnv(fns)
@@ -976,8 +976,13 @@ def main() -> None:
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from
+    buf_kw = {}
+    if is_v3(args):
+        from v3_buffer import V3RolloutBuffer
+        buf_kw["rollout_buffer_class"] = V3RolloutBuffer
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
+        overrides.update(buf_kw)
         if reseeded(args):                         # shop19: load's _setup_model seeds from this, not the zip's seed
             overrides["seed"] = args.seed
         model = load_for_resume(start, env, device=args.device, freeze=args.freeze_trunk, tensorboard_log=str(out / "tb"),
@@ -1025,6 +1030,7 @@ def main() -> None:
             tensorboard_log=str(out / "tb"),
             device=args.device,
             policy_kwargs=policy_kwargs_of(args) or None,
+            **buf_kw,
             **({"gae_lambda": args.gae_lambda} if hasattr(args, "gae_lambda") else {}),
         )
         remaining = args.timesteps
