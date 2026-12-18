@@ -1,0 +1,688 @@
+"""Apple Silicon (M5 Pro) exact-parity greedy evaluation actor and fast lazy snapshot decoder.
+
+Builds `scripts/v3_eval_amx.cpp` on demand via Apple clang++ (`-O3 -mcpu=native -framework Accelerate`) into a
+content-hashed cache file under `~/.cache/balatro_rl/` (atomic `os.replace`, safe under concurrent workers, zero
+untracked files in the repository, zero edits to any Python venv or pinned file).
+
+Strict mathematical exact-parity invariants (weight-independent & batch-size-independent):
+- Actor trunk (`policy_net`) and `shop_head` run on canonical 0-ULP B=1 PyTorch CPU (bypassing SB3 `obs_to_tensor`,
+  `deepcopy`, `preprocess_obs`, `MaskableCategorical` `logsumexp`, and wasted `action_net`/`slot_head` during shop).
+- Non-shop head (`action_net` + `menu_weights` + pre-projected `slot_head` with Accelerate `vvtanhf`) runs at B=1 in
+  C++ and simultaneously computes a mathematically proven Higham Theorem 3.1 forward-error upper bound `err_bound` from
+  the actual weight norms and actual input norms.
+- Whenever `margin <= 2 * err_bound + 1e-5` (or any edge case: 0 legal actions, non-finite value, nonzero menu[436:]
+  tail), that single decision falls back to canonical CPU `model.predict(obs, action_masks=mask, deterministic=True)`.
+- Lazy snapshot decoder (`_FastFaceGame` / `FastRunFace`): strips unread JSON sections (`areas.deck`, `rng`, `hands`,
+  etc.) in C++ before `json.loads()`, skips `native_eval.from_json` when `'"$f"'` is absent, caches per-env on
+  `cache.state`, and transparently expands from the original JSON string if any stripped key is ever accessed.
+"""
+from __future__ import annotations
+
+import ctypes
+import functools
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch as th
+import torch.nn as nn
+import torch.nn.functional as F
+
+import native_eval as ne
+import shop_view
+import slot_head
+import v3_policy
+
+_CPP_PATH = Path(__file__).resolve().with_name("v3_eval_amx.cpp")
+SOFTMAX_TIE_MARGIN = 1e-5  # guarantees argmax(logits) == argmax(softmax(logits)) in float32
+
+_KEPT_TOP = frozenset({"game", "round_resets", "current_round", "modifiers", "blind", "sim", "phase", "pack", "areas"})
+_KEPT_AREAS = frozenset({"jokers", "consumables", "shop_jokers", "shop_vouchers", "shop_booster", "pack_cards"})
+
+
+class _NonShopWeightsC(ctypes.Structure):
+    _fields_ = [
+        ("n_actions", ctypes.c_int),
+        ("act_w", ctypes.c_void_p), ("act_b", ctypes.c_void_p), ("menu_w", ctypes.c_void_p),
+        ("act_w_l2", ctypes.c_void_p), ("act_b_abs", ctypes.c_void_p),
+        ("max_act_w_l2", ctypes.c_float), ("max_act_b_abs", ctypes.c_float),
+        ("menu_w_abs", ctypes.c_float * 5),
+        ("s_w_sum", ctypes.c_void_p), ("s_w_max_T", ctypes.c_void_p),
+        ("s_w_smk", ctypes.c_void_p), ("s_w_kept", ctypes.c_void_p),
+        ("s_w_menu_T", ctypes.c_void_p), ("s_w_lat", ctypes.c_void_p),
+        ("s_lay_proj", ctypes.c_void_p), ("s_w2", ctypes.c_void_p), ("s_b2", ctypes.c_float),
+        ("slot_c_sum", ctypes.c_float), ("slot_c_max", ctypes.c_float),
+        ("slot_c_sel", ctypes.c_float), ("slot_c_kept", ctypes.c_float),
+        ("slot_c_lay", ctypes.c_float), ("slot_c_menu", ctypes.c_float),
+        ("slot_c_lat", ctypes.c_float), ("slot_c_b1", ctypes.c_float),
+        ("slot_w2_l1", ctypes.c_float), ("slot_b2_abs", ctypes.c_float),
+        ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
+    ]
+
+
+def _cache_dir() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
+    return base / "balatro_rl"
+
+
+@functools.lru_cache(maxsize=1)
+def _load_eval_lib():
+    """Compile (once per source hash) and load `v3_eval_amx.cpp`, or return None if unavailable."""
+    if platform.system() != "Darwin" or platform.machine() != "arm64":
+        return None
+    if not _CPP_PATH.is_file():
+        return None
+    clang = shutil.which("clang++")
+    if clang is None:
+        return None
+    src_bytes = _CPP_PATH.read_bytes()
+    tag = hashlib.sha256(src_bytes).hexdigest()[:12]
+    cdir = _cache_dir()
+    cdir.mkdir(parents=True, exist_ok=True)
+    so_path = cdir / f"v3_eval_amx_{tag}.dylib"
+    if not so_path.is_file():
+        tmp_path = cdir / f"v3_eval_amx_{tag}.{os.getpid()}.tmp.dylib"
+        try:
+            subprocess.run(
+                [
+                    clang, "-O3", "-mcpu=native",
+                    "-shared", "-fPIC", "-DACCELERATE_NEW_LAPACK",
+                    "-framework", "Accelerate",
+                    str(_CPP_PATH), "-o", str(tmp_path),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            os.replace(tmp_path, so_path)
+        except Exception:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return None
+    try:
+        lib = ctypes.CDLL(str(so_path))
+        lib.check_menu_tails_zero.argtypes = [
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
+        ]
+        lib.check_menu_tails_zero.restype = ctypes.c_int
+        lib.eval_nonshop_exact_amx.argtypes = [
+            ctypes.POINTER(_NonShopWeightsC),
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        lib.eval_nonshop_exact_amx.restype = None
+        lib.strip_snapshot_json.argtypes = [
+            ctypes.c_char_p, ctypes.c_int64,
+            ctypes.c_char_p, ctypes.c_int64,
+            ctypes.POINTER(ctypes.c_int32),
+        ]
+        lib.strip_snapshot_json.restype = ctypes.c_int64
+        return lib
+    except OSError:
+        return None
+
+
+def amx_eval_available() -> bool:
+    return _load_eval_lib() is not None
+
+
+def can_use_eval_amx(model: Any) -> bool:
+    """True when `model` is an un-monkeypatched MaskablePPO with a compatible V3Policy."""
+    if not amx_eval_available():
+        return False
+    if "predict" in getattr(model, "__dict__", {}):
+        return False
+    pol = getattr(model, "policy", None)
+    if type(pol) is not v3_policy.V3Policy:
+        return False
+    if not getattr(pol, "reference", False) or not getattr(pol, "offers", False) or getattr(pol, "swaps", False):
+        return False
+    if getattr(pol, "sell_rule", None) is not None:
+        return False
+    if int(pol.action_space.n) != 2304 or not getattr(pol.pi_features_extractor, "_flat_only", False):
+        return False
+    if len(pol.menu_keys) != 5:
+        return False
+    pnet = pol.mlp_extractor.policy_net
+    if not (
+        isinstance(pnet, nn.Sequential) and len(pnet) == 5
+        and isinstance(pnet[0], nn.LayerNorm)
+        and isinstance(pnet[1], nn.Linear) and pnet[1].out_features == 128
+        and isinstance(pnet[2], nn.SiLU)
+        and isinstance(pnet[3], nn.Linear) and pnet[3].in_features == 128 and pnet[3].out_features == 128
+        and isinstance(pnet[4], nn.SiLU)
+    ):
+        return False
+    if not (isinstance(pol.action_net, nn.Linear) and pol.action_net.in_features == 128 and pol.action_net.out_features == 2304):
+        return False
+    if not (pol.slot_head[0].in_features == 200 and pol.slot_head[0].out_features == 64):
+        return False
+    sp = pol.observation_space.spaces
+    expected_shapes = {
+        "global": (235,), "v3": (185,), "joker": (8, 15), "hand_card": (8, 15),
+        "consumable": (4, 7), "shop_item": (10, 9), "entity_counts": (5,),
+        "shop_base": (64, 63), "shop_cards": (32, 15), "shop_refs": (2304, 4),
+    }
+    for k, shp in expected_shapes.items():
+        if k not in sp or tuple(sp[k].shape) != shp:
+            return False
+    for mk in pol.menu_keys:
+        if tuple(sp[mk].shape) != (2304,):
+            return False
+    return True
+
+
+class AMXEvalActor:
+    """0-ULP + Higham-proven exact greedy evaluator for V3Policy (zero batch-size or weight-dependent drift)."""
+
+    def __init__(self, model: Any, tie_margin: float = SOFTMAX_TIE_MARGIN) -> None:
+        lib = _load_eval_lib()
+        if lib is None:
+            raise RuntimeError("v3_eval_amx native library is unavailable on this host")
+        self.model = model
+        self.pol: v3_policy.V3Policy = model.policy
+        self.pol.set_training_mode(False)
+        self.lib = lib
+        self.tie_margin = float(tie_margin)
+        self.total_decisions = 0
+        self.fallback_count = 0
+
+        pol = self.pol
+        self.pi_keys = pol.pi_features_extractor._keys
+        self.menu_keys = pol.menu_keys
+        self.menu_set = set(self.menu_keys)
+        self.d_pi = pol.pi_features_extractor.features_dim
+        self.n_keys = pol.n_keys
+        self.arange8 = th.arange(8)
+        self.arange10 = th.arange(10)
+        self._zero_card = th.zeros((1, 15), dtype=th.float32)
+
+        # Pre-zeroed (1, 12439) actor input buffer; menu[436:] stays identically 0.0f when tail check passes!
+        self.flat_t = th.zeros((1, self.d_pi), dtype=th.float32)
+        self.flat_np = self.flat_t.numpy()[0]
+        self.pi_slices: list[tuple[str, int, int, int, bool]] = []
+        off = 0
+        for k in self.pi_keys:
+            sz = int(np.prod(pol.observation_space.spaces[k].shape))
+            is_m = k in self.menu_set
+            w = slot_head.N_SLOTS if is_m else sz
+            self.pi_slices.append((k, off, off + w, off + sz, is_m))
+            off += sz
+
+        _, kind = slot_head.layout_tables()
+        card_idx, sel_cnt, _ = slot_head._fast_layout_tables()
+        lay_static, _ = slot_head._dense_preproj_tables()
+        self.card_idx_u8 = card_idx.to(th.uint8).contiguous()
+        self.card_cnt_u8 = sel_cnt.squeeze(-1).to(th.uint8).contiguous()
+        self.lay_static = lay_static.contiguous()
+        self.lay_nslots = (kind > 0).sum(dim=1).to(th.int32).contiguous()
+
+        self.mk_u8 = np.empty(2304, dtype=np.uint8)
+        self.out_action = np.empty(1, dtype=np.int64)
+        self.out_margin = np.empty(1, dtype=np.float32)
+        self.out_err_bound = np.empty(1, dtype=np.float32)
+        # Keep out_margins array for diagnostics / tests
+        self.out_margins = np.empty(32, dtype=np.float32)
+
+        self._keepalive: list[th.Tensor] = []
+        self.W = _NonShopWeightsC()
+        self._load_weights()
+
+    @th.no_grad()
+    def _load_weights(self) -> None:
+        pol = self.pol
+        act_w = pol.action_net.weight.contiguous()
+        act_b = pol.action_net.bias.contiguous()
+        menu_w = pol.menu_weights.contiguous()
+
+        act_w_l2 = th.linalg.vector_norm(act_w.double(), dim=1).to(th.float32).contiguous()
+        act_b_abs = act_b.abs().contiguous()
+
+        w1, b1 = pol.slot_head[0].weight, pol.slot_head[0].bias
+        s_w_sum = w1[:, 0:15].contiguous()
+        s_w_max_T = w1[:, 15:30].t().contiguous()
+        s_w_smk = (w1[:, 30:47] - w1[:, 47:64]).contiguous()
+        s_w_kept = w1[:, 47:64].contiguous()
+        s_w_lay = w1[:, 64:67].contiguous()
+        s_w_menu_T = w1[:, 67:72].t().contiguous()
+        s_w_lat = w1[:, 72:].contiguous()
+        s_lay_proj = F.linear(self.lay_static, s_w_lay, b1).contiguous()
+        s_w2 = pol.slot_head[2].weight.reshape(-1).contiguous()
+
+        # Double-precision block-wise Cauchy-Schwarz norms for Higham Theorem 3.1 slot_head bound
+        w1d = w1.double()
+        b1d = b1.double()
+        w2a = s_w2.double().abs()
+        def _blk_c(mat: th.Tensor) -> float:
+            return float((w2a @ th.linalg.vector_norm(mat, dim=1)).item())
+
+        slot_c_sum = _blk_c(w1d[:, 0:15])
+        slot_c_max = _blk_c(w1d[:, 15:30])
+        slot_c_sel = _blk_c(w1d[:, 30:47].abs() + w1d[:, 47:64].abs())
+        slot_c_kept = _blk_c(w1d[:, 47:64])
+        slot_c_lay = _blk_c(w1d[:, 64:67])
+        slot_c_menu = _blk_c(w1d[:, 67:72])
+        slot_c_lat = _blk_c(w1d[:, 72:])
+        slot_c_b1 = float((w2a @ b1d.abs()).item())
+        slot_w2_l1 = float(w2a.sum().item())
+        slot_b2_abs = abs(float(pol.slot_head[2].bias.item()))
+
+        self._keepalive = [
+            act_w, act_b, menu_w, act_w_l2, act_b_abs,
+            s_w_sum, s_w_max_T, s_w_smk, s_w_kept, s_w_menu_T, s_w_lat, s_lay_proj, s_w2,
+            self.card_idx_u8, self.card_cnt_u8, self.lay_nslots,
+        ]
+        W = self.W
+        W.n_actions = 2304
+        W.act_w = act_w.data_ptr()
+        W.act_b = act_b.data_ptr()
+        W.menu_w = menu_w.data_ptr()
+        W.act_w_l2 = act_w_l2.data_ptr()
+        W.act_b_abs = act_b_abs.data_ptr()
+        W.max_act_w_l2 = float(act_w_l2.max().item())
+        W.max_act_b_abs = float(act_b_abs.max().item())
+        for i in range(5):
+            W.menu_w_abs[i] = abs(float(menu_w[i].item()))
+        W.s_w_sum = s_w_sum.data_ptr()
+        W.s_w_max_T = s_w_max_T.data_ptr()
+        W.s_w_smk = s_w_smk.data_ptr()
+        W.s_w_kept = s_w_kept.data_ptr()
+        W.s_w_menu_T = s_w_menu_T.data_ptr()
+        W.s_w_lat = s_w_lat.data_ptr()
+        W.s_lay_proj = s_lay_proj.data_ptr()
+        W.s_w2 = s_w2.data_ptr()
+        W.s_b2 = float(pol.slot_head[2].bias.item())
+        W.slot_c_sum = slot_c_sum
+        W.slot_c_max = slot_c_max
+        W.slot_c_sel = slot_c_sel
+        W.slot_c_kept = slot_c_kept
+        W.slot_c_lay = slot_c_lay
+        W.slot_c_menu = slot_c_menu
+        W.slot_c_lat = slot_c_lat
+        W.slot_c_b1 = slot_c_b1
+        W.slot_w2_l1 = slot_w2_l1
+        W.slot_b2_abs = slot_b2_abs
+        W.card_idx = self.card_idx_u8.data_ptr()
+        W.card_cnt = self.card_cnt_u8.data_ptr()
+        W.lay_nslots = self.lay_nslots.data_ptr()
+
+    @th.no_grad()
+    def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor) -> int:
+        """0-ULP bit-exact shop/pack greedy prediction using canonical PyTorch B=1 ops (skips action_net/slot_head)."""
+        pol = self.pol
+        refs_np = obs["shop_refs"]
+        a_np = np.flatnonzero(refs_np[:, 0] > 0.5)
+        n_rows = len(a_np)
+        if n_rows == 0:
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
+        # Build exact same shop_context(obs, latent_pi) as ShopHeadPolicy.shop_context (B=1)
+        g_t = th.from_numpy(obs["global"]).unsqueeze(0)
+        jk_t = th.from_numpy(obs["joker"]).unsqueeze(0)
+        cons_t = th.from_numpy(obs["consumable"]).unsqueeze(0)
+        ec_t = th.from_numpy(obs["entity_counts"]).unsqueeze(0)
+        it_t = th.from_numpy(obs["shop_item"]).unsqueeze(0)
+
+        jk_k = th.round(jk_t[..., 0] * self.n_keys).long().clamp(0, self.n_keys)
+        held = (self.arange8 < th.round(ec_t[:, 1]).unsqueeze(1)).float()
+        pooled = (pol.key_emb(jk_k) * held.unsqueeze(-1)).sum(1)
+
+        it_k = th.round(it_t[..., 0] * self.n_keys).long().clamp(0, self.n_keys)
+        e_it = th.tanh(pol.shop_offer(th.cat([pol.key_emb(it_k), it_t[..., 1:]], -1)))
+        n_it = th.round(ec_t[:, 3])
+        valid_it = (self.arange10 < n_it.unsqueeze(1)).unsqueeze(-1)
+        off_tot = (e_it * valid_it).sum(1)
+        off_top = e_it.masked_fill(~valid_it, -2.0).amax(1) * (n_it > 0).unsqueeze(1)
+
+        ctx_in = th.cat([latent_pi, g_t, jk_t.flatten(1), cons_t.flatten(1), pooled, off_tot, off_top], -1)
+        ctx = pol.shop_ctx(ctx_in)  # (1, 64)
+
+        # Build exact same populated rows as v3_policy.shop_rows (B=1, P=n_rows)
+        r = th.round(th.from_numpy(refs_np[a_np])).long()
+        base = th.from_numpy(obs["shop_base"])[r[:, 0] - 1]
+        sc_pad = th.cat([self._zero_card, th.from_numpy(obs["shop_cards"])], 0)
+        cards = sc_pad[r[:, 1:]].flatten(1)
+        n_c = (r[:, 1:] > 0).sum(1, keepdim=True).to(base.dtype) / 5
+        rows = th.cat([base[:, :shop_view.NCARDS], n_c, base[:, shop_view.NCARDS + 1:], cards], 1)
+
+        z = pol.score_rows(rows, ctx.expand(n_rows, -1))
+        logits = latent_pi.new_full((2304,), v3_policy.NEG)
+        logits[th.from_numpy(a_np)] = z
+        # Exact SB3 pre-mask logsumexp guard: unpopulated slots are -1e8, so max_all_z bounds logsumexp(logits).
+        max_all_z = float(z.max().item())
+        masked = th.where(th.from_numpy(mask), logits, -1e8)
+        top2_vals, top2_idx = th.topk(masked, 2)
+        t1, t2 = float(top2_vals[0].item()), float(top2_vals[1].item())
+        u32 = 5.960464477539063e-8
+        lse_ub = abs(max_all_z) + 7.75
+        norm_guard = max(self.tie_margin, 8.0 * u32 * (abs(t1) + lse_ub + 1.0))
+        if (
+            np.isfinite(t1) and np.isfinite(t2) and np.isfinite(max_all_z)
+            and (t1 - lse_ub) > -1e7
+            and (t1 - t2) > norm_guard
+        ):
+            return int(top2_idx[0].item())
+        # Fall back to canonical SB3 MaskableCategorical (exact double-normalization & tie-break)
+        self.fallback_count += 1
+        return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
+    @th.no_grad()
+    def predict_one(self, obs: dict[str, np.ndarray], mask: np.ndarray) -> int:
+        self.total_decisions += 1
+        mk0, mk1, mk2, mk3, mk4 = self.menu_keys
+        m_arrs = [obs[k] for k in (mk0, mk1, mk2, mk3, mk4)]
+        m_cont = [a if (a.dtype == np.float32 and a.flags.c_contiguous) else np.ascontiguousarray(a, dtype=np.float32)
+                  for a in m_arrs]
+
+        # 1. Strict-aliasing-safe menu[436:] tail zero check
+        tails_zero = bool(self.lib.check_menu_tails_zero(
+            m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
+            m_cont[3].ctypes.data, m_cont[4].ctypes.data, 2304,
+        ))
+        if not tails_zero:
+            self.fallback_count += 1
+            self.out_margins[0] = -1.0
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
+        # 2. Pack active columns into pre-zeroed (1, 12439) buffer -> exact 0-ULP PyTorch B=1 policy_net!
+        flat_np = self.flat_np
+        for k, s, e, _full_e, is_m in self.pi_slices:
+            arr = obs[k]
+            flat_np[s:e] = arr[:436] if is_m else arr.ravel()
+        latent_pi = self.pol.mlp_extractor.policy_net(self.flat_t).contiguous()
+
+        g = obs["global"]
+        if g[3] > 0.5 or g[4] > 0.5:
+            self.out_margins[0] = 1e9
+            return self._predict_shop_exact(obs, mask, latent_pi)
+
+        # 3. Non-shop: B=1 C++ AMX action_net + slot_head + proven Higham Theorem 3.1 error bound
+        hc = obs["hand_card"]
+        if not (hc.dtype == np.float32 and hc.flags.c_contiguous):
+            hc = np.ascontiguousarray(hc, dtype=np.float32)
+        ec = obs["entity_counts"]
+        if not (ec.dtype == np.float32 and ec.flags.c_contiguous):
+            ec = np.ascontiguousarray(ec, dtype=np.float32)
+        gb = g if (g.dtype == np.float32 and g.flags.c_contiguous) else np.ascontiguousarray(g, dtype=np.float32)
+        v3 = obs["v3"]
+        if not (v3.dtype == np.float32 and v3.flags.c_contiguous):
+            v3 = np.ascontiguousarray(v3, dtype=np.float32)
+        self.mk_u8[:] = mask
+
+        self.lib.eval_nonshop_exact_amx(
+            ctypes.byref(self.W),
+            latent_pi.data_ptr(), hc.ctypes.data, ec.ctypes.data, gb.ctypes.data, v3.ctypes.data,
+            m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
+            m_cont[3].ctypes.data, m_cont[4].ctypes.data,
+            self.mk_u8.ctypes.data,
+            self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
+        )
+        margin = float(self.out_margin[0])
+        err_bound = float(self.out_err_bound[0])
+        self.out_margins[0] = margin
+        if margin <= 2.0 * err_bound + self.tie_margin:
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+        return int(self.out_action[0])
+
+    def predict_batch(self, obs_list: list[dict[str, np.ndarray]], masks_list: list[np.ndarray]) -> list[int]:
+        """Batch-size-invariant prediction: identical result for any batch size B >= 1."""
+        B = len(obs_list)
+        if B > len(self.out_margins):
+            self.out_margins = np.empty(B, dtype=np.float32)
+        acts: list[int] = []
+        margins: list[float] = []
+        for obs, mask in zip(obs_list, masks_list):
+            acts.append(self.predict_one(obs, mask))
+            margins.append(float(self.out_margins[0]))
+        for i, m in enumerate(margins):
+            self.out_margins[i] = m
+        return acts
+
+
+# ------------------------------------------------------------------------------------------------
+# Fast lazy snapshot decoder + lazy action_table RunFace subclass (never touches native_eval.py)
+# ------------------------------------------------------------------------------------------------
+class _LazyAreasDict(dict):
+    __slots__ = ("_parent",)
+
+    def __init__(self, initial: dict, parent: _LazySnapDict) -> None:
+        super().__init__(initial)
+        self._parent = parent
+
+    def __missing__(self, key: str) -> Any:
+        if key not in _KEPT_AREAS and not self._parent._expanded:
+            self._parent._expand()
+            if key in self:
+                return super().__getitem__(key)
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        if key not in self and key not in _KEPT_AREAS and not self._parent._expanded:
+            self._parent._expand()
+        return super().get(key, default)
+
+    def __contains__(self, key: object) -> bool:
+        if super().__contains__(key):
+            return True
+        if isinstance(key, str) and key not in _KEPT_AREAS and not self._parent._expanded:
+            self._parent._expand()
+            return super().__contains__(key)
+        return False
+
+    def __iter__(self):
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().__iter__()
+
+    def __len__(self) -> int:
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().__len__()
+
+    def keys(self):
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().keys()
+
+    def items(self):
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().items()
+
+    def values(self):
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().values()
+
+    def __eq__(self, other: object) -> bool:
+        if not self._parent._expanded:
+            self._parent._expand()
+        return super().__eq__(other)
+
+
+class _LazySnapDict(dict):
+    """Snapshot dict populated from the fast C++-stripped JSON; expands from raw JSON on any stripped key access."""
+
+    __slots__ = ("_raw", "_expanded")
+
+    def __init__(self, initial: dict, raw: str) -> None:
+        super().__init__(initial)
+        self._raw = raw
+        self._expanded = False
+        if "areas" in self and isinstance(self["areas"], dict):
+            self["areas"] = _LazyAreasDict(self["areas"], self)
+
+    def _expand(self) -> None:
+        if self._expanded:
+            return
+        self._expanded = True
+        raw = self._raw
+        self._raw = ""
+        full = json.loads(raw)
+        if '"$f"' in raw:
+            full = ne.from_json(full)
+        areas = full.pop("areas", None)
+        super().update(full)
+        if isinstance(areas, dict):
+            cur = super().get("areas")
+            if isinstance(cur, _LazyAreasDict):
+                dict.update(cur, areas)
+            else:
+                super().__setitem__("areas", areas)
+
+    def __missing__(self, key: str) -> Any:
+        if key not in _KEPT_TOP and not self._expanded:
+            self._expand()
+            if key in self:
+                return super().__getitem__(key)
+        raise KeyError(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        if key not in self and key not in _KEPT_TOP and not self._expanded:
+            self._expand()
+        return super().get(key, default)
+
+    def __contains__(self, key: object) -> bool:
+        if super().__contains__(key):
+            return True
+        if isinstance(key, str) and key not in _KEPT_TOP and not self._expanded:
+            self._expand()
+            return super().__contains__(key)
+        return False
+
+    def __iter__(self):
+        if not self._expanded:
+            self._expand()
+        return super().__iter__()
+
+    def __len__(self) -> int:
+        if not self._expanded:
+            self._expand()
+        return super().__len__()
+
+    def keys(self):
+        if not self._expanded:
+            self._expand()
+        return super().keys()
+
+    def items(self):
+        if not self._expanded:
+            self._expand()
+        return super().items()
+
+    def values(self):
+        if not self._expanded:
+            self._expand()
+        return super().values()
+
+    def __eq__(self, other: object) -> bool:
+        if not self._expanded:
+            self._expand()
+        return super().__eq__(other)
+
+
+class _FastFaceGame:
+    """Drop-in replacement for `native_eval.FaceGame` with C++ JSON stripping + per-env state memo."""
+
+    __slots__ = ("_n", "_cache", "_memo_state", "_memo_dict", "_lib", "_buf")
+
+    def __init__(self, native: Any, cache: Any) -> None:
+        self._n = native
+        self._cache = cache
+        self._memo_state = None
+        self._memo_dict = None
+        self._lib = _load_eval_lib()
+        self._buf = ctypes.create_string_buffer(65536)
+
+    def to_dict(self) -> dict[str, Any]:
+        st = self._cache.state
+        if self._memo_state is st and self._memo_dict is not None:
+            return self._memo_dict
+        s = self._n.snapshot()
+        lib = self._lib
+        if lib is not None:
+            b = s.encode("utf-8")
+            n = len(b)
+            if n > len(self._buf):
+                self._buf = ctypes.create_string_buffer(n + 16384)
+            has_f = ctypes.c_int32(0)
+            out_len = lib.strip_snapshot_json(b, n, self._buf, len(self._buf), ctypes.byref(has_f))
+            if out_len > 0:
+                obj = json.loads(ctypes.string_at(self._buf, out_len))
+                if has_f.value:
+                    obj = ne.from_json(obj)
+                d: dict[str, Any] = _LazySnapDict(obj, s)
+                self._memo_state = st
+                self._memo_dict = d
+                return d
+        obj = json.loads(s)
+        if '"$f"' in s:
+            obj = ne.from_json(obj)
+        self._memo_state = st
+        self._memo_dict = obj
+        return obj
+
+    def view(self, name: str) -> Any:
+        if name != "last_score":
+            raise KeyError(f"the native face has only view('last_score'), not {name!r}")
+        return self.to_dict()["sim"]["last_score"]
+
+    def state_hash(self) -> str:
+        return self._n.state_hash()
+
+
+class _LazyActionTable:
+    """Lazy view over `native.table_tuples()`: constructs `FactoredAction` only for indexed entries."""
+
+    __slots__ = ("_raw", "_cache")
+
+    def __init__(self, raw: list) -> None:
+        self._raw = raw
+        self._cache: dict[int, ne.FactoredAction] = {}
+
+    def __len__(self) -> int:
+        return len(self._raw)
+
+    def __getitem__(self, idx: int) -> ne.FactoredAction:
+        fa = self._cache.get(idx)
+        if fa is None:
+            t, e, c = self._raw[idx]
+            fa = ne.FactoredAction(int(t), e, None if c is None else tuple(c))
+            self._cache[idx] = fa
+        return fa
+
+    def __iter__(self):
+        for i in range(len(self._raw)):
+            yield self[i]
+
+
+class FastRunFace(ne.RunFace):
+    """`native_eval.RunFace` subclass using `_FastFaceGame` and `_LazyActionTable`."""
+
+    def __init__(self, env) -> None:
+        super().__init__(env)
+        self.cache.game = _FastFaceGame(self.native, self.cache)
+
+    @property
+    def action_table(self):
+        if self._table is None:
+            self._table = _LazyActionTable(self.native.table_tuples())
+        return self._table
+
+
+def make_fast_env(seed_prefix: str = "EVAL", **flags) -> FastRunFace:
+    """Drop-in fast equivalent of `native_eval.make_env(**flags)`."""
+    from native_env import NativeEnv
+    return FastRunFace(NativeEnv(seed_prefix=seed_prefix, **flags))

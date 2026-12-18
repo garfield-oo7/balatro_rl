@@ -170,7 +170,22 @@ def count_action(raw: dict, phase: str, fa, visits: list[dict], interest: list) 
         v["packs_opened"] += 1
 
 
-def play_game(env, model, seed: int, events: list, trace: list | None = None) -> dict:
+def _build_game_row(seed: int, info: dict, steps: int, masked_taken: int, hand_decisions: int, hand_over_8: int,
+                    cards_over_8: int, table_full: int, visits: list[dict], interest: list, rw, centers: dict,
+                    rs3) -> dict:
+    jokers = [item_from_dict(j, centers)[0] for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
+    return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
+            "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
+            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
+            "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers),
+            "n_jokers_at_end": len(jokers), "shop_visits": len(visits),
+            "dollars_at_shops": " ".join(str(v["dollars_in"]) for v in visits),
+            "interest": " ".join(map(str, interest)),
+            **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
+            "visits": visits}
+
+
+def play_game(env, model, seed: int, events: list, trace: list | None = None, actor=None) -> dict:
     """One greedy game on `env` (a `reader_stack` env): its row; shop-phase rows go to `events`, and with `trace` a
     (step, action, state hash after the step) per step."""
     from jackdaw.env import ActionType
@@ -189,12 +204,15 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None) ->
     while not done:
         phase = rw._phase()  # noqa: SLF001
         table = rw.action_table
-        d = rs3.snapshot_of(rw.cache).d if phase in SNAPSHOT_PHASES else None
+        d = rs3.snapshot_of(rw.cache).d if phase in SHOP_PHASES else None
         if phase == "shop" and last_phase not in SHOP_PHASES:
             visits.append({**VISIT, "ante": int(d["round_resets"]["ante"]), "dollars_in": int(d["game"].get("dollars", 0))})
         last_phase = phase
         mask = env.action_masks()
-        a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
+        if actor is not None:
+            a = actor.predict_one(obs, mask)
+        else:
+            a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
         masked_taken += int(not mask[a])
         if phase == "selecting_hand":
             size = round(float(obs["global"][15]) * 15)
@@ -207,25 +225,117 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None) ->
                     cards_over_8 += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
             table_full += int(len(table) >= len(mask))
         fa = table[a] if a < len(table) else None
-        if fa is not None and d is not None:
-            if phase in SHOP_PHASES:
+        if fa is not None:
+            if d is not None:
                 events.append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
-            _count_action_from_dict(d, phase, fa, visits, interest, centers)
+                _count_action_from_dict(d, phase, fa, visits, interest, centers)
+            elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
+                d = rs3.snapshot_of(rw.cache).d
+                _count_action_from_dict(d, phase, fa, visits, interest, centers)
         obs, _, term, trunc, info = env.step(a)
         if trace is not None:
             trace.append((steps, a, rw.cache.game.state_hash()))
         steps += 1
         done = term or trunc
-    jokers = [item_from_dict(j, centers)[0] for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
-    return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
-            "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
-            "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
-            "hand_cards_over_8": cards_over_8, "hand_table_full": table_full, "jokers_at_end": " ".join(jokers),
-            "n_jokers_at_end": len(jokers), "shop_visits": len(visits),
-            "dollars_at_shops": " ".join(str(v["dollars_in"]) for v in visits),
-            "interest": " ".join(map(str, interest)),
-            **{f"score_{k}": int(info.get(f"score/{k}", 0)) for k in SCORE_CHECK},
-            "visits": visits}
+    return _build_game_row(seed, info, steps, masked_taken, hand_decisions, hand_over_8, cards_over_8, table_full,
+                           visits, interest, rw, centers, rs3)
+
+
+def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path | None, ident: dict,
+                        batch_size: int) -> dict[int, dict]:
+    """Play `seeds` across `min(batch_size, len(seeds))` in-flight envs with batched AMX greedy inference.
+    Returns `{seed: {"row": ..., "events": ..., "hand_events": ..., **got}}`; writes each finished game to `ckpt_path`."""
+    from jackdaw.env import ActionType
+
+    import rust_shop_state as rs3
+    from native_eval import run_of
+    from v3_shapes import V3_HAND
+
+    centers = rs3._centers()  # noqa: SLF001
+    n_slots = min(max(1, int(batch_size)), len(seeds))
+    seed_iter = iter(seeds)
+
+    def _init_slot(env, rec, mech, jo, rw, seed: int) -> dict:
+        env.events = []
+        obs, _ = env.reset(seed=seed)
+        return {"env": env, "rec": rec, "mech": mech, "jo": jo, "rw": rw, "seed": seed, "obs": obs,
+                "visits": [], "interest": [], "last_phase": None, "steps": 0, "masked_taken": 0,
+                "hand_decisions": 0, "hand_over_8": 0, "cards_over_8": 0, "table_full": 0,
+                "events": []}
+
+    last_ckpt_t = time.perf_counter()
+    slots: list[dict] = []
+    for _ in range(n_slots):
+        env, rec, mech, jo = make_slot_env()
+        rw = run_of(env)
+        slots.append(_init_slot(env, rec, mech, jo, rw, next(seed_iter)))
+
+    finished: dict[int, dict] = {}
+    ckpt_f = open(ckpt_path, "a") if ckpt_path is not None else None
+    try:
+        while slots:
+            obs_list = [s["obs"] for s in slots]
+            masks_list = [s["env"].action_masks() for s in slots]
+            actions = actor.predict_batch(obs_list, masks_list)
+            next_slots: list[dict] = []
+            for s, mask, a in zip(slots, masks_list, actions):
+                env, rw, obs, seed = s["env"], s["rw"], s["obs"], s["seed"]
+                phase = rw._phase()  # noqa: SLF001
+                table = rw.action_table
+                d = rs3.snapshot_of(rw.cache).d if phase in SHOP_PHASES else None
+                if phase == "shop" and s["last_phase"] not in SHOP_PHASES:
+                    s["visits"].append({**VISIT, "ante": int(d["round_resets"]["ante"]),
+                                        "dollars_in": int(d["game"].get("dollars", 0))})
+                s["last_phase"] = phase
+                s["masked_taken"] += int(not mask[a])
+                if phase == "selecting_hand":
+                    size = round(float(obs["global"][15]) * 15)
+                    s["hand_decisions"] += 1
+                    s["hand_over_8"] += int(size > 8)
+                    if size <= 8:
+                        if "v3" in obs:
+                            s["cards_over_8"] += int(round(float(obs["v3"][V3_HAND]) * 16) > 8)
+                        else:
+                            s["cards_over_8"] += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
+                    s["table_full"] += int(len(table) >= len(mask))
+                fa = table[a] if a < len(table) else None
+                if fa is not None:
+                    if d is not None:
+                        s["events"].append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+                        _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)
+                    elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
+                        d = rs3.snapshot_of(rw.cache).d
+                        _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)
+                next_obs, _, term, trunc, info = env.step(a)
+                s["steps"] += 1
+                if term or trunc:
+                    row = _build_game_row(seed, info, s["steps"], s["masked_taken"], s["hand_decisions"],
+                                          s["hand_over_8"], s["cards_over_8"], s["table_full"], s["visits"],
+                                          s["interest"], rw, centers, rs3)
+                    jo = s["jo"]
+                    got = {**s["rec"].streams(), "af_changes": [], "af_sales": [], "mech": [s["mech"].game_row(seed)],
+                           "joker_order": [] if jo is None else list(jo.rows)}
+                    ev = s["events"]
+                    hand_ev = list(env.events)
+                    finished[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
+                    if ckpt_f is not None:
+                        now = time.perf_counter()
+                        ckpt_f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
+                                                 "hand_events": hand_ev, **got,
+                                                 "seconds": now - last_ckpt_t}) + "\n")
+                        ckpt_f.flush()
+                        last_ckpt_t = now
+                    nxt = next(seed_iter, None)
+                    if nxt is not None:
+                        next_slots.append(_init_slot(env, s["rec"], s["mech"], jo, rw, nxt))
+                else:
+                    s["obs"] = next_obs
+                    next_slots.append(s)
+            slots = next_slots
+    finally:
+        if ckpt_f is not None:
+            ckpt_f.close()
+    return finished
 
 
 class HandEventWrapper(gym.Wrapper):
@@ -367,53 +477,94 @@ def cached_games(path: Path, ident: dict) -> dict[int, dict]:
     return done
 
 
-def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
-    """One copy over a deal range, in order, on one env. `job` is (agent, n, offset); `source` gives the model path,
-    the env flags, the trained obs version and the joker-order setting. With `ckpt`, each finished game is appended to
-    <ckpt>/<agent>_V3<tag>.jsonl and a restart skips the deals already there."""
-    from sb3_contrib import MaskablePPO
+_MODEL_CACHE: dict[tuple[str, int, int], tuple] = {}
 
-    import native_eval as ne
+
+def _load_model_cached(model_path: str):
+    """Load `(model, AMXEvalActor | None)` with a small process-local cache when `MaskablePPO.load` is unpatched."""
+    from sb3_contrib import MaskablePPO
+    import v3_eval_amx as eval_amx
+
+    full = (ROOT / model_path).resolve()
+    unpatched = isinstance(MaskablePPO.__dict__.get("load"), classmethod)
+    key = None
+    if unpatched:
+        try:
+            st = full.stat()
+            key = (str(full), st.st_mtime_ns, st.st_size)
+            cached = _MODEL_CACHE.get(key)
+            if cached is not None:
+                return cached
+        except OSError:
+            key = None
+    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    actor = eval_amx.AMXEvalActor(model) if eval_amx.can_use_eval_amx(model) else None
+    if key is not None:
+        if len(_MODEL_CACHE) >= 2:
+            _MODEL_CACHE.clear()
+        _MODEL_CACHE[key] = (model, actor)
+    return model, actor
+
+
+def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
+    """One copy over a deal range, in order, on one or more in-flight envs. `job` is (agent, n, offset); `source`
+    gives the model path, the env flags, the trained obs version, the joker-order setting and optional `batch_size`.
+    With `ckpt`, each finished game is appended to <ckpt>/<agent>_V3<tag>.jsonl and a restart skips deals already there."""
+    import v3_eval_amx as eval_amx
     agent, n, offset = job
     model_path, flags = source["model"], dict(source["flags"])
     if flags.get("obs_version") != "v3":
         raise SystemExit(f"{agent}: the native route scores obs v3 copies only (obs {flags.get('obs_version', 'v1')})")
     joker_order = bool(source.get("joker_order", True))
+    batch_size = max(1, int(source.get("batch_size", 1)))
     ident = identity(model_path, flags, source["trained_obs_version"], joker_order)
     path = None if not ckpt else Path(ckpt) / f"{agent}_{ARM}{tag}.jsonl"
     done: dict[int, dict] = {}
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         done = cached_games(path, ident)
-    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    model, actor = _load_model_cached(model_path)
     refuse_scripted_policy(model, f"{agent} {ARM} {model_path}")
-    env, rec, mech, jo = reader_stack(ne.make_env(**flags), f"v3_play {agent} {ARM}", joker_order)
-    rows, events, hand_events = [], [], []
-    extra: dict[str, list] = {k: [] for k in GAME_STREAMS}
+    seeds = list(range(offset, offset + n))
+    remaining = [s for s in seeds if s not in done]
     t0 = time.perf_counter()
     seconds = sum(d.get("seconds", 0.0) for d in done.values())
-    for seed in range(offset, offset + n):
-        if seed in done:
-            rows.append(done[seed]["row"])
-            events += done[seed]["events"]
-            hand_events += done[seed].get("hand_events", [])
-            for k in extra:
-                extra[k] += done[seed][k]
-            continue
-        t1, ev = time.perf_counter(), []
-        env.events = []
-        row = play_game(env, model, seed, ev)
-        got = {**rec.streams(), "af_changes": [], "af_sales": [], "mech": [mech.game_row(seed)],
-               "joker_order": [] if jo is None else list(jo.rows)}
-        rows.append(row)
-        events += ev
-        hand_events += env.events
+
+    played: dict[int, dict] = {}
+    if remaining:
+        make_slot = lambda: reader_stack(eval_amx.make_fast_env(**flags), f"v3_play {agent} {ARM}", joker_order)  # noqa: E731
+        if actor is not None and batch_size > 1 and len(remaining) > 1:
+            played = _play_games_batched(make_slot, actor, remaining, path, ident, batch_size)
+        else:
+            env, rec, mech, jo = make_slot()
+            ckpt_f = open(path, "a") if path is not None else None
+            try:
+                for seed in remaining:
+                    t1, ev = time.perf_counter(), []
+                    env.events = []
+                    row = play_game(env, model, seed, ev, actor=actor)
+                    got = {**rec.streams(), "af_changes": [], "af_sales": [], "mech": [mech.game_row(seed)],
+                           "joker_order": [] if jo is None else list(jo.rows)}
+                    hand_ev = list(env.events)
+                    played[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
+                    if ckpt_f is not None:
+                        ckpt_f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
+                                                 "hand_events": hand_ev, **got,
+                                                 "seconds": time.perf_counter() - t1}) + "\n")
+                        ckpt_f.flush()
+            finally:
+                if ckpt_f is not None:
+                    ckpt_f.close()
+
+    rows, events, hand_events = [], [], []
+    extra: dict[str, list] = {k: [] for k in GAME_STREAMS}
+    for seed in seeds:
+        d = done[seed] if seed in done else played[seed]
+        rows.append(d["row"])
+        events += d["events"]
+        hand_events += d.get("hand_events", [])
         for k in extra:
-            extra[k] += got[k]
-        if path is not None:
-            with open(path, "a") as f:
-                f.write(json.dumps({"thresholds": THRESHOLDS, "identity": ident, "row": row, "events": ev,
-                                    "hand_events": env.events, **got, "seconds": time.perf_counter() - t1}) + "\n")
+            extra[k] += d[k]
     return {"agent": agent, "arm": ARM, "model": model_path, "identity": ident, "rows": rows, "events": events,
             "hand_events": hand_events, "offers": [], "offer_log": False, "ao_log": [], "lh_log": [], **extra,
             "seconds": seconds + time.perf_counter() - t0}

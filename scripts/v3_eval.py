@@ -114,6 +114,11 @@ class MechanicsWrapper(gym.Wrapper):
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
         self._rw_cache = None
+        self._rs3 = None
+        self._centers = None
+        self._action_type = None
+        self._dagger_id: int | None = None
+        self._n_center_keys: int = 0
         self._clear()
 
     def _clear(self) -> None:
@@ -149,7 +154,10 @@ class MechanicsWrapper(gym.Wrapper):
             watch = self._dagger_watch(rw, int(action))
         obs, r, term, trunc, info = self.env.step(action)
         if watch:
-            import rust_shop_state as rs3
+            rs3 = self._rs3
+            if rs3 is None:
+                import rust_shop_state as rs3
+                self._rs3 = rs3
             held = {j.get("sort_id") for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]}
             self.dagger.update(key for sid, key in watch.items() if sid not in held)
         self._obs = obs
@@ -163,7 +171,31 @@ class MechanicsWrapper(gym.Wrapper):
         table = rw.action_table
         if a >= len(table) or int(table[a].action_type) != SELECT_BLIND:
             return {}
-        import rust_shop_state as rs3
+        o = self._obs
+        if o is not None and "joker" in o and "entity_counts" in o:
+            n_j = int(round(float(o["entity_counts"][1])))
+            if n_j < 2:
+                return {}
+            jk = o["joker"]
+            if n_j < jk.shape[0]:
+                did = self._dagger_id
+                if did is None:
+                    from jackdaw.env.observation import NUM_CENTER_KEYS, center_key_id
+                    did = self._dagger_id = int(center_key_id(DAGGER))
+                    self._n_center_keys = int(NUM_CENTER_KEYS)
+                nk = self._n_center_keys
+                maybe_dagger = False
+                for i in range(n_j - 1):
+                    kid = int(round(float(jk[i, 0]) * nk))
+                    if kid == 0 or kid == did:
+                        maybe_dagger = True
+                        break
+                if not maybe_dagger:
+                    return {}
+        rs3 = self._rs3
+        if rs3 is None:
+            import rust_shop_state as rs3
+            self._rs3 = rs3
         jokers = rs3.snapshot_of(rw.cache).d["areas"]["jokers"]
         return {jokers[i + 1].get("sort_id"): str(jokers[i + 1].get("center") or "")
                 for i, j in enumerate(jokers[:-1]) if j.get("center") == DAGGER}
@@ -179,24 +211,32 @@ class MechanicsWrapper(gym.Wrapper):
             return
         n = int(round(float(o["v3"][V3_HAND]) * 16))
         if n >= 16:                                     # v3[V3_HAND] clips at 16 cards
-            import rust_shop_state as rs3
+            rs3 = self._rs3
+            if rs3 is None:
+                import rust_shop_state as rs3
+                self._rs3 = rs3
             n = len(rs3.snapshot_of(rw.cache).d["areas"]["hand"])
         h["max_hand_len"] = max(h["max_hand_len"], n)
         h["hand_over_8"] += n > 8
         h["hand_over_32"] += n > 32
 
     def _count(self, rw, a: int) -> None:
-        from jackdaw.env import ActionType
-
-        import rust_shop_state as rs3
+        action_type = self._action_type
+        if action_type is None:
+            from jackdaw.env import ActionType as action_type
+            self._action_type = action_type
         table = rw.action_table
         if a >= len(table):
             self.actions["out_of_table"] += 1
             return
         fa = table[a]
         t = int(fa.action_type)
-        self.actions[ActionType(t).name] += 1
+        self.actions[action_type(t).name] += 1
         if t == SKIP_BLIND:
+            rs3 = self._rs3
+            if rs3 is None:
+                import rust_shop_state as rs3
+                self._rs3 = rs3
             rr = rs3.snapshot_of(rw.cache).d.get("round_resets") or {}
             states = rr.get("blind_states") or {}
             slot = next((s for s in ("Small", "Big") if states.get(s) == "Select"), "unknown")
@@ -207,9 +247,16 @@ class MechanicsWrapper(gym.Wrapper):
                 REDEEM_VOUCHER: "shop_vouchers"}.get(t)
         if area is None:
             return
+        rs3 = self._rs3
+        if rs3 is None:
+            import rust_shop_state as rs3
+            self._rs3 = rs3
+        centers = self._centers
+        if centers is None:
+            centers = self._centers = rs3._centers()  # noqa: SLF001
         pool = rs3.snapshot_of(rw.cache).d["areas"][area]
         e = fa.entity_target
-        key, kind = v3_play.item_from_dict(pool[e], rs3._centers()) if e is not None and e < len(pool) else ("", "")  # noqa: SLF001
+        key, kind = v3_play.item_from_dict(pool[e], centers) if e is not None and e < len(pool) else ("", "")
         if t == OPEN_BOOSTER:
             self.packs[pack_kind(key)] += 1
         elif t == USE_CONSUMABLE:
@@ -427,17 +474,20 @@ def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True) -> 
 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
-         mp_context=None, joker_order: bool = True) -> dict:
+         mp_context=None, joker_order: bool = True, batch_size: int = 1) -> dict:
     from machine import cap_torch_threads
     if block not in BLOCKS:
         raise SystemExit(f"block {block} not in {sorted(BLOCKS)}")
     if not 1 <= n <= BLOCK_SIZE:
         raise SystemExit(f"--n {n} outside 1..{BLOCK_SIZE}")
+    if batch_size < 1:
+        raise SystemExit(f"--batch-size {batch_size} must be >= 1")
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
     pin(out, pin_doc(specs, block, n, joker_order))
     jobs = [(s["name"], n, offset) for s in specs]
-    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")}, "joker_order": bool(joker_order)}
+    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")},
+                       "joker_order": bool(joker_order), "batch_size": int(batch_size)}
            for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, src[j[0]]) for j, t in v3_play.chunk_jobs(jobs, chunks)]
@@ -674,6 +724,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--workers", type=int, default=None)
     p.add_argument("--worker-threads", type=int, default=1, help="torch threads per worker (0: torch's default)")
     p.add_argument("--chunks", type=int, default=1, help="split each copy's deals into K jobs")
+    p.add_argument("--batch-size", type=int, default=1, help="in-flight games per worker (default 1)")
     p.add_argument("--summary-only", type=Path, metavar="OUT", help="re-read a finished output and print its readout")
     p.add_argument("--no-joker-order", action="store_true", help="turn the joker-order check off (for timing)")
     a = p.parse_args(argv)
@@ -685,7 +736,7 @@ def main(argv: list[str] | None = None) -> None:
     from machine import resolve_workers
     specs = copy_specs(a.models)
     data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks,
-                joker_order=not a.no_joker_order)
+                joker_order=not a.no_joker_order, batch_size=a.batch_size)
     s = summarize(data)
     (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
     report(s, results_arm(data))
