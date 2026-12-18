@@ -1,0 +1,506 @@
+# Raw benchmark log (unprofiled, pre-built release binaries, single-threaded timing)
+date_sgt: 2026-12-18 14:52:11 +08
+uptime_start: 12:22  up 14 days, 20:02, 1 user, load averages: 1.69 1.77 2.78
+
+=== 1. ALLOC STATS (deterministic, ALLOC01 early SelectingHand, 0 jokers) ===
+--- base ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   8.0 allocs/op    66240.0 bytes/op
+  clone_from + debug_set_hand(8)                10.0 allocs/op    66553.0 bytes/op
+  clone + debug_set_hand(8)                     22.0 allocs/op    88880.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            8893.0 allocs/op   895175.0 bytes/op
+  Game::from_snapshot(&val)                   7145.0 allocs/op   372973.0 bytes/op
+  canon::digest(&snap) [isolated]              335.0 allocs/op   158192.0 bytes/op
+  canon::digest(&game.snapshot())             9228.0 allocs/op  1053367.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- P1 ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   8.0 allocs/op    66240.0 bytes/op
+  clone_from + debug_set_hand(8)                10.0 allocs/op    66553.0 bytes/op
+  clone + debug_set_hand(8)                     22.0 allocs/op    88880.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            3548.0 allocs/op   372231.0 bytes/op
+  Game::from_snapshot(&val)                   7145.0 allocs/op   372973.0 bytes/op
+  canon::digest(&snap) [isolated]              335.0 allocs/op   158192.0 bytes/op
+  canon::digest(&game.snapshot())             3883.0 allocs/op   530423.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- P2 ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   8.0 allocs/op    66240.0 bytes/op
+  clone_from + debug_set_hand(8)                10.0 allocs/op    66553.0 bytes/op
+  clone + debug_set_hand(8)                     22.0 allocs/op    88880.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            3548.0 allocs/op   372231.0 bytes/op
+  Game::from_snapshot(&val)                     45.0 allocs/op    54060.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3549.0 allocs/op   372295.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- P3 ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            9.0 allocs/op    22144.0 bytes/op
+  Game::clone_from (warmed)                      2.0 allocs/op      313.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         4.0 allocs/op      645.0 bytes/op
+  clone + step_in_place(PlayHand 5)             14.0 allocs/op    23028.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 2.0 allocs/op      313.0 bytes/op
+  clone + debug_set_hand(8)                      9.0 allocs/op    22144.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 11.0 allocs/op    23848.0 bytes/op
+  Game::snapshot()                            3548.0 allocs/op   372231.0 bytes/op
+  Game::from_snapshot(&val)                     45.0 allocs/op    54060.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3549.0 allocs/op   372295.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- P4 ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            7.0 allocs/op    19505.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           2.0 allocs/op      332.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         2.0 allocs/op      332.0 bytes/op
+  clone + step_in_place(PlayHand 5)             12.0 allocs/op    20389.0 bytes/op
+  step_in_place(Discard 3) [isolated]            1.0 allocs/op       12.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 0.0 allocs/op        0.0 bytes/op
+  clone + debug_set_hand(8)                      7.0 allocs/op    19505.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 13.0 allocs/op    24192.0 bytes/op
+  Game::snapshot()                            3548.0 allocs/op   372231.0 bytes/op
+  Game::from_snapshot(&val)                     47.0 allocs/op    54404.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3549.0 allocs/op   372295.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+--- P5 ---
+=== Heap allocations per op (early SelectingHand, ALLOC01, 0 jokers, no Lucky cards) ===
+  Game::clone (fresh)                            7.0 allocs/op    19505.0 bytes/op
+  Game::clone_from (warmed)                      0.0 allocs/op        0.0 bytes/op
+  step_in_place(PlayHand 5) [isolated]           0.0 allocs/op        0.0 bytes/op
+  clone_from + step_in_place(PlayHand 5)         0.0 allocs/op        0.0 bytes/op
+  clone + step_in_place(PlayHand 5)             11.0 allocs/op    20077.0 bytes/op
+  step_in_place(Discard 3) [isolated]            0.0 allocs/op        0.0 bytes/op
+  debug_set_hand(8) [isolated]                   0.0 allocs/op        0.0 bytes/op
+  clone_from + debug_set_hand(8)                 0.0 allocs/op        0.0 bytes/op
+  clone + debug_set_hand(8)                      7.0 allocs/op    19505.0 bytes/op
+  ActionMask::compute                            0.0 allocs/op        0.0 bytes/op
+  Encoder::encode                                0.0 allocs/op        0.0 bytes/op
+  StateSummary::of                               0.0 allocs/op        0.0 bytes/op
+  Game::new_run                                 13.0 allocs/op    24192.0 bytes/op
+  Game::snapshot()                            3548.0 allocs/op   372231.0 bytes/op
+  Game::from_snapshot(&val)                     47.0 allocs/op    54404.0 bytes/op
+  canon::digest(&snap) [isolated]                1.0 allocs/op       64.0 bytes/op
+  canon::digest(&game.snapshot())             3549.0 allocs/op   372295.0 bytes/op
+  Action::from_json(json!(PlayHand))             5.0 allocs/op      328.0 bytes/op
+
+=== 2. MICRO-BENCHMARKS (repeats=5 per commit, median + [min, max]) ===
+uptime_before_micro: 12:22  up 14 days, 20:02, 1 user, load averages: 1.63 1.76 2.77
+--- base ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            485.2 ns/op  [min    472.5, max    488.9]  (20000x5)
+  Game::clone_from (warmed)                      354.4 ns/op  [min    349.5, max    356.1]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1829.8 ns/op  [min   1802.1, max   1895.6]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1656.7 ns/op  [min   1638.9, max   1696.0]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           2450.4 ns/op  [min   2419.9, max   2479.7]  (5000x5)
+  clone + step_in_place(Discard 3)              1093.4 ns/op  [min   1061.6, max   1117.6]  (5000x5)
+  clone + debug_set_hand(8)                     2856.4 ns/op  [min   2842.8, max   2882.4]  (10000x5)
+  clone_from + debug_set_hand(8)                2557.4 ns/op  [min   2521.3, max   2567.3]  (10000x5)
+  ActionMask::compute (hand)                      21.8 ns/op  [min     21.7, max     22.3]  (20000x5)
+  ActionMask::compute (shop)                      13.4 ns/op  [min     13.2, max     13.4]  (20000x5)
+  Encoder::encode (hand)                         177.4 ns/op  [min    176.7, max    178.0]  (20000x5)
+  Encoder::encode (shop)                          73.0 ns/op  [min     71.6, max     74.4]  (20000x5)
+  StateSummary::of                                 2.1 ns/op  [min      2.1, max      2.4]  (50000x5)
+  Game::new_run                                 2659.2 ns/op  [min   2603.2, max   2679.7]  (2000x5)
+  Game::snapshot()                            212328.8 ns/op  [min 212009.6, max 215375.3]  (1000x5)
+  Game::from_snapshot(&val)                   280856.4 ns/op  [min 278789.3, max 281500.6]  (1000x5)
+  canon::digest(&snap) [isolated]             117801.5 ns/op  [min 117507.8, max 120677.9]  (1000x5)
+  canon::digest(&hand_game.snapshot())        334449.3 ns/op  [min 334174.1, max 335349.7]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       15903.1 ns/op  [min  15319.2, max  16121.2]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           395968.8 ns/op  [min 394583.3, max 403481.2]  (20x5)
+--- P1 ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            478.3 ns/op  [min    475.1, max    489.3]  (20000x5)
+  Game::clone_from (warmed)                      357.2 ns/op  [min    352.6, max    360.7]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1852.1 ns/op  [min   1841.0, max   1892.7]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1658.0 ns/op  [min   1624.1, max   1682.6]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           2446.7 ns/op  [min   2416.1, max   2469.9]  (5000x5)
+  clone + step_in_place(Discard 3)              1093.1 ns/op  [min   1068.8, max   1109.2]  (5000x5)
+  clone + debug_set_hand(8)                     2837.9 ns/op  [min   2819.2, max   2846.4]  (10000x5)
+  clone_from + debug_set_hand(8)                2514.0 ns/op  [min   2499.4, max   2541.0]  (10000x5)
+  ActionMask::compute (hand)                      21.1 ns/op  [min     21.0, max     21.2]  (20000x5)
+  ActionMask::compute (shop)                      12.9 ns/op  [min     12.7, max     13.1]  (20000x5)
+  Encoder::encode (hand)                         186.9 ns/op  [min    179.3, max    188.5]  (20000x5)
+  Encoder::encode (shop)                          77.2 ns/op  [min     74.2, max     79.0]  (20000x5)
+  StateSummary::of                                 2.1 ns/op  [min      2.1, max      2.2]  (50000x5)
+  Game::new_run                                 2642.2 ns/op  [min   2602.3, max   2650.2]  (2000x5)
+  Game::snapshot()                             77019.2 ns/op  [min  76705.8, max  77574.7]  (1000x5)
+  Game::from_snapshot(&val)                   278813.2 ns/op  [min 277565.8, max 279860.0]  (1000x5)
+  canon::digest(&snap) [isolated]             117605.1 ns/op  [min 116387.4, max 118556.4]  (1000x5)
+  canon::digest(&hand_game.snapshot())        195279.8 ns/op  [min 194696.9, max 195505.4]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       15682.7 ns/op  [min  15355.8, max  15975.0]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           400189.5 ns/op  [min 392529.2, max 401437.5]  (20x5)
+--- P2 ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            495.3 ns/op  [min    472.9, max    507.8]  (20000x5)
+  Game::clone_from (warmed)                      355.0 ns/op  [min    346.5, max    355.8]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1851.5 ns/op  [min   1818.6, max   1884.6]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1671.9 ns/op  [min   1647.9, max   1687.5]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           2473.4 ns/op  [min   2409.0, max   2499.6]  (5000x5)
+  clone + step_in_place(Discard 3)              1090.1 ns/op  [min   1069.9, max   1122.4]  (5000x5)
+  clone + debug_set_hand(8)                     2861.0 ns/op  [min   2829.7, max   2878.2]  (10000x5)
+  clone_from + debug_set_hand(8)                2543.5 ns/op  [min   2507.9, max   2553.9]  (10000x5)
+  ActionMask::compute (hand)                      22.1 ns/op  [min     21.9, max     22.3]  (20000x5)
+  ActionMask::compute (shop)                      13.2 ns/op  [min     13.2, max     13.3]  (20000x5)
+  Encoder::encode (hand)                         175.2 ns/op  [min    169.7, max    179.1]  (20000x5)
+  Encoder::encode (shop)                          72.4 ns/op  [min     70.7, max     75.5]  (20000x5)
+  StateSummary::of                                 2.0 ns/op  [min      2.0, max      2.3]  (50000x5)
+  Game::new_run                                 2626.5 ns/op  [min   2586.7, max   2665.4]  (2000x5)
+  Game::snapshot()                             77155.5 ns/op  [min  76937.3, max  77282.6]  (1000x5)
+  Game::from_snapshot(&val)                    75212.9 ns/op  [min  74965.1, max  76135.0]  (1000x5)
+  canon::digest(&snap) [isolated]             130314.1 ns/op  [min 129973.0, max 130717.0]  (1000x5)
+  canon::digest(&hand_game.snapshot())        208744.4 ns/op  [min 208659.1, max 210959.9]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       15724.4 ns/op  [min  15190.2, max  15874.2]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           396908.3 ns/op  [min 392545.8, max 400333.3]  (20x5)
+--- P3 ---
+=== Struct sizes (bytes) ===
+  Game:        3288
+  GameState:   2864
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         352
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            493.1 ns/op  [min    470.3, max    524.8]  (20000x5)
+  Game::clone_from (warmed)                      359.1 ns/op  [min    353.4, max    363.1]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1810.5 ns/op  [min   1798.2, max   1905.2]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1668.3 ns/op  [min   1654.8, max   1713.9]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           2428.1 ns/op  [min   2410.4, max   2444.0]  (5000x5)
+  clone + step_in_place(Discard 3)              1102.3 ns/op  [min   1074.2, max   1120.5]  (5000x5)
+  clone + debug_set_hand(8)                      691.4 ns/op  [min    684.0, max    700.8]  (10000x5)
+  clone_from + debug_set_hand(8)                 557.5 ns/op  [min    540.1, max    577.8]  (10000x5)
+  ActionMask::compute (hand)                      20.3 ns/op  [min     19.6, max     20.8]  (20000x5)
+  ActionMask::compute (shop)                      12.8 ns/op  [min     12.7, max     12.9]  (20000x5)
+  Encoder::encode (hand)                         182.7 ns/op  [min    179.7, max    188.7]  (20000x5)
+  Encoder::encode (shop)                          72.4 ns/op  [min     70.9, max     73.0]  (20000x5)
+  StateSummary::of                                 2.0 ns/op  [min      2.0, max      2.1]  (50000x5)
+  Game::new_run                                 2634.3 ns/op  [min   2618.7, max   2711.0]  (2000x5)
+  Game::snapshot()                             76714.8 ns/op  [min  76125.5, max  77531.6]  (1000x5)
+  Game::from_snapshot(&val)                    75007.0 ns/op  [min  73398.5, max  78077.9]  (1000x5)
+  canon::digest(&snap) [isolated]             129110.2 ns/op  [min 128934.6, max 129708.0]  (1000x5)
+  canon::digest(&hand_game.snapshot())        207349.0 ns/op  [min 207151.9, max 207840.0]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       15732.5 ns/op  [min  15151.9, max  16562.3]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           334975.0 ns/op  [min 328614.6, max 343591.7]  (20x5)
+--- P4 ---
+=== Struct sizes (bytes) ===
+  Game:        2992
+  GameState:   2568
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            378.7 ns/op  [min    373.9, max    411.1]  (20000x5)
+  Game::clone_from (warmed)                      293.4 ns/op  [min    279.1, max    296.3]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1728.9 ns/op  [min   1706.1, max   1753.3]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1584.4 ns/op  [min   1572.6, max   1627.4]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           2135.2 ns/op  [min   2118.9, max   2146.1]  (5000x5)
+  clone + step_in_place(Discard 3)               959.9 ns/op  [min    935.7, max   1008.6]  (5000x5)
+  clone + debug_set_hand(8)                      606.8 ns/op  [min    597.2, max    612.1]  (10000x5)
+  clone_from + debug_set_hand(8)                 466.9 ns/op  [min    433.5, max    488.0]  (10000x5)
+  ActionMask::compute (hand)                      22.5 ns/op  [min     22.3, max     22.6]  (20000x5)
+  ActionMask::compute (shop)                      12.9 ns/op  [min     12.4, max     14.0]  (20000x5)
+  Encoder::encode (hand)                         175.5 ns/op  [min    173.1, max    178.9]  (20000x5)
+  Encoder::encode (shop)                          73.5 ns/op  [min     71.0, max     76.5]  (20000x5)
+  StateSummary::of                                 2.1 ns/op  [min      2.1, max      2.1]  (50000x5)
+  Game::new_run                                 2652.4 ns/op  [min   2614.1, max   2775.1]  (2000x5)
+  Game::snapshot()                             74725.5 ns/op  [min  74239.2, max  75716.6]  (1000x5)
+  Game::from_snapshot(&val)                    74604.8 ns/op  [min  74126.8, max  75585.5]  (1000x5)
+  canon::digest(&snap) [isolated]             130136.3 ns/op  [min 129909.1, max 131424.3]  (1000x5)
+  canon::digest(&hand_game.snapshot())        205395.5 ns/op  [min 205141.0, max 205810.2]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       14615.0 ns/op  [min  14227.3, max  15358.8]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           312737.5 ns/op  [min 306866.7, max 321795.8]  (20x5)
+--- P5 ---
+=== Struct sizes (bytes) ===
+  Game:        2992
+  GameState:   2568
+  Runtime:     216
+  ScoreTrace:  208
+  Areas:       336
+  Card:        360
+  Ability:     248
+  Rng:         56
+  ActionMask:  680
+  Encoder:     608
+
+=== Harvested SelectingHand state: ante=2 jokers=4 hand=8 deck=44 rng_streams=35 ===
+
+=== Micro-benchmarks (SelectingHand state, repeats=5) ===
+  Game::clone (fresh)                            395.2 ns/op  [min    372.7, max    432.0]  (20000x5)
+  Game::clone_from (warmed)                      292.9 ns/op  [min    290.9, max    295.1]  (20000x5)
+  clone + step_in_place(PlayHand 5)             1173.5 ns/op  [min   1141.7, max   1176.3]  (5000x5)
+  clone_from + step_in_place(PlayHand 5)        1013.4 ns/op  [min    995.6, max   1063.0]  (5000x5)
+  clone + Game::step(PlayHand 5) (tx)           1590.8 ns/op  [min   1569.0, max   1600.9]  (5000x5)
+  clone + step_in_place(Discard 3)               937.9 ns/op  [min    917.6, max    965.2]  (5000x5)
+  clone + debug_set_hand(8)                      595.8 ns/op  [min    575.5, max    621.7]  (10000x5)
+  clone_from + debug_set_hand(8)                 451.9 ns/op  [min    440.5, max    471.9]  (10000x5)
+  ActionMask::compute (hand)                      20.4 ns/op  [min     20.3, max     20.7]  (20000x5)
+  ActionMask::compute (shop)                      13.1 ns/op  [min     12.6, max     13.2]  (20000x5)
+  Encoder::encode (hand)                         182.5 ns/op  [min    179.1, max    184.6]  (20000x5)
+  Encoder::encode (shop)                          76.8 ns/op  [min     73.9, max     77.7]  (20000x5)
+  StateSummary::of                                 2.1 ns/op  [min      2.1, max      2.1]  (50000x5)
+  Game::new_run                                 2673.1 ns/op  [min   2603.1, max   2764.6]  (2000x5)
+  Game::snapshot()                             77916.9 ns/op  [min  77048.0, max  78764.3]  (1000x5)
+  Game::from_snapshot(&val)                    74255.3 ns/op  [min  74155.6, max  74858.5]  (1000x5)
+  canon::digest(&snap) [isolated]             128239.8 ns/op  [min 128118.2, max 130118.1]  (1000x5)
+  canon::digest(&hand_game.snapshot())        207149.8 ns/op  [min 206756.6, max 207394.8]  (1000x5)
+
+=== balatro_native SelectingHand components (combos=3) ===
+  score_bounds_v2 (full)                       10281.2 ns/op  [min   9904.4, max  10402.5]  (200x5)
+  discard_menu_v2 ran? true
+  compute_discard_menu_v2 (draws=6)           228516.7 ns/op  [min 224333.3, max 238533.4]  (20x5)
+uptime_after_micro: 12:22  up 14 days, 20:02, 1 user, load averages: 1.45 1.71 2.73
+
+=== 3. INTERLEAVED V3 ROLLOUT (10,000 steps x 5 interleaved rounds: base..P5) ===
+uptime_before_v3_sweep: 12:22  up 14 days, 20:02, 1 user, load averages: 1.45 1.71 2.73
+--- round 1 ---
+[base] profile_v3: steps=10000 repeats=1 median=5024.2 steps/s [min 5024.2, max 5024.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P1] profile_v3: steps=10000 repeats=1 median=6559.1 steps/s [min 6559.1, max 6559.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P2] profile_v3: steps=10000 repeats=1 median=6584.8 steps/s [min 6584.8, max 6584.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P3] profile_v3: steps=10000 repeats=1 median=7524.4 steps/s [min 7524.4, max 7524.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P4] profile_v3: steps=10000 repeats=1 median=7836.6 steps/s [min 7836.6, max 7836.6] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P5] profile_v3: steps=10000 repeats=1 median=8461.2 steps/s [min 8461.2, max 8461.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- round 2 ---
+[base] profile_v3: steps=10000 repeats=1 median=4982.4 steps/s [min 4982.4, max 4982.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P1] profile_v3: steps=10000 repeats=1 median=6542.1 steps/s [min 6542.1, max 6542.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P2] profile_v3: steps=10000 repeats=1 median=6515.3 steps/s [min 6515.3, max 6515.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P3] profile_v3: steps=10000 repeats=1 median=7476.3 steps/s [min 7476.3, max 7476.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P4] profile_v3: steps=10000 repeats=1 median=7802.5 steps/s [min 7802.5, max 7802.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P5] profile_v3: steps=10000 repeats=1 median=8453.7 steps/s [min 8453.7, max 8453.7] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- round 3 ---
+[base] profile_v3: steps=10000 repeats=1 median=4975.7 steps/s [min 4975.7, max 4975.7] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P1] profile_v3: steps=10000 repeats=1 median=6490.3 steps/s [min 6490.3, max 6490.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P2] profile_v3: steps=10000 repeats=1 median=6483.4 steps/s [min 6483.4, max 6483.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P3] profile_v3: steps=10000 repeats=1 median=7181.2 steps/s [min 7181.2, max 7181.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P4] profile_v3: steps=10000 repeats=1 median=7792.1 steps/s [min 7792.1, max 7792.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P5] profile_v3: steps=10000 repeats=1 median=8444.1 steps/s [min 8444.1, max 8444.1] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- round 4 ---
+[base] profile_v3: steps=10000 repeats=1 median=5015.4 steps/s [min 5015.4, max 5015.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P1] profile_v3: steps=10000 repeats=1 median=6248.5 steps/s [min 6248.5, max 6248.5] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P2] profile_v3: steps=10000 repeats=1 median=6323.2 steps/s [min 6323.2, max 6323.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P3] profile_v3: steps=10000 repeats=1 median=7200.3 steps/s [min 7200.3, max 7200.3] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P4] profile_v3: steps=10000 repeats=1 median=7524.9 steps/s [min 7524.9, max 7524.9] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P5] profile_v3: steps=10000 repeats=1 median=8328.8 steps/s [min 8328.8, max 8328.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+--- round 5 ---
+[base] profile_v3: steps=10000 repeats=1 median=4876.0 steps/s [min 4876.0, max 4876.0] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P1] profile_v3: steps=10000 repeats=1 median=6441.2 steps/s [min 6441.2, max 6441.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P2] profile_v3: steps=10000 repeats=1 median=6445.4 steps/s [min 6445.4, max 6445.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P3] profile_v3: steps=10000 repeats=1 median=7304.2 steps/s [min 7304.2, max 7304.2] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P4] profile_v3: steps=10000 repeats=1 median=7673.8 steps/s [min 7673.8, max 7673.8] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+[P5] profile_v3: steps=10000 repeats=1 median=8318.4 steps/s [min 8318.4, max 8318.4] episodes=319 blinds=868 max_ante=3 checksum=f280e4b3dab22b1a
+  pre-step phases: BlindSelect=1192 SelectingHand=4593 RoundEval=878 Shop=3227 PackOpening=110 GameOver=0 | post-step Shop/PackOpening obs snapshots=3338 (33.4%)
+uptime_after_v3_sweep: 12:23  up 14 days, 20:03, 1 user, load averages: 1.56 1.70 2.67
+
+=== 4. ALTERNATING A/B V3 ROLLOUT (25,000 steps, 5 alternating pairs base vs P5) ===
+uptime_before_v3_ab: 12:23  up 14 days, 20:03, 1 user, load averages: 1.56 1.70 2.67
+[round 1 base] profile_v3: steps=25000 repeats=1 median=4872.6 steps/s [min 4872.6, max 4872.6] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 1 P5  ] profile_v3: steps=25000 repeats=1 median=8271.0 steps/s [min 8271.0, max 8271.0] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 2 base] profile_v3: steps=25000 repeats=1 median=4898.3 steps/s [min 4898.3, max 4898.3] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 2 P5  ] profile_v3: steps=25000 repeats=1 median=8190.6 steps/s [min 8190.6, max 8190.6] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 3 base] profile_v3: steps=25000 repeats=1 median=4897.0 steps/s [min 4897.0, max 4897.0] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 3 P5  ] profile_v3: steps=25000 repeats=1 median=8281.8 steps/s [min 8281.8, max 8281.8] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 4 base] profile_v3: steps=25000 repeats=1 median=4909.7 steps/s [min 4909.7, max 4909.7] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 4 P5  ] profile_v3: steps=25000 repeats=1 median=8295.7 steps/s [min 8295.7, max 8295.7] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 5 base] profile_v3: steps=25000 repeats=1 median=4735.7 steps/s [min 4735.7, max 4735.7] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+[round 5 P5  ] profile_v3: steps=25000 repeats=1 median=8315.5 steps/s [min 8315.5, max 8315.5] episodes=800 blinds=2181 max_ante=3 checksum=75111d90732dfbfc
+  pre-step phases: BlindSelect=2985 SelectingHand=11530 RoundEval=2193 Shop=8033 PackOpening=259 GameOver=0 | post-step Shop/PackOpening obs snapshots=8292 (33.2%)
+--- verify mode (300 steps, base vs P5) ---
+[base verify] profile_v3: steps=300 repeats=1 median=4040.8 steps/s [min 4040.8, max 4040.8] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+[P5   verify] profile_v3: steps=300 repeats=1 median=7009.9 steps/s [min 7009.9, max 7009.9] episodes=8 blinds=24 max_ante=2 checksum=ebd4fc0efe325fab
+  pre-step phases: BlindSelect=34 SelectingHand=140 RoundEval=26 Shop=97 PackOpening=3 GameOver=0 | post-step Shop/PackOpening obs snapshots=101 (33.7%)
+uptime_after_v3_ab: 12:24  up 14 days, 20:04, 1 user, load averages: 1.63 1.69 2.62
+
+=== 5. INTERLEAVED UPSTREAM ROLLOUT (100,000 steps --deep, 5 rounds: base, P3, P4, P5) ===
+uptime_before_rollout: 12:24  up 14 days, 20:04, 1 user, load averages: 1.63 1.69 2.62
+--- round 1 ---
+[base] 100000 steps, 6113 episodes (best ante 7) in 0.398 s: 251476 steps/s (3.977 us/step), checksum 96532
+[P3] 100000 steps, 6113 episodes (best ante 7) in 0.394 s: 254039 steps/s (3.936 us/step), checksum 96532
+[P4] 100000 steps, 6113 episodes (best ante 7) in 0.385 s: 259728 steps/s (3.850 us/step), checksum 96532
+[P5] 100000 steps, 6113 episodes (best ante 7) in 0.374 s: 267362 steps/s (3.740 us/step), checksum 96532
+--- round 2 ---
+[base] 100000 steps, 6113 episodes (best ante 7) in 0.380 s: 262887 steps/s (3.804 us/step), checksum 96532
+[P3] 100000 steps, 6113 episodes (best ante 7) in 0.374 s: 267233 steps/s (3.742 us/step), checksum 96532
+[P4] 100000 steps, 6113 episodes (best ante 7) in 0.372 s: 268970 steps/s (3.718 us/step), checksum 96532
+[P5] 100000 steps, 6113 episodes (best ante 7) in 0.353 s: 283510 steps/s (3.527 us/step), checksum 96532
+--- round 3 ---
+[base] 100000 steps, 6113 episodes (best ante 7) in 0.377 s: 265316 steps/s (3.769 us/step), checksum 96532
+[P3] 100000 steps, 6113 episodes (best ante 7) in 0.375 s: 266859 steps/s (3.747 us/step), checksum 96532
+[P4] 100000 steps, 6113 episodes (best ante 7) in 0.370 s: 269925 steps/s (3.705 us/step), checksum 96532
+[P5] 100000 steps, 6113 episodes (best ante 7) in 0.352 s: 284414 steps/s (3.516 us/step), checksum 96532
+--- round 4 ---
+[base] 100000 steps, 6113 episodes (best ante 7) in 0.378 s: 264876 steps/s (3.775 us/step), checksum 96532
+[P3] 100000 steps, 6113 episodes (best ante 7) in 0.376 s: 266296 steps/s (3.755 us/step), checksum 96532
+[P4] 100000 steps, 6113 episodes (best ante 7) in 0.371 s: 269899 steps/s (3.705 us/step), checksum 96532
+[P5] 100000 steps, 6113 episodes (best ante 7) in 0.356 s: 280537 steps/s (3.565 us/step), checksum 96532
+--- round 5 ---
+[base] 100000 steps, 6113 episodes (best ante 7) in 0.373 s: 268115 steps/s (3.730 us/step), checksum 96532
+[P3] 100000 steps, 6113 episodes (best ante 7) in 0.372 s: 269131 steps/s (3.716 us/step), checksum 96532
+[P4] 100000 steps, 6113 episodes (best ante 7) in 0.370 s: 270611 steps/s (3.695 us/step), checksum 96532
+[P5] 100000 steps, 6113 episodes (best ante 7) in 0.354 s: 282861 steps/s (3.535 us/step), checksum 96532
+uptime_after_rollout: 12:24  up 14 days, 20:04, 1 user, load averages: 1.62 1.69 2.61
+
+=== 6. ALTERNATING UPSTREAM ROLLOUT --verify (10,000 steps --deep --verify, 3 pairs: base vs P5) ===
+uptime_before_verify_rollout: 12:24  up 14 days, 20:04, 1 user, load averages: 1.62 1.69 2.61
+[round 1 base] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.251 s: 39884 steps/s (25.073 us/step), checksum 9603
+[round 1 P5  ] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.187 s: 53339 steps/s (18.748 us/step), checksum 9603
+[round 2 base] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.247 s: 40542 steps/s (24.666 us/step), checksum 9603
+[round 2 P5  ] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.187 s: 53612 steps/s (18.653 us/step), checksum 9603
+[round 3 base] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.248 s: 40350 steps/s (24.783 us/step), checksum 9603
+[round 3 P5  ] verify hash 9f6829b17cda0fff
+10000 steps, 628 episodes (best ante 5) in 0.186 s: 53622 steps/s (18.649 us/step), checksum 9603
+uptime_after_verify_rollout: 12:24  up 14 days, 20:04, 1 user, load averages: 1.62 1.69 2.61
