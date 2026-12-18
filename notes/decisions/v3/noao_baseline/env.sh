@@ -20,8 +20,8 @@ SEEDS="1 2 3"
 
 # Pins checked by prelaunch_check.sh and smoke_check.py (notes/decisions/upstream/jackdaw_130/: plan.md, repin.md)
 PIN_WHEEL=8c0598e549dbee37f31d2147766fd49477d9bb070279ed052d84d6e5458f4b3e    # jackdaw-1.3.0 macOS arm64 wheel
-PIN_JACKDAW=8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975                          # JACKDAW_SHA, the v1.3.0 commit
-PIN_DIGEST=ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd   # public_view.digest() (unit 6.5)
+PIN_JACKDAW=02635fb9654c23359ad422b77a8da5937c4f622d                          # JACKDAW_SHA: the fork at 02635fb9 (v1.3.0 + turbo P1-P11), native/fetch_jackdaw.sh
+PIN_DIGEST=64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06   # public_view.digest() at 21e50f2d (rollout-turbo; tests/test_noao_smoke_check.py)
 PIN_GOLDEN=6a502b05c26fc526368a55fabadfa83b2e9ace3bffe0272cc9dee7386e043a77   # golden_v123.py on 1.3.0, dict route
 
 # The night's absolute times (Unix seconds) for the SGT date $1 the night starts on: opens, last_start, backstop.
