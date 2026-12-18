@@ -236,7 +236,7 @@ pub fn best_low(game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
     let combos = crate::combos::structural_combos(scorer.hand());
     let mut best: Option<PyInt> = None;
     for c in &combos {
-        let t = PyInt::from_f64(scorer.low(c)?.total)?;
+        let t = PyInt::from_f64(scorer.low_total(c)?)?;
         best = Some(match best {
             None => t,
             Some(b) => b.py_max(t),
@@ -369,13 +369,42 @@ pub fn best_low_v2(game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
     let combos = crate::combos::structural_combos_v2(scorer.hand(), &scorer.hand_stones());
     let mut best: Option<PyInt> = None;
     for c in &combos {
-        let t = PyInt::from_f64(scorer.low(c)?.total)?;
+        let t = PyInt::from_f64(scorer.low_total(c)?)?;
         best = Some(match best {
             None => t,
             Some(b) => b.py_max(t),
         });
     }
     best.ok_or_else(|| ObsError::Value("max() arg is an empty sequence".into()))
+}
+
+#[inline]
+fn pack_disc_cards(cards: &[u32]) -> Option<u64> {
+    if cards.len() > 5 {
+        return None;
+    }
+    let mut k = cards.len() as u64;
+    for (i, &c) in cards.iter().enumerate() {
+        if c >= 256 {
+            return None;
+        }
+        k |= u64::from(c) << (8 * (i + 1));
+    }
+    Some(k)
+}
+
+/// Reusable buffers and `DiscardBatchScorer` cached inside `NativeEnv` across steps.
+#[derive(Default)]
+pub(crate) struct DiscardScratch {
+    scorer: Option<crate::bounds::DiscardBatchScorer>,
+    keyed_buf: Vec<(crate::public::PublicKey, u32)>,
+    deck_buf: Vec<u32>,
+    seed_buf: String,
+    hand_keys: Vec<CardKey>,
+    hand_stones: Vec<bool>,
+    best_buf: Vec<usize>,
+    ids: Vec<u32>,
+    idx_buf: Vec<usize>,
 }
 
 /// obs v2 (`public_view.compute_discard_menu_v2`), called only when scores are allowed and gate F is off: v1's gates
@@ -393,23 +422,41 @@ pub fn compute_discard_menu_v2(
     p: &mut [f32],
     ratio: &mut [f32],
 ) -> Result<Option<u32>, ObsError> {
+    let mut scratch = DiscardScratch::default();
+    let (seed, _) = compute_discard_menu_v2_cached(game, phase, bounds, table, draws, memo, p, ratio, &mut scratch)?;
+    Ok(seed)
+}
+
+/// [`compute_discard_menu_v2`] reusing `scratch` across steps. Returns `(seed, max_written_slot_plus_1)`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_discard_menu_v2_cached(
+    game: &Game,
+    phase: Phase,
+    bounds: Option<&Bounds>,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+    scratch: &mut DiscardScratch,
+) -> Result<(Option<u32>, usize), ObsError> {
     let size = p.len();
     debug_assert_eq!(ratio.len(), size);
     if phase != Phase::SelectingHand {
-        return Ok(None);
+        return Ok((None, 0));
     }
     let Some(bounds) = bounds else {
-        return Ok(None);
+        return Ok((None, 0));
     };
     if bounds.entries.is_empty() {
-        return Ok(None);
+        return Ok((None, 0));
     }
     if !memo.get(0).is_positive() {
-        return Ok(None);
+        return Ok((None, 0));
     }
-    let hand_cards: Vec<&Card> = game.gs.areas.hand().iter().collect();
-    if hand_cards.iter().any(|c| c.facing == Facing::Back) {
-        return Ok(None);
+    let hand = game.gs.areas.hand();
+    if hand.iter().any(|c| c.facing == Facing::Back) {
+        return Ok((None, 0));
     }
     let need = &bounds.need;
     let mut best_e = &bounds.entries[0];
@@ -419,59 +466,134 @@ pub fn compute_discard_menu_v2(
         }
     }
     if best_e.low >= *need {
-        return Ok(None);
+        return Ok((None, 0));
     }
     let hands_left = PyInt::ZERO.py_max(PyInt::from_f64(game.gs.current_round.hands_left)?.sub(&PyInt::from(1i64)));
     let discards_left = PyInt::from_f64(game.gs.current_round.discards_left)?;
-    let deck: Vec<u32> = crate::public::public_pool(game.gs.areas.deck().iter())?.iter().map(|c| c.sort_id).collect();
-    if deck.is_empty() {
-        return Ok(None);
+    crate::public::public_pool_sort_ids_into(
+        game.gs.areas.deck(),
+        &mut scratch.keyed_buf,
+        &mut scratch.deck_buf,
+    )?;
+    if scratch.deck_buf.is_empty() {
+        return Ok((None, 0));
     }
-    let mut slots: HashMap<&[u32], usize> = HashMap::new();
-    for (i, e) in table.iter().take(size).enumerate() {
-        if e.action_type == DISCARD_TYPE {
-            let cards = e
-                .cards
-                .as_deref()
-                .ok_or_else(|| ObsError::Value("Discard table entry with card_target None (tuple(None))".into()))?;
-            slots.insert(cards, i);
-        }
-    }
-    let seed = crate::public::state_seed_v2(&hand_cards, deck.len(), need, &hands_left, &discards_left)?;
+    let seed = crate::public::state_seed_v2_area(
+        hand,
+        scratch.deck_buf.len(),
+        need,
+        &hands_left,
+        &discards_left,
+        &mut scratch.seed_buf,
+    )?;
     let mut rng = NpRng::default_rng(u128::from(seed));
-    let keys: Vec<CardKey> = hand_cards.iter().map(|c| hand_key(c)).collect::<Result<_, _>>()?;
-    let stones: Vec<bool> = hand_cards.iter().map(|c| crate::public::is_stone(c)).collect();
-    let best: Vec<usize> = best_e.combo.iter().map(|&i| i as usize).collect();
-    let n = keys.len();
+    scratch.hand_keys.clear();
+    scratch.hand_stones.clear();
+    for c in hand.iter() {
+        scratch.hand_keys.push(hand_key(c)?);
+        scratch.hand_stones.push(crate::public::is_stone(c));
+    }
+    scratch.best_buf.clear();
+    scratch.best_buf.extend(best_e.combo.iter().map(|&i| i as usize));
+    let n = scratch.hand_keys.len();
     if draws == 0 {
         return Err(ObsError::Value("discard draws must be positive".into()));
     }
-    let draws_i = PyInt::from(draws);
-    let mut ids: Vec<u32> = Vec::with_capacity(n + MAX_DISCARD);
-    for keep in crate::combos::keep_sets_v2(&keys, &stones, &best) {
+    let keep_list = crate::combos::keep_sets_v2(&scratch.hand_keys, &scratch.hand_stones, &scratch.best_buf);
+    let m = keep_list.len();
+    // Build discard index slices and match against Discard entries in `table[:size]` without SipHash HashMap.
+    let mut disc_list: Vec<Vec<u32>> = Vec::with_capacity(m);
+    let mut disc_keys = [0u64; 32];
+    let mut all_packed = m <= 32;
+    for (j, keep) in keep_list.iter().enumerate() {
         let disc: Vec<u32> = (0..n).filter(|i| !keep.contains(i)).map(|i| i as u32).collect();
-        let Some(&slot) = slots.get(disc.as_slice()) else {
+        if all_packed {
+            if let Some(k) = pack_disc_cards(&disc) {
+                disc_keys[j] = k;
+            } else {
+                all_packed = false;
+            }
+        }
+        disc_list.push(disc);
+    }
+    let mut matched_slots_inline = [None; 32];
+    let mut matched_slots_spill: Vec<Option<usize>> = Vec::new();
+    let matched_slots: &mut [Option<usize>] = if m <= 32 {
+        &mut matched_slots_inline[..m]
+    } else {
+        matched_slots_spill.resize(m, None);
+        &mut matched_slots_spill
+    };
+    if all_packed {
+        for (i, e) in table.iter().take(size).enumerate() {
+            if e.action_type == DISCARD_TYPE {
+                let cards = e
+                    .cards
+                    .as_deref()
+                    .ok_or_else(|| ObsError::Value("Discard table entry with card_target None (tuple(None))".into()))?;
+                if let Some(k) = pack_disc_cards(cards) {
+                    for j in 0..m {
+                        if disc_keys[j] == k {
+                            matched_slots[j] = Some(i);
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        let mut slots: HashMap<&[u32], usize> = HashMap::new();
+        for (i, e) in table.iter().take(size).enumerate() {
+            if e.action_type == DISCARD_TYPE {
+                let cards = e
+                    .cards
+                    .as_deref()
+                    .ok_or_else(|| ObsError::Value("Discard table entry with card_target None (tuple(None))".into()))?;
+                slots.insert(cards, i);
+            }
+        }
+        for (j, disc) in disc_list.iter().enumerate() {
+            matched_slots[j] = slots.get(disc.as_slice()).copied();
+        }
+    }
+
+    let draws_i = PyInt::from(draws);
+    let mut scorer_inited = false;
+    let mut max_written = 0usize;
+    let deck_len = scratch.deck_buf.len();
+    for ((keep, disc), slot_opt) in keep_list.iter().zip(&disc_list).zip(matched_slots.iter()) {
+        let Some(&slot) = slot_opt.as_ref() else {
             continue;
         };
         if disc.is_empty() {
             continue;
         }
-        let k = disc.len().min(deck.len());
+        if !scorer_inited {
+            match &mut scratch.scorer {
+                Some(b) => b.reinit(game)?,
+                None => scratch.scorer = Some(crate::bounds::DiscardBatchScorer::new(game)?),
+            }
+            scorer_inited = true;
+        }
+        let batch = scratch.scorer.as_mut().unwrap();
+        let k = disc.len().min(deck_len);
         let (mut hits, mut total) = (0usize, 0.0f64);
         for _ in 0..draws {
-            let idx = rng.choice(deck.len(), k);
-            ids.clear();
-            ids.extend(keep.iter().map(|&j| keys[j].sort_id));
-            ids.extend(idx.iter().map(|&j| deck[j]));
-            let s = best_low_v2(game, &ids)?;
+            rng.choice_into(deck_len, k, &mut scratch.idx_buf);
+            scratch.ids.clear();
+            scratch.ids.extend(keep.iter().map(|&j| scratch.hand_keys[j].sort_id));
+            scratch.ids.extend(scratch.idx_buf.iter().map(|&j| scratch.deck_buf[j]));
+            let s = batch.best_low_v2(game, &scratch.ids)?;
             hits += usize::from(s >= *need);
             let r = s.truediv(need)?;
             total += if r < 3.0 { r } else { 3.0 };
         }
         p[slot] = PyInt::from(hits).truediv(&draws_i)? as f32;
         ratio[slot] = (total / draws as f64) as f32;
+        if slot + 1 > max_written {
+            max_written = slot + 1;
+        }
     }
-    Ok(Some(seed))
+    Ok((Some(seed), max_written))
 }
 
 #[cfg(test)]

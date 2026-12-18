@@ -72,19 +72,30 @@ pub(crate) fn py_int_obj<'py>(py: Python<'py>, v: &PyInt) -> PyResult<Bound<'py,
     }
 }
 
+/// View a native-endian `&[f32]` as `&[u8]` for bulk `memcpy` into a `PyByteArray`.
+#[inline]
+pub(crate) fn f32_as_ne_bytes(v: &[f32]) -> &[u8] {
+    // SAFETY: `f32` has no padding or uninitialized bytes and `u8` has alignment 1.
+    unsafe { std::slice::from_raw_parts(v.as_ptr().cast::<u8>(), std::mem::size_of_val(v)) }
+}
+
 fn f32_bytes<'py>(py: Python<'py>, v: &[f32]) -> Bound<'py, PyByteArray> {
-    PyByteArray::new_with(py, v.len() * 4, |buf| {
-        for (dst, x) in buf.chunks_exact_mut(4).zip(v) {
-            dst.copy_from_slice(&x.to_ne_bytes());
-        }
+    let src = f32_as_ne_bytes(v);
+    PyByteArray::new_with(py, src.len(), |buf| {
+        buf.copy_from_slice(src);
         Ok(())
     })
     .expect("bytearray")
 }
 
 pub(crate) fn bool_bytes<'py>(py: Python<'py>, v: &[bool]) -> Bound<'py, PyByteArray> {
-    let b: Vec<u8> = v.iter().map(|&x| u8::from(x)).collect();
-    PyByteArray::new(py, &b)
+    PyByteArray::new_with(py, v.len(), |buf| {
+        for (dst, &x) in buf.iter_mut().zip(v) {
+            *dst = u8::from(x);
+        }
+        Ok(())
+    })
+    .expect("bytearray")
 }
 
 fn base_obs_dict<'py>(py: Python<'py>, o: &BaseObs, d: &Bound<'py, PyDict>) -> PyResult<()> {
@@ -337,8 +348,8 @@ impl PyNativeEnv {
     /// `(obs, info)`; obs values are fresh bytearrays.
     #[pyo3(signature = (seed=None))]
     fn reset<'py>(&mut self, py: Python<'py>, seed: Option<u128>) -> PyResult<(Bound<'py, PyDict>, Bound<'py, PyDict>)> {
-        let (o, info) = self.inner.reset(seed).map_err(err)?;
-        Ok((obs_dict(py, &o)?, info_dict(py, &info)?))
+        let (o, info) = self.inner.reset_ref(seed).map_err(err)?;
+        Ok((obs_dict(py, o)?, info_dict(py, &info)?))
     }
 
     /// `(obs, reward, terminated, truncated, info)`.
@@ -348,8 +359,8 @@ impl PyNativeEnv {
         py: Python<'py>,
         a: usize,
     ) -> PyResult<(Bound<'py, PyDict>, f64, bool, bool, Bound<'py, PyDict>)> {
-        let s = self.inner.step(a).map_err(err)?;
-        Ok((obs_dict(py, &s.obs)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
+        let (o, s) = self.inner.step_ref(a).map_err(err)?;
+        Ok((obs_dict(py, o)?, s.reward, s.terminated, s.truncated, info_dict(py, &s.info)?))
     }
 
     /// G9 injection (W3, additive; `NativeEnv::inject_snapshot`): `replace_state(text)` on the live game, then the
@@ -661,6 +672,10 @@ mod _native {
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
     const JACKDAW_SHA: &str = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975";
+
+    /// Whether the module was compiled with the opt-in `jackdaw_turbo` fork feature (P11 score-only fast paths).
+    #[pymodule_export]
+    const JACKDAW_TURBO: bool = cfg!(feature = "jackdaw_turbo");
 
     /// shop05 crash guard version applied by `action_masks` (`table::wrapper_mask`); 0 would mean no guard.
     #[pymodule_export]

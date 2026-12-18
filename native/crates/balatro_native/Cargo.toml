@@ -36,4 +36,8 @@ python = ["dep:pyo3"]
 # maturin: `--features python,mimalloc_v2` (a CLI --features list replaces pyproject's).
 mimalloc = ["dep:mimalloc"]
 mimalloc_v2 = ["mimalloc", "mimalloc/v2"]
+# Opt-in fast paths requiring our jackdaw-core fork patch P11 (ScorePlan, score_play_only,
+# debug_set_hand_for_scoring, debug_drop_face_down_hand). Off by default so the crate stays
+# 100% buildable against stock upstream jackdaw 1.3.0 (8a26e59a).
+jackdaw_turbo = []
 default = []

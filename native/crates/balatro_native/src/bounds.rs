@@ -29,14 +29,20 @@
 //! Piece D builds discard boards through [`Scorer::new`] with `View::Discard` and a hand of sort ids
 //! (`debug_set_hand`, kept cards first then drawn ones).
 
+#[cfg(not(feature = "jackdaw_turbo"))]
 use jackdaw_core::action::Action;
 use jackdaw_core::debug::SetField;
 use jackdaw_core::game::{Game, StepError};
 use jackdaw_core::rng::RollBound;
-use jackdaw_core::state::Phase;
+#[cfg(feature = "jackdaw_turbo")]
+use jackdaw_core::scoring::ScorePlan as BoardPlan;
+use jackdaw_core::state::{LastScore, Phase};
 use serde_json::Value;
 
-use crate::combos::{structural_combos, try_card_key};
+#[cfg(not(feature = "jackdaw_turbo"))]
+type BoardPlan = ();
+
+use crate::combos::{SmallCombo, structural_combos, structural_combos_v2_into, try_card_key};
 use crate::engine;
 use crate::pyint::PyInt;
 use crate::types::{BoundEntry, Bounds, CardKey, ObsError, Score, View};
@@ -69,14 +75,40 @@ fn step_err(e: StepError) -> ObsError {
     }
 }
 
+/// True if any card in Deck/Hand/Play/Discard carries `forced_selection` (Cerulean Bell or injected state).
+fn any_forced_playing(game: &Game) -> bool {
+    let a = &game.gs.areas;
+    a.deck()
+        .iter()
+        .chain(a.hand().iter())
+        .chain(a.play().iter())
+        .chain(a.discard().iter())
+        .any(|c| c.ability.forced_selection)
+}
+
+#[cfg(not(feature = "jackdaw_turbo"))]
+fn play_trial_stock(t: &mut Game, combo: &[usize]) -> Result<LastScore, ObsError> {
+    t.step_in_place(&Action::PlayHand(combo.to_vec())).map_err(step_err)?;
+    t.gs.sim
+        .last_score
+        .ok_or_else(|| ObsError::State("a play recorded no last_score".into()))
+}
+
 /// A Scorer over the live game: `Scorer(cache, hand=None|cards, view=...)`.
 pub struct Scorer {
     view: View,
     route: Route,
     base: Game,
+    #[allow(dead_code)]
+    plan: BoardPlan,
     low_board: Option<Game>,
+    low_valid: bool,
     high_board: Option<Game>,
+    high_valid: bool,
+    /// Reusable scratchpad `Game` for `clone_from` + trial play (zero allocs per combo).
+    scratch: Option<Game>,
     hand: Vec<CardKey>,
+    hand_stones: Vec<bool>,
     deterministic: bool,
     tooth: bool,
     /// `int(g._g.dollars)` of the live game (a Python int).
@@ -118,6 +150,19 @@ impl Scorer {
 
     /// `_init_dict` (`_edited_dict` then the base board of `_board("base")`).
     fn new_dict(game: &Game, view: View, hand: Option<&[u32]>) -> Result<Scorer, ObsError> {
+        #[cfg(feature = "jackdaw_turbo")]
+        if game.gs.phase == Phase::SelectingHand && hand.is_none() {
+            let mut board = game.clone();
+            board.debug_drop_face_down_hand();
+            if blind_key(&board) == Some("bl_hook") {
+                board.debug_set_blind_disabled(true).map_err(step_err)?;
+            }
+            if blind_key(&board) == Some("bl_final_bell") {
+                board.debug_clear_forced_selection();
+            }
+            let live_dollars = PyInt::from_f64(game.gs.dollars)?;
+            return Self::finish(view, Route::Dict, board, live_dollars);
+        }
         let mut d = game.snapshot();
         edit_dict(&mut d, hand)?;
         // `live_dollars = int(d["game"]["dollars"])` (the same value as the live gs.dollars).
@@ -134,16 +179,101 @@ impl Scorer {
     }
 
     fn finish(view: View, route: Route, base: Game, live_dollars: PyInt) -> Result<Scorer, ObsError> {
+        #[cfg(feature = "jackdaw_turbo")]
+        let mut base = base;
         let tooth = base.gs.blind.as_ref().is_some_and(|b| !b.disabled) && blind_key(&base) == Some("bl_tooth");
-        let mut hand = Vec::with_capacity(base.gs.areas.hand().len());
+        let hand_len = base.gs.areas.hand().len();
+        let mut hand = Vec::with_capacity(hand_len);
+        let mut hand_stones = Vec::with_capacity(hand_len);
         for c in base.gs.areas.hand().iter() {
             hand.push(try_card_key(c).ok_or_else(|| {
                 ObsError::Unsupported(format!("board hand card {} has no base (Python: AttributeError)", c.sort_id))
             })?);
+            hand_stones.push(crate::public::is_stone(c));
         }
         let deterministic = !base.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center.key()))
             && !base.gs.areas.hand().iter().any(|c| CHANCE_CARDS.contains(&c.center.key()));
-        Ok(Scorer { view, route, base, low_board: None, high_board: None, hand, deterministic, tooth, live_dollars })
+        #[cfg(feature = "jackdaw_turbo")]
+        let plan = base.score_plan_prepared();
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        let plan = ();
+        Ok(Scorer {
+            view,
+            route,
+            base,
+            plan,
+            low_board: None,
+            low_valid: false,
+            high_board: None,
+            high_valid: false,
+            scratch: None,
+            hand,
+            hand_stones,
+            deterministic,
+            tooth,
+            live_dollars,
+        })
+    }
+
+    /// Reinitialize an existing `View::Honest` `Scorer` from a live `SelectingHand` game,
+    /// reusing `base`, `low_board`, `high_board`, `scratch`, `hand`, and `hand_stones` buffers.
+    pub(crate) fn reinit_honest(&mut self, game: &Game) -> Result<(), ObsError> {
+        let any_face_down = game.gs.areas.hand().iter().any(|c| c.facing == jackdaw_core::card::Facing::Back);
+        self.view = View::Honest;
+        if any_face_down {
+            #[cfg(feature = "jackdaw_turbo")]
+            {
+                self.route = Route::Dict;
+                self.base.clone_from(game);
+                self.base.debug_drop_face_down_hand();
+                if blind_key(&self.base) == Some("bl_hook") {
+                    self.base.debug_set_blind_disabled(true).map_err(step_err)?;
+                }
+                if blind_key(&self.base) == Some("bl_final_bell") {
+                    self.base.debug_clear_forced_selection();
+                }
+            }
+            #[cfg(not(feature = "jackdaw_turbo"))]
+            {
+                let mut d = game.snapshot();
+                edit_dict(&mut d, None)?;
+                self.route = Route::Dict;
+                self.base.clone_from(game);
+                engine::replace_state(&mut self.base, &d)?;
+            }
+        } else {
+            self.route = Route::Api;
+            self.base.clone_from(game);
+            if blind_key(&self.base) == Some("bl_hook") {
+                self.base.debug_set_blind_disabled(true).map_err(step_err)?;
+            }
+            if blind_key(&self.base) == Some("bl_final_bell") {
+                self.base.debug_clear_forced_selection();
+            }
+        }
+        self.low_valid = false;
+        self.high_valid = false;
+        self.tooth = self.base.gs.blind.as_ref().is_some_and(|b| !b.disabled) && blind_key(&self.base) == Some("bl_tooth");
+        self.live_dollars = PyInt::from_f64(game.gs.dollars)?;
+        self.hand.clear();
+        self.hand_stones.clear();
+        let mut hand_chance = false;
+        for c in self.base.gs.areas.hand().iter() {
+            self.hand.push(try_card_key(c).ok_or_else(|| {
+                ObsError::Unsupported(format!("board hand card {} has no base (Python: AttributeError)", c.sort_id))
+            })?);
+            self.hand_stones.push(crate::public::is_stone(c));
+            if !hand_chance && CHANCE_CARDS.contains(&c.center.key()) {
+                hand_chance = true;
+            }
+        }
+        self.deterministic =
+            !hand_chance && !self.base.gs.areas.jokers().iter().any(|j| CHANCE_JOKERS.contains(&j.center.key()));
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            self.plan = self.base.score_plan_prepared();
+        }
+        Ok(())
     }
 
     /// `scorer.hand`: the board hand, adapted (face-down cards dropped in both views).
@@ -176,66 +306,439 @@ impl Scorer {
         &self.live_dollars
     }
 
-    /// `_api_board(which)`: a clone of the base board with the roll bound set, built once.
-    fn bound_board(&mut self, which: RollBound) -> &Game {
-        let slot = match which {
-            RollBound::Low => &mut self.low_board,
-            RollBound::High => &mut self.high_board,
-        };
-        if slot.is_none() {
-            let mut b = self.base.clone();
-            b.set_roll_bound(Some(which));
-            *slot = Some(b);
+    /// `_play(board, d, combo, full=False)` → zero-clone in-place-with-undo fast path (when
+    /// `jackdaw_turbo` is enabled), else reusable `scratch.clone_from(board)` + play.
+    fn play_last_score_mut(
+        view: View,
+        tooth: bool,
+        live_dollars: &PyInt,
+        board: &mut Game,
+        scratch: &mut Option<Game>,
+        combo: &[usize],
+    ) -> Result<LastScore, ObsError> {
+        let precharge = tooth_precharge(view) && tooth;
+        #[cfg(feature = "jackdaw_turbo")]
+        if !precharge
+            && let Some(res) = board.score_play_with_undo(combo)
+        {
+            return res.map_err(step_err);
         }
-        slot.as_ref().unwrap()
-    }
-
-    /// `_play(board, d, combo, full=False)` → `_trial` + `PlayHand` + `last_score`.
-    fn play(view: View, tooth: bool, live_dollars: &PyInt, board: &Game, combo: &[usize]) -> Result<Score, ObsError> {
-        let mut t = board.clone();
-        if tooth_precharge(view) && tooth {
-            // debug_set(money=live_dollars + len(combo)): Python's float(int), round to nearest even (OverflowError
-            // past f64).
+        let t = match scratch {
+            Some(g) => {
+                g.clone_from(board);
+                g
+            }
+            None => scratch.insert(board.clone()),
+        };
+        if precharge {
             t.debug_set(SetField::Money(live_dollars.add(&PyInt::from(combo.len())).to_f64()?));
         }
-        let action = Action::from_json(&serde_json::json!(["PlayHand", combo])).map_err(ObsError::Value)?;
-        t.step_in_place(&action).map_err(step_err)?;
-        let s = t.gs.sim.last_score.ok_or_else(|| ObsError::State("a play recorded no last_score".into()))?;
-        Ok(Score { total: s.total, chips: s.chips, mult: s.mult, hand_type: s.hand_type.name().to_owned() })
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            t.score_play_only(combo).map_err(step_err)
+        }
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        {
+            play_trial_stock(t, combo)
+        }
     }
 
-    fn play_base(&self, combo: &[usize]) -> Result<Score, ObsError> {
-        Self::play(self.view, self.tooth, &self.live_dollars, &self.base, combo)
+    fn play_last_score_ref(
+        view: View,
+        tooth: bool,
+        live_dollars: &PyInt,
+        board: &Game,
+        scratch: &mut Option<Game>,
+        combo: &[usize],
+    ) -> Result<LastScore, ObsError> {
+        let precharge = tooth_precharge(view) && tooth;
+        #[cfg(feature = "jackdaw_turbo")]
+        if !precharge
+            && let Some(res) = board.score_play_readonly_direct(combo)
+        {
+            return res.map_err(step_err);
+        }
+        let t = match scratch {
+            Some(g) => {
+                g.clone_from(board);
+                g
+            }
+            None => scratch.insert(board.clone()),
+        };
+        if precharge {
+            t.debug_set(SetField::Money(live_dollars.add(&PyInt::from(combo.len())).to_f64()?));
+        }
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            t.score_play_only(combo).map_err(step_err)
+        }
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        {
+            play_trial_stock(t, combo)
+        }
     }
 
-    fn play_bound(&mut self, which: RollBound, combo: &[usize]) -> Result<Score, ObsError> {
-        let (view, tooth, dollars) = (self.view, self.tooth, self.live_dollars.clone());
-        let board = self.bound_board(which);
-        Self::play(view, tooth, &dollars, board, combo)
+    fn last_to_score(s: LastScore) -> Score {
+        Score { total: s.total, chips: s.chips, mult: s.mult, hand_type: s.hand_type.name().to_owned() }
+    }
+
+    fn play_base_mut(&mut self, combo: &[usize]) -> Result<LastScore, ObsError> {
+        Self::play_last_score_mut(self.view, self.tooth, &self.live_dollars, &mut self.base, &mut self.scratch, combo)
+    }
+
+    fn play_bound_raw(&mut self, which: RollBound, combo: &[usize]) -> Result<LastScore, ObsError> {
+        let (slot, valid) = match which {
+            RollBound::Low => (&mut self.low_board, &mut self.low_valid),
+            RollBound::High => (&mut self.high_board, &mut self.high_valid),
+        };
+        if !*valid {
+            match slot {
+                Some(b) => {
+                    b.clone_from(&self.base);
+                    b.set_roll_bound(Some(which));
+                }
+                None => {
+                    let mut b = self.base.clone();
+                    b.set_roll_bound(Some(which));
+                    *slot = Some(b);
+                }
+            }
+            *valid = true;
+        }
+        let board = slot.as_mut().unwrap();
+        Self::play_last_score_mut(self.view, self.tooth, &self.live_dollars, board, &mut self.scratch, combo)
     }
 
     /// `scorer.score(combo)`: the base board's play.
     pub fn score(&self, combo: &[usize]) -> Result<Score, ObsError> {
-        self.play_base(combo)
+        let mut scratch = None;
+        let s = Self::play_last_score_ref(self.view, self.tooth, &self.live_dollars, &self.base, &mut scratch, combo)?;
+        Ok(Self::last_to_score(s))
     }
 
     /// `scorer.low(combo)` (`rust_score.py:820-826`): the base board if deterministic, else the low board.
     pub fn low(&mut self, combo: &[usize]) -> Result<Score, ObsError> {
-        if self.deterministic {
-            return self.play_base(combo);
-        }
-        self.play_bound(RollBound::Low, combo)
+        let s = if self.deterministic {
+            self.play_base_mut(combo)?
+        } else {
+            self.play_bound_raw(RollBound::Low, combo)?
+        };
+        Ok(Self::last_to_score(s))
+    }
+
+    /// `scorer.low(combo).total` without allocating `hand_type: String`.
+    pub fn low_total(&mut self, combo: &[usize]) -> Result<f64, ObsError> {
+        let s = if self.deterministic {
+            self.play_base_mut(combo)?
+        } else {
+            self.play_bound_raw(RollBound::Low, combo)?
+        };
+        Ok(s.total)
     }
 
     /// `scorer.bounds(combo)` (`rust_score.py:803-818`): `(low, high)`; low before high, as Python plays them.
     pub fn bounds(&mut self, combo: &[usize]) -> Result<(Score, Score), ObsError> {
         if self.deterministic {
-            let s = self.play_base(combo)?;
+            let s = Self::last_to_score(self.play_base_mut(combo)?);
             return Ok((s.clone(), s));
         }
-        let low = self.play_bound(RollBound::Low, combo)?;
-        let high = self.play_bound(RollBound::High, combo)?;
+        let low = Self::last_to_score(self.play_bound_raw(RollBound::Low, combo)?);
+        let high = Self::last_to_score(self.play_bound_raw(RollBound::High, combo)?);
         Ok((low, high))
+    }
+
+    /// Fast path for validated sorted combos (from `structural_combos_v2_into`) using `BoardPlan`.
+    #[allow(unused_variables)]
+    fn play_sorted_plan(
+        view: View,
+        tooth: bool,
+        live_dollars: &PyInt,
+        plan: &BoardPlan,
+        board: &mut Game,
+        scratch: &mut Option<Game>,
+        sorted_combo: &[usize],
+    ) -> Result<LastScore, ObsError> {
+        let precharge = tooth_precharge(view) && tooth;
+        #[cfg(feature = "jackdaw_turbo")]
+        if !precharge
+            && let Some(res) = board.score_play_with_plan(plan, sorted_combo)
+        {
+            return res.map_err(step_err);
+        }
+        let t = match scratch {
+            Some(g) => {
+                g.clone_from(board);
+                g
+            }
+            None => scratch.insert(board.clone()),
+        };
+        if precharge {
+            t.debug_set(SetField::Money(live_dollars.add(&PyInt::from(sorted_combo.len())).to_f64()?));
+        }
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            t.score_play_only_with_plan(plan, sorted_combo).map_err(step_err)
+        }
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        {
+            play_trial_stock(t, sorted_combo)
+        }
+    }
+
+    fn bounds_raw_sorted(&mut self, sorted_combo: &[usize]) -> Result<(LastScore, LastScore), ObsError> {
+        if self.deterministic {
+            let s = Self::play_sorted_plan(
+                self.view,
+                self.tooth,
+                &self.live_dollars,
+                &self.plan,
+                &mut self.base,
+                &mut self.scratch,
+                sorted_combo,
+            )?;
+            return Ok((s, s));
+        }
+        if !self.low_valid {
+            match &mut self.low_board {
+                Some(b) => {
+                    b.clone_from(&self.base);
+                    b.set_roll_bound(Some(RollBound::Low));
+                }
+                None => {
+                    let mut b = self.base.clone();
+                    b.set_roll_bound(Some(RollBound::Low));
+                    self.low_board = Some(b);
+                }
+            }
+            self.low_valid = true;
+        }
+        let low = Self::play_sorted_plan(
+            self.view,
+            self.tooth,
+            &self.live_dollars,
+            &self.plan,
+            self.low_board.as_mut().unwrap(),
+            &mut self.scratch,
+            sorted_combo,
+        )?;
+        if !self.high_valid {
+            match &mut self.high_board {
+                Some(b) => {
+                    b.clone_from(&self.base);
+                    b.set_roll_bound(Some(RollBound::High));
+                }
+                None => {
+                    let mut b = self.base.clone();
+                    b.set_roll_bound(Some(RollBound::High));
+                    self.high_board = Some(b);
+                }
+            }
+            self.high_valid = true;
+        }
+        let high = Self::play_sorted_plan(
+            self.view,
+            self.tooth,
+            &self.live_dollars,
+            &self.plan,
+            self.high_board.as_mut().unwrap(),
+            &mut self.scratch,
+            sorted_combo,
+        )?;
+        Ok((low, high))
+    }
+
+    /// Raw `bounds` returning `LastScore` directly (zero `String` allocation for `high`).
+    fn bounds_raw(&mut self, combo: &[usize]) -> Result<(LastScore, LastScore), ObsError> {
+        if self.deterministic {
+            let s = self.play_base_mut(combo)?;
+            return Ok((s, s));
+        }
+        let low = self.play_bound_raw(RollBound::Low, combo)?;
+        let high = self.play_bound_raw(RollBound::High, combo)?;
+        Ok((low, high))
+    }
+}
+
+/// Reusable discard-menu evaluator: prepares `base_board` ONCE for a live `SelectingHand` state
+/// (no face-down hand cards) and reuses `draw_board` + `trial_board` + `combos_buf` across all
+/// keep sets and draws with zero 19 KB card-arena copies, zero per-combo `Game::clone_from` when
+/// non-mutating, and zero per-draw combo heap allocations.
+pub(crate) struct DiscardBatchScorer {
+    base_board: Game,
+    draw_board: Game,
+    trial_board: Option<Game>,
+    #[allow(dead_code)]
+    plan: BoardPlan,
+    has_forced_playing: bool,
+    joker_chance: bool,
+    tooth: bool,
+    live_dollars: PyInt,
+    hand_keys: Vec<CardKey>,
+    hand_stones: Vec<bool>,
+    combos_buf: Vec<SmallCombo>,
+}
+
+impl DiscardBatchScorer {
+    pub(crate) fn new(game: &Game) -> Result<Self, ObsError> {
+        let mut base_board = game.clone();
+        if blind_key(&base_board) == Some("bl_hook") {
+            base_board.debug_set_blind_disabled(true).map_err(step_err)?;
+        }
+        if blind_key(&base_board) == Some("bl_final_bell") {
+            base_board.debug_clear_forced_selection();
+        }
+        let has_forced_playing = any_forced_playing(&base_board);
+        let tooth = base_board.gs.blind.as_ref().is_some_and(|b| !b.disabled)
+            && blind_key(&base_board) == Some("bl_tooth");
+        let joker_chance = base_board
+            .gs
+            .areas
+            .jokers()
+            .iter()
+            .any(|j| CHANCE_JOKERS.contains(&j.center.key()));
+        let live_dollars = PyInt::from_f64(game.gs.dollars)?;
+        #[cfg(feature = "jackdaw_turbo")]
+        let plan = base_board.score_plan_prepared();
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        let plan = ();
+        let draw_board = base_board.clone();
+        Ok(Self {
+            base_board,
+            draw_board,
+            trial_board: None,
+            plan,
+            has_forced_playing,
+            joker_chance,
+            tooth,
+            live_dollars,
+            hand_keys: Vec::with_capacity(16),
+            hand_stones: Vec::with_capacity(16),
+            combos_buf: Vec::with_capacity(16),
+        })
+    }
+
+    pub(crate) fn reinit(&mut self, game: &Game) -> Result<(), ObsError> {
+        self.base_board.clone_from(game);
+        if blind_key(&self.base_board) == Some("bl_hook") {
+            self.base_board.debug_set_blind_disabled(true).map_err(step_err)?;
+        }
+        if blind_key(&self.base_board) == Some("bl_final_bell") {
+            self.base_board.debug_clear_forced_selection();
+        }
+        self.has_forced_playing = any_forced_playing(&self.base_board);
+        self.tooth = self.base_board.gs.blind.as_ref().is_some_and(|b| !b.disabled)
+            && blind_key(&self.base_board) == Some("bl_tooth");
+        self.joker_chance = self
+            .base_board
+            .gs
+            .areas
+            .jokers()
+            .iter()
+            .any(|j| CHANCE_JOKERS.contains(&j.center.key()));
+        self.live_dollars = PyInt::from_f64(game.gs.dollars)?;
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            self.plan = self.base_board.score_plan_prepared();
+        }
+        self.draw_board.clone_from(&self.base_board);
+        Ok(())
+    }
+
+    pub(crate) fn best_low_v2(&mut self, game: &Game, ids: &[u32]) -> Result<PyInt, ObsError> {
+        if self.has_forced_playing {
+            // Any forced selection anywhere in Deck/Hand/Play/Discard uses the validated per-draw
+            // Scorer path so Bell forced-card rules run verbatim after the hand changes.
+            return crate::discard::best_low_v2(game, ids);
+        }
+        #[cfg(feature = "jackdaw_turbo")]
+        {
+            self.draw_board.restore_hand_deck_from(&self.base_board);
+            if self.draw_board.debug_set_hand_for_scoring(ids).is_err() {
+                return crate::discard::best_low_v2(game, ids);
+            }
+        }
+        #[cfg(not(feature = "jackdaw_turbo"))]
+        {
+            self.draw_board.clone_from(&self.base_board);
+            if self.draw_board.debug_set_hand(ids).is_err() {
+                return crate::discard::best_low_v2(game, ids);
+            }
+        }
+        self.hand_keys.clear();
+        self.hand_stones.clear();
+        let mut hand_chance = false;
+        for c in self.draw_board.gs.areas.hand().iter() {
+            self.hand_keys.push(try_card_key(c).ok_or_else(|| {
+                ObsError::Unsupported(format!(
+                    "board hand card {} has no base (Python: AttributeError)",
+                    c.sort_id
+                ))
+            })?);
+            self.hand_stones.push(crate::public::is_stone(c));
+            if !hand_chance && CHANCE_CARDS.contains(&c.center.key()) {
+                hand_chance = true;
+            }
+        }
+        let deterministic = !self.joker_chance && !hand_chance;
+        self.draw_board.set_roll_bound(if deterministic { None } else { Some(RollBound::Low) });
+
+        if !structural_combos_v2_into(&self.hand_keys, &self.hand_stones, &mut self.combos_buf) {
+            return crate::discard::best_low_v2(game, ids);
+        }
+        let mut best_f64: Option<f64> = None;
+        let precharge = self.tooth;
+        for i in 0..self.combos_buf.len() {
+            let (raw, len) = self.combos_buf[i].unpack();
+            let c = &raw[..len];
+            #[cfg(feature = "jackdaw_turbo")]
+            let total = if !precharge
+                && let Some(res) = self.draw_board.score_play_with_plan(&self.plan, c)
+            {
+                res.map_err(step_err)?.total
+            } else {
+                let t = match &mut self.trial_board {
+                    Some(g) => {
+                        g.clone_from(&self.draw_board);
+                        g
+                    }
+                    None => self.trial_board.insert(self.draw_board.clone()),
+                };
+                if precharge {
+                    t.debug_set(SetField::Money(
+                        self.live_dollars.add(&PyInt::from(len)).to_f64()?,
+                    ));
+                }
+                t.score_play_only_with_plan(&self.plan, c).map_err(step_err)?.total
+            };
+            #[cfg(not(feature = "jackdaw_turbo"))]
+            let total = {
+                let t = match &mut self.trial_board {
+                    Some(g) => {
+                        g.clone_from(&self.draw_board);
+                        g
+                    }
+                    None => self.trial_board.insert(self.draw_board.clone()),
+                };
+                if precharge {
+                    t.debug_set(SetField::Money(
+                        self.live_dollars.add(&PyInt::from(len)).to_f64()?,
+                    ));
+                }
+                play_trial_stock(t, c)?.total
+            };
+            if !total.is_finite() {
+                // Propagate Python's exact ValueError/OverflowError on NaN/Inf immediately.
+                let _ = PyInt::from_f64(total)?;
+            }
+            best_f64 = Some(match best_f64 {
+                None => total,
+                Some(b) => if total > b { total } else { b },
+            });
+        }
+        match best_f64 {
+            Some(v) => Ok(PyInt::from_f64(v)?),
+            None => Err(ObsError::Value("max() arg is an empty sequence".into())),
+        }
     }
 }
 
@@ -335,12 +838,12 @@ pub fn score_bounds(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsErro
                 )));
             }
         }
-        let (low, high) = scorer.bounds(&combo)?;
+        let (low, high) = scorer.bounds_raw(&combo)?;
         entries.push(BoundEntry {
             combo: combo.iter().map(|&i| visible[i]).collect(),
             low: PyInt::from_f64(low.total)?,
             high: PyInt::from_f64(high.total)?,
-            low_type: low.hand_type,
+            low_type: low.hand_type.name().to_owned(),
         });
     }
     Ok(Some(Bounds { need, entries }))
@@ -349,6 +852,18 @@ pub fn score_bounds(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsErro
 /// obs v2 (`honest_view.score_bounds_v2`): [`score_bounds`] over `combos::structural_combos_v2` of the board hand (the
 /// frozen Stone candidate policy); the same result as [`score_bounds`] when the face-up hand holds no Stone.
 pub fn score_bounds_v2(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsError> {
+    let mut cached = None;
+    let mut combos = Vec::with_capacity(16);
+    score_bounds_v2_cached(game, phase, &mut cached, &mut combos)
+}
+
+/// [`score_bounds_v2`] reusing a cached `Scorer` and `combos` scratchpad across steps.
+pub(crate) fn score_bounds_v2_cached(
+    game: &Game,
+    phase: Phase,
+    cached: &mut Option<Scorer>,
+    combos: &mut Vec<SmallCombo>,
+) -> Result<Option<Bounds>, ObsError> {
     if phase != Phase::SelectingHand {
         return Ok(None);
     }
@@ -359,23 +874,69 @@ pub fn score_bounds_v2(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsE
     if hand.is_empty() {
         return Ok(None);
     }
-    let visible: Vec<u32> = hand
-        .iter()
-        .enumerate()
-        .filter(|(_, c)| c.facing != jackdaw_core::card::Facing::Back)
-        .map(|(i, _)| i as u32)
-        .collect();
+    let mut visible_inline = [0u32; 16];
+    let mut visible_spill: Vec<u32> = Vec::new();
+    let mut n_vis = 0usize;
+    for (i, c) in hand.iter().enumerate() {
+        if c.facing != jackdaw_core::card::Facing::Back {
+            if n_vis < visible_inline.len() {
+                visible_inline[n_vis] = i as u32;
+            } else {
+                if n_vis == visible_inline.len() {
+                    visible_spill.extend_from_slice(&visible_inline);
+                }
+                visible_spill.push(i as u32);
+            }
+            n_vis += 1;
+        }
+    }
+    let visible: &[u32] = if n_vis <= visible_inline.len() {
+        &visible_inline[..n_vis]
+    } else {
+        &visible_spill
+    };
     let need = PyInt::from(1i64).py_max(PyInt::from_f64(blind.chips)?.sub(&PyInt::from_f64(game.gs.chips)?));
     if visible.is_empty() {
         return Ok(Some(Bounds { need, entries: Vec::new() }));
     }
-    let mut scorer = Scorer::new(game, View::Honest, None)?;
+    let scorer = match cached {
+        Some(s) => {
+            s.reinit_honest(game)?;
+            s
+        }
+        None => cached.insert(Scorer::new(game, View::Honest, None)?),
+    };
     let tooth = blind.key.map_or("", jackdaw_data::BlindId::key) == "bl_tooth" && !blind.disabled;
-    let money = PyInt::from_f64(game.gs.dollars)?;
-    let combos = crate::combos::structural_combos_v2(scorer.hand(), &scorer.hand_stones());
-    let mut entries = Vec::with_capacity(combos.len());
-    for combo in combos {
-        if tooth {
+    let money = if tooth { Some(PyInt::from_f64(game.gs.dollars)?) } else { None };
+    if structural_combos_v2_into(&scorer.hand, &scorer.hand_stones, combos) {
+        let mut entries = Vec::with_capacity(combos.len());
+        for &combo in combos.iter() {
+            let (raw, len) = combo.unpack();
+            let cs = &raw[..len];
+            if let Some(money) = &money {
+                let n = PyInt::from(len);
+                let want = scorer.live_dollars().sub(&n);
+                let patch = money.sub(&n);
+                if !scorer.tooth() || patch != want {
+                    return Err(ObsError::Unsupported(format!(
+                        "BoundsRouteError: state_patch {patch} is not the honest Tooth charge ({want})"
+                    )));
+                }
+            }
+            let (low, high) = scorer.bounds_raw_sorted(cs)?;
+            entries.push(BoundEntry {
+                combo: cs.iter().map(|&i| visible[i]).collect(),
+                low: PyInt::from_f64(low.total)?,
+                high: PyInt::from_f64(high.total)?,
+                low_type: low.hand_type.name().to_owned(),
+            });
+        }
+        return Ok(Some(Bounds { need, entries }));
+    }
+    let fallback_combos = crate::combos::structural_combos_v2(&scorer.hand, &scorer.hand_stones);
+    let mut entries = Vec::with_capacity(fallback_combos.len());
+    for combo in fallback_combos {
+        if let Some(money) = &money {
             let n = PyInt::from(combo.len());
             let want = scorer.live_dollars().sub(&n);
             let patch = money.sub(&n);
@@ -385,12 +946,12 @@ pub fn score_bounds_v2(game: &Game, phase: Phase) -> Result<Option<Bounds>, ObsE
                 )));
             }
         }
-        let (low, high) = scorer.bounds(&combo)?;
+        let (low, high) = scorer.bounds_raw(&combo)?;
         entries.push(BoundEntry {
             combo: combo.iter().map(|&i| visible[i]).collect(),
             low: PyInt::from_f64(low.total)?,
             high: PyInt::from_f64(high.total)?,
-            low_type: low.hand_type,
+            low_type: low.hand_type.name().to_owned(),
         });
     }
     Ok(Some(Bounds { need, entries }))
