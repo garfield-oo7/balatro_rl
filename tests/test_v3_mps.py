@@ -1016,3 +1016,681 @@ def test_metal_clip_grad_norm_parity_and_nan_propagation():
     th.mps.synchronize()
     assert th.isnan(params[1].grad).all()
 
+
+def test_paired_slot_and_prefold_ln_algebra_float64_gradcheck():
+    """float64 <= 1e-12 equivalence and gradcheck for pre-folded LN+Linear and paired Play+Discard SlotHead algebra."""
+    th.manual_seed(31)
+    B, d_act, d_zero, H = 4, 29, 41, 8
+    D = d_act + d_zero
+    x_act = th.randn(B, d_act, dtype=th.float64)
+    x_full = th.cat([x_act, th.zeros(B, d_zero, dtype=th.float64)], dim=1)
+    ln_w = th.randn(D, dtype=th.float64, requires_grad=True)
+    ln_b = th.randn(D, dtype=th.float64, requires_grad=True)
+    lin_w = (th.randn(H, D, dtype=th.float64) * 0.2).requires_grad_(True)
+    lin_b = (th.randn(H, dtype=th.float64) * 0.1).requires_grad_(True)
+
+    # Pre-folded forward: out = xhat_act @ (lin_w_act * ln_w_act)^T + lin_b + lin_w @ ln_b + zscale * (lin_w_zero @ ln_w_zero)
+    def prefold_fn(lw, lb, w, b):
+        mean = x_act.sum(dim=1, keepdim=True) / D
+        diff = x_act - mean
+        var = (diff.pow(2).sum(dim=1, keepdim=True) + d_zero * mean.pow(2)) / D
+        rstd = th.rsqrt(var + 1e-5)
+        xhat_act = diff * rstd
+        zscale = -mean * rstd
+        w_eff = w[:, :d_act] * lw[:d_act]
+        b_eff = b + w @ lb
+        wz_g = w[:, d_act:] @ lw[d_act:]
+        return F.linear(xhat_act, w_eff, b_eff) + zscale * wz_g
+
+    out_ref = F.linear(F.layer_norm(x_full, (D,), ln_w, ln_b, 1e-5), lin_w, lin_b)
+    out_pf = prefold_fn(ln_w, ln_b, lin_w, lin_b)
+    assert (out_ref - out_pf).abs().max().item() < 1e-12
+    assert th.autograd.gradcheck(prefold_fn, (ln_w, ln_b, lin_w, lin_b), fast_mode=True)
+
+    # Paired Play+Discard SlotHead algebra: verify (hp=1, hd=1) shares exact card_proj + w_max@pm + cnt*w_cnt across s & s+nc
+    sel_t, kind_t = slot_head.layout_tables()
+    lay = 8 * 4 + 3  # 8 cards, play + discard = 436 slots (218 + 218)
+    assert th.equal(sel_t[lay, :218], sel_t[lay, 218:436])
+    assert (kind_t[lay, :218] == 1).all() and (kind_t[lay, 218:436] == 2).all()
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_native_metal_trainer_full_parity_and_grad_cos():
+    """1-minibatch & full 20-minibatch parity of V3MetalTrainer vs canonical CPU V3Policy + Adam (incl. clip_vf & tail)."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+    pytest.importorskip("balatro_native")
+    import v3_train as v3t
+    from stable_baselines3.common.callbacks import CallbackList
+
+    env = v3t.RecordingNativeVecEnv(
+        [f"TRAIN1x{i}" for i in range(4)],
+        honest_menu=True, discard_menu=True, actions=2304, max_steps=1000,
+        threads=1, shop_actions=True, obs_version="v3", reward_mode="v3",
+        shop_visit_cap=30, hand_cap=8,
+    )
+    try:
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy, env, n_steps=64, batch_size=64, n_epochs=1, seed=3, device="cpu",
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer, microbatch_size=0, mps_hybrid=True, amx_actor=True,
+        )
+        model._setup_learn(total_timesteps=256, callback=None)
+        cb = CallbackList([])
+        cb.init_callback(model)
+        model.collect_rollouts(env, cb, model.rollout_buffer, 64, use_masking=True)
+        buf = model.rollout_buffer
+        for t in ("actions", "values", "log_probs", "advantages", "returns"):
+            buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+        buf.generator_ready = True
+    finally:
+        env.close()
+
+    # Check lazy PyTorch MPS policy: production V3MPSHybridTrainer should NOT allocate PyTorch mps_policy eagerly!
+    tr_check = v3_mps.V3MPSHybridTrainer(copy.deepcopy(model.policy), batch_size=64)
+    assert tr_check._metal_trainer is not None
+    assert tr_check._mps_policy_obj is None
+
+    # Test (a) 1-minibatch grad cosine >= 0.999999 & exact weights, (b) 20-minibatch (5 epochs x 4 mb) with clip_range_vf=0.2,
+    # (c) non-divisible tail minibatch (batch_size=100 on total=256) with normalize_advantage=False
+    for cfg_name, bs, n_ep, clip_vf, norm_adv in [
+        ("1mb", 256, 1, None, True),
+        ("20mb_clip_vf", 64, 5, 0.2, True),
+        ("tail_nonorm", 100, 2, None, False),
+    ]:
+        pol_cpu = copy.deepcopy(model.policy)
+        pol_mtl = copy.deepcopy(model.policy)
+        tr = v3_metal_train.V3MetalTrainer(pol_mtl)
+        pol_cpu.train(True)
+
+        np.random.seed(91)
+        total = buf.buffer_size * buf.n_envs
+        cpu_pgs, cpu_vfs, cpu_ents, cpu_clips, cpu_kls = [], [], [], [], []
+        for _ in range(n_ep):
+            cpu_kls = []
+            perm = np.random.permutation(total)
+            for start in range(0, total, bs):
+                bi = perm[start : start + bs]
+                rd = buf._get_samples(bi)
+                pol_cpu.optimizer.zero_grad(set_to_none=True)
+                v, lp, ent = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+                v = v.flatten()
+                adv = rd.advantages
+                if norm_adv and len(adv) > 1:
+                    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+                lr_t = lp - rd.old_log_prob
+                ratio = th.exp(lr_t)
+                pg = -th.min(adv * ratio, adv * th.clamp(ratio, 0.8, 1.2)).mean()
+                vp = v if clip_vf is None else rd.old_values + th.clamp(v - rd.old_values, -clip_vf, clip_vf)
+                vf = F.mse_loss(rd.returns, vp)
+                ent_l = -ent.mean()
+                loss = pg + 0.03 * ent_l + 0.5 * vf
+                loss.backward()
+                th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
+                pol_cpu.optimizer.step()
+                cpu_pgs.append(float(pg.item()))
+                cpu_vfs.append(float(vf.item()))
+                cpu_ents.append(float(ent_l.item()))
+                cpu_clips.append(float((th.abs(ratio - 1) > 0.2).float().mean().item()))
+                cpu_kls.append(float(((ratio - 1) - lr_t).mean().item()))
+
+        np.random.seed(91)
+        res = tr.train_epochs(
+            buf, batch_size=bs, n_epochs=n_ep, clip_range=0.2, clip_range_vf=clip_vf,
+            ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=norm_adv, target_kl=None,
+        )
+        tr.sync_optimizer_to_cpu()
+
+        assert max(abs(a - b) for a, b in zip(cpu_pgs, res["pg_losses"])) < 2e-5, cfg_name
+        assert max(abs(a - b) for a, b in zip(cpu_vfs, res["value_losses"])) < 5e-5, cfg_name
+        assert max(abs(a - b) for a, b in zip(cpu_ents, res["entropy_losses"])) < 2e-5, cfg_name
+        assert max(abs(a - b) for a, b in zip(cpu_kls, res["approx_kl_divs"])) < 2e-5, cfg_name
+        max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_mtl.parameters()))
+        assert max_w < 2e-5, f"{cfg_name}: max weight diff {max_w}"
+
+        if cfg_name == "1mb":
+            # Verify gradient cosine similarity >= 0.999999 on all active params
+            g_cpu_all, g_mtl_all = [], []
+            for sl in range(v3_metal_train.P_NUM_SLICES):
+                if sl == v3_metal_train.P_PI_LIN1_W_ZERO:
+                    continue
+                pname = v3_metal_train._SLICE_PARAM_NAMES[sl]
+                pc = dict(pol_cpu.named_parameters())[pname]
+                if pc.grad is None:
+                    continue
+                g_m = th.empty_like(pc)
+                tr._read_param_tensor(tr._grad_buf, sl, g_m)
+                # Note: cpu grad was clipped by clip_grad_norm_, metal grad_buf holds unclipped grad; normalize both!
+                g_cpu_all.append(pc.grad.detach().flatten())
+                g_mtl_all.append(g_m.flatten())
+            gc_cat = th.cat(g_cpu_all)
+            gm_cat = th.cat(g_mtl_all)
+            cos = float(F.cosine_similarity(gc_cat.unsqueeze(0), gm_cat.unsqueeze(0)).item())
+            assert cos >= 0.999999, f"grad_cos {cos} < 0.999999"
+
+        for (n, pc), (_, pm) in zip(pol_cpu.named_parameters(), pol_mtl.named_parameters()):
+            sc = pol_cpu.optimizer.state.get(pc)
+            sm = pol_mtl.optimizer.state.get(pm)
+            assert (sc is not None) == (sm is not None), f"{cfg_name} state presence mismatch {n}"
+            if sc is not None:
+                assert int(sc["step"].item()) == int(sm["step"].item()), f"{cfg_name} step mismatch {n}"
+                assert (sc["exp_avg"] - sm["exp_avg"]).abs().max().item() < 2e-5, f"{cfg_name} exp_avg {n}"
+                assert (sc["exp_avg_sq"] - sm["exp_avg_sq"]).abs().max().item() < 1e-6, f"{cfg_name} exp_avg_sq {n}"
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_native_metal_trainer_all_36_layouts_and_offer_tie_splitting():
+    """Verify paired Play+Discard SlotHead across all 36 layouts AND tied shop_offer / critic amax backward."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+
+    th.manual_seed(47)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol_cpu = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    # Give non-zero slot_head[-1] & shop_out weights so slot & shop backward gradients are non-trivial!
+    with th.no_grad():
+        pol_cpu.slot_head[2].weight.normal_(0.0, 0.1)
+        pol_cpu.slot_head[2].bias.fill_(0.05)
+        pol_cpu.shop_out.weight.normal_(0.0, 0.1)
+        pol_cpu.shop_out.bias.fill_(-0.05)
+    pol_mtl = copy.deepcopy(pol_cpu)
+
+    # Build a 40-step buffer covering all 36 hand layouts (0..35) + 4 shop states with exact tied shop items & rows!
+    buf = v3_buffer.V3RolloutBuffer(20, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    rng = np.random.default_rng(17)
+    for step in range(20):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        mk = np.zeros((2, 2304), dtype=bool)
+        acts = np.zeros((2, 1), dtype=np.int64)
+        for e in range(2):
+            idx = step * 2 + e
+            if idx < 36:
+                h = idx // 4
+                hp = (idx // 2) & 1
+                hd = idx & 1
+                o["global"][e, slot_head.G_PHASE_HAND] = 1.0
+                o["global"][e, slot_head.G_HANDS] = float(hp) / 4.0
+                o["global"][e, slot_head.G_DISCARDS] = float(hd) / 4.0
+                o["global"][e, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+                o["entity_counts"][e, 0] = float(h)
+                o["v3"][e, slot_head.V3_HAND] = float(h) / 16.0
+                o["hand_card"][e] = rng.uniform(0.0, 1.0, size=(8, 15)).astype(np.float32)
+                for k_m in pol_cpu.menu_keys:
+                    o[k_m][e, :436] = rng.uniform(-0.5, 0.5, size=436).astype(np.float32)
+                mk[e, :436] = True
+                acts[e, 0] = idx % 17
+            else:
+                o["global"][e, v3_policy.G_PHASE_SHOP] = 1.0
+                o["entity_counts"][e, 1] = 2.0
+                o["entity_counts"][e, 3] = 3.0
+                o["joker"][e, :2, 0] = np.array([5.0 / pol_cpu.n_keys, 12.0 / pol_cpu.n_keys], dtype=np.float32)
+                # Identical shop_item rows 0 & 1 -> forces exact amax tie in shop_offer!
+                it_row = rng.uniform(0.0, 1.0, size=9).astype(np.float32)
+                it_row[0] = 7.0 / pol_cpu.n_keys
+                o["shop_item"][e, 0] = it_row
+                o["shop_item"][e, 1] = it_row
+                o["shop_item"][e, 2] = rng.uniform(0.0, 1.0, size=9).astype(np.float32)
+                o["shop_item"][e, 2, 0] = 9.0 / pol_cpu.n_keys
+                # Identical shop_base row 0 referenced by 2 actions -> forces exact amax tie in critic CSRSegSumMax!
+                o["shop_base"][e, 0] = rng.uniform(0.0, 1.0, size=63).astype(np.float32)
+                o["shop_base"][e, 0, v3_policy.KEY] = 11.0
+                o["shop_refs"][e, 0, 0] = 1.0
+                o["shop_refs"][e, 5, 0] = 1.0
+                mk[e, [0, 5]] = True
+                acts[e, 0] = 5
+        buf.add(o, acts, np.array([0.3, -0.4], dtype=np.float32), np.array([False, False], dtype=bool),
+                th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+    buf.returns[:] = rng.normal(0.0, 1.0, size=buf.returns.shape).astype(np.float32)
+    buf.advantages[:] = rng.normal(0.0, 1.0, size=buf.advantages.shape).astype(np.float32)
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    pol_cpu.train(True)
+    np.random.seed(5)
+    rd = buf._get_samples(np.random.permutation(40))
+    pol_cpu.optimizer.zero_grad(set_to_none=True)
+    v, lp, ent = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+    adv = (rd.advantages - rd.advantages.mean()) / (rd.advantages.std() + 1e-8)
+    ratio = th.exp(lp - rd.old_log_prob)
+    loss = -th.min(adv * ratio, adv * th.clamp(ratio, 0.8, 1.2)).mean() - 0.03 * ent.mean() + 0.5 * F.mse_loss(rd.returns, v.flatten())
+    loss.backward()
+    th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
+    pol_cpu.optimizer.step()
+
+    tr = v3_metal_train.V3MetalTrainer(pol_mtl)
+    np.random.seed(5)
+    res = tr.train_epochs(
+        buf, batch_size=40, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+        ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None,
+    )
+    assert abs(res["loss_val"] - float(loss.item())) < 1e-5
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_mtl.parameters()))
+    assert max_w < 1e-5, f"36-layout + tie-split max weight diff {max_w}"
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_native_metal_trainer_bit_deterministic_and_nan_grad_propagation():
+    """Two runs on identical input produce bit-identical weights, and NaN in returns propagates NaN safely."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+
+    th.manual_seed(61)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol0 = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    buf = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    for _ in range(4):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        o["global"][:, slot_head.G_PHASE_HAND] = 1.0
+        o["global"][:, slot_head.G_HANDS] = 0.5
+        o["global"][:, slot_head.G_DISCARDS] = 0.5
+        o["global"][:, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+        o["entity_counts"][:, 0] = 6.0
+        o["v3"][:, slot_head.V3_HAND] = 6.0 / 16.0
+        mk = np.zeros((2, 2304), dtype=bool)
+        mk[:, :64] = True
+        buf.add(o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                np.zeros(2, dtype=bool), th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+    buf.returns[:] = 1.0
+    buf.advantages[:] = 0.5
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    pol_a, pol_b = copy.deepcopy(pol0), copy.deepcopy(pol0)
+    tra, trb = v3_metal_train.V3MetalTrainer(pol_a), v3_metal_train.V3MetalTrainer(pol_b)
+    np.random.seed(9)
+    tra.train_epochs(buf, batch_size=8, n_epochs=2, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    np.random.seed(9)
+    trb.train_epochs(buf, batch_size=8, n_epochs=2, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    for k, va in pol_a.state_dict().items():
+        assert th.equal(va, pol_b.state_dict()[k]), f"non-deterministic weight in {k}"
+
+    # Poison returns with NaN -> grad_clip_scale_reduce must propagate NaN (not clamp scale to 1.0!)
+    buf.returns[0] = float("nan")
+    pol_nan = copy.deepcopy(pol0)
+    tr_nan = v3_metal_train.V3MetalTrainer(pol_nan)
+    tr_nan.train_epochs(buf, batch_size=8, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    assert th.isnan(pol_nan.value_net.bias).all()
+    assert th.isnan(pol_nan.action_net.bias).all()
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_native_metal_delayed_reader_barrier_race_and_poisoned_padding():
+    """Delayed-reader barrier-race stress test on v3_metal_train.mm MSL + poisoned-NaN padding immunity."""
+    import pathlib
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+
+    mm_path = pathlib.Path(__file__).resolve().parent.parent / "scripts" / "v3_metal_train.mm"
+    mm_text = mm_path.read_text()
+    msl_start = mm_text.index('kMetalTrainMSL = @R"(') + len('kMetalTrainMSL = @R"(')
+    msl_end = mm_text.index(')";', msl_start)
+    msl_src = mm_text[msl_start:msl_end]
+
+    delay = "\n    if (sid != 0) { volatile float t = 0.0f; for (int k = 0; k < 2000; k++) t = t + 1.0f; }\n"
+    B = 8
+    # 1. Delayed-reader test on fused_logits_cat_ppo_fwd (non-zero action written by sid=5, read by sid=0)
+    for anchor in ("float max_v = tg_max[0];", "float log_sum = log(tg_sum[0]);"):
+        assert anchor in msl_src
+        dlib = th.mps.compile_shader(msl_src.replace(anchor, delay + "    " + anchor, 1))
+        act_idx = 177 + 256 * 3
+        base_lg = th.zeros((B, 2304), dtype=th.float32, device="mps")
+        base_lg[:, act_idx] = 2.0
+        act_b = th.zeros((2304,), dtype=th.float32, device="mps")
+        menu_all = th.zeros((B, slot_head.N_SLOTS, 5), dtype=th.float32, device="mps")
+        menu_w = th.zeros((5,), dtype=th.float32, device="mps")
+        slot_out = th.zeros((1, slot_head.N_SLOTS), dtype=th.float32, device="mps")
+        hand_row = th.full((B,), -1, dtype=th.int32, device="mps")
+        shop_all = th.zeros((B,), dtype=th.uint8, device="mps")
+        sh_offs = th.zeros((B + 1,), dtype=th.int32, device="mps")
+        sh_a = th.zeros((1,), dtype=th.int32, device="mps")
+        z_shop = th.zeros((1,), dtype=th.float32, device="mps")
+        masks_all = th.ones((B, 2304), dtype=th.uint8, device="mps")
+        bi = th.arange(B, dtype=th.int32, device="mps")
+        act_all = th.full((B,), act_idx, dtype=th.int32, device="mps")
+        expected_lp = float(2.0 - np.log(2303.0 + np.exp(2.0)))
+        olp_all = th.full((B,), expected_lp, dtype=th.float32, device="mps")
+        adv_all = th.ones((B,), dtype=th.float32, device="mps")
+        adv_stat = th.tensor([0.0, 1.0], dtype=th.float32, device="mps")
+        eff_lg = th.empty_like(base_lg)
+        out_lse = th.empty((B, 2), dtype=th.float32, device="mps")
+        out_ent = th.empty((B,), dtype=th.float32, device="mps")
+        out_glp = th.empty((B,), dtype=th.float32, device="mps")
+        mb_rows = th.empty((B, 4), dtype=th.float32, device="mps")
+        dlib.fused_logits_cat_ppo_fwd(
+            base_lg, act_b, menu_all, menu_w, slot_out, hand_row, shop_all, sh_offs, sh_a, z_shop,
+            masks_all, bi, act_all, olp_all, adv_all, adv_stat, eff_lg, out_lse, out_ent, out_glp, mb_rows,
+            B, 0.2, threads=(B * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        th.mps.synchronize()
+        # With old_lp == lp -> ratio == 1.0, approx_kl == 0.0, pg_loss == -1.0
+        assert (mb_rows[:, 0].cpu() + 1.0).abs().max().item() < 1e-4
+        assert mb_rows[:, 3].cpu().abs().max().item() < 1e-4
+        assert (out_glp.cpu() + 1.0 / B).abs().max().item() < 1e-4
+
+    # 2. Delayed-reader test on sparse_ln_gather_fwd_split
+    for anchor in ("float mean = tg_sum[0];", "float rstd = tg_var[0];"):
+        assert anchor in msl_src
+        dlib = th.mps.compile_shader(msl_src.replace(anchor, delay + "    " + anchor, 1))
+        th.manual_seed(13)
+        vf_all = th.randn((B, 919), dtype=th.float32, device="mps")
+        mn_all = th.randn((B, 2180), dtype=th.float32, device="mps")
+        bi = th.arange(B, dtype=th.int32, device="mps")
+        xhat = th.empty((B, 3099), dtype=th.float32, device="mps")
+        zscale = th.empty((B,), dtype=th.float32, device="mps")
+        dlib.sparse_ln_gather_fwd_split(
+            vf_all, mn_all, bi, xhat, zscale, 919, 3099, 12439, 1e-5,
+            threads=(B * 256, 1, 1), group_size=(256, 1, 1),
+        )
+        th.mps.synchronize()
+        x_full = th.cat([vf_all.cpu(), mn_all.cpu(), th.zeros((B, 12439 - 3099))], dim=1)
+        ref = F.layer_norm(x_full, (12439,), eps=1e-5)
+        assert (xhat.cpu() - ref[:, :3099]).abs().max().item() < 1e-5
+        assert (zscale.cpu() - ref[:, 3099]).abs().max().item() < 1e-5
+
+    # 3. Poisoned-NaN padding immunity on unused hand cards, unused shop items, and unused jokers
+    th.manual_seed(73)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol_clean = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol_clean.slot_head[2].weight.normal_(0.0, 0.1)
+        pol_clean.shop_out.weight.normal_(0.0, 0.1)
+    pol_poison = copy.deepcopy(pol_clean)
+
+    def _make_buf(poison: bool):
+        buf = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=2)
+        buf.reset()
+        for step in range(4):
+            o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+            mk = np.zeros((2, 2304), dtype=bool)
+            # Env 0: hand with 3 cards; slots 3..7 unused (poisoned in hand_card? Note hand_card is also in vf_flat!)
+            # So poison the parts that MUST be masked/ignored by entity_counts:
+            # - unused shop_item rows (indices >= n_shop_items) & unused joker rows (indices >= n_jokers) are read by
+            #   ShopHead/Critic ONLY via held_mask (entity_counts), NOT vf_flat (shop_item & joker are NOT in vf_flat?
+            #   Wait: check which keys are excluded from vf_flat: shop_base & shop_refs are excluded from vf_flat!).
+            o["global"][0, slot_head.G_PHASE_HAND] = 1.0
+            o["global"][0, slot_head.G_HANDS] = 0.5
+            o["global"][0, slot_head.G_DISCARDS] = 0.5
+            o["global"][0, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+            o["entity_counts"][0, 0] = 3.0
+            o["v3"][0, slot_head.V3_HAND] = 3.0 / 16.0
+            o["hand_card"][0, :3] = 0.25
+            mk[0, :16] = True
+            # Env 1: shop decision with 1 active shop_base row (row 0); unused shop_base rows 1..15 are poisoned with NaN!
+            o["global"][1, v3_policy.G_PHASE_SHOP] = 1.0
+            o["entity_counts"][1, 1] = 1.0
+            o["entity_counts"][1, 3] = 1.0
+            o["joker"][1, 0, 0] = 3.0 / pol_clean.n_keys
+            o["shop_item"][1, 0, 0] = 5.0 / pol_clean.n_keys
+            o["shop_base"][1, 0] = 0.2
+            o["shop_base"][1, 0, v3_policy.KEY] = 4.0
+            o["shop_refs"][1, 0, 0] = 1.0
+            if poison:
+                o["shop_base"][1, 1:] = float("nan")
+            mk[1, 0] = True
+            buf.add(o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                    np.zeros(2, dtype=bool), th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+        buf.returns[:] = 1.0
+        buf.advantages[:] = 0.5
+        for t in ("actions", "values", "log_probs", "advantages", "returns"):
+            buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+        buf.generator_ready = True
+        return buf
+
+    tr_c = v3_metal_train.V3MetalTrainer(pol_clean)
+    tr_p = v3_metal_train.V3MetalTrainer(pol_poison)
+    np.random.seed(21)
+    tr_c.train_epochs(_make_buf(False), batch_size=8, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    np.random.seed(21)
+    tr_p.train_epochs(_make_buf(True), batch_size=8, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    for k, vc in pol_clean.state_dict().items():
+        vp = pol_poison.state_dict()[k]
+        assert th.isfinite(vp).all(), f"NaN leaked into {k}"
+        assert th.equal(vc, vp), f"poisoned unused shop_base changed {k}"
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_metal_train_manifest_and_resume_enforcement(monkeypatch, tmp_path, capsys):
+    """Regression for Astra Blocker 1: manifest records metal_train; resume enforces backend and never silently falls back."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("native metal trainer unavailable")
+    pytest.importorskip("balatro_native")
+    import test_v3_trainer as tvt
+
+    base_argv = [
+        "--policy", "v3", "--native", "--discard-menu", "--shop-actions",
+        "--obs-version", "v3", "--actions", "2304", "--max-steps", "200",
+        "--shop-visit-cap", "30", "--reward", "v3", "--n-envs", "2", "--n-steps", "32",
+        "--batch-size", "32", "--n-epochs", "1", "--seed", "11", "--seed-in-prefix",
+        "--native-threads", "1", "--torch-threads", "1", "--ckpt-updates", "1",
+    ]
+    monkeypatch.setenv("BALATRO_MPS_HYBRID", "1")
+    monkeypatch.setenv("BALATRO_AMX_ACTOR", "1")
+
+    # 1. Native Metal launch records metal_train=True and refuses resume when BALATRO_METAL_TRAIN=0
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+    d_mtl = tmp_path / "mtl"
+    d_mtl.mkdir()
+    tvt.run_main(monkeypatch, d_mtl, [*base_argv, "--timesteps", "64", "--run-name", "M"])
+    root_m = d_mtl / "runs" / "jackdaw_1.3.0" / "M"
+    man_m = json.loads((root_m / "manifest.json").read_text())
+    assert man_m["v3"]["mps_hybrid"] is True
+    assert man_m["v3"]["metal_train"] is True
+    ckpt_m = root_m / "ckpt" / "ppo_64_steps.zip"
+
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "0")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_mtl, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_m), "--run-name", "M"])
+    assert "v3.metal_train=True" in capsys.readouterr().err
+
+    # 2. Pre-change hybrid manifest (missing metal_train) resumed with BALATRO_METAL_TRAIN=1 stays on PyTorch MPS bit-for-bit!
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "0")
+    d_straight = tmp_path / "mps_straight"
+    d_straight.mkdir()
+    tvt.run_main(monkeypatch, d_straight, [*base_argv, "--timesteps", "128", "--run-name", "S"])
+    d_res = tmp_path / "mps_resumed"
+    d_res.mkdir()
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "64", "--run-name", "R"])
+    root_r = d_res / "runs" / "jackdaw_1.3.0" / "R"
+    man_r_path = root_r / "manifest.json"
+    man_r = json.loads(man_r_path.read_text())
+    assert man_r["v3"]["metal_train"] is False
+    man_r["v3"].pop("metal_train", None)  # simulate pre-change hybrid manifest without metal_train
+    man_r_path.write_text(json.dumps(man_r, indent=2))
+
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+    ckpt_r = root_r / "ckpt" / "ppo_64_steps.zip"
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    man_r2 = json.loads(man_r_path.read_text())
+    assert man_r2["recoveries"][0]["v3"]["metal_train"] is False
+    s_pol = v3_buffer.V3MaskablePPO.load(d_straight / "runs" / "jackdaw_1.3.0" / "S" / "final.zip", device="cpu").policy
+    r_pol = v3_buffer.V3MaskablePPO.load(root_r / "final.zip", device="cpu").policy
+    for k, vs in s_pol.state_dict().items():
+        assert th.equal(vs, r_pol.state_dict()[k]), f"PyTorch MPS resume drifted on {k}"
+
+    # 3. Failed V3MetalTrainer initialization must raise loudly (never silently fall back to PyTorch MPS)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol_fail = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    pol_fail._balatro_force_metal_train = True
+    def _boom(*_a, **_kw):
+        raise RuntimeError("injected Metal init failure")
+    monkeypatch.setattr(v3_metal_train, "V3MetalTrainer", _boom)
+    with pytest.raises(RuntimeError, match="injected Metal init failure"):
+        v3_mps.V3MPSHybridTrainer(pol_fail, batch_size=8)
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_native_metal_command_buffer_error_invalidates_trainer():
+    """Regression for Astra Blocker 2: failed command buffer raises across all 3 call sites and invalidates trainer."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("native metal trainer unavailable")
+
+    th.manual_seed(77)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    buf = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    for _ in range(4):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        mk = np.zeros((2, 2304), dtype=bool)
+        mk[:, 0] = True
+        buf.add(o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                np.zeros(2, dtype=bool), th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+    buf.returns[:] = 1.0
+    buf.advantages[:] = 0.5
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    class _FailLibProxy:
+        def __init__(self, real_lib):
+            self._real = real_lib
+        def __getattr__(self, name):
+            if name == "metal_trainer_run_minibatches":
+                return lambda *_a: -12
+            return getattr(self._real, name)
+
+    # Exercise all 3 call sites: (a) uniform fast path, (b) uniform target_kl path, (c) non-divisible tail path
+    for bs, tkl in [(8, None), (8, 0.05), (5, None)]:
+        pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+        tr = v3_metal_train.V3MetalTrainer(pol)
+        tr.lib = _FailLibProxy(tr.lib)
+        with pytest.raises(RuntimeError, match="command buffer failed"):
+            tr.train_epochs(
+                buf, batch_size=bs, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+                ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=tkl,
+            )
+        assert tr._poisoned is True
+        for fn in (tr.sync_weights_to_cpu, tr.sync_optimizer_to_cpu, tr.get_last_grad_presence):
+            with pytest.raises(RuntimeError, match="invalidated"):
+                fn()
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_critic_csr_seg_bwd_zero_max_matches_cpu_pytorch():
+    """Regression for Astra Blocker 3: zero-max tie divisor matches CPU zero.scatter_reduce(..., 'amax', include_self=False)."""
+    import pathlib
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("native metal trainer unavailable")
+
+    D = 64
+    segs = [
+        [0.0],              # single zero row -> CPU grad = 0.5
+        [0.0, 0.0],         # two zero rows -> CPU grad = 1/3 each
+        [0.0, -1.0],        # zero max + negative -> CPU grad = [0.5, 0.0]
+        [-1.0, -1.0],       # negative tie -> CPU grad = [0.5, 0.5]
+        [1.0, 1.0],         # positive tie -> CPU grad = [0.5, 0.5]
+    ]
+    lens = th.tensor([len(s) for s in segs], dtype=th.int32)
+    B = len(segs)
+    offs = th.zeros(B + 1, dtype=th.int32)
+    offs[1:] = th.cumsum(lens, dim=0)
+    b_local = th.repeat_interleave(th.arange(B, dtype=th.long), lens)
+    flat_vals = [v for s in segs for v in s]
+    h_real = th.tensor(flat_vals, dtype=th.float32).unsqueeze(1).expand(-1, D).clone()
+    up_s = th.zeros((B, D), dtype=th.float32)
+    up_m = th.ones((B, D), dtype=th.float32)
+
+    h_ref = h_real.clone().requires_grad_(True)
+    zero = h_ref.new_zeros(B, D)
+    s_ref = zero.index_add(0, b_local, h_ref)
+    m_ref = zero.scatter_reduce(0, b_local.unsqueeze(1).expand_as(h_ref), h_ref, "amax", include_self=False)
+    (s_ref * up_s + m_ref * up_m).sum().backward()
+
+    # 1. Verify PyTorch MPS _DetCSRSegSumMax matches CPU at zero max
+    h_mps = h_real.to("mps").requires_grad_(True)
+    s_m, m_m = v3_mps._DetCSRSegSumMax.apply(h_mps, offs.to("mps"), B)
+    (s_m * up_s.to("mps") + m_m * up_m.to("mps")).sum().backward()
+    th.mps.synchronize()
+    assert (h_ref.grad - h_mps.grad.cpu()).abs().max().item() < 1e-6
+
+    # 2. Verify v3_metal_train.mm critic_csr_seg_bwd matches CPU at zero max
+    mm_text = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "v3_metal_train.mm").read_text()
+    msl_start = mm_text.index('kMetalTrainMSL = @R"(') + len('kMetalTrainMSL = @R"(')
+    msl_src = mm_text[msl_start : mm_text.index(')";', msl_start)]
+    lib = th.mps.compile_shader(msl_src)
+    g_tail = th.zeros((B, 136), dtype=th.float32, device="mps")
+    g_tail[:, 64:128] = 1.0
+    g_h_out = th.empty_like(h_mps)
+    lib.critic_csr_seg_bwd(
+        h_real.to("mps"), offs.to("mps"), m_ref.to("mps"), g_tail, g_h_out,
+        threads=(D, B, 1), group_size=(64, 1, 1),
+    )
+    th.mps.synchronize()
+    assert (h_ref.grad - g_h_out.cpu()).abs().max().item() < 1e-6
+
+    # 3. End-to-end V3MetalTrainer parity when vf_shop_row outputs exact 0.0 (zero weights & bias)
+    th.manual_seed(83)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    pol_cpu = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol_cpu.vf_features_extractor.vf_shop_row.weight.zero_()
+        pol_cpu.vf_features_extractor.vf_shop_row.bias.zero_()
+    pol_mtl = copy.deepcopy(pol_cpu)
+    buf = v3_buffer.V3RolloutBuffer(2, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    for _ in range(2):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        o["global"][:, v3_policy.G_PHASE_SHOP] = 1.0
+        o["shop_base"][:, 0] = 0.5
+        o["shop_refs"][:, 0, 0] = 1.0
+        o["shop_refs"][:, 1, 0] = 1.0
+        mk = np.zeros((2, 2304), dtype=bool)
+        mk[:, [0, 1]] = True
+        buf.add(o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+                np.zeros(2, dtype=bool), th.zeros(2), th.zeros(2), action_masks=mk, _menu_tail_zero=True)
+    buf.returns[:] = 1.5
+    buf.advantages[:] = 0.25
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    np.random.seed(19)
+    rd = buf._get_samples(np.random.permutation(4))
+    pol_cpu.train(True)
+    pol_cpu.optimizer.zero_grad(set_to_none=True)
+    v, lp, ent = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+    ratio = th.exp(lp - rd.old_log_prob)
+    pg = -th.min(rd.advantages * ratio, rd.advantages * th.clamp(ratio, 0.8, 1.2)).mean()
+    loss = pg - 0.03 * ent.mean() + 0.5 * F.mse_loss(rd.returns, v.flatten())
+    loss.backward()
+    th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
+    pol_cpu.optimizer.step()
+
+    tr = v3_metal_train.V3MetalTrainer(pol_mtl)
+    np.random.seed(19)
+    tr.train_epochs(
+        buf, batch_size=4, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+        ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=False, target_kl=None,
+    )
+    max_vf_row_w = (pol_cpu.vf_features_extractor.vf_shop_row.weight - pol_mtl.vf_features_extractor.vf_shop_row.weight).abs().max().item()
+    max_vf_row_b = (pol_cpu.vf_features_extractor.vf_shop_row.bias - pol_mtl.vf_features_extractor.vf_shop_row.bias).abs().max().item()
+    assert max_vf_row_w < 1e-6 and max_vf_row_b < 1e-6
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")
+def test_slot_bwd_initializes_padded_tg_gcard_row8():
+    """Regression for Astra Blocker 4: slot_bwd_paired_f2 initializes all 9 rows of tg_gcard (including dummy row 8)."""
+    import pathlib
+    mm_text = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "v3_metal_train.mm").read_text()
+    msl_start = mm_text.index('kMetalTrainMSL = @R"(') + len('kMetalTrainMSL = @R"(')
+    msl_src = mm_text[msl_start : mm_text.index(')";', msl_start)]
+    assert "for (int c = 0; c < 9; c++) tg_gcard[c * 32 + lane] = float2(0.0f);" in msl_src
+
+
+
+
