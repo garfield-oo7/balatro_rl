@@ -49,6 +49,8 @@ Environment: Darwin arm64, 15 physical cores, 24.0 GB RAM, `torch 2.14.1`, `sb3 
 
 ## 3. Package A — Strictly Bit-for-Bit Identical (0.0 ULP / Byte-Identical)
 
+*(Note: After GPT-6.3-Astra's design review (`notes/decisions/advisor/perf_pass_design_astra.md`, response in `perf_pass_design_response.md`), the landed implementation kept SB3's scalar `swap_and_flatten` for `explained_variance`, kept `layout_tables()` as a 2-tuple (adding `_fast_layout_tables()`), kept a single `preprocess_obs` pass, kept SB3's `MaskableCategorical` greedy selection, dropped menu slicing in `ScoredMenuPolicy`, and scoped cached `shop_rows` to `forward()`/`evaluate_actions()`. Evaluation uses Package A's bit-identical gathered features with the dense linear layers.)*
+
 ### A1. Compact Zero-Copy Rollout Buffer & `FastVecNormalize` (`scripts/v3_buffer.py`, `scripts/train_ppo_baseline.py`)
 - **`V3RolloutBuffer(MaskableDictRolloutBuffer)`**:
   - **Pre-allocate once, reuse in `reset()`:** `reset()` zeroes/resets pointers (`pos = 0`, `full = False`, `generator_ready = False`) without re-allocating 890 MB of numpy arrays every rollout. (Every slot `0..buffer_size-1` is overwritten in `add()` before `get()` is ever called; `advantages` and `returns` are overwritten by `compute_returns_and_advantage`.)

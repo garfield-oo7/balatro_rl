@@ -1,0 +1,30 @@
+# Final performance review
+
+**NO BLOCKERS** for the No-AO baseline on the Mac CPU at `2a9ff71f`. I reviewed the complete diff against `f1009eb2`, the eight design findings and the follow-up fixes. I found no remaining issue that would change a scored decision, invalidate the result or break the trainer's normal checkpoint recovery.
+
+## Update and recovery
+
+- `scripts/v3_buffer.py:241-343` normalizes advantages once per minibatch. Each chunk contributes its summed loss divided by the actual minibatch length. This weights a short final chunk correctly. The code reduces detached terms in sample order, checks the full minibatch's KL divergence before stepping, clears rejected gradients and clips accepted gradients once. The update count and last-epoch KL logging match installed sb3-contrib 2.9.0. The small arrays keep SB3's environment order for explained variance.
+- I compared both update methods on synthetic tensors with an optimizer that only recorded gradients. No weights changed. A minibatch of ten split into four, four and two produced the same four calls over two epochs. The largest absolute difference in clipped float64 gradients was `2.78e-17`. All logged scalars matched. A forced KL stop made zero calls, cleared gradients and differed by at most `5.56e-17` in the logs. The combined `train/loss` uses Python scalars, so its final rounding can differ from SB3's tensor arithmetic.
+- `scripts/train_ppo_baseline.py:915-928,971-1046` uses the first manifest's update mode and passes the custom buffer on both construction and recovery. The microbatch size lives outside the evaluation argument whitelist. In-memory loads through `load_for_resume` restored 256 with the fast head enabled for a fresh B zip and zero with it disabled for a pre-B zip. Plain `MaskablePPO.load` also loaded the new zip with `v3_buffer` unavailable and the base revision's policy modules. Every parameter matched. The supported recovery path explicitly supplies the buffer class because the zip stores `None`.
+- I read the split stop-and-resume test at `tests/test_v3_perf.py:224-276`. It exercises two chunks per minibatch and compares weights, deals and manifest entries. I did not rerun training or game evaluations.
+
+## Policy, storage and scoring
+
+- The float64 dense reference across all 36 layouts, gradient check, mode guard and buffer fallback tests in `tests/test_v3_perf.py` passed. I also used strided inputs, a seven-unit hidden layer and a strided upstream gradient. Repeated backward passes on the same graph agreed exactly. The maximum absolute output difference was `1.20e-14`. The largest gradient difference relative to its tensor's peak was below `2.3e-15`. The in-place operations modify fresh intermediates. The backward pass uses the saved activation without overwriting it.
+- `scripts/slot_head.py:259-292` keeps the original menu fallback and checks training mode, gradient tracking and the saved update mode. Prediction and the no-grad agreement readout bypass the custom function. The gathered card features matched the original features on all layouts for nonnegative card inputs. The layout API still returns two tensors. Both policies keep full-width menu arithmetic and SB3's greedy choice. `scripts/v3_policy.py:198-269` preserves one preprocessing pass and scopes shared shop rows to the current call.
+- I compared every sample field against SB3 over three synthetic rollouts with two shuffles each. The comparison included missing masks, a reference of 256 and a nonzero menu tail introduced mid-rollout. All values matched. The flat arrays are views until the indexed sample gather. `FastVecNormalize` delegates normalized observations to SB3 and passes through fresh native arrays when observation normalization is off. Deal records remain line-buffered and flush at checkpoint and replay boundaries.
+- I traced the snapshot fields, hand counts, interest, action records and joker-order reader stack. The native face invalidates its snapshot after each successful step. Native crash records now identify candidates by unchanged counters and retain the post-error hash and snapshot. A refused native action returns before the counter advances. The Python route retains the hash comparison. No script chooses an action.
+- I read back `public_view.digest()` as `ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd`. The two native evaluation pins still start with `bfd5239a` and `6ccb82b5`. The diff leaves their sources, `native/`, `data/`, `jobs/` and `archive/` unchanged.
+
+## What the measurements establish
+
+The one-copy medians in `notes/decisions/v3/perf_pass/benchmarks.md:11-17` give 22.8% higher training throughput, 21.3% higher wall throughput and 78.9% lower peak RSS for the measured revision. The evaluation speed ratios agree with the reported times. I checked the arithmetic against the recorded rows. I did not independently reproduce those timings.
+
+The measurements have limits relevant to launch planning.
+
+- The note names `8ab6b9fb`. With two Torch threads that revision defaulted OpenMP to two. Head defaults it to one. Both thread settings use `setdefault`, so inherited values win. The six-copy rows at lines 29-34 also change the step budget. Their 11.2% difference cannot isolate the effect of OpenMP. Neither row clears the pairing threshold. The reported free-memory claim at line 33 subtracts worker RSS from total RAM and ignores other processes. Keep the existing swap guard.
+- The full-update float64 comparison at line 60 comes from the prototype verification. The committed tests directly compare the slot head and exercise recovery. The eight-worker identity claim at line 48 has no corresponding comparison in the summary at line 58, which lists one and four workers.
+- The design's Package A section still describes several superseded proposals. The implementation follows the design response on scalar flattening, layout arity, preprocessing, greedy selection and full-width menus. Evaluation uses Package A's equivalent gathered features with the dense linear layers.
+
+I ran the diagnostics with `py-j130` and one Torch thread. I changed only this review file.
