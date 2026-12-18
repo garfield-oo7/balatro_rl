@@ -1,0 +1,1447 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 538138d..d575991 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -105,7 +105,7 @@ that came out of it:
+ - **Checkpoints:** train with `--keep-ckpt 2` (newest two, one per million steps, recovery sources), plus
+   `--keep-ckpt-at STEP...` for checkpoints the plan names. Leaving the flag out keeps everything, as before.
+ - **Finished panels:** `scripts/finalize_panel.py OUT` compresses `results.json` and `ckpt/*.jsonl` with a
+-  verified read-back; `rust_shop_panel.py --record-from` reads the `.gz`.
++  verified read-back; `v3_eval.py --summary-only` reads the `.gz`.
+ - **Per-game CSVs gzipped** (owner, 24 Nov 2026; `notes/decisions/data_csv_gz/`): every CSV in a
+   `data/**/shop_baseline/<cell>/` folder is stored as `<name>.csv.gz`; the tables outside those folders stay plain.
+   Code names the logical `<name>.csv` and reads and writes through `scripts/raw_files.py` (`open_text`, `exists`,
+diff --git a/README.md b/README.md
+index 8787a1c..282e197 100644
+--- a/README.md
++++ b/README.md
+@@ -121,19 +121,13 @@ Source data in `data/`; reproduce with the scripts above.
+ 
+ | Script | What it does |
+ |---|---|
+-| `scripts/sim_smoke.py [seconds]` | Random agent in jackdaw; prints steps/s and the observation/action spaces |
+ | `scripts/train_ppo_baseline.py --timesteps N --run-name NAME` | MaskablePPO on jackdaw's env (RunWrapper reward and the full 218-combo table by default; `--hand-features` adds the hand-summary observation; `--legacy-encoding` for runs 01–03's table, `--raw` for jackdaw's reward); logs to `runs/NAME/tb`; `--subproc` for one process per env; the learner runs on the CPU (`--device cpu`, the default) |
+ | `scripts/evaluate.py --seeds N [--model runs/NAME/final.zip]` | Fixed-seed panel: random vs trained model, with confidence intervals and a dead-end count |
+ | `scripts/train_ppo_baseline.py ... --resume runs/NAME/ckpt/ppo_K_steps.zip` | Continues a run from a checkpoint up to `--timesteps` total, same folder and TensorBoard log |
+ | `scripts/export_tb_curves.py NAME [NAME ...]` | Exports a run's TensorBoard scalars into `data/training_curves.csv` (replaces that run's rows) |
+ | `scripts/v3_train.py`, `scripts/v3_eval.py` | The current v3 recipe: training (through `train_ppo_baseline.py`) and V3_DEV / panel evaluation; their usage lines are in the docstrings |
+ | `scripts/build_results_page.py` | Rebuilds `site/results_dashboard.html` from `data/*.csv` |
+-| `scripts/baselines.py --policy {greedy,greedy-discard,lookahead} --seeds 300 --workers 8` | Scripted hand-play baselines on the panel (no shop); `record_baselines.py` copies them into the data CSVs (entry 15) |
+ | `scripts/diagnose_hand_play.py --model runs/NAME/final.zip --seeds 50` | Scores every playable combo at each PlayHand decision; how often the agent played the best hand it held (notebook entry 14) |
+-| `scripts/scripted_shop.py --arms A B C D --workers 12 --record` | Scripted shop baseline: rule-based shop and pack phases (joker value = score with minus without, on hands dealt from the current deck) with a model's hand play; arms A–D, arm A must reproduce the model's recorded rows; `--pilot` for firing rates on non-panel seeds (entry 24); `--run run08 --versus run07` for other recipes' models and the paired comparison (entry 27) |
+-| `scripts/failure_analysis.py --run run07 --workers 12` | Why scripted-shop runs end: replays each recorded shop C game and, at the blind it died on, tests other hand players from the same position and the board's ceiling; per-ante-band readouts (entry 27) |
+-| `scripts/board_matched.py --fatal run07 --players run08 run07 --workers 6` | Board-matched hand play (run08 readout 2b): other models replay the blind each recorded shop C game died on, from its first hand with the same deck order; share cleared greedy and sampled, paired per blind (entry 27) |
+-| `scripts/lookahead_shop_panel.py --players lookahead greedy --arms A C --out DIR [--record]` | Step 0 of the run09 campaign: a scripted hand player (lookahead, greedy, greedy-discard) with scripted shop C on the panel, paired against the recorded run07/run08 + C rows; greedy + A is the harness check; `--pilot` for timing; `--record-from DIR` writes the rows (entry 30) |
+ | `scripts/reevaluate.py --workers 12` | Replays every recorded agent on the installed jackdaw with its recorded flags; writes `data/jackdaw_<commit>/` (summary, histogram, per-seed blinds) and leaves the old rows alone (entry 21) |
+ | `scripts/machine.py` | Prints what this machine can run: physical cores, available memory and the `--workers` default the panel scripts use (audit note of 19 Oct 2026) |
+ | `.venvs/<env>/bin/python -m pytest -q` | The test suite, in the environment AGENTS.md "Setup" names for the current engine |
+diff --git a/notes/decisions/data_csv_gz/reader_audit.tsv b/notes/decisions/data_csv_gz/reader_audit.tsv
+index ed5a2f8..181577e 100644
+--- a/notes/decisions/data_csv_gz/reader_audit.tsv
++++ b/notes/decisions/data_csv_gz/reader_audit.tsv
+@@ -1,38 +1,8 @@
+ file	line	disposition
+-scripts/boss_list.py	files = sorted(Path(a.check).glob("*/blinds.csv*"))	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
+-scripts/boss_list.py	p.add_argument("--check", default=None, help="a folder whose */blinds.csv(.gz) recorded Boss rows are compared")	glob */blinds.csv* already reads both forms (boss_list opens .gz); gzip_data_csv check forbids pairs
+ scripts/build_results_page.py	<p class="crumbs">Every number comes from <code>data/*.csv</code>, produced by <code>scripts/evaluate.py</code> and the TensorBoard logs. Rebuild with <code>scripts/build_results_page.py</code>. Companions: <a href="lab_notebook.html">lab notebook</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a>.</p>	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
+ scripts/build_results_page.py	runs = read("runs.csv")	top-level data/ tables (runs.csv, data/*.csv prose), outside shop_baseline: stay plain
+-scripts/round27_record.py	"the control game on every other pair (difference 0 by design, plan section 3; fill.csv)")	README/prose text written into the record folder; no read
+-scripts/round27_record.py	**Files.** `shop_baseline/<agent>+shop<arm>/`: `runs.csv` (one row per game), `visits.csv`, `events.csv`,	README/prose text written into the record folder; no read
+-scripts/round27_record.py	`blinds.csv.gz`, `hands.csv`, `game_end.csv`, `ao_firings.csv`, `lh_decisions.csv`, `rr_log.csv`, `rr_track.csv`,	README/prose text written into the record folder; no read
+-scripts/round27_record.py	`identity.json` (gameplay identity, the thresholds and the engine of each chunk), and `fill.csv` for the treatment.	README/prose text written into the record folder; no read
+-scripts/round27_record.py	{played} played games plus {filled} control games copied in. `fill.csv` in each treatment folder gives the source of	README/prose text written into the record folder; no read
+-scripts/round29_check.py	R27_FILL = tuple(f"data/round27_rr78_966000/shop_baseline/shop13c_s{k}+ov2+shop{CTRL}/fill.csv" for k in COPIES)	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+-scripts/round29_check.py	bad.append(f"rebuilt provenance differs from fill.csv on {len(set(fill.items()) ^ set(prov.items()))} entries")	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+-scripts/round29_check.py	got = bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))	path or message only; the read and the pin go through rf.open_text / rf.content_sha256 (or boss_list's gz-aware glob)
+-scripts/round30_check.py	**bl.agreement(lists, bl.recorded_bosses(sorted(Path(a.check).glob("*/blinds.csv*"))))}))	glob */blinds.csv* already reads both forms (boss_list); check forbids pairs
+-scripts/rust_shop_panel.py	"sort_ids; no valuation) into results and offers.csv")	removes a stale plain offers.csv beside the gz writer (either form), or help text
+-scripts/rust_shop_panel.py	(d / "offers.csv").unlink(missing_ok=True)   # (either form; a plain one is from before data_csv_gz)	removes a stale plain offers.csv beside the gz writer (either form), or help text
+-scripts/shop06_check.py	f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"	path; read through rf.exists / rf.open_text on the next line
+-scripts/shop07_check.py	"shop04c_s3": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv")}	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop07_check.py	G0_DIAG_FILES = {"shop04c_s1": (), "shop04c_s2": ("runs.csv", "events.csv", "hand_events.csv", "visits.csv"),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop07_check.py	G0_FILES = {"shop04c_s1": ("+ownshopG1", ("runs.csv", "events.csv", "hand_events.csv", "blinds.csv", "hands.csv", "game_end.csv")),	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop07_check.py	bad.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: {len(off)} deals differ from {ref.name} "	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop07_check.py	lines.append(f"{agent} runs.csv {'/'.join(G0_RUN_COLUMNS[1:])}: all {len(x)} deals match {ref.name}")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop07_check.py	x, y = run_cols(mine / "runs.csv"), run_cols(ref / "runs.csv")	stream name list or path into compare()/run_cols(), which read through rf.read_bytes / rf.open_text; or a message
+-scripts/shop09_check.py	bad.append(f"{folder}/runs.csv: (seed, blinds) pairs differ from the per_seed rows {name}")	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
+-scripts/shop09_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / read_runs (rf.open_text) / rf.content_sha256; or a message
+-scripts/shop10_check.py	ident_p, runs_p = fdir / "identity.json", fdir / "runs.csv"	path read through rf.exists / sc.read_runs (rf.open_text) / rf.content_sha256
+-scripts/shop16_check.py	per[k] = obelisk_stats(_read_csv(d / "blinds.csv"), _read_csv(d / "hands.csv"))	path into _read_csv (rf.open_text); hashes via rf.content_sha256
+-scripts/shop_analysis.py	for e in csv.DictReader(open(Path(d) / "events.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
+-scripts/shop_analysis.py	for r in csv.DictReader(open(Path(d) / "runs.csv")):	reads shop_log.py output under data/*/shop/ (not shop_baseline): stays plain
+-scripts/shop_log.py	for name, rows in (("events.csv", events), ("runs.csv", runs)):	writes data/*/shop/ (not shop_baseline): stays plain
+-tests/test_rs_shop_panel.py	for name in ("events.csv", "hand_events.csv", "visits.csv"):	stream names read through rf.read_bytes / rf.open_text in the loop
+-tests/test_shop06_recorder.py	for name, n in (("blinds.csv", 1), ("hands.csv", 1), ("game_end.csv", 1), ("af_changes.csv", 1), ("af_sales.csv", 1)):	stream names read through rf.open_text in the loop
+ scripts/disk_report.py	if p.suffix == ".csv" and len(p.parts) > 4 and p.parts[-3] == "shop_baseline" and "data" in p.parts[:-3] \	report classifier (counts plain cell CSVs), no read
+ notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for g in rows(d / "runs.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+ notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for o in rows(d / "c_opp.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+ notes/decisions/rust_port/shop26/stageC/closeout/failure_facts.py	for r in rows(d / "c_acq.csv"):	path into rows(), which reads through rf.open_text (Round 33 landing: shop26 Stage C close-out)
+-scripts/rust_shop_panel.py	f = baseline_folder(root / sample, r["agent"], r["arm"]) / "runs.csv"	path into rf.exists / rf.open_text on the next line (Round 33 landing: Stage C record route)
+ scripts/branch_inventory.py	TEXT_GLOBS = ("notes/*.md", "notes/*.tsv", "notes/*.txt", "notes/*.json", "data/*.csv", "data/*.tsv",	git grep globs that find text citing a branch name (17 Dec 2026 branch clean-up); reads no stream CSV
+diff --git a/scripts/finalize_panel.py b/scripts/finalize_panel.py
+index 8adbf07..3e49e09 100644
+--- a/scripts/finalize_panel.py
++++ b/scripts/finalize_panel.py
+@@ -1,6 +1,6 @@
+ """Compress a finished panel's raw output in place (disk review, 17 Nov 2026).
+ 
+-A panel (`rust_shop_panel.py --out OUT`) leaves two full copies of its games: the resume record OUT/ckpt/*.jsonl and
++A panel (`v3_eval.py`, or an older `rust_shop_panel.py --out OUT`) leaves two full copies of its games: the resume record OUT/ckpt/*.jsonl and
+ the merged OUT/results.json. Both are kept as the raw record, but compressed: JSON text shrinks about 30-45 times.
+ Run this at close-out, after the panel finished and was recorded, never while it runs (the JSONL is its resume record).
+ 
+@@ -12,7 +12,7 @@ results and in the checkpoints, the manifest's list hashes checked, and with `--
+ parse; a Round 29 output needs `--list` and keeps that evidence in finalized.json under `list_file`), then writes
+ results.json.gz and ckpt/<job>.jsonl.gz (gzip level 9, mtime 0, so the same input gives the same bytes), reads each
+ back and checks the sha256 of the decompressed bytes, records the original sha256 and size in OUT/finalized.json, and
+-only then removes the uncompressed file. `rust_shop_panel.py --record-from` reads results.json.gz too.
++only then removes the uncompressed file.
+ Before it writes anything it applies the joker order rules (`ao_check.py`): a no-reorder arm
+ (`ao_check.NO_REORDER_ARMS`, owner, 16 Dec 2026) with any AO firing or scripted swap is refused, and any other arm
+ outside `ao_check.LEGACY_NO_REORDER_ARMS` with no `ao_log` stream or no reorder event in its games is refused (owner,
+diff --git a/scripts/round28_record.py b/scripts/round28_record.py
+index 0171056..474609d 100644
+--- a/scripts/round28_record.py
++++ b/scripts/round28_record.py
+@@ -1,10 +1,9 @@
+ """Round 28: record the Stage 1 pilot as one row per (copy, deal) pair in data/round28_b1_stage1/pairs.csv, and check
+ that the record reproduces the committed readout (notes/decisions/rust_port/round28/stage1/stage1_readout.json).
+ 
+-    round28_record.py build [--rerun OUT] [--b1 OUT] [--data-out DIR]
+     round28_record.py check [--data-out DIR]
+ 
+-`build` reads the two raw outs (Stage 1a, the LH2RR78AOa4 reruns; Stage 1b, LH2RR78B1AOa4) through round28_check's
++`build` (removed in the AO cut, 18 Dec 2026, with round28_check.py; it wrote the committed pairs.csv) read the two raw outs (Stage 1a, the LH2RR78AOa4 reruns; Stage 1b, LH2RR78B1AOa4) through round28_check's
+ loaders. It refuses unless their results.json sha256 equal the readout's `inputs.rerun` and `inputs.b1`, the pair set
+ equals the committed stage1_list.txt, and the pool equals the Round 27 facts TSVs. The control columns come from the
+ Stage 1a rerun, as in the readout (the rerun equals the Mac record on all 388 pairs: identity_1a.json). It never
+@@ -31,11 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
+ S1 = ROOT / "notes" / "decisions" / "rust_port" / "round28" / "stage1"
+ READOUT, LIST = S1 / "stage1_readout.json", S1 / "stage1_list.txt"
+ DATA = ROOT / "data" / "round28_b1_stage1"
+-RAW = Path("~/personal_projects/balatro_rl/jobs/round28/out").expanduser()
+ BLOCKS = {"A": range(964_000, 965_250), "B": range(966_000, 966_600)}
+ COPIES = (1, 2, 3)
+-KINDS = {"floor": "pool", "illegal": "skip_illegal"}      # any other exit-23 stop: skip_hashed
+-WANT_KINDS = {"pool_A": 240, "pool_B": 113, "skip_illegal": 5, "skip_hashed": 30}
+ TOL = 1e-9
+ FIELDS = ("copy", "deal", "kind", "firing", "boss_key", "control_blinds", "control_won", "b1_blinds", "b1_won",
+           "win_diff", "b1_looks", "b1_rerolls", "b1_spend", "b1_trades", "b1_trade_look", "b1_sold", "b1_bought",
+@@ -43,74 +39,6 @@ FIELDS = ("copy", "deal", "kind", "firing", "boss_key", "control_blinds", "contr
+           "b1_boss_chips")
+ 
+ 
+-def block_of(deal: int) -> str:
+-    return next(b for b, r in BLOCKS.items() if deal in r)
+-
+-
+-def boss_row(game: dict, c) -> dict:
+-    rows = [x for x in game["blinds"] if c._i(x.get("ante")) == 8 and x.get("slot") == "Boss"]
+-    return rows[0] if rows else {}
+-
+-
+-def pair_row(key, ctrl: dict, b1: dict, c) -> dict:
+-    k, d = key
+-    stop = c.exit23_stop(ctrl)
+-    kind = KINDS.get(stop, "skip_hashed") if stop is not None else None
+-    if kind is None:
+-        raise c.Refused(f"copy {k} deal {d}: no exit-23 firing in the rerun")
+-    if kind == "pool":
+-        kind = f"pool_{block_of(d)}"
+-    log = b1.get("b1_log", [])
+-    ev = [e for e in log if e.get("kind") == "eval"]
+-    trades = [(i, e) for i, e in enumerate(ev) if e.get("outcome") == "swap" and log[0].get("firing_stop") == "b1_swap"]
+-    if len(trades) > 1:
+-        raise c.Refused(f"copy {k} deal {d}: {len(trades)} B1 trades")
+-    r, cb, bb = b1["row"], boss_row(ctrl, c), boss_row(b1, c)
+-    if c._i(r.get("b1_swaps"), 0) != len(trades):
+-        raise c.Refused(f"copy {k} deal {d}: b1_swaps {r.get('b1_swaps')} vs {len(trades)} swap rows")
+-    t = trades[0][1] if trades else {}
+-    return {"copy": k, "deal": d, "kind": kind, "firing": c.kind_of(b1), "boss_key": cb.get("blind_key", ""),
+-            "control_blinds": c._i(ctrl["row"]["blinds"]), "control_won": int(ctrl["row"]["won"]),
+-            "b1_blinds": c._i(r["blinds"]), "b1_won": int(r["won"]),
+-            "win_diff": int(r["won"]) - int(ctrl["row"]["won"]),
+-            "b1_looks": len(ev), "b1_rerolls": c._i(r.get("b1_rerolls"), 0),
+-            "b1_spend": c._i(log[0].get("firing_spend"), 0) if log else 0, "b1_trades": len(trades),
+-            "b1_trade_look": ("first_look" if trades[0][0] == 0 else "after_reroll") if trades else "",
+-            "b1_sold": t.get("sell_key", ""), "b1_bought": t.get("buy_key", ""),
+-            "b1_stop": log[0].get("firing_stop", "") if log else "",
+-            "b1_stop_cash": ev[-1].get("dollars", "") if ev else "",
+-            "b1_stop_next_price": ev[-1].get("look_price", "") if ev else "",
+-            "control_boss_cash": cb.get("entry_dollars", ""), "b1_boss_cash": bb.get("entry_dollars", ""),
+-            "control_boss_chips": cb.get("chips", ""), "b1_boss_chips": bb.get("chips", "")}
+-
+-
+-def cmd_build(a) -> int:
+-    sys.path.insert(0, str(ROOT / "scripts"))
+-    import round28_check as c
+-    R = json.loads(READOUT.read_text())
+-    routs, bouts = c.outs_of([a.rerun]), c.outs_of([a.b1])
+-    if [o["sha256"] for o in routs] != R["inputs"]["rerun"] or [o["sha256"] for o in bouts] != R["inputs"]["b1"]:
+-        raise c.Refused("the raw outs are not the readout's inputs (sha256)")
+-    ctrl, dup1 = c.games_of(c.out_jobs(routs), c.CTRL)
+-    b1, dup2 = c.games_of(c.out_jobs(bouts), c.TREAT)
+-    want = c.keyset(c.parse_list(LIST)[0])
+-    if dup1 or dup2 or set(ctrl) != want or set(b1) != want:
+-        raise c.Refused("the played pairs are not exactly the committed Stage 1 list")
+-    rows = [pair_row(key, ctrl[key], b1[key], c) for key in sorted(want)]
+-    kinds = collections.Counter(r["kind"] for r in rows)
+-    pool = {(r["copy"], r["deal"]) for r in rows if r["kind"].startswith("pool")}
+-    if kinds != WANT_KINDS or pool != c.tsv_pairs():
+-        raise c.Refused(f"pair kinds {dict(kinds)} or the pool differ from the plan and the facts TSVs")
+-    out = Path(a.data_out) / "pairs.csv"
+-    out.parent.mkdir(parents=True, exist_ok=True)
+-    with open(out, "x", newline="") as f:
+-        w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator="\n")
+-        w.writeheader()
+-        w.writerows(rows)
+-    print(f"record: {len(rows)} pairs -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
+-    return cmd_check(a)
+-
+-
+ # ------------------------------------------------------------------------------------------------ check
+ def interval(v: np.ndarray) -> dict:
+     n, m = len(v), float(v.mean())
+@@ -203,14 +131,10 @@ def cmd_check(a) -> int:
+ def main(argv=None) -> int:
+     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+     sub = ap.add_subparsers(dest="cmd", required=True)
+-    b = sub.add_parser("build")
+-    b.add_argument("--rerun", default=str(RAW / "stage1a"))
+-    b.add_argument("--b1", default=str(RAW / "stage1b"))
+-    b.add_argument("--data-out", default=str(DATA))
+     c = sub.add_parser("check")
+     c.add_argument("--data-out", default=str(DATA))
+     a = ap.parse_args(argv)
+-    return cmd_build(a) if a.cmd == "build" else cmd_check(a)
++    return cmd_check(a)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/shop06_check.py b/scripts/shop06_check.py
+index fbddc1e..e022b72 100644
+--- a/scripts/shop06_check.py
++++ b/scripts/shop06_check.py
+@@ -2,7 +2,6 @@
+ `rust_shop_panel.py --out DIR` (or recorded shop_baseline folders); plays nothing, writes only its report.
+ 
+     shop06_check.py gates    --results DIR/results.json [--seeds 300 --seed-offset 100000]
+-    shop06_check.py exposure --baseline data/jackdaw_0.2.3/shop_baseline --agents shop04c_s1 shop04c_s2 shop04c_s3
+     shop06_check.py readout  --results DIR/results.json [--pair-with G1DIR/results.json] [--out FILE]
+ 
+ **gates** (G1 gates 2 and 3; gate 1 is `panel_compare.py`, gate 4 the acceptance tests), per job, per game:
+@@ -15,9 +14,8 @@
+ - keys (gate 3): game_end `keys` equals runs `jokers_at_end` (keys only; editions and values not checked).
+ Exit 1 on any failure; the report lists the first failures.
+ 
+-**exposure** (plan section 3): per copy, the games of `<agent>+shopAF/runs.csv` with `af_changed > 0`; a copy is
+-exposed at >= 30 of its 300 games; any copy below 30 makes the G2 verdict INADEQUATE EXPOSURE. Also the totals of
+-removed, changed, step-asides, dead ends, prior sales and invariant violations.
++**exposure** (G2's exposure count) was removed in the AO cut (18 Dec 2026) with fading_ban_rule.py, whose columns it
++read; its verdicts are in the shop06 notes.
+ 
+ **readout** (descriptive; decides nothing): for the blind that ends each game (a lost / truncated / dead-end blind
+ row), chips / target by ante and Boss vs not, hands and discards left, jokers held; the same for blinds beaten
+@@ -30,14 +28,10 @@ from __future__ import annotations
+ 
+ import argparse
+ import collections
+-import csv
+ import json
+ import sys
+ from pathlib import Path
+ 
+-sys.path.insert(0, str(Path(__file__).resolve().parent))
+-import raw_files as rf  # noqa: E402
+-
+ import numpy as np
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+@@ -128,29 +122,6 @@ def cmd_gates(a) -> int:
+     return 1 if bad else 0
+ 
+ 
+-EXPOSURE_GAMES = 30          # pre-registration / plan section 3: a copy is exposed at >= 30 of its 300 games
+-
+-
+-def cmd_exposure(a) -> int:
+-    """Exit 0 when every copy is exposed, 1 otherwise (INADEQUATE EXPOSURE), 2 when a copy's row is incomplete."""
+-    import fading_ban_rule as fbr
+-    keys = fbr.Tracker.COLUMNS
+-    verdict_ok = True
+-    seeds = set(range(a.seed_offset, a.seed_offset + a.seeds))
+-    for agent in a.agents:
+-        f = Path(a.baseline) / f"{agent}+shopAF" / "runs.csv"
+-        rows = list(csv.DictReader(rf.open_text(f))) if rf.exists(f) else []
+-        if sorted(int(r["seed"]) for r in rows) != sorted(seeds):
+-            print(f"{agent}+shopAF: {len(rows)} rows, not exactly the {len(seeds)} panel deals: no exposure reading")
+-            return 2
+-        n = sum(int(r["af_changed"]) > 0 for r in rows)
+-        tot = {k: sum(int(r[f"af_{k}"]) for r in rows) for k in keys}
+-        ok = n >= EXPOSURE_GAMES
+-        verdict_ok &= ok
+-        print(f"{agent}+shopAF: games with a changed decision {n}/{len(rows)} ({'exposed' if ok else 'BELOW 30'}); "
+-              + ", ".join(f"{k} {v}" for k, v in tot.items()))
+-    print("exposure gate:", "MET on every copy" if verdict_ok else "NOT MET -> G2 verdict INADEQUATE EXPOSURE")
+-    return 0 if verdict_ok else 1
+ 
+ 
+ def _ratio(r) -> float:
+@@ -255,17 +226,12 @@ def main() -> None:
+     g.add_argument("--results", required=True)
+     g.add_argument("--seeds", type=int, default=300)
+     g.add_argument("--seed-offset", type=int, default=100_000)
+-    e = sub.add_parser("exposure")
+-    e.add_argument("--baseline", default=str(ROOT / "data" / "jackdaw_0.2.3" / "shop_baseline"))
+-    e.add_argument("--agents", nargs="+", default=["shop04c_s1", "shop04c_s2", "shop04c_s3"])
+-    e.add_argument("--seeds", type=int, default=300)
+-    e.add_argument("--seed-offset", type=int, default=100_000)
+     r = sub.add_parser("readout")
+     r.add_argument("--results", required=True)
+     r.add_argument("--pair-with", default=None)
+     r.add_argument("--out", default=None)
+     a = p.parse_args()
+-    sys.exit({"gates": cmd_gates, "exposure": cmd_exposure, "readout": cmd_readout}[a.cmd](a))
++    sys.exit({"gates": cmd_gates, "readout": cmd_readout}[a.cmd](a))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/train_ppo_baseline.py b/scripts/train_ppo_baseline.py
+index 4eaff96..808c5c9 100644
+--- a/scripts/train_ppo_baseline.py
++++ b/scripts/train_ppo_baseline.py
+@@ -19,9 +19,7 @@ from collections import deque
+ from pathlib import Path
+ 
+ import numpy as np
+-# SB3 / torch are imported inside the functions that use them: hand-pool helpers (scripts/hand_pool.py)
+-# are spawned from the env workers and re-import this file as __mp_main__; with torch at the top each
+-# helper held ~225 MB instead of ~50 MB (measured 18 Oct 2026, 32 helpers per run).
++# SB3 / torch are imported inside the functions that use them (the env workers re-import this file as __mp_main__).
+ 
+ import sys
+ 
+@@ -30,25 +28,20 @@ from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
+ 
+ 
+ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
+-             scored_menu: bool = False, honest_menu: bool = False, shop: str = "none", shop_pool: int = 0, discard_menu: bool = False,
++             scored_menu: bool = False, honest_menu: bool = False, discard_menu: bool = False,
+              discard_draws: int = 6, actions: int = 500, seed_prefix: str = "TRAIN", shop_actions: bool = False):
+     # Each worker needs its own seed_prefix, otherwise all workers play identical runs. run10 (audit item 9):
+     # --seed-in-prefix puts the training seed in it too, so different seeds are dealt different games.
+     def _init():
+-        # with a scripted shop in the loop the cap counts the agent's own decisions (wrapper note 8);
+-        # the base env's cap then only guards against a runaway controller
+-        base = make_base_env(max_steps=max_steps * 4 if shop != "none" else max_steps, seed_prefix=f"{seed_prefix}{index}",
++        base = make_base_env(max_steps=max_steps, seed_prefix=f"{seed_prefix}{index}",
+                              reward_shaping=reward_shaping, full_combos=full_combos, actions=actions)
+         if not wrapped:
+             return base
+-        env = RunWrapper(base, max_agent_steps=max_steps if shop != "none" else None)
++        env = RunWrapper(base, max_agent_steps=None)
+         if hand_features or scored_menu or honest_menu:
+             from hand_features import HandSummaryWrapper
+             env = HandSummaryWrapper(env, scored_menu=scored_menu or honest_menu, honest=honest_menu, discard_menu=discard_menu,
+                                      discard_draws=discard_draws)
+-        if shop != "none":                       # run08: a scripted shop acts in the shop phases (scripts/shop_in_loop.py)
+-            from shop_in_loop import ScriptedShopWrapper
+-            env = ScriptedShopWrapper(env, index=index, arm=shop, pool=shop_pool)
+         if shop_actions:                         # shop02 smoke: obs["shop_actions"] for a ShopHeadPolicy (evaluate.make_env's order)
+             from rust_shop_view import ShopActionsWrapper   # 0.2.3: rows from the step's snapshot (first-campaign plan 3a)
+             env = ShopActionsWrapper(env)
+@@ -58,13 +51,6 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
+ 
+ 
+ SHOP_KEYS = ("shop/visits", "shop/scripted_steps", "shop/fallbacks", "run/skips", "run/blind_choices", "run/sells", "run/agent_steps")
+-# shop04's Spectral layer (scripts/spectral_layer.py): per-episode readouts, present only when the layer runs
+-SHOP_KEYS += ("spectral/nudged", "spectral/nudge_opens", "spectral/soul", "spectral/black_hole", "spectral/soul_illegal",
+-              "spectral/black_hole_illegal", "spectral/agent_opened_spectral", "spectral/agent_spectral_picks",
+-              "spectral/policy_steps", "spectral/sim_steps")
+-# shop05's AM search rule (scripts/shop_search_rule.SearchLayer): per-episode readouts, present only when the rule runs
+-SHOP_KEYS += ("am/bound", "am/visits_bound", "am/reroll", "am/buy", "am/sell_joker", "am/sell_consumable", "am/use",
+-              "am/open", "am/other")
+ # per-phase action shares logged every rollout (audit item 14): share of the agent's steps by jackdaw action type
+ ACTION_SHARE_TYPES = ("PlayHand", "Discard", "SelectBlind", "SkipBlind", "CashOut", "Reroll", "NextRound", "SkipPack", "BuyCard",
+                       "SellJoker", "SellConsumable", "UseConsumable", "RedeemVoucher", "OpenBooster", "PickPackCard")
+@@ -100,31 +86,6 @@ def preload_forkserver(start_method: str = "forkserver") -> None:
+         mp.get_context(start_method).set_forkserver_preload(FORKSERVER_PRELOAD)
+ 
+ 
+-def nondaemon_subproc_vec_env(env_fns, start_method: str = "forkserver"):
+-    """SB3's SubprocVecEnv with daemon=False workers, so each worker may own a hand pool (daemonic
+-    processes cannot start children). Otherwise SB3's own worker loop and protocol."""
+-    import multiprocessing as mp
+-
+-    from stable_baselines3.common.vec_env import SubprocVecEnv
+-    from stable_baselines3.common.vec_env.base_vec_env import CloudpickleWrapper, VecEnv
+-    from stable_baselines3.common.vec_env.subproc_vec_env import _worker
+-
+-    preload_forkserver(start_method)
+-    venv = SubprocVecEnv.__new__(SubprocVecEnv)
+-    venv.waiting = venv.closed = False
+-    ctx = mp.get_context(start_method)
+-    venv.remotes, venv.work_remotes = zip(*[ctx.Pipe() for _ in env_fns], strict=True)
+-    venv.processes = []
+-    for work_remote, remote, env_fn in zip(venv.work_remotes, venv.remotes, env_fns, strict=True):
+-        proc = ctx.Process(target=_worker, args=(work_remote, remote, CloudpickleWrapper(env_fn)), daemon=False)
+-        proc.start()
+-        venv.processes.append(proc)
+-        work_remote.close()
+-    venv.remotes[0].send(("get_spaces", None))
+-    observation_space, action_space = venv.remotes[0].recv()
+-    VecEnv.__init__(venv, len(env_fns), observation_space, action_space)
+-    return venv
+-
+ 
+ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
+     """BalatroStatsCallback, built here so SB3 is imported only when training (see the import note)."""
+@@ -294,7 +255,7 @@ def record_artifact(run_dir: Path, rel: str, run: str) -> None:
+         os.fsync(f.fileno())
+ 
+ 
+-def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, layer=None, ledger: str | None = None):
++def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, ledger: str | None = None):
+     """Checkpoints at the campaign's milestones anchor + k * every, named by the milestone, whatever the env count
+     (a warm start's anchor is the start zip's counter, 1,001,472 for shop02). SB3's CheckpointCallback saves every
+     floor(every / n_envs) calls, so with 3, 6 or 7 envs its names drift off the milestones (first Rust campaign, Sol code
+@@ -302,9 +263,7 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
+     ppo_<milestone>_steps.json is written after the zip and holds the actual counter and the last HEALTH_HISTORY updates
+     finished before the save: [n_updates, num_timesteps, approx_kl, clip_fraction], read from SB3's logger when the next
+     rollout starts (train() records them there; TensorBoard only gets them one rollout later). A recovery reloads the
+-    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With a Spectral
+-    `layer` (shop04), its sidecar ppo_<milestone>_steps.layer.json (the nudge counters) is written after the zip and
+-    before the .json, so every finished checkpoint has one (shop04 plan section 10 item 4). With `ledger` (the run
++    history of the checkpoint it resumes, so no update is lost at the boundary (Sol r2 finding 2). With `ledger` (the run
+     name; shop26 Stage C), the zip and the sidecar each enter the run folder's artifacts.jsonl once written
+     (`record_artifact`)."""
+     from stable_baselines3.common.callbacks import BaseCallback
+@@ -326,9 +285,6 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
+         def _on_step(self) -> bool:
+             if self.num_timesteps >= self.next:
+                 self.model.save(str(save_dir / f"ppo_{self.next}_steps"))
+-                if layer is not None:
+-                    import spectral_layer as sl
+-                    sl.write_sidecar(layer, save_dir / f"ppo_{self.next}_steps.zip")
+                 (save_dir / f"ppo_{self.next}_steps.json").write_text(
+                     json.dumps({"milestone": self.next, "num_timesteps": self.num_timesteps, "anchor": anchor,
+                                 "updates": self.history}))
+@@ -342,15 +298,11 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, laye
+     return MilestoneCheckpoint()
+ 
+ 
+-def save_final(model, out: Path, layer=None, ledger: str | None = None) -> None:
+-    """final.zip (and a Spectral layer's sidecar beside it); with `ledger` (shop26 Stage C), final.zip and the teacher
+-    log, which is complete once training ends, enter artifacts.jsonl (`record_artifact`)."""
++def save_final(model, out: Path, ledger: str | None = None) -> None:
++    """final.zip; with `ledger` (the run name), it enters artifacts.jsonl (`record_artifact`)."""
+     model.save(str(out / "final"))
+-    if layer is not None:
+-        import spectral_layer as sl
+-        sl.write_sidecar(layer, out / "final.zip")
+     if ledger is not None:
+-        for rel in ("final.zip", "shop_teacher.jsonl"):
++        for rel in ("final.zip",):
+             if (out / rel).is_file():
+                 record_artifact(out, rel, ledger)
+ 
+@@ -445,8 +397,8 @@ def build_parser() -> argparse.ArgumentParser:
+     p.add_argument("--run-name", default="baseline")
+     p.add_argument("--seed", type=int, default=0)
+     p.add_argument("--subproc", action="store_true", help="use SubprocVecEnv (default: DummyVecEnv)")
+-    p.add_argument("--shop", default="none", choices=["none", "C"], help="run08: scripted shop C acts in the shop phases during training (scripts/shop_in_loop.py)")
+-    p.add_argument("--shop-pool", type=int, default=0, help="helper processes per env for the shop's sampled hands (hand_pool.py; bit-identical); needs --subproc")
++    p.add_argument("--shop", default="none", choices=["none", "C"], help="retired in the AO cut (18 Dec 2026) and refused; kept so recorded manifests parse. run08: scripted shop C acts in the shop phases during training (scripts/shop_in_loop.py)")
++    p.add_argument("--shop-pool", type=int, default=0, help="retired in the AO cut (18 Dec 2026) and refused; kept so recorded manifests parse. helper processes per env for the shop's sampled hands (hand_pool.py; bit-identical); needs --subproc")
+     p.add_argument("--torch-threads", type=int, default=0, help="cap torch threads in the learner (0: torch default)")
+     p.add_argument("--device", default="cpu", help="torch device for the learner (default cpu: SB3's 'auto' would pick the Linux box's GPU, "
+                    "which measured no faster for this MLP and would split the history between CPU and CUDA numerics)")
+@@ -484,12 +436,12 @@ def build_parser() -> argparse.ArgumentParser:
+                    "and the value branch (hand play stays the zip's bit for bit); pass it again on every resume")
+     p.add_argument("--resume-lr", type=float, default=None, help="with --resume: train at this lr (default: the zip's; --lr is ignored on resume)")
+     p.add_argument("--resume-ent-coef", type=float, default=None, help="with --resume: this entropy coefficient (default: the zip's)")
+-    # shop04 (notes/decisions/shop04_plan.md): the Spectral layer around the native vector (scripts/spectral_layer.py)
++    # shop04 (notes/decisions/shop04_plan.md): the Spectral layer; retired in the AO cut (18 Dec 2026), refused by check_args
+     p.add_argument("--spectral-nudge", type=float, default=0.0, help="shop04s: share of training games in which every "
+                    "affordable Spectral pack is opened for the agent (0: off); needs --native")
+     p.add_argument("--pack-rules", action="store_true", help="shop04s: The Soul from any pack and Black Hole from a "
+                    "Celestial pack are taken when legal; needs --native")
+-    # shop05 (notes/decisions/shop05_plan.md section 2): the AM search rule in the training mask
++    # shop05 (notes/decisions/shop05_plan.md section 2): the AM search rule; retired in the AO cut, refused by check_args
+     p.add_argument("--am-rule", action="store_true", help="shop05m: in Ante 4-7 shops, while dollars - reroll price >= 25, "
+                    "NextRound is masked for up to 5 actions per visit (scripts/shop_search_rule.py); needs --native")
+     # shop08 (notes/decisions/shop08_plan.md 3.2): agent SwapJokersLeft in the shop, capped per visit, the SWAP column
+@@ -501,8 +453,7 @@ def build_parser() -> argparse.ArgumentParser:
+                    help="shop09: v2 = the public observation (native public.rs, the mirror of scripts/public_view.py) and the "
+                    "S9 table seed at every reset; v3 = v2 plus the v3.0 shapes (notes/decisions/v3/build_plan.md 2.1); "
+                    "needs --native. Default v1 (absent from args, so v1 manifests are unchanged)")
+-    # shop12 (scripts/lh_teacher.py): LH v2 labels as an auxiliary imitation loss after every PPO update; never a reward
+-    # term. Absent from args unless given, so plain manifests are unchanged and the plain trainer runs as before.
++    # shop12: LH v2 labels as an auxiliary imitation loss; retired in the AO cut (18 Dec 2026), refused by check_args.
+     p.add_argument("--teacher-labels", nargs="+", default=argparse.SUPPRESS, help="shop12: label folders from lh_teacher.py record")
+     p.add_argument("--teacher-coef", type=float, default=argparse.SUPPRESS, help="shop12: weight of the imitation loss (default 1.0)")
+     p.add_argument("--teacher-steps", type=int, default=argparse.SUPPRESS, help="shop12: imitation steps per PPO update (default 1)")
+@@ -510,7 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
+     p.add_argument("--teacher-target", choices=("v1", "v2"), default=argparse.SUPPRESS,
+                    help="shop18: the imitation target, v2 = exact slots the network can see (lh_teacher.teacher_nll_v2); "
+                    "absent = v1 (shop12's loss, and the manifest stays shop12's)")
+-    # shop26 Stage C arm OT (scripts/shop_teacher.py): the copier teacher on the AO1-consistent bank, updates 1-195 only.
++    # shop26 Stage C arm OT: the copier teacher; retired in the AO cut (18 Dec 2026), refused by check_args.
+     # Absent from args unless given (plain manifests and the plain trainer unchanged).
+     p.add_argument("--shop-teacher", default=argparse.SUPPRESS, metavar="OUT_ROOT", help="shop26 OT: the Stage B out root "
+                    "holding KkAO2_{tranche,rest}/side (read-only); the bank is checked against its pins before training")
+@@ -569,6 +520,7 @@ V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_ste
+            "hand_cap")
+ # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
+ V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
++RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
+ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
+               "late_starts", "teacher_labels", "shop_teacher")
+ # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
+@@ -735,48 +687,29 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
+     if hasattr(args, "late_starts"):
+         if not args.native or obs_version(args) != "v2":
+             p.error("--late-starts needs --native and --obs-version v2 (replay is exact only with the S9 table seed)")
+-        if args.spectral_nudge or args.pack_rules or args.am_rule or args.shop_swaps:
++        if args.shop_swaps:
+             p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
+         if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
+             p.error("--late-frac is a probability in (0, 1]")
+     if hasattr(args, "joker_layer"):
+         p.error("--joker-layer (the scripted AO joker reorder) was retired on 16 Dec 2026: the network orders the jokers "
+                 "itself")
+-    teacher = [f for f in ("teacher_coef", "teacher_steps", "teacher_batch", "teacher_target") if hasattr(args, f)]
+-    if teacher and not hasattr(args, "teacher_labels"):
+-        p.error("--teacher-coef/-steps/-batch/-target need --teacher-labels")
+-    if hasattr(args, "teacher_labels") and not (args.resume or args.init_from):
+-        p.error("--teacher-labels needs --init-from or --resume (shop12 continues trained copies)")
+-    if hasattr(args, "shop_teacher") != hasattr(args, "shop_teacher_lineage"):
+-        p.error("--shop-teacher and --shop-teacher-lineage go together")
+-    if hasattr(args, "shop_teacher") and (args.resume or not args.init_from or hasattr(args, "teacher_labels")):
+-        p.error("--shop-teacher needs --init-from, and refuses --resume (a lane restarts from its parent) and --teacher-labels")
+     if args.native:
+         bad = [f for f, on in (("--raw", args.raw), ("--legacy-encoding", args.legacy_encoding), ("--hand-features", args.hand_features),
+-                                ("--scored-menu", args.scored_menu), ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)))
++                                ("--scored-menu", args.scored_menu))
+                if on]
+         if bad:
+             p.error(f"--native ports only the honest-menu recipes; not with {', '.join(bad)}")
+         if not (args.honest_menu or args.discard_menu):
+             p.error("--native needs --honest-menu or --discard-menu (the run07/run10/shop03 recipes)")
+-    if (args.spectral_nudge or args.pack_rules) and not args.native:
+-        p.error("--spectral-nudge and --pack-rules wrap the native vector: they need --native")
+-    if args.am_rule and not args.native:
+-        p.error("--am-rule wraps the native vector: it needs --native")
+-    if args.am_rule and (args.spectral_nudge or args.pack_rules):
+-        p.error("--am-rule and the Spectral layer are not combined (shop05 drops the Spectral arm)")
+     if args.shop_swaps and not (args.native and args.shop_actions):
+         p.error("--shop-swaps needs --native and --shop-actions (the rule and the SWAP column live there)")
+-    if args.shop_swaps and (args.am_rule or args.spectral_nudge or args.pack_rules):
+-        p.error("--shop-swaps is not combined with --am-rule or the Spectral layer (shop08 changes one thing)")
+     if obs_version(args) in ("v2", "v3") and not args.native:
+         p.error(f"--obs-version {obs_version(args)} needs --native (the Python training stack is not wired for it)")
+     if (hasattr(args, "reward") or hasattr(args, "shop_visit_cap")) and not args.native:
+         p.error("--reward and --shop-visit-cap are native env settings: they need --native")
+     if getattr(args, "shop_visit_cap", 1) < 1:
+         p.error("--shop-visit-cap needs N >= 1")
+-    if not 0.0 <= args.spectral_nudge <= 1.0:
+-        p.error("--spectral-nudge is a probability")
+     if args.resume and args.init_from:
+         p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
+     if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
+@@ -784,6 +717,14 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
+     if args.freeze_trunk and not args.shop_actions:
+         p.error("--freeze-trunk is for a ShopHeadPolicy model: it needs --shop-actions")
+     check_v3_args(p, args)
++    retired = [flag for flag, on in (
++        ("--shop C", args.shop != "none"), ("--shop-pool", bool(args.shop_pool)), ("--spectral-nudge", bool(args.spectral_nudge)),
++        ("--pack-rules", args.pack_rules), ("--am-rule", args.am_rule),
++        ("--teacher-*", any(hasattr(args, f) for f in RETIRED_TEACHER)),
++        ("--shop-teacher", hasattr(args, "shop_teacher") or hasattr(args, "shop_teacher_lineage"))) if on]
++    if retired:
++        p.error(f"{', '.join(retired)}: retired in the AO cut (18 Dec 2026) with the scripted shop, the Spectral and AM "
++                "layers and the teachers; their modules are gone")
+ 
+ 
+ def output_dir(args, root=None):
+@@ -849,33 +790,7 @@ def obs_version(args) -> str:
+     return getattr(args, "obs_version", "v1")
+ 
+ 
+-def check_resume_teacher(p, args, old_manifest: dict) -> None:
+-    """shop12 (Sol plan r1 finding 4): a recovery keeps the first launch's teacher exactly (labels digest, coef, steps,
+-    batch) or its absence; refused before anything is written."""
+-    first = (old_manifest.get("teacher") or [None])[0]
+-    has = hasattr(args, "teacher_labels")
+-    if first is None and not has:
+-        return
+-    if first is None or not has:
+-        p.error("--resume: the teacher flags must match the first launch (present in both or in neither)")
+-    import lh_teacher
+-    now = {"digest": lh_teacher.labels_digest(args.teacher_labels), **teacher_settings(args)}
+-    bad = {k: (first[k], now[k]) for k in now if first[k] != now[k]}
+-    if teacher_target(first) != getattr(args, "teacher_target", "v1"):        # shop18: the target is pinned too
+-        bad["target"] = (teacher_target(first), getattr(args, "teacher_target", "v1"))
+-    if bad:
+-        p.error(f"--resume: teacher settings differ from the first launch: {bad}")
+-
+-
+-def teacher_target(entry: dict) -> str:
+-    """shop18: a manifest teacher entry's target; an entry without one (shop12, or no --teacher-target) is v1."""
+-    return entry.get("target", "v1")
+-
+-
+-def teacher_settings(args) -> dict:
+-    import lh_teacher
+-    return {"coef": getattr(args, "teacher_coef", lh_teacher.DEFAULT_COEF), "steps": getattr(args, "teacher_steps", lh_teacher.DEFAULT_STEPS),
+-            "batch": getattr(args, "teacher_batch", lh_teacher.DEFAULT_BATCH)}
++RETIRED_MANIFEST_KEYS = ("shop_arm", "spectral_layer", "search_layer", "teacher", "shop_teacher")
+ 
+ 
+ def check_resume_obs_version(p, args, old_manifest: dict) -> None:
+@@ -967,11 +882,6 @@ def run_manifest(args) -> dict:
+         m["bell_guard"] = int(getattr(bn, "BELL_GUARD_VERSION", 0))
+     if getattr(args, "native", False):                # the native route: crate commit and jackdaw source, not the wheel
+         m["engine"] = native_provenance(args)
+-    if args.shop != "none":                            # pin the training shop on disk next to the model
+-        from dataclasses import asdict
+-
+-        import scripted_shop as ss
+-        m.update(shop_arm=args.shop, shop_thresholds=asdict(ss.ARM_THRESHOLDS[args.shop]), n_hands=ss.N_HANDS)
+     return m
+ 
+ 
+@@ -1009,29 +919,15 @@ def main() -> None:
+             if bundle["schedules"] != sched.config():
+                 p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
+     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
+-                    scored_menu=args.scored_menu, honest_menu=args.honest_menu, shop=args.shop, shop_pool=args.shop_pool,
++                    scored_menu=args.scored_menu, honest_menu=args.honest_menu,
+                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
+                     seed_prefix=deal_prefix(args), shop_actions=args.shop_actions)
+            for i in range(args.n_envs)]
+-    if args.shop_actions and args.shop != "none":
+-        p.error("--shop-actions is for a policy that plays its own shop; --shop C takes the shop phases")
+-    if args.shop_pool and not args.subproc:
+-        p.error("--shop-pool needs --subproc (one pool per env worker)")
+-    layer = None
+     if args.native:                                # the whole env in Rust (build.md); fns above are never called
+         if is_v3(args):                            # every move of the live games recorded
+             env = native_vec_env(args, deal_prefix(args), cls=v3t.RecordingNativeVecEnv, deal_log=out / "deals.jsonl")
+         else:
+             env = native_vec_env(args, deal_prefix(args))
+-        if args.spectral_nudge or args.pack_rules:
+-            import spectral_layer as sl
+-            env = layer = sl.SpectralLayer(env, nudge_p=args.spectral_nudge, pack_rules=args.pack_rules,
+-                                           train_seed=args.seed, log_path=out / "spectral_layer.jsonl")
+-            if args.resume:                        # the nudge counters of the checkpoint, before the first draw
+-                sl.load_sidecar(layer, args.resume)
+-        if args.am_rule:                           # per-visit counters only: a recovery restarts episodes, no sidecar
+-            import shop_search_rule as sr
+-            env = sr.SearchLayer(env)
+         if args.shop_swaps:                        # per-visit counters only: a recovery restarts episodes, no sidecar
+             import shop_swap_rule as ssr
+             env = ssr.SwapLayer(env)
+@@ -1044,16 +940,10 @@ def main() -> None:
+             env = VecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
+     elif args.subproc:
+         preload_forkserver()                       # SB3 picks forkserver where available (Linux and macOS)
+-        env = nondaemon_subproc_vec_env(fns) if args.shop_pool else SubprocVecEnv(fns)
++        env = SubprocVecEnv(fns)
+     else:
+         env = DummyVecEnv(fns)
+     manifest = run_manifest(args)
+-    if layer is not None:
+-        import spectral_layer as sl
+-        manifest["spectral_layer"] = {**layer.config(), "module_sha256": zip_sha256(Path(sl.__file__))}
+-    if args.am_rule:
+-        import shop_search_rule as sr
+-        manifest["search_layer"] = {**sr.CONFIG, "module_sha256": zip_sha256(Path(sr.__file__))}
+     if args.shop_swaps:
+         from balatro_native import _native as bn      # the swap constants live in the extension (not re-exported)
+         import shop_swap_rule as ssr
+@@ -1075,13 +965,13 @@ def main() -> None:
+     if args.resume and (out / "manifest.json").exists():
+         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
+         check_resume_obs_version(p, args, old_manifest)
+-        check_resume_teacher(p, args, old_manifest)
++        retired = [k for k in RETIRED_MANIFEST_KEYS if old_manifest.get(k)]
++        if retired:
++            p.error(f"--resume: this run trained with {', '.join(retired)}, retired in the AO cut (18 Dec 2026)")
+         check_resume_deal_seed(p, args, old_manifest)
+         check_resume_reseed(p, args, old_manifest)
+     if args.init_from:
+         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
+-    if args.shop != "none" and not manifest["git_commit"]:
+-        p.error("--shop runs must be launched from the repository (the manifest pins the git commit)")
+     if old_manifest is None:
+         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+ 
+@@ -1143,31 +1033,6 @@ def main() -> None:
+             v3t.apply_schedules(model, sched)
+             manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
+             (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+-    if hasattr(args, "teacher_labels"):                  # shop12: the imitation step after every PPO update
+-        import lh_teacher
+-        ts = teacher_settings(args)
+-        teach = lh_teacher.attach(model, args.teacher_labels, ts["coef"], ts["steps"], ts["batch"], args.seed, out / "teacher.jsonl",
+-                                  target=getattr(args, "teacher_target", None))
+-        first = (manifest.get("teacher") or [None])[0]
+-        if first is not None and (any(first[k] != teach[k] for k in ("digest", "coef", "steps", "batch"))
+-                                  or teacher_target(first) != teacher_target(teach)):
+-            raise SystemExit(f"--teacher-*: a recovery must use the first launch's labels and settings ({first}), not {teach}")
+-        if args.resume and first is None:
+-            raise SystemExit("--teacher-labels on --resume of a run that trained without a teacher")
+-        manifest.setdefault("teacher", []).append({**teach, "at": int(model.num_timesteps)})
+-        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+-        print(f"teacher: {teach['n_train']} training labels, {teach['n_heldout']} held out, digest {teach['digest'][:12]}")
+-    elif manifest.get("teacher"):
+-        raise SystemExit("this run trained with a teacher: a recovery needs the same --teacher-* flags")
+-    if manifest.get("shop_teacher"):                     # shop26 OT: --resume is refused, so this is a recovery attempt
+-        raise SystemExit("this run trained with the shop teacher: an OT lane restarts from its parent, never resumes")
+-    if hasattr(args, "shop_teacher"):                    # the bank is checked (pins, floors, every label) before learn
+-        import shop_teacher
+-        manifest["shop_teacher"] = shop_teacher.attach(model, args.shop_teacher, args.shop_teacher_lineage, args.seed,
+-                                                       out / "shop_teacher.jsonl")
+-        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+-        print(f"shop teacher: {manifest['shop_teacher']['n_labels']} labels of {args.shop_teacher_lineage}, "
+-              f"updates 1-{shop_teacher.LAST_UPDATE}, bank {manifest['shop_teacher']['sha256']['fit'][:12]}")
+     callbacks = [
+         stats_callback(dead_end_log=out / "dead_ends.jsonl"),
+     ]
+@@ -1189,7 +1054,7 @@ def main() -> None:
+         deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
+         callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, ckpt_updates, rollout, deadline, ledger_bundle))
+     else:
+-        callbacks.append(milestone_callback(out / "ckpt", anchor, layer=layer, ledger=ledger) if anchor is not None else
++        callbacks.append(milestone_callback(out / "ckpt", anchor, ledger=ledger) if anchor is not None else
+                          CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
+     if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
+         import re
+@@ -1217,7 +1082,7 @@ def main() -> None:
+             if not last.with_name(last.name + ".zip").exists():
+                 v3t.save_bundle(model, last, sched)
+                 ledger_bundle(model.num_timesteps)
+-        save_final(model, out, layer, ledger)
++        save_final(model, out, ledger)
+     finally:
+         # ends the workers and their hand pools, also after a crash: non-daemon workers would
+         # otherwise keep a crashed run alive with no progress (run08 review, A1)
+diff --git a/tests/test_data_csv_gz.py b/tests/test_data_csv_gz.py
+index 9de6b1b..76fa0af 100644
+--- a/tests/test_data_csv_gz.py
++++ b/tests/test_data_csv_gz.py
+@@ -306,40 +306,12 @@ def test_rollback_after_git_convert_restores_the_index(tmp_path):
+ 
+ 
+ def test_guard_stream_list_covers_every_recorded_stream():
+-    src = (gd.ROOT / "scripts" / "rust_shop_panel.py").read_text()
+-    import shop26_stage_c as sc                                          # Stage C streams: written via f"{name}.csv.gz"
+-    written = set(__import__("re").findall(r'"(\w+)\.csv\.gz"', src)) | {n for v in sc.STREAMS.values() for n in v}
++    """Every stream recorded in a data/**/shop_baseline/<cell>/ folder is one the guard knows. The recorders that wrote
++    them (rust_shop_panel.py, shop26_stage_c.py) left in the AO cut (18 Dec 2026); the committed files remain."""
++    written = {f.stem for f in rf.csv_tree(gd.ROOT / "data") if f.parent.parent.name == "shop_baseline"}
+     assert written and written <= set(gd.STREAMS), written - set(gd.STREAMS)
+ 
+ 
+-def _synthetic_job(**kw):
+-    import rust_shop_panel as panel
+-    ident = {"model_sha256": "f" * 64, "engine": {}, "flags": {}}
+-    row = {"seed": 796541, "blinds": 3, "ante": 2, "won": False, "steps": 50, "visits": []}
+-    return {"agent": "a", "arm": "A", "model": "m.zip", "identity": ident, "rows": [row], "seconds": 1.0,
+-            "events": [], "hand_events": [], **{k: [] for k in (*panel.RECORDER_STREAMS, *panel.AF_STREAMS)}, **kw}
+-
+-
+-def test_record_writes_gz_replaces_plain_and_removes_offers_in_both_forms(tmp_path):
+-    import rust_shop_panel as panel
+-    d = tmp_path / "shop_baseline" / "a+ownshop"
+-    d.mkdir(parents=True)
+-    _old_write_csv(d / "events.csv", ROWS)                              # an earlier plain recording
+-    _old_write_csv(d / "offers.csv", ROWS)
+-    panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
+-    assert not [p.name for p in d.iterdir() if p.name.endswith(".csv")]
+-    assert rf.read_bytes(d / "offers.csv").startswith(b"seed")
+-    _old_write_csv(d / "offers.csv", ROWS)                              # a stale plain twin is refused, not mixed
+-    with pytest.raises(FileExistsError):
+-        panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
+-    (d / "offers.csv").unlink()
+-    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
+-    assert not rf.exists(d / "offers.csv")
+-    (d / "offers.csv").write_text("seed\n")                             # plain only, no offer log: removed too
+-    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
+-    assert not rf.exists(d / "offers.csv")
+-
+-
+ def test_allowlist_has_no_stale_rows():
+     stale = set(gd.allowlist()) - set(gd.audit())
+     assert not stale, f"reader_audit.tsv rows whose line no longer exists: {sorted(stale)[:10]}"
+diff --git a/tests/test_disk_retention.py b/tests/test_disk_retention.py
+index c255de8..c11fc9a 100644
+--- a/tests/test_disk_retention.py
++++ b/tests/test_disk_retention.py
+@@ -107,14 +107,6 @@ def test_prune_callback_removes_files_in_safe_order(tmp_path):
+         "ppo_250000_steps.zip"]
+ 
+ 
+-def test_record_from_reads_a_finalized_results_gz(tmp_path):
+-    import rust_shop_panel as rsp
+-    out = _panel(tmp_path, [100, 101, 102])
+-    fp.finalize(out)
+-    th, res = rsp.load_results_for_record(str(out / "results.json"), ["a"], ["A"], 3, 100)
+-    assert res[0]["rows"][2]["seed"] == 102
+-
+-
+ def test_flags_absent_leave_args_unchanged():
+     args = build_parser().parse_args([])
+     assert not any(k.startswith("keep_ckpt") for k in vars(args))
+diff --git a/tests/test_rs_first_campaign.py b/tests/test_rs_first_campaign.py
+index ce15131..41bd4c2 100644
+--- a/tests/test_rs_first_campaign.py
++++ b/tests/test_rs_first_campaign.py
+@@ -191,18 +191,6 @@ def test_the_native_run_folder_is_the_lanes_and_the_panel_rows_go_to_the_wheels_
+ 
+ 
+ # ---------------------------------------------------------------- hand-play drift readout
+-def test_drift_readout_of_the_start_model_on_its_own_states_agrees_fully(tmp_path):
+-    """Control: shop02_s1 read on the decisions it made itself agrees 1.0 everywhere (1 game, seed 796990)."""
+-    zp = ROOT / "runs" / "shop02_s1" / "final.zip"
+-    if not zp.exists():
+-        pytest.skip("runs/shop02_s1/final.zip not copied into this checkout")
+-    import hand_drift
+-    states = hand_drift.record(1, games=1, seed0=796990, out=tmp_path / "s1.npz")
+-    res = hand_drift.readout(str(zp), 1, states=states)
+-    assert res["all"]["n"] > 10 and res["all"]["agree"] == 1.0
+-    assert hand_drift.SELL_JOKER == 9 and hand_drift.USE_CONSUMABLE == 11
+-
+-
+ # ---------------------------------------------------------------- Sol code review r1 fixes
+ OFFICIAL_LINUX = "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl"
+ URL = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/" + OFFICIAL_LINUX
+diff --git a/tests/test_rs_scripts.py b/tests/test_rs_scripts.py
+index 94b1d03..2e2df32 100644
+--- a/tests/test_rs_scripts.py
++++ b/tests/test_rs_scripts.py
+@@ -19,7 +19,6 @@ import subprocess
+ import sys
+ from pathlib import Path
+ 
+-import numpy as np
+ import pytest
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+@@ -85,32 +84,6 @@ def test_run_panel_random_policy_equal_on_both_engines():
+ 
+ 
+ # ---------------------------------------------------------------- sim_smoke.py
+-def test_sim_smoke_prints_two_labelled_lines():
+-    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+-    res = subprocess.run([sys.executable, str(ROOT / "scripts" / "sim_smoke.py"), "0.5"], capture_output=True,
+-                         text=True, env=env, timeout=300)
+-    assert res.returncode == 0, res.stderr[-3000:]
+-    out = res.stdout
+-    assert "jackdaw 1.3.0 (ACTION_VERSION 3)" in out
+-    compat = [ln for ln in out.splitlines() if ln.startswith("compat env")]
+-    fast = [ln for ln in out.splitlines() if ln.startswith("fast path")]
+-    assert len(compat) == 1 and len(fast) == 1, out
+-    assert "max_free_moves=None" in compat[0] and "on_refusal=raise" in compat[0] and "steps/s" in compat[0]
+-    assert "max_free_moves=10" in fast[0] and "on_refusal=truncate" in fast[0] and "steps/s" in fast[0]
+-
+-
+-def test_sim_smoke_measure_survives_an_empty_table():
+-    """A bare CompatGymEnv can reach an empty table (balatro_wrappers note 4); the smoke loop ends that episode
+-    instead of raising on rng.choice([])."""
+-    sys.path.insert(0, str(ROOT / "scripts"))
+-    import sim_smoke
+-    env = bw.make_base_env()
+-    env.reset(seed=710501)
+-    env._action_table = []  # noqa: SLF001
+-    r = sim_smoke.measure(env, 0.2, np.random.default_rng(0), reset_first=False)
+-    assert r["dead_ends"] >= 1 and r["steps"] > 0
+-
+-
+ # ---------------------------------------------------------------- versioned run folders, version label
+ # the official 1.3.0 wheel (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md); it carries the score
+ # API upstream, so there is no "+scoreapi" build any more
+diff --git a/tests/test_rs_slot_head.py b/tests/test_rs_slot_head.py
+index 480ba80..8ed92c5 100644
+--- a/tests/test_rs_slot_head.py
++++ b/tests/test_rs_slot_head.py
+@@ -27,7 +27,6 @@ import pytest
+ import torch as th
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+-import test_rs_players_support as P  # noqa: E402
+ 
+ import balatro_wrappers as bw  # noqa: E402
+ import compat_env as ce  # noqa: E402
+diff --git a/tests/test_shop01b.py b/tests/test_shop01b.py
+index c76d81f..772bf2d 100644
+--- a/tests/test_shop01b.py
++++ b/tests/test_shop01b.py
+@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
+ sys.path.insert(0, str(ROOT / "tests"))
+ import shop_head as sh  # noqa: E402
+ import shop_view as sv  # noqa: E402
+-from test_shop_head import _base_model, _fixture_obs, _probs, _shop_obs  # noqa: E402
++from test_shop_head import _base_model, _fixture_obs, _probs  # noqa: E402
+ 
+ ORACLE = ROOT / "tests/fixtures/shop01b_oracle.npz"     # logs/shop01b/oracle_snapshot.py, taken before the change
+ SHOP01_S1 = ROOT / "runs/shop01_s1/final.zip"
+@@ -57,35 +57,6 @@ def test_offers_keep_the_base_policy_outside_the_shop_bit_for_bit(tmp_path):
+     assert th.equal(_probs(base.policy, obs, mask), _probs(model.policy, obs, mask))
+ 
+ 
+-def test_offers_read_the_valid_rows_only_and_round_trip(tmp_path):
+-    from sb3_contrib import MaskablePPO
+-    model = _offer_model(tmp_path)
+-    pol = model.policy
+-    obs, mask = _shop_obs()
+-    t = {k: th.as_tensor(v) for k, v in obs.items()}
+-    n = th.round(t["entity_counts"][:, sh.E_SHOP_ITEM])
+-    assert (n > 0).all() and (n < t["shop_item"].shape[1]).all()
+-    with th.no_grad():
+-        latent = pol.extract_latent(t)
+-        head = pol.shop_logits(t, latent)
+-        t2 = dict(t, shop_item=t["shop_item"].clone())              # change a valid offer's cost: logits move
+-        t2["shop_item"][:, 0, 2] += 1.0
+-        assert not th.allclose(pol.shop_logits(t2, latent), head)
+-        t3 = dict(t, shop_item=t["shop_item"].clone())              # change the padding past the count: nothing moves
+-        pad = th.arange(t["shop_item"].shape[1]) >= n.unsqueeze(1)
+-        t3["shop_item"][pad] = 0.7
+-        assert th.equal(pol.shop_logits(t3, latent), head)
+-        t4 = dict(t, entity_counts=t["entity_counts"].clone())      # no offers at all: finite, and equal to zeroed rows
+-        t4["entity_counts"][:, sh.E_SHOP_ITEM] = 0
+-        none = pol.shop_logits(t4, latent)
+-        assert th.isfinite(none).all()
+-        assert th.equal(pol.offer_pool(t4), th.zeros(len(n), 2 * sh.OFFER))
+-    model.save(str(tmp_path / "shop01b.zip"))
+-    back = MaskablePPO.load(str(tmp_path / "shop01b.zip"), device="cpu")
+-    assert back.policy.offers is True
+-    assert th.equal(_probs(back.policy, obs, mask), _probs(pol, obs, mask))
+-
+-
+ def test_train_bc_offers_trains_the_offer_encoder_and_the_saved_model_agrees(tmp_path):
+     from sb3_contrib import MaskablePPO
+     import train_bc
+diff --git a/tests/test_shop09_transitions.py b/tests/test_shop09_transitions.py
+index 969e7cb..16bd772 100644
+--- a/tests/test_shop09_transitions.py
++++ b/tests/test_shop09_transitions.py
+@@ -134,11 +134,3 @@ def test_amber_acorn_active_disabled_defeated():
+     assert "round_eval" in str(r2.game.phase) and _gates(r2) == (False, False)
+ 
+ 
+-def test_ao_fire_refuses_a_face_down_joker():
+-    """Blast decision 6: AO reads only public joker order, so `fire` raises if any joker is face down."""
+-    import joker_order_rule as jor
+-    from balatro_wrappers import run_wrapper_of
+-    r, _ = _route(909492, [("boss", "bl_final_acorn"), ("add", "j_joker"), ("add", "j_joker"), ("step", SELECT)])
+-    assert any(j.face_down for j in r.game.jokers)
+-    with pytest.raises(AssertionError, match="face down"):
+-        jor.fire(r.env, run_wrapper_of(r.env), 909492, 0, 0)
+diff --git a/tests/test_shop09_versioning.py b/tests/test_shop09_versioning.py
+index be0a24b..95192e6 100644
+--- a/tests/test_shop09_versioning.py
++++ b/tests/test_shop09_versioning.py
+@@ -71,54 +71,6 @@ def test_trained_version_registry_covers_ov2_models():
+             assert reevaluate.TRAINED_OBS_VERSION[path] == ("v2" if agent.startswith("shop10v_") else "v1"), agent
+ 
+ 
+-@need_models
+-@pytest.mark.parametrize("k", [1, 2, 3])
+-@pytest.mark.parametrize("arm,folder", [("AO", "+shopAO"), ("A", "+ownshopG0")])
+-def test_v1_identity_equals_the_recorded_one(k, arm, folder):
+-    """H4 for provenance: a v1 identity today is byte-for-byte the recorded shop07 identity (minus model/thresholds)."""
+-    import rust_shop_panel as rsp
+-    rec = json.loads((ROOT / f"data/jackdaw_0.2.3/shop_baseline/shop04c_s{k}{folder}/identity.json").read_text())
+-    rec.pop("model"), rec.pop("thresholds")
+-    got = rsp.identity(FINAL.format(k), dict(next(r for r in reevaluate.ROWS if r[0] == f"shop04c_s{k}")[3]), arm)
+-    assert "obs" not in got
+-    assert json.dumps(got, sort_keys=True) == json.dumps(rec, sort_keys=True)
+-
+-
+-@need_models
+-def test_v2_identity_block_and_name_check():
+-    import public_view as pv
+-    import rust_shop_panel as rsp
+-    path, flags = rsp.agent_row("shop04c_s1+ov2")
+-    ident = rsp.identity(path, flags, "AO")
+-    assert ident["obs"] == {"eval_obs_version": "v2", "trained_obs_version": "v1", "v2_digest": pv.digest(),
+-                            "exposure": True}
+-    ov.name_matches_provenance("shop04c_s1+ov2", ident)
+-    with pytest.raises(ov.ObsVersionError):
+-        ov.name_matches_provenance("shop04c_s1", ident)
+-    v1 = rsp.identity(*rsp.agent_row("shop04c_s1"), "AO")
+-    with pytest.raises(ov.ObsVersionError):
+-        ov.name_matches_provenance("shop04c_s1+ov2", v1)
+-    assert ident != v1                                          # a v1 cache line can never match a v2 identity
+-
+-
+-def test_record_refuses_arm_a_export_for_v1_agents_before_any_write(tmp_path):
+-    import rust_shop_panel as rsp
+-    blank = {"model": "m", "identity": {"flags": {}}, "rows": [], "events": [], "hand_events": [], "blinds": [], "hands": [],
+-             "game_end": [], "af_changes": [], "af_sales": [], "ao_log": []}
+-    res = [{"agent": "shop04c_s1+ov2", "arm": "AO", **blank}, {"agent": "shop04c_s1", "arm": "A", **blank}]
+-    out = tmp_path / "data"
+-    with pytest.raises(SystemExit, match="ov2 agents only"):
+-        rsp.record(res, {}, "", out=out, export_a=True)
+-    assert not out.exists()                                    # refused before the first folder was written
+-
+-
+-@need_models
+-def test_lh2_arm_needs_an_ov2_agent():
+-    import rust_shop_panel as rsp
+-    with pytest.raises(SystemExit, match="LH2 needs an obs v2 agent"):
+-        rsp.run_job(("shop04c_s1", "LH2", 1, 909995, {}))
+-
+-
+ def test_digest_is_stable_and_covers_constants(monkeypatch):
+     import public_view as pv
+     d = pv.digest()
+@@ -231,22 +183,3 @@ def _fake_results(tmp_path, agents, arms, offset=909000, n=3):
+     return p
+ 
+ 
+-def test_record_from_reads_without_rewriting(tmp_path):
+-    """Sol freeze r1.1: --record-from records an already validated results.json; its bytes (the sha256 validity
+-    examined) never change, and a file that is not exactly agents x arms over the deals is refused."""
+-    import hashlib
+-    import rust_shop_panel as rsp
+-    agents, arms = ["shop04c_s1+ov2", "shop04c_s2+ov2"], ["A", "AO"]
+-    p = _fake_results(tmp_path, agents, arms)
+-    before = hashlib.sha256(p.read_bytes()).hexdigest()
+-    th, res = rsp.load_results_for_record(str(p), agents, arms, 3, 909000)
+-    assert th == {"t": 1} and len(res) == 4
+-    assert hashlib.sha256(p.read_bytes()).hexdigest() == before
+-    for bad in ((agents[:1], arms, 3, 909000), (agents, ["A"], 3, 909000), (agents, arms, 4, 909000), (agents, arms, 3, 1)):
+-        with pytest.raises(SystemExit):
+-            rsp.load_results_for_record(str(p), *bad)
+-    d = json.loads(p.read_text())
+-    d["results"][0]["rows"][1]["seed"] = 909000                     # a duplicate deal
+-    p.write_text(json.dumps(d))
+-    with pytest.raises(SystemExit, match="once each"):
+-        rsp.load_results_for_record(str(p), agents, arms, 3, 909000)
+diff --git a/tests/test_shop10_registry.py b/tests/test_shop10_registry.py
+index dc8252c..3ed311c 100644
+--- a/tests/test_shop10_registry.py
++++ b/tests/test_shop10_registry.py
+@@ -21,10 +21,6 @@ RUNS = "runs/jackdaw_0.2.3+scoreapi.597d581"
+ FLAGS = {"honest_menu": True, "discard_menu": True, "actions": 640, "shop_actions": True, "obs_version": "v2"}
+ 
+ 
+-def rsp():
+-    return pytest.importorskip("rust_shop_panel")
+-
+-
+ # ------------------------------------------------------------------------------------------------ the registry
+ def test_rows_are_registered_panel_only_with_shop09s_flags():
+     rows = {(r[0], r[2]): r for r in reevaluate.ROWS}
+@@ -82,16 +78,6 @@ def put(root: Path, run: str, m: dict | None) -> Path:
+     return d
+ 
+ 
+-def test_manifest_bound_paths():
+-    p = rsp()
+-    assert p.manifest_bound(f"{RUNS}/shop10v_s1/final.zip")
+-    assert p.manifest_bound(f"{RUNS}/shop10v_s3/ckpt/ppo_3503392_steps.zip")
+-    for other in (f"{RUNS}/shop04c_s1/final.zip", f"{RUNS}/shop08c_s2/final.zip", f"{RUNS}/shop10vx_s1/final.zip",
+-                  f"{RUNS}/shop10v_s1_stopped_final/final.zip", "runs/run07_s1/final.zip", f"{RUNS}/shop10v/final.zip"):
+-        assert not p.manifest_bound(other), other
+-    assert p.training_run_dir(f"{RUNS}/shop10v_s3/ckpt/ppo_1_steps.zip", Path("/r")) == Path("/r") / RUNS / "shop10v_s3"
+-
+-
+ def test_manifest_version_reads_args_and_engine(tmp_path):
+     import v3_play as p                                                # the reader v3_eval uses (AO cut, 18 Dec 2026)
+     assert p.training_run_dir(f"{RUNS}/shop10v_s3/ckpt/ppo_1_steps.zip", Path("/r")) == Path("/r") / RUNS / "shop10v_s3"
+@@ -113,39 +99,3 @@ def test_manifest_version_reads_args_and_engine(tmp_path):
+         p.manifest_obs_version(path, tmp_path)
+ 
+ 
+-def test_identity_refuses_a_registry_manifest_disagreement(tmp_path):
+-    p = rsp()
+-    path = f"{RUNS}/shop10v_s2/final.zip"
+-    with pytest.raises(SystemExit, match="no training manifest"):      # a missing manifest is refused
+-        p.check_trained_version(path, tmp_path)
+-    put(tmp_path, "shop10v_s2", manifest(None))                        # trained v1 per the manifest, v2 per the registry
+-    with pytest.raises(SystemExit, match="registry says trained on obs v2 but the training manifest says v1"):
+-        p.check_trained_version(path, tmp_path)
+-    put(tmp_path, "shop10v_s2", manifest("v2"))
+-    assert p.check_trained_version(path, tmp_path) is None
+-    put(tmp_path, "shop10v_s4", manifest("v2"))                        # an unregistered shop10v model
+-    with pytest.raises(SystemExit, match="no trained_obs_version registered"):
+-        p.check_trained_version(f"{RUNS}/shop10v_s4/final.zip", tmp_path)
+-    # a registry entry that disagrees with a v2 manifest (the registry edited to v1)
+-    import reevaluate as rv
+-    old = rv.TRAINED_OBS_VERSION[path]
+-    try:
+-        rv.TRAINED_OBS_VERSION[path] = "v1"
+-        with pytest.raises(SystemExit, match="registry says trained on obs v1 but the training manifest says v2"):
+-            p.check_trained_version(path, tmp_path)
+-    finally:
+-        rv.TRAINED_OBS_VERSION[path] = old
+-
+-
+-def test_other_models_read_no_manifest(tmp_path):
+-    p = rsp()
+-    for path in (f"{RUNS}/shop04c_s1/final.zip", f"{RUNS}/shop08c_s1/final.zip", "runs/run07_s1/final.zip"):
+-        assert p.check_trained_version(path, tmp_path) is None          # nothing under tmp_path: never read
+-
+-
+-def test_identity_calls_the_check_first(tmp_path, monkeypatch):
+-    """identity() refuses a shop10v model whose run folder has no manifest before hashing anything."""
+-    p = rsp()
+-    monkeypatch.setattr(p, "ROOT", tmp_path)
+-    with pytest.raises(SystemExit, match="no training manifest"):
+-        p.identity(f"{RUNS}/shop10v_s1/final.zip", dict(FLAGS), "AO")
+diff --git a/tests/test_shop19.py b/tests/test_shop19.py
+index 0cfd620..4ae970a 100644
+--- a/tests/test_shop19.py
++++ b/tests/test_shop19.py
+@@ -1,25 +1,17 @@
+ """shop19 build (notes/decisions/rust_port/shop19_plan.md; Sol plan r1/r2): the trainer flags --deal-seed and --reseed
+-(absent = the legacy argument list), the resume guards, the readout statistics on small known inputs (unequal cells),
+-and the lane's seed mapping (DRY=1 and a stub trainer, as tests/test_shop10_lanes.py)."""
++(absent = the legacy argument list) and the resume guards. The readout statistics and the lane tests left with
++shop19_check.py in the AO cut (18 Dec 2026)."""
+ from __future__ import annotations
+ 
+ import argparse
+-import hashlib
+ import json
+-import math
+-import os
+-import shutil
+-import subprocess
+ import sys
+-import zipfile
+ from pathlib import Path
+ 
+-import numpy as np
+ import pytest
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ sys.path.insert(0, str(ROOT / "scripts"))
+-import shop19_check as s19  # noqa: E402
+ import train_ppo_baseline as tpb  # noqa: E402
+ 
+ SHOP18C_MANIFEST = ROOT / "notes/decisions/rust_port/shop18/build/lane_smoke/manifest_shop18c_s1.json"
+@@ -93,227 +85,3 @@ def test_resume_guards():
+     p, a = _resume_args("--deal-seed", "1", "--reseed")               # same seed, other prefix
+     with pytest.raises(SystemExit):
+         tpb.check_resume_reseed(p, a, oldR)
+-
+-
+-# --- the statistics ---------------------------------------------------------------------------------------------------
+-def test_quantiles():
+-    assert s19.t_ppf(0.975, 12) == pytest.approx(2.17881, abs=1e-4)
+-    assert s19.t_ppf(0.975, 2) == pytest.approx(4.30265, abs=1e-4)
+-    assert s19.t_ppf(0.975, 1e7) == pytest.approx(1.95996, abs=1e-4)
+-    assert s19.t_ppf(0.025, 12) == pytest.approx(-2.17881, abs=1e-4)
+-    assert s19.chi2_ppf(0.025, 12) == pytest.approx(4.40379, abs=1e-4)
+-    assert s19.chi2_ppf(0.975, 12) == pytest.approx(23.33666, abs=1e-4)
+-    assert s19.chi2_ppf(0.975, 1) == pytest.approx(5.02389, abs=1e-4)
+-    assert s19.chi2_ppf(0.025, 6) == pytest.approx(1.23734, abs=1e-4)
+-
+-
+-def _cells(R, F):
+-    return {**{(k, "R"): list(v) for k, v in zip((1, 2, 3), R)}, **{(k, "F"): list(v) for k, v in zip((1, 2, 3), F)}}
+-
+-
+-def test_primary_equal_cells_reduces_to_the_plan():
+-    R = [[1.0, 1.2, 0.8], [2.0, 2.1, 1.9], [3.0, 3.3, 2.7]]
+-    F = [[1.5, 1.4, 1.6], [2.2, 2.6, 2.4], [3.1, 3.0, 3.2]]
+-    P = s19.primary(_cells(R, F))
+-    S = np.mean([np.mean(f) - np.mean(r) for f, r in zip(F, R)])
+-    s2 = sum(((np.array(g) - np.mean(g)) ** 2).sum() for g in R + F) / 12
+-    assert P["S"] == pytest.approx(S) and P["df"] == 12 and P["s"] == pytest.approx(math.sqrt(s2))
+-    assert P["se"] == pytest.approx(math.sqrt(s2) * math.sqrt(2 / 9))
+-    assert P["lower"] == pytest.approx(S - 2.17881 * P["se"], abs=1e-4)
+-    assert P["verdict"] == s19.verdict(P["lower"], P["upper"])
+-
+-
+-def test_primary_unequal_cells():
+-    R = [[1.0, 1.4], [2.0, 2.2, 2.4], [3.0]]
+-    F = [[1.1, 1.3, 1.5], [2.5, 2.7], [3.5, 3.1]]
+-    P = s19.primary(_cells(R, F))
+-    nR, nF = [2, 3, 1], [3, 2, 2]
+-    df = sum(n - 1 for n in nR + nF)
+-    s2 = sum(((np.array(g) - np.mean(g)) ** 2).sum() for g in R + F) / df
+-    se = math.sqrt(s2 / 9 * sum(1 / a + 1 / b for a, b in zip(nF, nR)))
+-    assert df == 7 and P["df"] == 7 and P["se"] == pytest.approx(se)
+-    assert P["t"] == pytest.approx(2.36462, abs=1e-4)
+-    sR2 = (((np.array(R[0]) - 1.2) ** 2).sum() + ((np.array(R[1]) - 2.2) ** 2).sum()) / 3
+-    assert P["N"]["R"]["s"] == pytest.approx(math.sqrt(sR2)) and P["N"]["R"]["df"] == 3
+-    assert P["N"]["all"]["lower"] == pytest.approx(math.sqrt(s2 * 7 / s19.chi2_ppf(0.975, 7)))
+-    h = P["hetero"]                                    # arm-pooled variances, Satterthwaite df
+-    sF2 = P["N"]["F"]["s"] ** 2
+-    aF, aR = sum(1 / n for n in nF) / 9, sum(1 / n for n in nR) / 9
+-    v = aF * sF2 + aR * sR2
+-    assert h["se"] == pytest.approx(math.sqrt(v))
+-    assert h["df"] == pytest.approx(v * v / ((aF * sF2) ** 2 / P["N"]["F"]["df"] + (aR * sR2) ** 2 / 3))
+-
+-
+-def test_primary_empty_cell_and_zero_df():
+-    R = [[1.0, 1.4], [2.0], []]
+-    F = [[1.1], [2.5], [3.5]]
+-    P = s19.primary(_cells(R, F))
+-    assert P["S"] is None and "empty cell" in P["reason"]
+-    P = s19.primary(_cells([[1.0], [2.0], [3.0]], [[1.5], [2.5], [3.5]]))
+-    assert P["S"] == pytest.approx(0.5) and "lower" not in P and "unavailable" in P["reason"]
+-    assert P["N"]["all"]["s"] is None
+-
+-
+-def test_verdict_boundaries():
+-    assert s19.verdict(0.0001, 0.3) == s19.FRESH_HELPS
+-    assert s19.verdict(0.0, 0.3) == s19.NMR
+-    assert s19.verdict(-0.3, -0.0001) == s19.REPLAY_HELPS
+-    assert s19.verdict(-0.3, 0.0) == s19.NMR
+-
+-
+-def test_deal_part_and_sigma_train():
+-    a, b, c = np.array([1.0, 2.0, 3.0, 4.0]), np.array([2.0, 2.0, 5.0, 3.0]), np.array([0.0, 1.0, 3.0, 3.0])
+-    D = s19.deal_part({(1, "R"): [a, b], (1, "F"): [a, b, c], (2, "R"): [a]})
+-    m = 4
+-    r1 = np.var(a - b, ddof=1) / (2 * m)
+-    f1 = np.mean([np.var(a - b, ddof=1), np.var(a - c, ddof=1), np.var(b - c, ddof=1)]) / (2 * m)
+-    assert D["per_cell"] == {"1R": pytest.approx(r1), "1F": pytest.approx(f1)}
+-    assert D["pooled"] == pytest.approx((1 * r1 + 2 * f1) / 3)
+-    st = s19.sigma_train(0.5, 0.05)
+-    assert st["sigma_train2"] == pytest.approx(0.2) and not st["note"]
+-    assert s19.sigma_train(0.1, 0.05)["sigma_train"] == 0.0 and "negative" in s19.sigma_train(0.1, 0.05)["note"]
+-
+-
+-def test_budget_and_paired():
+-    assert s19.budget(0.25) == pytest.approx(2 * (1.96 + 0.8416) ** 2 * 0.0625 / 0.0225)
+-    assert math.ceil(s19.budget(0.25)) == 44
+-    big = s19.primary(_cells([[1.0, 1.5], [2.0, 2.5], [3.0, 3.5]], [[1.0, 1.5], [2.0, 2.5], [3.0, 3.5]]))
+-    small = s19.primary(_cells([[1.0, 1.01], [2.0, 2.01], [3.0, 3.01]], [[1.0, 1.01], [2.0, 2.01], [3.0, 3.01]]))
+-    assert "budget above 12" in " ".join(s19.n_lines(big)) and "at most 12" in " ".join(s19.n_lines(small))
+-    v = {(k, r): [np.full(5, float(k) + (0.2 if r == "F" else 0.0))] for k in (1, 2, 3) for r in "RF"}
+-    v[(1, "F")][0][0] += 1.0
+-    d = s19.blocked_paired(v)
+-    assert d["D"] == pytest.approx(0.2 + 1.0 / 15) and d["better"] == 5
+-
+-
+-def test_names_and_blocks():
+-    assert s19.FRESH == range(950000, 951000) and s19.SMOKE == range(960000, 960010)
+-    assert [s19.ppo_seed(r, 1) for r in s19.RUNS_NEW] == [21, 31, 41, 51, 61, 71]
+-    assert [s19.deal_seed(r, 2) for r in s19.RUNS_NEW] == [2, 2, 2, None, None, None]
+-    assert s19.role("shop18c") == "R" and s19.role("shop18d") == "F" and s19.split_agent("shop19fb_s3+ov2") == ("shop19fb", 3)
+-    with pytest.raises(s19.Refused):
+-        s19.record_plan("smoke", s19.DEFAULT_FRESH_DATA)
+-    E = {"agents": ["shop18c_s1+ov2", "shop19ra_s1+ov2"]}
+-    assert s19.block_agents(E, "panel") == ["shop19ra_s1+ov2"] and len(s19.block_cells(E, "fresh")) == 2
+-
+-
+-def test_registry():
+-    import reevaluate
+-    rows = {r[0]: r for r in reevaluate.ROWS}
+-    for run in s19.RUNS_NEW:
+-        for k in (1, 2, 3):
+-            r = rows[f"{run}_s{k}+ov2"]
+-            assert r[1] == s19.model_path(run, k) and r[3]["obs_version"] == "v2"
+-            assert reevaluate.TRAINED_OBS_VERSION[r[1]] == "v2"
+-        assert run in reevaluate.MANIFEST_BOUND_RUNS
+-
+-
+-def test_pair_failures_catch_identical_copies():
+-    idents = {"a_s1+ov2+shopAO": {"model_sha256": "h", "ao": {}}, "b_s1+ov2+shopAO": {"model_sha256": "h", "ao": {}}}
+-    bad = s19.pair_failures(idents, ["a_s1+ov2", "b_s1+ov2"], ("AO",))
+-    assert any("trained identically" in b for b in bad)
+-
+-
+-# --- the lane ---------------------------------------------------------------------------------------------------------
+-JD = "0.2.3+scoreapi.597d581"
+-FAKE_TRAINER = r'''
+-import json, math, os, sys, zipfile
+-from pathlib import Path
+-a = sys.argv[1:]
+-def opt(n, d=None):
+-    return a[a.index(n) + 1] if n in a else d
+-with open(os.environ["FAKE_LOG"], "a") as f:
+-    f.write(json.dumps(a) + "\n")
+-out = Path(os.environ["FAKE_RUNS"]) / opt("--run-name")
+-T, n_envs = int(opt("--timesteps")), int(opt("--n-envs"))
+-src = json.loads(zipfile.ZipFile(opt("--init-from") or opt("--resume")).read("data"))
+-def save(p, n):
+-    with zipfile.ZipFile(p, "w") as z:
+-        z.writestr("data", json.dumps({"num_timesteps": n, "n_steps": src["n_steps"], "n_envs": n_envs}))
+-out.mkdir()
+-json.dump({"args": {"seed": int(opt("--seed"))}, "milestone_anchor": src["num_timesteps"]}, open(out / "manifest.json", "w"))
+-(out / "ckpt").mkdir()
+-c = src["num_timesteps"]
+-nxt = c + 50000
+-save(out / "ckpt" / f"ppo_{nxt}_steps.zip", nxt)
+-(out / "ckpt" / f"ppo_{nxt}_steps.json").write_text(json.dumps({"milestone": nxt, "num_timesteps": nxt}))
+-sys.exit("fake: crashed after the first checkpoint")
+-'''
+-
+-
+-class Lane:
+-    def __init__(self, tmp: Path):
+-        self.root = tmp / "root"
+-        (self.root / "scripts").mkdir(parents=True)
+-        shutil.copy(ROOT / "scripts/shop19_mac_lanes.sh", self.root / "scripts/shop19_mac_lanes.sh")
+-        fake = tmp / "fake"
+-        pkg = fake / "pkgs/balatro_native"
+-        pkg.mkdir(parents=True)
+-        (pkg / "__init__.py").write_text("")
+-        (pkg / "_native.py").write_text("# fake module\n")
+-        dist = fake / f"pkgs/jackdaw-{JD}.dist-info"
+-        dist.mkdir()
+-        (dist / "METADATA").write_text(f"Metadata-Version: 2.1\nName: jackdaw\nVersion: {JD}\n")
+-        (fake / "fake_trainer.py").write_text(FAKE_TRAINER)
+-        self.py = fake / "py"
+-        self.py.write_text(f'''#!/bin/bash
+-case "$1" in
+-  scripts/train_ppo_baseline.py) shift; exec "{sys.executable}" "{fake}/fake_trainer.py" "$@" ;;
+-  scripts/shop02_checks.py|scripts/hand_drift.py) echo '{{"fired": []}}'; exit 0 ;;
+-esac
+-exec "{sys.executable}" "$@"
+-''')
+-        self.py.chmod(0o755)
+-        bin_ = tmp / "bin"
+-        bin_.mkdir()
+-        (bin_ / "sleep").write_text("#!/bin/sh\nexec /bin/sleep 0.05\n")
+-        (bin_ / "sleep").chmod(0o755)
+-        self.bin, self.pkgs = bin_, fake / "pkgs"
+-        self.module = hashlib.sha256((pkg / "_native.py").read_bytes()).hexdigest()
+-        self.runs = self.root / f"runs/jackdaw_{JD}"
+-        for k in (1, 2, 3):
+-            (self.runs / f"shop13c_s{k}").mkdir(parents=True)
+-            with zipfile.ZipFile(self.runs / f"shop13c_s{k}/final.zip", "w") as z:
+-                z.writestr("data", json.dumps({"num_timesteps": 6_000_000 + k, "n_steps": 512, "n_envs": 5}))
+-        self.log = tmp / "trainer.jsonl"
+-
+-    def run(self, run: str, k: int, **extra) -> subprocess.CompletedProcess:
+-        env = {kk: v for kk, v in os.environ.items() if kk not in ("DRY", "RECOVER", "PYTHONPATH", "LANE_STEPS", "GATE_EVERY")}
+-        env.update({"PATH": f"{self.bin}:{os.environ['PATH']}", "PYTHONPATH": str(self.pkgs), "PY": str(self.py),
+-                    "MODULE_SHA256": self.module, "LANE_STEPS": "102400", "GATE_EVERY": "50000",
+-                    "FAKE_RUNS": str(self.runs), "FAKE_LOG": str(self.log)})
+-        env.update({kk: str(v) for kk, v in extra.items()})
+-        return subprocess.run(["bash", str(self.root / "scripts/shop19_mac_lanes.sh"), run, str(k)], cwd=self.root, env=env,
+-                              capture_output=True, text=True, timeout=120)
+-
+-
+-def _opt(words, name):
+-    return words[words.index(name) + 1] if name in words else None
+-
+-
+-@pytest.mark.parametrize("run", s19.RUNS_NEW)
+-@pytest.mark.parametrize("k", (1, 2, 3))
+-def test_lane_dry_seed_mapping(tmp_path, run, k):
+-    lane = Lane(tmp_path)
+-    r = lane.run(run, k, DRY=1)
+-    assert r.returncode == 0, r.stdout + r.stderr
+-    line = r.stdout.strip().splitlines()[-1].split()
+-    assert line[:3] == ["next", "train", f"{run}_s{k}:"]
+-    assert _opt(line, "--init-from").endswith(f"shop13c_s{k}/final.zip")
+-    assert _opt(line, "--seed") == str(s19.ppo_seed(run, k)) and "--reseed" in line
+-    assert _opt(line, "--deal-seed") == (str(k) if run in s19.R_RUNS else None)
+-
+-
+-def test_lane_trainer_call_and_recovery_line(tmp_path):
+-    lane = Lane(tmp_path)
+-    r = lane.run("shop19ra", 1)
+-    assert r.returncode == 1                                          # the fake crashed after its first checkpoint
+-    (call,) = [json.loads(x) for x in lane.log.read_text().splitlines()]
+-    assert _opt(call, "--seed") == "21" and _opt(call, "--deal-seed") == "1" and "--reseed" in call
+-    r = lane.run("shop19ra", 1, DRY=1, RECOVER=1)
+-    line = r.stdout.strip().splitlines()[-1].split()
+-    assert line[:2] == ["next", "recover"] and _opt(line, "--deal-seed") == "1" and _opt(line, "--seed") == "21"
+-    assert "--reseed" in line
+-    lane.run("shop19fa", 2)
+-    call = [json.loads(x) for x in lane.log.read_text().splitlines()][-1]
+-    assert _opt(call, "--seed") == "52" and "--deal-seed" not in call and "--reseed" in call
+diff --git a/tests/test_shop_head.py b/tests/test_shop_head.py
+index fae1fc3..3e6f7f4 100644
+--- a/tests/test_shop_head.py
++++ b/tests/test_shop_head.py
+@@ -28,14 +28,6 @@ def _fixture_obs() -> tuple[dict, np.ndarray]:
+     return obs, np.concatenate([z["mask"] for z in zs])
+ 
+ 
+-def _shop_obs(n: int = 40) -> tuple[dict, np.ndarray]:
+-    """Shop and pack_opening decisions from a scripted game (test_shop_view's player)."""
+-    from test_shop_view import _play
+-    states = [s for seed in (900000, 900002) for s in _play(seed, with_plain=False)[0] if s[2] in sv.SHOP_PHASES][:n]
+-    obs = {k: np.stack([s[0][k] for s in states]) for k in states[0][0]}
+-    return obs, np.stack([s[4] for s in states])
+-
+-
+ def _base_model(tmp_path) -> Path:
+     """A fresh SlotHeadPolicy model in the run10 encoding (no model file needed), saved like ft01."""
+     from sb3_contrib import MaskablePPO
+@@ -77,33 +69,6 @@ def test_outside_the_shop_the_distribution_is_the_base_policy_s_bit_for_bit(tmp_
+         assert th.equal(base.policy.predict_values(tb), model.policy.predict_values(t))
+ 
+ 
+-def test_in_the_shop_the_head_scores_the_rows_and_the_model_round_trips(tmp_path):
+-    from sb3_contrib import MaskablePPO
+-    model, _ = sh.build_from(str(_base_model(tmp_path)), seed=1)
+-    with th.no_grad():
+-        for p in model.policy.shop_out.parameters():   # zero-initialised last layer: give it weights
+-            p.add_(0.1 * th.randn_like(p))
+-    obs, mask = _shop_obs()
+-    t = {k: th.as_tensor(v) for k, v in obs.items()}
+-    with th.no_grad():
+-        probs = model.policy.get_distribution(t, action_masks=mask).distribution.probs
+-        latent = model.policy.extract_latent(t)
+-        head = model.policy.shop_logits(t, latent)
+-    legal = th.as_tensor(mask[:, :sv.N_ROWS])
+-    want = th.softmax(head.masked_fill(~legal, -th.inf), 1)                 # the head's distribution over legal rows
+-    assert th.allclose(probs[:, :sv.N_ROWS], want, atol=1e-6)
+-    assert (probs[:, sv.N_ROWS:] == 0).all()                                 # nothing past the cap
+-    t2 = dict(t)
+-    t2["shop_actions"] = t["shop_actions"].clone()
+-    t2["shop_actions"][..., sv.COST] += 1.0
+-    with th.no_grad():
+-        assert not th.allclose(model.policy.shop_logits(t2, latent), head)   # the rows' features matter
+-    model.save(str(tmp_path / "shop.zip"))
+-    back = MaskablePPO.load(str(tmp_path / "shop.zip"), device="cpu")
+-    assert type(back.policy).__name__ == "ShopHeadPolicy"
+-    assert th.equal(_probs(back.policy, obs, mask), _probs(model.policy, obs, mask))
+-
+-
+ def test_the_trunk_ignores_shop_actions(tmp_path):
+     """The features extractor flattens every key but shop_actions, so its input size is the base's (3875 for run10)."""
+     from sb3_contrib import MaskablePPO
+diff --git a/tests/test_upgrade_tooling.py b/tests/test_upgrade_tooling.py
+index 53810b0..61dd444 100644
+--- a/tests/test_upgrade_tooling.py
++++ b/tests/test_upgrade_tooling.py
+@@ -50,15 +50,6 @@ def test_data_dir_is_the_installed_versions_folder():
+     assert rv.data_dir("ca0c061") == ROOT / "data" / "jackdaw_ca0c061"
+ 
+ 
+-def test_scripts_that_compare_live_play_with_recorded_play_read_the_installed_version():
+-    """The arm-A harness checks and recorded-row readers must not compare a 42404f6 game with a ca0c061 record."""
+-    for name in ("scripted_shop.py", "lookahead_shop_panel.py", "board_matched.py", "shop_sample_size.py"):
+-        src = (ROOT / "scripts" / name).read_text()
+-        assert '"jackdaw_ca0c061"' not in src and "'jackdaw_ca0c061'" not in src, name
+-    fa = (ROOT / "scripts" / "failure_analysis.py").read_text()
+-    assert fa.count("jackdaw_ca0c061") == 1                     # only STEP0: the lookahead's games exist on ca0c061 alone
+-
+-
+ def test_results_page_renders_one_upgrade_table_per_version_pair(tmp_path, monkeypatch):
+     """The upgrade card becomes a list of version pairs; the cards with entry 27/31/32 pairings keep ca0c061's rows."""
+     import build_results_page as page
+diff --git a/tests/test_v3_trainer.py b/tests/test_v3_trainer.py
+index ab5227e..a752502 100644
+--- a/tests/test_v3_trainer.py
++++ b/tests/test_v3_trainer.py
+@@ -672,3 +672,14 @@ def test_windowed_throughput_logged_every_rollout_after_the_first():
+     for row in logged[1:]:
+         assert 0 < row["time/steps_per_second_window"] < 8192 / 0.01
+         assert row["time/steps_per_second"] > row["time/steps_per_second_window"]
++
++
++@pytest.mark.parametrize("flags", [["--shop", "C"], ["--shop-pool", "2"], ["--spectral-nudge", "0.5"], ["--pack-rules"],
++                                   ["--am-rule"], ["--teacher-labels", "x", "--init-from", "x.zip"],
++                                   ["--shop-teacher", "x", "--shop-teacher-lineage", "s1", "--init-from", "x.zip"]])
++def test_the_shop_era_flags_are_refused(flags, capsys):
++    """AO cut deletion step: scripted shop C, the Spectral and AM layers and the teachers left with their modules; the
++    options stay in the parser (recorded manifests keep their args) and check_args refuses them."""
++    with pytest.raises(SystemExit):
++        parse(["--native", "--discard-menu", *flags])
++    assert "retired in the AO cut" in capsys.readouterr().err

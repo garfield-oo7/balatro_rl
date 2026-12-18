@@ -120,6 +120,9 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.v3 {
         d.set_item("v3", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.hand_refs {
+        d.set_item("hand_refs", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -288,7 +291,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -304,6 +307,7 @@ impl PyNativeEnv {
         obs_version: &str,
         reward_mode: &str,
         shop_visit_cap: Option<u32>,
+        hand_cap: usize,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -323,6 +327,7 @@ impl PyNativeEnv {
             obs_version,
             reward_mode,
             shop_visit_cap,
+            hand_cap,
         };
         cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
@@ -362,6 +367,11 @@ impl PyNativeEnv {
     /// obs v3 (build plan 2.2): this episode's `(shop/ref_overflow, table/subsampled)` counts.
     fn v3_counts(&self) -> (i64, i64) {
         (self.inner.ref_overflow, self.inner.subsampled)
+    }
+
+    /// v3.1 `hand_cap=32`: this episode's `hand/ref_overflow` count.
+    fn hand_ref_overflow(&self) -> i64 {
+        self.inner.hand_ref_overflow
     }
 
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
@@ -436,6 +446,12 @@ impl PyNativeEnv {
         self.inner.cfg.shop_visit_cap
     }
 
+    /// v3.1: the hand rows kept (8 or 32).
+    #[getter]
+    fn hand_cap(&self) -> usize {
+        self.inner.cfg.hand_cap
+    }
+
     /// The discard menu's crc32 seed behind the current observation (None when it did not draw); tests and the oracle.
     #[getter]
     fn dseed(&self) -> Option<u32> {
@@ -462,6 +478,93 @@ impl PyNativeEnv {
     #[getter]
     fn over_cap(&self) -> (i64, i64) {
         (self.inner.over_cap.shop, self.inner.over_cap.pack_opening)
+    }
+
+    /// Unit 6 joker-order check (`notes/decisions/upstream/jackdaw_130/adapter_design.md` section 2), evaluation only:
+    /// what table entry `a`, a PlayHand, would score with the jokers in each of `orders`. Nothing live changes (`&self`):
+    /// the live game, the table RNG and the wrapper state stay as they are.
+    ///
+    /// Each order is a permutation of the live joker positions (`order[i]` = the live position of the joker put at
+    /// place `i`); `orders[0]` must be the agent's own order, the identity. One reorder base, a clone of the live game,
+    /// is moved to each order in turn by in-place `SwapJokersLeft` steps (the bubble moves of
+    /// `notes/decisions/v3/two_step_tarot/move_rule_sim/sim.py:81-89`, from the base's current order, so orders one
+    /// adjacent swap apart cost one swap); a clone of the base then plays the entry as the live step does
+    /// (`engine_action`, `engine_action_roundtrip`, the engine step).
+    ///
+    /// Returns `(outcomes, first_hash, first_play)`: per order `(total, phase after, error)`, with `total` the play's
+    /// `sim.last_score.total` (a float, inf or nan included) and `error` the engine's message when the clone's step
+    /// failed (then `total` and `phase` are None; the live step would have truncated or refused); `first_hash` the state
+    /// hash after the agent's-order play (the self-check: it must equal the live post-step hash); `first_play`, with
+    /// `record_first`, that play's scoring trace as jackdaw writes it (`PlayTrace::to_json` with the last score), as
+    /// JSON text. Raises ValueError for a bad `a` or order, RuntimeError when a reorder swap fails.
+    #[pyo3(signature = (a, orders, record_first=false))]
+    #[allow(clippy::type_complexity)]
+    fn replay_play_orders(
+        &self,
+        a: usize,
+        orders: Vec<Vec<usize>>,
+        record_first: bool,
+    ) -> PyResult<(Vec<(Option<f64>, Option<&'static str>, Option<String>)>, Option<String>, Option<String>)> {
+        use jackdaw_core::action::Action;
+        use jackdaw_core::game::{Game, StepError};
+        let live = self.inner.base.game().map_err(err)?;
+        let entry = self
+            .inner
+            .table
+            .get(a)
+            .ok_or_else(|| PyValueError::new_err(format!("replay_play_orders: {a} is outside the table ({})", self.inner.table.len())))?;
+        if entry.action_type != crate::obscompat::PLAY_HAND {
+            return Err(PyValueError::new_err(format!("replay_play_orders: entry {a} is action type {}, not PlayHand", entry.action_type)));
+        }
+        let n = live.gs.areas.jokers().len();
+        let identity: Vec<usize> = (0..n).collect();
+        if orders.first() != Some(&identity) {
+            return Err(PyValueError::new_err(format!("replay_play_orders: orders[0] must be the agent's order {identity:?}")));
+        }
+        for o in &orders {
+            let mut seen = vec![false; n];
+            if o.len() != n || o.iter().any(|&i| i >= n || std::mem::replace(&mut seen[i], true)) {
+                return Err(PyValueError::new_err(format!("replay_play_orders: {o:?} is not a permutation of {n} jokers")));
+            }
+        }
+        let step_msg = |e: StepError| match e {
+            StepError::Illegal(m) | StepError::Unported(m) => m,
+        };
+        let mut base = live.clone();
+        let mut cur = identity;
+        let mut t: Game = live.clone();
+        let mut out = Vec::with_capacity(orders.len());
+        let (mut first_hash, mut first_play) = (None, None);
+        for (k, order) in orders.iter().enumerate() {
+            for (pos, &want) in order.iter().enumerate() {
+                let mut i = cur.iter().position(|&x| x == want).expect("a permutation");
+                while i > pos {
+                    base.step_in_place(&Action::SwapJokersLeft(i))
+                        .map_err(|e| PyRuntimeError::new_err(format!("replay_play_orders: reorder swap {i}: {}", step_msg(e))))?;
+                    cur.swap(i - 1, i);
+                    i -= 1;
+                }
+            }
+            t.clone_from(&base);
+            if k == 0 && record_first {
+                t.set_record_scoring(true);
+            }
+            let action = engine::engine_action(entry, &t).and_then(|x| engine::engine_action_roundtrip(&x)).map_err(err)?;
+            match t.step_in_place(&action) {
+                Ok(()) => {
+                    let s = t.gs.sim.last_score.as_ref().ok_or_else(|| PyRuntimeError::new_err("a play recorded no last_score"))?;
+                    out.push((Some(s.total), Some(t.gs.phase.name()), None));
+                    if k == 0 {
+                        first_hash = Some(engine::state_hash(&t));
+                        if record_first {
+                            first_play = t.last_play().map(|p| p.to_json(t.gs.sim.last_score.as_ref()).to_string());
+                        }
+                    }
+                }
+                Err(e) => out.push((None, None, Some(step_msg(e)))),
+            }
+        }
+        Ok((out, first_hash, first_play))
     }
 }
 
@@ -525,11 +628,19 @@ fn v3_shapes() -> (Vec<usize>, usize, (usize, usize), (usize, usize), usize, usi
      ACTIONS_V3)
 }
 
+/// v3.1 `hand_cap=32` (`types.rs`): `(hand rows, (hand_refs rows, width))`. `balatro_native.shapes` and
+/// `tests/test_v31_hand_cap.py` read them.
+#[pyfunction]
+fn v31_hand_shapes() -> (usize, (usize, usize)) {
+    use crate::types::{HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31, HAND_ROWS_V31};
+    (HAND_ROWS_V31, (HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31))
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes, v31_hand_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;
@@ -538,6 +649,9 @@ mod _native {
     // W2: Python-int arithmetic and the score consumers on constructed values (tests/test_native_W2.py)
     #[pymodule_export]
     use crate::py_w2::{_w2_discard, _w2_honest, _w2_int, _w2_obscompat_rebuild, _w2_record_check, _w2_to_float, _w2_truediv};
+    // unit 6: joker-order check boards (tests and the cost timing)
+    #[pymodule_export]
+    use crate::py_w2::_jo_board;
 
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
@@ -546,7 +660,7 @@ mod _native {
     /// jackdaw revision the crate is built against.
     #[allow(non_upper_case_globals)]
     #[pymodule_export]
-    const JACKDAW_SHA: &str = "cb107f4d17a10c8e098233678f9c6dae4c020a44";
+    const JACKDAW_SHA: &str = "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975";
 
     /// shop05 crash guard version applied by `action_masks` (`table::wrapper_mask`); 0 would mean no guard.
     #[pymodule_export]

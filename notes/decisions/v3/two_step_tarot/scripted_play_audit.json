@@ -1,0 +1,210 @@
+{
+ "verified": [
+  {
+   "name": "AO1 scripted joker reorder at shop exits, with its plumbing (already known; retired in docs only)",
+   "kind": "script",
+   "what_it_does": "When the network picks NextRound in a shop in Antes 1-8, code (joker_order_rule.decide) plans SwapJokersLeft moves and plays them itself through the native step_scripted path. Each move raises the step cap by one, skips the agent-step and visit counters, and pays 0 step reward. Code then overwrites the network's NextRound index with one it re-resolves in the new table (training: acts[i] is overwritten in place; eval: a = jor.next_round_index(...), with no policy call). The 16 Dec retirement (commit 17a89aaf) changed only AGENTS.md and decisions.md. No code changed: the trainer does not refuse --joker-layer under v3, both v3 recipes pass it, and V3AO1 is the only arm v3_eval.py can play.",
+   "active_in_v3_training": "yes: ablation_a2/env.sh:38 and v31/env.sh:37 pass --joker-layer ao1, and V3_REFUSED (train_ppo_baseline.py:576-577) does not list joker_layer",
+   "active_in_v3_eval": "yes, always: the arm is hardcoded",
+   "evidence": "scripts/train_ppo_baseline.py:1046-1049 (JokerOrderLayer stacked when joker_layer is set); scripts/joker_order_layer.py:152-170 (_before_step: acts[i] = self._exit(...) / _exit_lt2), :172-211 (_exit: decide, step_one_scripted for each move, next_round_index); native/crates/balatro_native/src/native.rs:310-354 (step_scripted: base.max_steps += 1 at :338; agent counters skipped via scripted=true), :278 (cap restored at reset); obscompat.rs after_scripted_step (reward starts at 0.0); scripts/rust_scripted_shop.py:167 (V3AO1 = scripted False, money False, ao True, ao_antes ANTES_AO1), :174 (V3_ARMS), :2296-2318 (jor.fire, then a = jor.next_round_index(table, held_wrapper)); scripts/v3_eval.py:57 (ARM = \"V3AO1\"); git show --stat 17a89aaf touches only AGENTS.md and notes/decisions/v3/decisions.md. Apart from AO1, no other code path in the v3 route chooses or executes an in-game move for the agent."
+  },
+  {
+   "name": "Idle-action mask (decision D6): every joker swap, hand swap and hand sort masked",
+   "kind": "restriction",
+   "what_it_does": "The mask clears every entry of types 15-20 (SwapJokersLeft/Right, SwapHandLeft/Right, SortHandRank/Suit) in every phase. They come back only when nothing else is legal (the idle fallback, which picks nothing). The agent can never reorder its hand or its jokers, or switch to suit sort. Obs v3 also refuses shop_swaps, so the shop08 exception cannot switch on. The owner reversed D6 for hands on 16 Dec, but the code still masks them.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes",
+   "evidence": "native/crates/balatro_native/src/table.rs:37-43 (type constants), :69-72 (is_idle 15..=20), :300-310 (wrapper_mask clears idle entries; fallback to base at :308-310); native.rs:147-149 (v3 refuses shop_swaps), :606-608 (wrapper_mask when !shop_swaps); eval twin scripts/balatro_wrappers.py:78 (IDLE_ACTION_TYPES), :345-351; notes/decisions/v3/decisions.md:15 (D6: swaps stay masked), :38 (owner reversed D6 for hands, 16 Dec)."
+  },
+  {
+   "name": "Idle moves missing from the table in phases where the engine allows them",
+   "kind": "restriction",
+   "what_it_does": "The table lists hand swaps and sorts only in selecting_hand (with more than 1 card), and joker swaps only in selecting_hand and shop (with more than 1 joker). jackdaw also allows joker swaps at blind select, round eval and in packs, and hand swaps in a pack's dealt hand. In a pack the hand order picks Death's rightmost card and the order cards return to the deck. These moves never reach the table, so removing D6 alone would not expose them.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes (Python twin)",
+   "evidence": "native/crates/balatro_native/src/table.rs:161-162 (hand_idle only SelectingHand; joker_idle only SelectingHand or Shop), :174-191; scripts/compat_env.py:167-178 (py_idle_entries), :307-314; engine: jackdaw cb107f4 (/Users/garfield007/.t3/worktrees/balatro_rl/v3.1-build-55f8aa3092516fb0/native/third_party/jackdaw/crates) jackdaw-env/src/mask.rs BlindSelect/RoundEval/Shop/PackOpening arms call joker_swaps, and PackOpening calls hand_swaps; jackdaw-core/src/legal.rs:113-117 (comment: the pack hand's order picks Death's rightmost card)."
+  },
+  {
+   "name": "No selling at round eval (compat edit e)",
+   "kind": "restriction",
+   "what_it_does": "SellJoker and SellConsumable (types 9 and 10) are dropped from the table in round_eval, although jackdaw and the real game allow selling there (G203). The agent can still sell in the next shop.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes",
+   "evidence": "native/crates/balatro_native/src/table.rs:195-197 ('continue; // edit (e)'); scripts/compat_env.py:318-319; engine allows it: jackdaw-env/src/mask.rs RoundEval arm (sell_jokers, sell_consumables, comment 'Card:can_sell_card has no state gate (G203)')."
+  },
+  {
+   "name": "Random subsample of card combos to 218 per action type",
+   "kind": "restriction",
+   "what_it_does": "Each card-selecting action type (PlayHand, Discard, and each card-targeting consumable or pack card) keeps at most 218 of its combos. Above that, the table RNG drops the rest at random, so legal plays, discards or targets vanish for that step. This happens with 9 or more cards in hand: C(9,1..5) = 381. The RNG is reseeded to the constant S9 at every reset, so the drop is reproducible, but code chooses it, not the network. The Cerulean Bell filter runs after this subsample.",
+   "active_in_v3_training": "yes, whenever a type has more than 218 combos (9+ cards in hand)",
+   "active_in_v3_eval": "yes (Python twin, same budget)",
+   "evidence": "native/crates/balatro_native/src/table.rs:32 (CARD_COMBO_BUDGET = 218), :76-84 (subsample = rng.choice), :111-118 (card_actions), called for card-only types at :208-211 and targeted entries at :217-219; native.rs:276-279 (np_rng = NpRng::default_rng(S9_SEED) at each reset); scripts/compat_env.py:98-106 (_card_actions subsample to CARD_COMBO_BUDGET), :121-125 (set_combo_budget)."
+  },
+  {
+   "name": "Whole-table cap of 2304 entries (random subsample of non-play entries)",
+   "kind": "restriction",
+   "what_it_does": "When a state has more than 2304 table entries, every PlayHand and Discard entry is kept and the rest (shop buys, sells, uses, pack picks and so on) are cut down at random to fit. Legal moves disappear for that step. Counted as table/subsampled. Rare.",
+   "active_in_v3_training": "yes, only on overflow",
+   "active_in_v3_eval": "yes, only on overflow (Python twin)",
+   "evidence": "native/crates/balatro_native/src/types.rs:36 (ACTIONS_V3 = 2304); table.rs:236-245 (keep count(type<=1), subsample rest to max_actions - keep); native.rs:258-262 (subsampled counter); scripts/compat_env.py:357-362; recipe --actions 2304 at ablation_a2/env.sh:33."
+  },
+  {
+   "name": "Shop visit cap of 30 actions",
+   "kind": "restriction",
+   "what_it_does": "After 30 agent actions in one shop visit (pack openings included), the mask keeps only the exit: NextRound in the shop, SkipPack in a pack. Buying, selling, rerolling, using and picking are removed. Code never executes the exit. The network still picks it, though it is the only legal entry. That pick is counted as run/forced_exits. If the exit is not legal (an Arcana or Spectral pack that cannot be skipped), the mask is left unchanged. The counter resets only outside shop and pack_opening.",
+   "active_in_v3_training": "yes (--shop-visit-cap 30)",
+   "active_in_v3_eval": "yes (shop_visit_cap read from the training manifest; required for obs v3)",
+   "evidence": "native/crates/balatro_native/src/native.rs:591-597 (action_masks applies visit_cap_mask when capped); table.rs:339-351 (visit_cap_mask, illegal-exit fallback); obscompat.rs:95-124 (in_visit, visit_exit, Rules::capped), before_step (forced_exits, visit_actions), after_step_from (reset outside a visit); scripts/balatro_wrappers.py:302-323, :369-370; scripts/v3_eval.py:187-207; ablation_a2/env.sh:34."
+  },
+  {
+   "name": "Episode step cap max_steps 1000",
+   "kind": "restriction",
+   "what_it_does": "The episode is truncated when the engine step count reaches 1000, whatever the game state. Under reward v3 a truncation pays 0, not a loss. Each AO1 scripted swap raises the cap by one, and reset restores it.",
+   "active_in_v3_training": "yes (--max-steps 1000)",
+   "active_in_v3_eval": "yes (max_steps from the manifest)",
+   "evidence": "native/crates/balatro_native/src/env.rs:256-257 (truncated = step_count >= max_steps || not_ported); obscompat.rs:91-92 (REWARD_V3 truncation 0.0); native.rs:278, :338; scripts/v3_eval.py:187-195 (max_steps in ENV_ARGS/env_flags); ablation_a2/env.sh:34."
+  },
+  {
+   "name": "Policy sets a -1e8 logit on shop and pack entries that have no shop_refs row",
+   "kind": "restriction",
+   "what_it_does": "In the shop and pack_opening phases, V3Policy and V31Policy set every action logit to NEG (-1e8) and score only the entries that have a shop_refs row. A legal entry without a row cannot be picked in practice, even though the mask allows it. An entry gets no row when there are more than 64 distinct (type, entity) slots, when a target is at hand index 32 or above, or when it has 4 or more target cards (shop/ref_overflow). Only types 5-14 and 22 get rows. In these phases the only other types are swaps, which are masked anyway.",
+   "active_in_v3_training": "yes, only on ref overflow",
+   "active_in_v3_eval": "yes, same policy",
+   "evidence": "scripts/v3_policy.py:70-73 (shop_phase = shop or pack), :203-216 (th.where(shop, NEG, logits).index_put((b, a), z)); scripts/v31_policy.py:261; scripts/shop_head.py:60 (NEG = -1e8); native/crates/balatro_native/src/shop.rs:862-895 (row only for REROLL..=PICK or BUY_USE; overflow on > 64 slots, targets.len() >= 4, or target >= 32); types.rs:28,31,33."
+  },
+  {
+   "name": "Automatic hand sort (rank descending), locked because sorts and swaps are masked: fixes scoring order and Death's direction",
+   "kind": "engine-default",
+   "what_it_does": "After every draw the engine re-sorts the hand by gs.hand_sort, which starts at rank-descending. Only the SortHand action changes the mode, and it is masked (D6), as are hand swaps. The hand order is therefore always set by the engine. Played cards score in hand-position order (sorted_highlighted), so the agent cannot order them for Photograph, Hanging Chad, or mixed +Mult/xMult. Death copies the rightmost highlighted card, so with rank-descending order the lower-ranked card is always the one copied. The sort itself matches the real game; the masking removes the agent's way to change it.",
+   "active_in_v3_training": "yes, on every draw",
+   "active_in_v3_eval": "yes",
+   "evidence": "jackdaw cb107f4 at /Users/garfield007/.t3/worktrees/balatro_rl/v3.1-build-55f8aa3092516fb0/native/third_party/jackdaw/crates: jackdaw-core/src/flow.rs:226-248 (sort_after_draw -> sort_hand), :52-60 (sorted_highlighted sorts by hand position); jackdaw-core/src/run.rs:92 (hand_sort: HandSort::Desc); jackdaw-env/src/action.rs SortHandRank/SortHandSuit -> Action::SortHand; jackdaw-core/src/consumables/hand.rs:24-35 (Death: rightmost highlighted card); masking: native table.rs:300-310."
+  },
+  {
+   "name": "Joker order fixed by acquisition order (AO1 is the only thing that ever reorders)",
+   "kind": "engine-default",
+   "what_it_does": "New jokers are appended in the order acquired. Joker swaps are masked (D6) and are not enumerated outside hand play and the shop. Today only AO1 reorders jokers. Once AO1 is retired, nothing can change joker order until swaps are unmasked and enumerated, through arm J or a D6 change.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes",
+   "evidence": "native table.rs:162, :182-187, :300-310; native.rs:147-149 (shop_swaps refused under v3); scripts/balatro_wrappers.py:345-351; notes/decisions/v3/decisions.md:41-42 (16 Dec rows 'AO and arm J', 'No scripted play anywhere')."
+  },
+  {
+   "name": "Cerulean Bell forced card added first to every consumable's targets",
+   "kind": "engine-default",
+   "what_it_does": "During Cerulean Bell the engine highlights the forced card first, then the network's chosen targets. The executed target set can differ from the table entry the network picked: Strength chosen on [a] runs on [forced, a]. This matches the real game.",
+   "active_in_v3_training": "yes, only when a targeting consumable is used during Cerulean Bell",
+   "active_in_v3_eval": "yes, same condition",
+   "evidence": "jackdaw-core/src/action.rs:255-279 (consumable_highlight pushes the forced_selection card first) in the cb107f4 checkout above; scripts/balatro_wrappers.py:84-86 describes the same."
+  },
+  {
+   "name": "NotPorted engine actions truncate the episode",
+   "kind": "engine-default",
+   "what_it_does": "If jackdaw returns Unported for an action, the game is left unchanged and the episode is truncated (reward 0 under v3). The agent cannot play past an unported mechanic. Gate T9 expects 0 of these.",
+   "active_in_v3_training": "yes, only on an unported action",
+   "active_in_v3_eval": "yes, same condition",
+   "evidence": "native/crates/balatro_native/src/engine.rs:52-72 (step_live: Unported -> LiveStep::NotPorted, game unchanged); env.rs:246-257 (truncated when not_ported)."
+  },
+  {
+   "name": "Vanilla automatic game flow; no auto cash-out, auto skip or auto select",
+   "kind": "engine-default",
+   "what_it_does": "Between agent decisions the engine runs queued events: draws, the end of a round, a pack closing at 0 choices left, tag effects, and the random outcomes of untargeted consumables. These follow vanilla rules, and each agent step is exactly one engine action. CashOut, SelectBlind, SkipBlind, NextRound, Reroll, RerollBoss and SkipPack are ordinary table entries that the network picks. No player choice is skipped or made automatically.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes",
+   "evidence": "native table.rs:46-48 (is_simple types 2..=7, 19-21: plain entries), :200-201; env.rs step (one engine::step_live per agent step, nothing in between); jackdaw-env/src/mask.rs per-phase legality (CashOut at RoundEval, NextRound at Shop, SkipPack only when the pack can be skipped)."
+  },
+  {
+   "name": "Engine default targets (default_targets) for target-less UseConsumable, PickPackCard and BuyAndUse entries: latent",
+   "kind": "engine-default",
+   "what_it_does": "jackdaw's to_engine fills in a hand selection when such an entry carries no cards: the first legal selection consumable_use finds. On the v3 table it never decides anything. Every consumable or pack card that needs targets gets explicit card combos. Aura is expanded per card. A shop card needing a selection is not buy-and-usable, because the shop has no hand. It is listed so a table change (such as two-step targeting) does not route through it silently.",
+   "active_in_v3_training": "no (code path runs, but supplies no target)",
+   "active_in_v3_eval": "no (same)",
+   "evidence": "jackdaw-env/src/action.rs:245-255 (default_targets), :310-337 (UseConsumable cards.or_else(default_targets), PickPackCard None -> default_targets, BuyAndUse cards.or_else) in the cb107f4 checkout; native table.rs:51-53 (22 entity-only), :212-231 (needs -> explicit combos; Aura expansion)."
+  },
+  {
+   "name": "Cerulean Bell play/discard filter and bell_guard (mirror engine legality)",
+   "kind": "not-play",
+   "what_it_does": "Under Cerulean Bell the mask removes every PlayHand/Discard combo without the forced card. bell_guard also removes each card-targeted UseConsumable entry without the forced card whose distinct targets + 1 exceed that consumable's maximum. The engine refuses both kinds of action as illegal, so no legal game move is lost. Neither one picks or replaces an action. 'bell_guard' in the eval identity is only a version stamp (BELL_GUARD_VERSION 1) of this mask.",
+   "active_in_v3_training": "yes, Cerulean Bell only",
+   "active_in_v3_eval": "yes, Cerulean Bell only",
+   "evidence": "native table.rs:278-337 (BELL_GUARD_VERSION, consumable_maxes, wrapper_mask Bell loops); native.rs:600-608; scripts/balatro_wrappers.py:84-123, :352-358; scripts/rust_shop_panel.py:293-297 (identity stamp); scripts/train_ppo_baseline.py:969-973; engine refusal: jackdaw-core/src/action.rs:329-339 ('the forced card (Cerulean Bell) must be selected') and consumable_highlight limit at :272-277."
+  },
+  {
+   "name": "Scored-menu logit bias (code-computed hand scores added to PlayHand/Discard logits)",
+   "kind": "not-play",
+   "what_it_does": "Native code computes per-combo score bounds and a simulated discard value. The policy adds them to the logits through learned weights that start at (0.5, 0.5, 0) for low/high/hidden and 0 for the two discard channels. It never forces or replaces an action, and the network can learn to scale it down. It is a hand-built lookahead prior on the network's choice, though, the nearest thing to scripted play left in the path, so the owner should rule on it.",
+   "active_in_v3_training": "yes (honest_menu, --discard-menu)",
+   "active_in_v3_eval": "yes (same loaded policy)",
+   "evidence": "scripts/scored_menu.py:29-31 (HONEST_W_INIT = (0.5, 0.5, 0.0); DISCARD_KEYS start at 0), :75-83 (logits + menu @ menu_weights); scripts/slot_head.py:107-113; native/crates/balatro_native/src/native.rs:510-545 (menus computed); train_ppo_baseline.py:926-928."
+  },
+  {
+   "name": "Aura expansion (compat edit c)",
+   "kind": "not-play",
+   "what_it_does": "jackdaw's single untargeted Aura entry is replaced by one entry per editionless hand card, so the network, not the engine default, picks Aura's target.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes",
+   "evidence": "native table.rs:220-227 (AURA_KEY branch); scripts/compat_env.py:345-348."
+  },
+  {
+   "name": "Dead end, idle fallback and end at the win",
+   "kind": "not-play",
+   "what_it_does": "An index past the table (only possible with no legal move) ends the game as a v3 loss. The idle fallback restores swaps/sorts only when nothing else is legal, so the agent always has a move. The episode ends at the Ante 8 Boss win (end_on_win, no endless mode). Every game is b_red at stake 1. None of these picks a move for the agent.",
+   "active_in_v3_training": "yes (dead ends rare)",
+   "active_in_v3_eval": "yes",
+   "evidence": "native.rs:364-366 (a >= table.len() -> dead_end); obscompat.rs dead_end (RewardMode::V3 -> step + loss, terminated); table.rs:308-310 (fallback); env.rs:172 (end_on_win true), :229 (new_run(\"b_red\", 1, seed)), :255 (terminated on won); scripts/balatro_wrappers.py:133-147, :446-454."
+  },
+  {
+   "name": "Inactive scripted rules in ShopController/_play_seed under arm V3AO1 (kind corrected from script)",
+   "kind": "not-play",
+   "what_it_does": "The legacy rules (scripted shop C/D, money reserve, AM, AR, LH/LHF, R/RB/RR/B1, DC, AOV, pack rules, OH, K, AF, AO2) buy, sell, reroll, mask NextRound or replace plays in other arms. V3AO1 sets only scripted=False, money=False, ao=True. act() returns None, restrict() returns the mask unchanged, and every other hook is gated on a flag that is off. The network's greedy predict stands.",
+   "active_in_v3_training": "no (the training route does not use ShopController; --shop none is required)",
+   "active_in_v3_eval": "no (flags off for V3AO1)",
+   "evidence": "scripts/rust_scripted_shop.py:167 (V3AO1 flags), :1437-1443 (restrict returns mask unless AM or money), :1478-1481 (act returns None unless scripted), :2050-2084 (decision None -> model.predict(..., deterministic=True)), :2283-2296 (AO2 etc. gated on flags); scripts/v3_eval.py:266 (refuses a policy with a sell_rule); scripts/rust_shop_panel.py:407-416 (refuse_scripted_policy)."
+  },
+  {
+   "name": "Training-side rule layers refused under v3 (kind corrected from script)",
+   "kind": "not-play",
+   "what_it_does": "SpectralLayer (spectral_nudge, pack_rules), SearchLayer (am_rule), SwapLayer (shop_swaps), LateStartLayer, teachers, scripted shop C and shop_pool would act or mask during training. check_v3_args refuses every one of them. The exception is --joker-layer (AO1), which is not refused.",
+   "active_in_v3_training": "no (refused at the argument check)",
+   "active_in_v3_eval": "n/a",
+   "evidence": "scripts/train_ppo_baseline.py:576-577 (V3_REFUSED), :606-612 (bad flags incl. spectral_nudge, shop_pool, shop != none -> p.error), :1029-1045 (layers stacked only when set)."
+  },
+  {
+   "name": "Reward, rollout mechanics and pass-through wrappers",
+   "kind": "not-play",
+   "what_it_does": "Reward v3 (ladder blind +1, ante +1, win +25, loss -1, step 0, truncation 0) and VecNormalize (norm_obs False) shape learning only. RecordingNativeVecEnv records moves, and --resume replays recorded moves (the network's own plus AO1 swaps) to rebuild games. Training samples from the masked policy, and evaluation takes the greedy argmax. BlindRecorder, MechanicsWrapper, HandEventWrapper, CrashCaptureWrapper, HandSummaryWrapper and ShopActionsWrapper only count, capture or add observations.",
+   "active_in_v3_training": "yes",
+   "active_in_v3_eval": "yes (greedy; no replay)",
+   "evidence": "native/crates/balatro_native/src/obscompat.rs:91-92 (REWARD_V3); scripts/train_ppo_baseline.py:1050-1052 (VecNormalize norm_obs=False); scripts/v3_train.py:102-182 (recording, replay); scripts/native_vec_env.py:183-196 (autoreset); scripts/rust_scripted_shop.py:2084 (deterministic=True); scripts/hand_features.py:237-238,333-338; scripts/rust_shop_view.py:451-500; scripts/crash_capture.py:197-207; scripts/blind_recorder.py:87-112."
+  }
+ ],
+ "refuted": [
+  {
+   "name": "bell_guard as a 'guard that acts' / script",
+   "reason": "It never picks or replaces an action. It only masks UseConsumable entries the engine would refuse as Illegal: consumable_highlight prepends the forced card, and the entry would exceed the max (jackdaw-core/src/action.rs:255-279). The Bell play/discard filter likewise drops only combos the engine refuses (action.rs:329-339). Both remove no legal move, so they are not even restrictions. Kept in the verified list as not-play."
+  },
+  {
+   "name": "Obs v1/v2 skip of RerollBoss and BuyAndUse (edit a)",
+   "reason": "Not active in v3: table.rs:170 skips SKIPPED types only when !v3, and enumerate_v3 lists types 21 and 22 (compat_env.py:308 has the same v3 exception)."
+  },
+  {
+   "name": "shop08 swap rule (swap_mask)",
+   "reason": "Not active in v3: EnvConfig::check refuses shop_swaps under obs v3 (native.rs:147-149), agent_mask uses wrapper_mask when !shop_swaps (native.rs:606-608), and V3_REFUSED lists shop_swaps (train_ppo_baseline.py:576). It would also add moves, not remove them."
+  },
+  {
+   "name": "Shop visit cap 'executes' or 'forces' the exit",
+   "reason": "Partly refuted. visit_cap_mask only edits the mask (table.rs:339-351), and the network still samples or argmaxes the one legal exit. No code path steps NextRound or SkipPack itself. Classified as a restriction, not a script."
+  },
+  {
+   "name": "Auto cash-out, auto skip or auto blind select",
+   "reason": "None exists. CashOut, SelectBlind, SkipBlind, NextRound, Reroll and SkipPack are plain table entries (table.rs:46-48 is_simple 2..=7, pushed at :200-201). BaseEnv::step runs exactly one engine action per agent step (env.rs step). The engine's settle loop runs only vanilla automatic events."
+  },
+  {
+   "name": "Legacy ShopController rules and training-side rule layers as active scripts",
+   "reason": "Their code exists, but they are inactive on the v3 routes. V3AO1 sets none of their flags (rust_scripted_shop.py:167, :1437-1443, :1478-1481), and check_v3_args refuses the training layers (train_ppo_baseline.py:576-577, :606-612). Kind corrected to not-play in the verified list."
+  },
+  {
+   "name": "Searcher-quoted eval counts (39,423 AO firings, 502 hand decisions with more than 8 cards, forced_exits 0, truncations 0, A2 learned menu weights)",
+   "reason": "Not checked against the data files in this pass, so not relied on. The verified items rest on code only."
+  }
+ ]
+}

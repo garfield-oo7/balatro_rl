@@ -1,0 +1,4 @@
+band,A2_n,A2_clear,A2_median_score_over_target,A2_jokers,A2_discards,A2_top_types,v3.1_n,v3.1_clear,v3.1_median_score_over_target,v3.1_jokers,v3.1_discards,v3.1_top_types
+A1-3,273,0.985,2.46,4.13,0.36,Pair:87 Two Pair:71 High Card:46,262,0.874,2.127,4.01,0.31,Two Pair:82 Pair:67 Straight:30
+A4-5,251,0.797,1.28,5.16,1.17,Two Pair:74 Pair:60 Straight:46,233,0.549,0.953,5.09,0.23,Two Pair:113 Pair:51 High Card:20
+A6-8,162,0.451,0.855,5.27,1.91,Two Pair:64 Straight:30 Pair:25,96,0.146,0.605,5.27,0.28,Two Pair:45 Pair:22 Three of a Kind:9

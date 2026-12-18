@@ -195,10 +195,13 @@ class HandSummaryWrapper(gym.Wrapper):
     SCORE_KEYS = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 
     def __init__(self, env: gym.Env, scored_menu: bool = False, honest: bool = False, discard_menu: bool = False,
-                 discard_draws: int = 6, *, obs_version: str = "v1") -> None:
+                 discard_draws: int = 6, *, obs_version: str = "v1", hand_cap: int = 8) -> None:
         super().__init__(env)
         from public_view import check_version, is_public
+        from v3_shapes import HAND_ROWS_V31, check_hand_cap
         self.obs_version = check_version(obs_version)            # shop09: "v2" = scripts/public_view.py; v3 builds on it
+        self.hand_refs = check_hand_cap(hand_cap, self.obs_version) == HAND_ROWS_V31   # v3.1: the `hand_refs` key
+        self.hand_ref_overflow = 0                      # v3.1: observations with a play/discard card past row 32
         if is_public(self.obs_version) and not honest:
             raise ValueError(f"obs {self.obs_version} needs the honest stack (honest_menu)")
         self.scored_menu, self.honest = scored_menu, honest
@@ -226,6 +229,9 @@ class HandSummaryWrapper(gym.Wrapper):
         if self.obs_version == "v3":                     # v3 build plan 2.1: the `v3` key (public_view.v3_key)
             from v3_shapes import D_V3
             spaces["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
+        if self.hand_refs:                               # v3.1 build plan 2 (`public_view.hand_refs_v31`)
+            from v3_shapes import hand_refs_space
+            spaces["hand_refs"] = hand_refs_space()
         self.observation_space = gym.spaces.Dict(spaces)
 
     # pass-throughs the scripts rely on (gymnasium 1.x wrappers do not forward attributes)
@@ -270,6 +276,7 @@ class HandSummaryWrapper(gym.Wrapper):
         obs, info = self.env.reset(**kwargs)
         self.score_check = dict.fromkeys(self.SCORE_KEYS, 0)
         self.memo.reset()
+        self.hand_ref_overflow = 0
         return self._augment(obs), info
 
     def _pending_check(self, action: int):
@@ -334,7 +341,10 @@ class HandSummaryWrapper(gym.Wrapper):
         elif term or trunc:
             for k, v in self.score_check.items():
                 info[f"score/{k}"] = v
-        return self._augment(obs), reward, term, trunc, info
+        obs = self._augment(obs)
+        if self.hand_refs and (term or trunc):
+            info["hand/ref_overflow"] = int(self.hand_ref_overflow)
+        return obs, reward, term, trunc, info
 
     def _augment_v2(self, obs: dict, cache, phase: str) -> dict:
         """obs v2 (shop09; scripts/public_view.py): the honest pass with gates F and J, the fail-closed check, the
@@ -384,6 +394,9 @@ class HandSummaryWrapper(gym.Wrapper):
                     obs["menu_discard_ratio"] = np.zeros(self.menu_size, dtype=np.float32)
         if mode is not None:
             obs["v3"] = pv.v3_key(d, mode)
+        if self.hand_refs:
+            obs["hand_refs"], overflow = pv.hand_refs_v31(self.action_table, phase)
+            self.hand_ref_overflow += int(overflow)
         return obs
 
     def _augment_honest(self, obs: dict, cache, phase: str) -> dict:

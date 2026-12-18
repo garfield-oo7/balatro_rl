@@ -149,3 +149,11 @@ behaviour for this later on". Rule taken: every pass from shop15 on reports a de
 (games holding Obelisk per copy; hands with Obelisk held; share that are the most-played hand vs the same antes without
 it; share with lead >= 6 and >= 10 by Antes 1-5 / 6+; Obelisk xMult on boards). Not fixed now; if after a few passes the
 agent still never builds the lead, a fix (input, teacher scenarios or a buy filter) goes to a questions round.
+
+## Joker order per hand, not only at shop exit (owner, 16 Dec 2026)
+
+Owner, citing the expert transcripts (Balatro University / Dr. Spector, `notes/decisions/v3/REPORT.md`): experts
+rearrange jokers during a blind, to keep the best joker order for each hand or discard they play. "That is not
+something that I guess we should do now. But this is something to keep in mind." Today AO reorders jokers only at
+shop exit, and the agent's joker swaps stay masked (D6; shop08r saw 33-41% immediate undos). Revisit once hand
+rearranging (two-step Tarot thread, `notes/decisions/v3/two_step_tarot/`) shows how ordered choices behave in training.

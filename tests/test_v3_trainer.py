@@ -24,7 +24,6 @@ import torch as th  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import joker_order_rule as jor  # noqa: E402
 import train_ppo_baseline as tpb  # noqa: E402
 import v3_train as v3t  # noqa: E402
 from native_vec_env import NativeVecEnv  # noqa: E402
@@ -36,8 +35,7 @@ ENV = dict(honest_menu=True, discard_menu=True, actions=640, max_steps=1000, thr
 BASE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--actions", "640",
         "--max-steps", "1000", "--n-envs", "2", "--batch-size", "64", "--n-epochs", "2", "--gamma", "0.998",
         "--gae-lambda", "0.98", "--lr-schedule", "linear", "--lr-final", "3e-5", "--ent-coef", "0.03", "--ent-schedule",
-        "linear", "--ent-final", "0.005", "--schedule-steps", "2048", "--norm-reward", "--joker-layer", "ao1",
-        "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1"]
+        "linear", "--ent-final", "0.005", "--schedule-steps", "2048", "--norm-reward", "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1"]
 HAS_SETTER = hasattr(NativeVecEnv, "set_episode_count")
 
 
@@ -59,8 +57,7 @@ def has_obs_v3() -> bool:
 
 @pytest.fixture(params=["v2", "v3"])
 def obs(request):
-    """The obs version the env-level tests run on: v3 once the S0 module builds it (JokerOrderLayer must then accept
-    v3 shop rows too, build plan 2.8)."""
+    """The obs version the env-level tests run on: v3 once the S0 module builds it."""
     if request.param == "v3" and not has_obs_v3():
         pytest.skip("this balatro_native has no obs v3 (S0, build plan 4.1)")
     env = env_of(request.param)
@@ -97,6 +94,19 @@ def run_main(monkeypatch, cwd: Path, argv: list[str]) -> None:
 def run_folder(cwd: Path, name: str) -> Path:
     (d,) = list((cwd / "runs").glob(f"*/{name}"))
     return d
+
+
+def assert_ledger_covers(run: Path) -> None:
+    """The supervisor's rule (supervisor_v3a2.sh `verified`): a checkpoint or final.zip counts only if the last line
+    for it in artifacts.jsonl names this run and carries its sha256. Every one on disk must pass."""
+    import hashlib
+    last = {r["file"]: r for r in map(json.loads, (run / tpb.ARTIFACT_LEDGER).read_text().splitlines())}
+    files = sorted(run.glob("ckpt/ppo_*_steps.zip")) + sorted(run.glob(f"ckpt/ppo_*_steps{v3t.BUNDLE_SUFFIX}"))
+    assert files and (run / "final.zip").is_file()
+    for f in [*files, run / "final.zip"]:
+        rel = str(f.relative_to(run))
+        assert last.get(rel, {}).get("run") == run.name, rel
+        assert last[rel]["sha256"] == hashlib.sha256(f.read_bytes()).hexdigest(), rel
 
 
 def zip_params(path: Path) -> dict:
@@ -255,13 +265,123 @@ RECIPE = ["--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--o
           "--torch-threads", "2", "--native-threads", "3", "--run-name", "v3_0_s1"]
 ABLATION_A = [{"0.998": "0.99", "0.98": "0.95", "v3_0_s1": "v3_0_myopic_s1"}.get(a, a) for a in RECIPE]
 ABLATION_A[ABLATION_A.index("--reward") + 1] = "legacy"
+ABLATION_A2 = [{"0.998": "0.99", "0.98": "0.95", "v3_0_s1": "v3_0_short_s1"}.get(a, a) for a in RECIPE]   # v3 reward
+
+
+def parse_recorded(argv: list[str]):
+    """A recorded command line of a run before 16 Dec 2026, by the parser alone (check_args refuses its joker layer)."""
+    return tpb.build_parser().parse_args(argv)
+
+
+def test_the_recorded_ao_recipes_are_refused_now(capsys):
+    """v3.0, A, A2 and v3.1 trained with the AO joker layer; the trainer refuses that flag since 16 Dec 2026."""
+    for argv in (RECIPE, ABLATION_A, ABLATION_A2, V31):
+        with pytest.raises(SystemExit):
+            parse(argv)
+        assert "--joker-layer (the scripted AO joker reorder) was retired" in capsys.readouterr().err
 
 
 def test_recipe_command_lines_parse():
-    v3, a = parse(RECIPE), parse(ABLATION_A)
+    v3, a = parse_recorded(RECIPE), parse_recorded(ABLATION_A)
     assert (v3.gamma, v3.gae_lambda, v3.reward, a.gamma, a.gae_lambda, a.reward) == (0.998, 0.98, "v3", 0.99, 0.95, "legacy")
     assert v3.n_envs * v3.n_steps % v3.batch_size == 0 and v3.schedule_steps == 30_000_000
     assert {k for k in vars(v3) if vars(v3)[k] != vars(a)[k]} == {"gamma", "gae_lambda", "reward", "run_name"}
+    a2 = parse_recorded(ABLATION_A2)
+    assert (a2.gamma, a2.gae_lambda, a2.reward, a2.run_name) == (0.99, 0.95, "v3", "v3_0_short_s1")
+    assert {k for k in vars(v3) if vars(v3)[k] != vars(a2)[k]} == {"gamma", "gae_lambda", "run_name"}
+
+
+# No-AO baseline (owner, 16 Dec 2026): A2 with AO switched off (no --joker-layer), copies v3_noao_s1..s3 on seeds 1..3,
+# so the same deal streams as A2. v3_eval plays it with arm V3.
+NO_AO = [a for a in ABLATION_A2 if a not in ("--joker-layer", "ao1")]
+NO_AO[NO_AO.index("v3_0_short_s1")] = "v3_noao_s1"
+
+
+def test_no_ao_recipe_is_a2_without_the_joker_layer():
+    a2, no_ao = vars(parse_recorded(ABLATION_A2)), vars(parse(NO_AO))
+    assert ABLATION_A2[ABLATION_A2.index("--joker-layer") + 1] == "ao1" and "--joker-layer" not in NO_AO
+    assert (no_ao["run_name"], no_ao["seed"], "joker_layer" in no_ao) == ("v3_noao_s1", 1, False)
+    assert {k for k in a2.keys() | no_ao.keys() if a2.get(k) != no_ao.get(k)} == {"joker_layer", "run_name"}
+
+
+V31 = [*ABLATION_A2, "--hand-cap", "32"]                                 # v3.1 build plan 4: A2 + v31 + hand_cap 32
+V31[V31.index("--policy") + 1] = "v31"
+V31[V31.index("v3_0_short_s1")] = "v3_1_s1"
+
+
+def test_v31_recipe_is_a2_with_the_policy_and_hand_cap():
+    a2, v31 = vars(parse_recorded(ABLATION_A2)), vars(parse_recorded(V31))
+    assert (v31["policy"], v31["hand_cap"], v31["run_name"]) == ("v31", 32, "v3_1_s1")
+    assert {k for k in a2.keys() | v31.keys() if a2.get(k) != v31.get(k)} == {"policy", "hand_cap", "run_name"}
+
+
+@pytest.mark.parametrize("argv, match", [
+    (["--policy", "v31"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v31", "--hand-cap", "8"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v31", "--hand-cap", "32", "--obs-version", "v2"], "--policy v31 reads obs v3 with --hand-cap 32"),
+    (["--policy", "v3", "--hand-cap", "32"], "--policy v3 reads obs v3 with --hand-cap 8"),
+    (["--hand-cap", "32"], "need --policy v3"),
+    (["--policy", "v31", "--hand-cap", "16"], "invalid choice: '16' (choose from '8', '32')"),
+])
+def test_hand_cap_refusals(argv, match, capsys):
+    base = ["--native", "--discard-menu", "--shop-actions", "--seed-in-prefix", "--obs-version", "v3", "--actions", "2304",
+            "--n-envs", "2", "--n-steps", "64", "--batch-size", "64"]
+    with pytest.raises(SystemExit):
+        parse([*base, *argv])
+    assert match in capsys.readouterr().err
+
+
+HAS_HAND_CAP = "hand_cap" in __import__("inspect").signature(NativeVecEnv.__init__).parameters
+NEEDS_HAND_CAP = pytest.mark.skipif(not HAS_HAND_CAP, reason="NativeVecEnv has no hand_cap (v3.1 Track N not merged)")
+
+
+def v31_argv() -> list[str]:
+    """BASE on obs v3 with --policy v31 --hand-cap 32 (the short-run flags of the v3 tests)."""
+    argv = [a if a != "v2" else "v3" for a in BASE]
+    argv[argv.index("--actions") + 1] = str(V.ACTIONS_V3)
+    argv[argv.index("--policy") + 1] = "v31"
+    return [*argv, "--hand-cap", "32"]
+
+
+@pytest.mark.skipif(HAS_HAND_CAP, reason="this NativeVecEnv has hand_cap (Track N merged)")
+def test_hand_cap_refused_loudly_without_the_native_argument():
+    with pytest.raises(SystemExit, match="no hand_cap argument"):
+        tpb.native_vec_env(parse([*v31_argv(), "--n-steps", "32"]), "X")
+
+
+@NEEDS_HAND_CAP
+def test_a1_fresh_v31_trains_saves_and_reloads(monkeypatch, tmp_path):
+    """T1: a fresh --policy v31 --hand-cap 32 run builds V31Policy on the hand_cap 32 env, records both in the
+    manifest and its effective check, and its final.zip loads in a fresh process with only scripts/ on sys.path."""
+    run_main(monkeypatch, tmp_path, [*v31_argv(), "--n-steps", "64", "--timesteps", "128", "--run-name", "v31a1"])
+    out = run_folder(tmp_path, "v31a1")
+    man = json.loads((out / "manifest.json").read_text())
+    eff = man["effective"]["v3"]
+    assert (eff["policy"], eff["hand_cap"], eff["net_arch"]) == ("V31Policy", 32, {"pi": [256, 256], "vf": [256, 256]})
+    assert (man["args"]["policy"], man["args"]["hand_cap"], man["v3"]["policy"]) == ("v31", 32, "V31Policy")
+    assert set(man["v3"]["module_sha256"]) == {"v3_policy", "v31_policy", "v3_train"}
+    load = ("import sys; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
+            "m = MaskablePPO.load(sys.argv[2], device='cpu'); "
+            "print(type(m.policy).__name__, m.observation_space['hand_card'].shape[0], 'hand_refs' in m.observation_space.spaces)")
+    got = subprocess.run([sys.executable, "-c", load, str(ROOT / "scripts"), str(out / "final.zip")], capture_output=True,
+                         text=True, check=True).stdout.split()
+    assert got[-3:] == ["V31Policy", "32", "True"]
+
+
+@NEEDS_HAND_CAP
+def test_resume_of_a_v31_run_as_a_v3_run_is_refused_before_any_write(monkeypatch, tmp_path, capsys):
+    run_main(monkeypatch, tmp_path, [*v31_argv(), "--n-steps", "32", "--timesteps", "64", "--run-name", "v31r"])
+    out = run_folder(tmp_path, "v31r")
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    argv = [*v31_argv(), "--n-steps", "32", "--timesteps", "128", "--run-name", "v31r", "--resume",
+            str(out / "ckpt/ppo_64_steps.zip")]
+    cap = argv.index("--hand-cap")                           # by position: "32" is also --n-steps' value
+    argv = [{"v31": "v3"}.get(a, a) for a in argv[:cap] + argv[cap + 2:]]
+    with pytest.raises(SystemExit):                          # --policy v3, hand_cap 8 by absence: V3Policy's recipe
+        run_main(monkeypatch, tmp_path, argv)
+    err = capsys.readouterr().err
+    assert "flags differ from the first launch" in err and "'hand_cap': (32, None)" in err and "'policy': ('v31', 'v3')" in err
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
 
 
 def test_resume_of_a_v3_run_without_policy_v3_is_refused(monkeypatch, tmp_path, capsys):
@@ -270,8 +390,7 @@ def test_resume_of_a_v3_run_without_policy_v3_is_refused(monkeypatch, tmp_path, 
     files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
     with pytest.raises(SystemExit):
         run_main(monkeypatch, tmp_path, ["--native", "--discard-menu", "--shop-actions", "--obs-version", "v2", "--actions",
-                                         "640", "--n-envs", "2", "--seed-in-prefix", "--seed", "7", "--joker-layer", "ao1",
-                                         "--run-name", "nv", "--timesteps", "128", "--resume",
+                                         "640", "--n-envs", "2", "--seed-in-prefix", "--seed", "7", "--run-name", "nv", "--timesteps", "128", "--resume",
                                          str(out / "ckpt/ppo_64_steps.zip")])
     assert "launched with --policy v3" in capsys.readouterr().err
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
@@ -304,48 +423,7 @@ def test_effective_mismatch_stops():
         rec.close()
 
 
-# --------------------------------------------------------------------------- the recorder's replay, AO1 swaps included
-
-def test_replay_restores_a_game_with_scripted_swaps(episode_setter, obs):
-    """A greedy scripted player (best menu hand, buys shop jokers) until a shop holding two jokers; one scripted
-    SwapJokersLeft there (what AO1 plays), a few more moves, then a fresh vector replays the record exactly."""
-    import joker_order_layer as jol
-    rec = v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"])
-    o = rec.reset()
-    swapped = False
-    while not swapped:
-        assert rec._vec.episode_count(0) <= 20, "no shop with two jokers in 20 greedy games"
-        m, types = rec.action_masks()[0], rec._vec.table_types_one(0)
-        a = None
-        if rec.phase_of(0) == "shop":
-            d = jol.snapshot_of(rec, 0)
-            if len(d["areas"]["jokers"]) >= 2:
-                (idx,) = [x for x, (t, e, _) in enumerate(rec.table_of(0)) if t == jor.SWAP_LEFT and e == 1]
-                rec.step_one_scripted(0, idx, int(d["areas"]["jokers"][1]["sort_id"]))
-                swapped = True
-                continue
-            a = next((int(i) for i in np.flatnonzero(m) if types[i] == 8
-                      and str(d["areas"]["shop_jokers"][rec.table_of(0)[i][1]]["center"]).startswith("j_")), None)
-        if a is None:
-            legal = np.flatnonzero(m)
-            a = int(legal[np.argmax(o["menu"][0][legal])])
-        o, _r, done, _ = rec.step(np.array([a]))
-    deal = rec.game_seed_of(0)
-    for _ in range(3):
-        legal = np.flatnonzero(rec.action_masks()[0])
-        o, _r, done, _ = rec.step(np.array([int(legal[0])]))
-    assert not done[0] and rec.game_seed_of(0) == deal
-    record = rec.env_record(0)
-    assert sum(isinstance(m, list) for m in record["moves"]) == 1 and len(record["moves"]) > 10
-    fresh = v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"])
-    got = fresh.replay(0, record)
-    assert fresh.env_record(0) == record
-    assert v3t.digest(got) == v3t.digest({k: v[0] for k, v in o.items()})
-    with pytest.raises(SystemExit, match="hash"):
-        v3t.RecordingNativeVecEnv(["AOP0"], **obs["env"]).replay(0, {**record, "hash": "0"})
-    rec.close()
-    fresh.close()
-
+# --------------------------------------------------------------------------- the recorder's replay
 
 def test_replay_restores_the_v3_episode_rules_mid_shop():
     """The v3 recipe's episode rules (v3 reward, visit cap 30): a greedy player beats blinds into a shop and takes
@@ -392,13 +470,12 @@ def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path, obs):
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.vec_env import VecNormalize
 
-    import joker_order_layer as jol
     run_main(monkeypatch, tmp_path, [*obs["argv"], "--n-steps", "64", "--timesteps", "128", "--run-name", "a1"])
     out = run_folder(tmp_path, "a1")
     man = json.loads((out / "manifest.json").read_text())
     eff = man["effective"]["v3"]
     assert eff["policy"] == "V3Policy" and eff["gae_lambda"] == 0.98 and eff["gamma"] == 0.998
-    assert eff["joker_layer"] == "ao1" and eff["norm_reward"] == [False, True, 10.0, 0.998]
+    assert eff["joker_layer"] is None and eff["norm_reward"] == [False, True, 10.0, 0.998]
     assert [json.loads(r)["deal"] for r in open(out / "deals.jsonl")][:2] == ["TRAIN7x0_0", "TRAIN7x1_0"]
     load = ("import sys; sys.path.insert(0, sys.argv[1]); from sb3_contrib import MaskablePPO; "
             "print(type(MaskablePPO.load(sys.argv[2], device='cpu').policy).__name__)")
@@ -408,7 +485,7 @@ def test_a1_fresh_v3_trains_saves_and_reloads(monkeypatch, tmp_path, obs):
 
     # one update on the trainer's stack changes the actor, the shop head and the critic
     rec = v3t.RecordingNativeVecEnv(["A1X0", "A1X1"], **obs["env"])
-    env = VecNormalize(jol.JokerOrderLayer(rec, "ao1"), norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.998)
+    env = VecNormalize(rec, norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=0.998)
     model = MaskablePPO(V3Policy, env, n_steps=128, batch_size=64, n_epochs=2, gamma=0.998, gae_lambda=0.98, seed=3,
                         device="cpu")
     rec._reset_seeds()
@@ -447,6 +524,30 @@ def test_resume_with_a_changed_fixed_flag_is_refused_before_any_write(monkeypatc
     assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
 
 
+@pytest.mark.parametrize("key", ["v2_digest", "jackdaw_source_commit"])
+def test_resume_on_other_code_is_refused_before_any_write(monkeypatch, tmp_path, capsys, key):
+    """Checkpoint 2 review (Astra): a --resume whose checkout has another v2 digest, or whose module another
+    JACKDAW_SHA, than the first launch's manifest is refused before the env is built (the manifest is edited to
+    stand for the other code)."""
+    run_main(monkeypatch, tmp_path, [*BASE, "--n-steps", "32", "--timesteps", "64", "--run-name", "cd"])
+    out = run_folder(tmp_path, "cd")
+    mp = out / "manifest.json"
+    m = json.loads(mp.read_text())
+    assert m["engine"][key]
+    m["engine"][key] = "f" * 40
+    mp.write_text(json.dumps(m))
+    files = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    built = []
+    monkeypatch.setattr(tpb, "native_vec_env", lambda *a, **k: built.append(1))
+    argv = [*BASE, "--n-steps", "32", "--timesteps", "128", "--run-name", "cd", "--resume",
+            str(out / "ckpt/ppo_64_steps.zip")]
+    with pytest.raises(SystemExit):
+        run_main(monkeypatch, tmp_path, argv)
+    err = capsys.readouterr().err
+    assert "this checkout's code differs from the first launch's" in err and f"'{key}': ('{'f' * 40}'" in err
+    assert built == [] and {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == files
+
+
 # --------------------------------------------------------------------------- N4: interrupted + resumed == straight
 
 def deal_rows(out: Path) -> list[tuple]:
@@ -471,6 +572,34 @@ def test_n4_with_the_v3_episode_rules(monkeypatch, tmp_path):
     B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
     eff = json.loads((B / "manifest.json").read_text())["recoveries"][-1]["effective"]["v3"]
     assert eff["reward_mode"] == ["v3", "v3"] and eff["shop_visit_cap"] == [30, 30] and eff["max_steps"] == [1000, 1000]
+
+
+def test_n4_no_ao_with_the_v3_episode_rules(monkeypatch, tmp_path):
+    """N4 for the No-AO baseline's flags (obs v3, v3 reward, visit cap 30, no joker layer): the trainer, the moves
+    recorder and the resume bundle run with no layer, and the manifest records none."""
+    if not (HAS_SETTER and has_obs_v3()):
+        pytest.skip("needs S0's obs v3 module with set_episode_count")
+    argv = [a if a != "v2" else "v3" for a in BASE]
+    argv[argv.index("--actions") + 1] = str(env_of("v3")["actions"])
+    B = n4_stop_and_resume(monkeypatch, tmp_path, [*argv, *S3_ARGS])
+    man = json.loads((B / "manifest.json").read_text())
+    assert all("joker_layer" not in e["args"] for e in (man, *man["recoveries"])) and "joker_layer" not in man
+    assert all(e["effective"]["v3"]["joker_layer"] is None for e in (man, *man["recoveries"]))
+    import v3_eval as ve
+    assert {ve.manifest_arm(e["args"], "B") for e in (man, *man["recoveries"])} == {"V3"}     # evaluated with arm V3
+    assert v3t.load_bundle(B / "ckpt/ppo_768_steps.zip")["joker_layer"] is None
+    assert not (B / "joker_layer.jsonl").exists()
+    assert_ledger_covers(B)                                      # the supervisor can resume and evaluate it
+
+
+@NEEDS_HAND_CAP
+def test_n4_v31_with_the_v3_episode_rules(monkeypatch, tmp_path):
+    """T1: N4 (interrupted + resumed == straight) for --policy v31 --hand-cap 32 with the recipe's episode rules."""
+    if not HAS_SETTER:
+        pytest.skip("needs S0's obs v3 module with set_episode_count")
+    B = n4_stop_and_resume(monkeypatch, tmp_path, [*v31_argv(), *S3_ARGS])
+    eff = json.loads((B / "manifest.json").read_text())["recoveries"][-1]["effective"]["v3"]
+    assert (eff["policy"], eff["hand_cap"]) == ("V31Policy", 32)
 
 
 def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
@@ -500,7 +629,6 @@ def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
     assert (a["vecnorm"]["ret_rms"].mean, a["vecnorm"]["ret_rms"].var, a["vecnorm"]["ret_rms"].count) == \
            (b["vecnorm"]["ret_rms"].mean, b["vecnorm"]["ret_rms"].var, b["vecnorm"]["ret_rms"].count)
     assert th.equal(a["rng"]["torch"], b["rng"]["torch"]) and str(a["rng"]["numpy"]) == str(b["rng"]["numpy"])
-    assert a["joker_layer"] == b["joker_layer"]
     assert_tensors_equal(zip_params(A / "ckpt/ppo_512_steps.zip"), zip_params(B / "ckpt/ppo_512_steps.zip"), "512")
 
     monkeypatch.setattr(v3t, "deadline_passed", lambda d: False)
@@ -544,3 +672,14 @@ def test_windowed_throughput_logged_every_rollout_after_the_first():
     for row in logged[1:]:
         assert 0 < row["time/steps_per_second_window"] < 8192 / 0.01
         assert row["time/steps_per_second"] > row["time/steps_per_second_window"]
+
+
+@pytest.mark.parametrize("flags", [["--shop", "C"], ["--shop-pool", "2"], ["--spectral-nudge", "0.5"], ["--pack-rules"],
+                                   ["--am-rule"], ["--teacher-labels", "x", "--init-from", "x.zip"],
+                                   ["--shop-teacher", "x", "--shop-teacher-lineage", "s1", "--init-from", "x.zip"]])
+def test_the_shop_era_flags_are_refused(flags, capsys):
+    """AO cut deletion step: scripted shop C, the Spectral and AM layers and the teachers left with their modules; the
+    options stay in the parser (recorded manifests keep their args) and check_args refuses them."""
+    with pytest.raises(SystemExit):
+        parse(["--native", "--discard-menu", *flags])
+    assert "retired in the AO cut" in capsys.readouterr().err

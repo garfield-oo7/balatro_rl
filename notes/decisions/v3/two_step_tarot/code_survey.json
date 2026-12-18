@@ -1,0 +1,945 @@
+{
+ "readers": [
+  {
+   "area": "jackdaw engine hand mechanics (PlayHand/Discard ordering, held-card evaluation, consumable targets and Death, hand swaps/sorts, Hanging Chad and Photograph)",
+   "summary": "Paths below are relative to `jobs/v3a2/run/native/third_party/jackdaw/crates/jackdaw-core/src` unless they name another crate.\n\n**Play and discard.** `PlayHand(Vec<usize>)` and `Discard(Vec<usize>)` take hand indices. The engine checks them (1 to 5 cards, in range, no repeats, the Cerulean Bell card included), then sorts them by hand position (`sorted_highlighted`). Selection order is thrown away. The cards move to the play area in hand order, so **cards score in hand-position order (left to right)**. A probe confirmed it: with Hanging Chad, the score changed with card position and never with selection order.\n\n**Held cards.** These are scored left to right in hand order. For each card: its own effect (Steel xMult) comes first, then each joker in joker order. +Mult and xMult apply in sequence, so order matters. A probe gave Queen-before-King with Baron and Shoot the Moon a total of 348, against 244 for King-before-Queen. The default rank sort puts K before Q, which is the worse order. Raised Fist takes the rightmost of tied lowest ranks. **\"Held cards score left to right\" is confirmed.**\n\n**Consumable targets.** Targets are hand indices, in the order given, with no sorting required. The engine puts the forced (Cerulean Bell) card first, silently drops repeats, and refuses more than 5 cards or an index out of range. **Death copies the rightmost highlighted card by hand position onto the others, whatever order the targets were given in.** A probe gave the same result for [5,1] and [1,5]. Seal Spectrals, Aura and Cryptid act on `highlighted[0]`.\n\n**Swaps and sorts.** `SortHand` is legal only in SelectingHand. `SwapHandLeft` and `SwapHandRight` are legal in SelectingHand and in any pack state, as long as the hand holds 2 or more cards. Only Arcana and Spectral packs deal a hand. The engine has `Areas::move_card` and `Areas::reorder` internally, but no `Action` reaches them. **Today a move of N places takes N neighbour swaps.** jackdaw-env counts swaps and sorts as \"free moves\" and allows at most 10 in a row by default.\n\n**Every draw into the hand re-sorts the whole hand** by the current sort mode, so a manual order is lost after each play or discard (probe confirmed).\n\n**Hanging Chad** retriggers `scoring_hand.first()`, the leftmost *scoring* card (not the first card played). **Photograph** applies to the first face card in the scoring hand, by position.",
+   "facts": [
+    {
+     "fact": "PlayHand and Discard carry hand indices (Vec<usize>). The tape form is [\"PlayHand\", [0, 2, 3]].",
+     "evidence": "action.rs:20-21, action.rs:86-87"
+    },
+    {
+     "fact": "select() checks the selection: 1 to 5 cards, each index in range, no repeated index, and the Cerulean Bell forced card must be included. It returns sort ids in the order given.",
+     "evidence": "action.rs:311-340"
+    },
+    {
+     "fact": "PlayHand needs SelectingHand and hands_left > 0. It stores the ids as rt.highlighted, then calls play_cards_from_highlighted.",
+     "evidence": "action.rs:349-357"
+    },
+    {
+     "fact": "play_cards_from_highlighted sorts highlighted by hand position (sorted_highlighted, which mirrors Lua's T.x sort). It then queues one DrawCard Hand->Play (sort:false) per card in that order, so play-area order equals hand order. Selection order is discarded.",
+     "evidence": "flow.rs:52-60 (sorted_highlighted), flow.rs:414-441 (sorted call at 422, DrawCard sort:false at 432-437)"
+    },
+    {
+     "fact": "Discard also sorts by hand position before the PreDiscard and Discard joker contexts run, and before cards move to the discard pile.",
+     "evidence": "flow.rs:454-503 (sorted_highlighted at 464)"
+    },
+    {
+     "fact": "evaluate_play reads full_hand from the play area. The scoring cards are re-sorted into play order, and the played-card loop iterates over them, so scoring order is hand-position order.",
+     "evidence": "scoring.rs:231, scoring.rs:257, scoring.rs:310"
+    },
+    {
+     "fact": "Probe (py-rust023 wheel): Hanging Chad plus a Mult-enhanced 2 and a plain 2 (Pair). Mult card left: mult 14, total 252, for selection order [7,8] and [8,7] alike. Mult card right: mult 6, total 108, for both orders. Position decides; selection order does not.",
+     "evidence": "scratchpad probe2.py (command: ~/personal_projects/balatro_rl/.venvs/py-rust023/bin/python -I probe2.py, under /private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-a2-two-step-tarot-cfa6d62d2c14528c/0c89ef5d-264e-42e9-9df3-90622554ac6f/scratchpad/)"
+    },
+    {
+     "fact": "Held-in-hand effects iterate over the hand area in index order (left to right). For each held card: first the card's own effect (eval_held_card: h_mult, then h_x_mult such as Steel), then each joker's Individual effect in joker order. Each effect applies h_mult (add) before x_mult (multiply). Repetitions (Red Seal, Mime) run right after the card's first pass, before the next card.",
+     "evidence": "scoring.rs:435-514 (loop 435, eval_held_card push 448, red seal 462, h_mult 504, x_mult 508); scoring.rs:203-217"
+    },
+    {
+     "fact": "Probe: Baron + Shoot the Moon, with a dealt D_K held at index 1 as well as the added H_Q and H_K at the right end. Q left of K: mult 21.75 = (1*1.5 + 13)*1.5, total 348. K left of Q: mult 15.25 = 1*1.5*1.5 + 13, total 244. This confirms left-to-right held evaluation and shows that +Mult before xMult changes the result.",
+     "evidence": "scratchpad probe.py section D; scoring.rs:435-514"
+    },
+    {
+     "fact": "Baron gives xMult per held King and Shoot the Moon +13 h_mult per held Queen. A debuffed card returns a debuffed marker.",
+     "evidence": "joker/batch_c.rs:341-370"
+    },
+    {
+     "fact": "Raised Fist scans the hand left to right with `temp_id >= base.id()`, so for tied lowest ranks it picks the RIGHTMOST card. Stone cards are skipped; debuffed cards still count in the scan.",
+     "evidence": "joker/batch_c.rs:385-411 (comparison at 393)"
+    },
+    {
+     "fact": "Mime retriggers a held card that had any effect (card_effects[0] true or more than one effect).",
+     "evidence": "joker/batch_c.rs:453-466"
+    },
+    {
+     "fact": "The rank sort (HandSort::Desc) orders by get_nominal descending, which puts Kings before Queens. With Baron + Shoot the Moon the default order is the worse one, and Raised Fist's lowest card sits rightmost, so it is added last.",
+     "evidence": "flow.rs:357-391; probe D"
+    },
+    {
+     "fact": "Every draw from deck to hand queues DrawCard with sort:true. After the draws, sort_after_draw calls sort_hand, which re-sorts the whole hand unless the existing cards are already in sorted order. A manual order therefore does not survive the draw after a play or discard.",
+     "evidence": "flow.rs:152-180 (sort:true at 177), flow.rs:225-247, flow.rs:357-391"
+    },
+    {
+     "fact": "Probe: SwapHandRight 0, then Discard [7]: after the draw the hand was back in rank order with the new card inserted.",
+     "evidence": "scratchpad probe.py section C (output: C after discard+draw ['H_A','H_K','D_K',...])"
+    },
+    {
+     "fact": "UseConsumable, PickPackCard and BuyAndUse carry `targets: Option<Vec<usize>>` (hand indices).",
+     "evidence": "action.rs:27-38, action.rs:47-50"
+    },
+    {
+     "fact": "consumable_highlight builds G.hand.highlighted: the forced (Cerulean Bell) card first, then the targets in the order given. A repeated index is silently skipped (not refused); an out-of-range index or more than 5 cards is refused. There is no sorting step and no sortedness check.",
+     "evidence": "action.rs:254-280 (forced at 263, repeat skip at 270)"
+    },
+    {
+     "fact": "Targeted consumables need SelectingHand, TarotPack, SpectralPack or PlanetPack, with min_highlighted <= n <= min(5, max_highlighted). The count includes the forced card. Familiar, Grim, Incantation, Immolate, Sigil and Ouija need a hand of 2 or more cards.",
+     "evidence": "consumables.rs:271-295"
+    },
+    {
+     "fact": "Death: the source is the RIGHTMOST highlighted card by hand position. Every other highlighted card becomes a copy of it. Selection order has no effect.",
+     "evidence": "consumables/hand.rs:23-36, consumables/hand.rs:145-152"
+    },
+    {
+     "fact": "Probe: hand [H_A, D_K, D_T, D_5, C_4, D_3, S_2, H_2]. Death with targets [5,1] and with [1,5] both turned D_K (index 1) into D_3 (index 5): the left card becomes the right card.",
+     "evidence": "scratchpad probe.py section B"
+    },
+    {
+     "fact": "The seal Spectrals (Talisman, Deja Vu, Trance, Medium), Aura and Cryptid act on highlighted[0], the first target given (or the forced card, if one exists). Strength, the suit Tarots and the enhance Tarots convert every highlighted card in highlight order.",
+     "evidence": "consumables/hand.rs:59-63, 198-202, 207-221, 37-49"
+    },
+    {
+     "fact": "Cryptid copies are emplaced at the right end of the hand, unsorted until the next draw.",
+     "evidence": "consumables/hand.rs:217; area.rs:866-880"
+    },
+    {
+     "fact": "The legal list gives a targeted consumable a default selection: the first min_highlighted hand cards, else the first lexicographic combination that is usable. Aura uses size 1. A Tarot is listed with min_highlighted targets, not max.",
+     "evidence": "legal.rs:237-245, legal.rs:290-305, legal.rs:1-6"
+    },
+    {
+     "fact": "SortHand is legal only in SelectingHand, and the legal list includes it when the hand has more than 1 card.",
+     "evidence": "action.rs:368-372, legal.rs:70-73"
+    },
+    {
+     "fact": "SwapHandLeft and SwapHandRight are legal when the phase is SelectingHand or PackOpening (all five pack states) and both indices are in range. legal_actions lists them in SelectingHand and in every pack state, but only Tarot and Spectral packs deal a hand.",
+     "evidence": "action.rs:373-392, legal.rs:74, legal.rs:114-117, legal.rs:129-135, game.rs:47-63, packs.rs:201-202"
+    },
+    {
+     "fact": "The engine has internal Areas::move_card(id, from, to) and Areas::reorder, but no Action variant or Python binding exposes them. A move of N places takes N neighbour swaps.",
+     "evidence": "area.rs:734-736, area.rs:756-772; action.rs:16-51 (Action enum has no move); jackdaw-py/src/lib.rs method list (no move binding)"
+    },
+    {
+     "fact": "Probe: SwapHandRight 0 then SwapHandLeft 1 returns a snapshot byte-identical to the original. A swap has no side effect beyond the order.",
+     "evidence": "scratchpad inline probe (g.snapshot()==s0 -> True)"
+    },
+    {
+     "fact": "jackdaw-env treats SwapJokers*, SwapHand* and SortHand* as 'free' moves, caps them at DEFAULT_MAX_FREE_MOVES=10 in a row, and masks all free moves once the cap is reached.",
+     "evidence": "jackdaw-env/src/action.rs:98-108, jackdaw-env/src/env.rs:38, env.rs:197-209, jackdaw-env/src/mask.rs:109-117"
+    },
+    {
+     "fact": "A pack's hand goes back to the deck at pack end (sort:false). The next round's shuffle sorts the deck by sort_id before shuffling, so hand order inside a pack does not change later deals.",
+     "evidence": "packs.rs:303-315, area.rs:1033-1040, flow.rs:120-125"
+    },
+    {
+     "fact": "Hanging Chad retriggers ctx.scoring_hand.first(), the leftmost scoring card (scoring cards in play order), not the first card played.",
+     "evidence": "joker/batch_c.rs:422-426, scoring.rs:257"
+    },
+    {
+     "fact": "Photograph applies xMult to the first card in scoring_hand (play order) for which is_face holds. That is the leftmost scoring face card.",
+     "evidence": "joker/batch_c.rs:171-176"
+    }
+   ],
+   "design_implications": [
+    "All arms: the engine forgets manual hand order at every draw (flow.rs:177, 236-247, 357-391). Any reorder that arms O, M or T make must happen in the same agent decision as the play or use it serves, or in a pack where no draw happens between picks (packs.rs:331-345 deals once).",
+    "Arm O (ordered picks): the engine ignores PlayHand selection order (flow.rs:52-60, 422). 'The engine arranges them' does not exist today. Option 1, no engine change: before the PlayHand call, the wrapper runs neighbour SwapHand steps through Game.step so that the picked cards sit, left to right, in pick order, inside the slots they already occupy. Held-card order then stays as it was, which keeps O separate from M. Then send PlayHand with any index order. Option 2 is an engine patch to play_cards_from_highlighted, which changes the vendored jackdaw. These swaps must not go through jackdaw-env's free-move counter, or they will hit the cap of 10 (jackdaw-env/src/env.rs:38, 197-209).",
+    "Arm T (Tarot two-step): Death's source is the rightmost highlighted card by position (consumables/hand.rs:23-36). For 'converted first, copied second wherever they sit', the wrapper must make sure the copied card is to the right of the converted card. If it is not, swap them into place, in SelectingHand or a Tarot/Spectral pack (action.rs:373-392), before UseConsumable or PickPackCard. Alternatively, patch death's rightmost choice. Pass targets as hand indices in pick order: the engine needs no sorting (action.rs:254-280). For the seal Spectrals, Aura and Cryptid, the first target is the one used (hand.rs:59-63, 198-221).",
+    "Arm T: Cerulean Bell's forced card is put first and counts toward max_highlighted (action.rs:263, consumables.rs:284). With the Bell active in SelectingHand, a 1-target Tarot can only target the forced card, and a 2-target Death has one free slot. The two-step mask must model this. A repeated index is silently dropped (action.rs:270), so the second step must mask cards already picked.",
+    "Arm T: in-hand UseConsumable with targets is legal only in SelectingHand or a pack state (consumables.rs:271-295). At blind select, round eval and the shop, only no-target consumables can be used. This matters for the logging fix ('consumable uses at blind select / round end').",
+    "Arm T: the engine's default targets are the first min_highlighted cards (legal.rs:237-245, 290-305). A Tarot used through the legal list today hits min (usually 1) cards, not max. Check whether A2's action table uses default_targets (unverified; wrapper area).",
+    "Arm M (free moves): there is no move-to-index Action. Areas::move_card exists but is internal (area.rs:768-772). A one-step move must be built from |from-to| neighbour swaps inside one agent step, or added as an engine Action plus binding. The swap round trip is side-effect free (probe). Masking 'the move that undoes the last move' must live in our wrapper, since the engine has no move history.",
+    "Arm M: held order matters for scoring. Held cards go left to right with +Mult then xMult per effect (scoring.rs:435-514). Queens (Shoot the Moon) left of Kings (Baron) score more, and the rank sort puts K first. Raised Fist's card is the rightmost of tied lowest ranks (batch_c.rs:393), so where that card sits relative to the xMult cards decides its value. Moves are legal only in SelectingHand and packs, and are lost at the next draw.",
+    "Arm O and Arm M overlap. O's reorder changes the positions of played cards, and M's changes held positions. If O only permutes cards within the slots of the picked cards, the two stay separate.",
+    "Lead, unverified: decision D6 masks hand swaps and sorts in our wrapper (scripts/balatro_wrappers.py:5 mentions idle-action masking). Which env config A2 trains under (max_free_moves 10 or None) belongs to the wrapper survey."
+   ],
+   "risks": [
+    "Any engine-side change (a move Action, an ordered PlayHand, or a Death direction patch) modifies vendored jackdaw and the wheel. That breaks `engine_provenance() official: True` and could break the byte-identical A2 golden check (notes/decisions/v3/v31/golden_v123.py). Doing it in the wrapper with existing swaps avoids this.",
+    "If the wrapper's swaps go through jackdaw-env's GymEnv step, each counts as a free move, capped at 10 in a row (jackdaw-env/src/env.rs:38, 197-209), and each costs an env step. A single-step M move or O arrangement must call Game.step directly, inside one agent step.",
+    "Assuming 'held cards keep the order the agent set' across a play or discard is wrong: every draw re-sorts the hand (probe C). A design that sets held order early in a round loses it after the first play or discard.",
+    "Arm O as worded ('Lucky card first', 'Hanging Chad first card'): Hanging Chad and Photograph key on the scoring hand, not the played hand (batch_c.rs:171-176, 422-426). A kicker placed first that does not score is skipped, so the agent's 'first pick' must be a scoring card for Chad to apply.",
+    "Duplicate target indices are silently dropped rather than refused (action.rs:270). A buggy two-step mask could send a 1-card Death with 2 picks and get a refusal or a different effect.",
+    "Every probe ran on the installed py-rust023 wheel (jackdaw 0.2.3). The source read is the jobs/v3a2 vendored copy. They agreed on every probe, but that both are the same build is unverified."
+   ],
+   "open_questions": [
+    "Which env path and config does A2 train under (GymEnv with max_free_moves=10, CompatGymEnv with None, or our own wrapper)? Where exactly does decision D6 mask SwapHand and SortHand? (wrapper survey; unverified here)",
+    "Does A2's 2,304-action table pass explicit targets for UseConsumable and PickPackCard, or the engine default_targets (first min_highlighted cards)? (unverified)",
+    "For arm O, should the engine arrange played cards inside the slots they already occupy (held order untouched) or move them to one end? The first keeps O and M separate.",
+    "For arm M, should the move cap count engine swaps or agent move decisions? And should a move in a Tarot/Spectral pack count against the same cap as one in SelectingHand?",
+    "Not read: is_face (Pareidolia, debuffed face cards) and get_nominal tie-breaks under the suit sort. Photograph's behaviour with debuffed or Pareidolia cards is unverified."
+   ]
+  },
+  {
+   "area": "Native action table, mask, shop refs and observation code (table.rs, native.rs, shop.rs, env.rs, engine.rs, types.rs, menus.rs, obscompat.rs, scripts/compat_env.py), plus the policy heads that read them (slot_head.py, v3_policy.py)",
+   "summary": "**Table (obs v3).** `table::enumerate_v3` loops over the 23 jackdaw types in index order (table.rs:169). The entries come in this order: PlayHand combos, then Discard combos, then simple and entity types 2-14, then the idle types 15-20, then RerollBoss (21) and BuyAndUse (22).\n- **PlayHand and Discard:** every combination of 1-5 cards, in itertools order, cut to 218 by a random subsample if there are more (table.rs:111-118). With 8 cards and both blocks present there are 436 entries.\n- **UseConsumable and PickPackCard:** a targeting card gives one combo entry per legal target set (`min..mod_num`). Aura gives one entry per editionless hand card. Any other card gives one bare entry (table.rs:210-232).\n- **Idle types:** these are enumerated even when jackdaw's mask is off, but only in SelectingHand (hand) or SelectingHand/Shop (jokers) (table.rs:174-191).\n- **Overflow:** past 2,304 entries, PlayHand and Discard are kept and the rest is subsampled (table.rs:239-245).\n\n**Mask.** `wrapper_mask` starts from the prefix mask, clears types 15-20 (this is D6) and restores them only if nothing else is legal. It then applies the Cerulean Bell filter and the shop05 crash guard (table.rs:300-337). After that the 30-action visit cap leaves only the exit (native.rs:591-597, table.rs:343-351).\n\n**Index to engine action.** `step_with` reads `table[a]`. An index past the table is a dead end. Otherwise `TableEntry::to_factored` and jackdaw's `to_engine` (with default targets when `cards` is None) produce the action, which goes through a JSON round trip and then the transactional `Game::step` (native.rs:356-373, engine.rs:42-72).\n\n**Engine order facts (these shape all three arms).**\n- Pick order is ignored when a hand is played: the highlighted cards are re-sorted by hand position (flow.rs:54-60, :422).\n- Death copies the rightmost highlighted card by position (hand.rs:24-35).\n- Every sorting draw re-sorts the whole hand (flow.rs:172-178, 230-247).\n\nSo arms O and T (for Death) both come down to \"arrange the hand, then act\", which is arm M's primitive. The only reorder actions are neighbour swaps (action.rs:373-394). `Areas::move_card` and `Areas::reorder` exist (area.rs:756-772), but no action reaches them.\n\n**Shop refs (v3).** These are filled only in Shop and PackOpening. Each distinct (type, entity) among types 5-14 and 22 gets one `shop_base` row. `shop_cards` holds the hand cards. Each such action index gets `shop_refs[i] = [base, t1, t2, t3]`, with at most 3 targets (shop.rs:844-897).\n\n**Hand-play head.** A2 is `--policy v3` with `hand_cap` 8, so it has no `hand_refs`. Its slot head works out on the Python side which combo sits at index k (slot_head.py:44-74). It is fed the hand rows, the 5 menu channels (menus.rs, keyed by the exact combo) and the latent. In hand play a UseConsumable entry gets only `action_net[index]` (scored_menu.py:75-83).\n\n**Pending state.** Hold it in Rust `NativeEnv`. The table, mask, menus and refs are all derived from `self.table` there. A2's AO1 layer may not be combined with other Python layers (train_ppo_baseline.py:750). Evaluation runs on the Python route (evaluate.py:51), so it still needs a twin or a native eval.",
+   "facts": [
+    {
+     "fact": "Table types are walked in jackdaw index order 0..22. Under v3 the skipped types 21/22 (RerollBoss, BuyAndUse) are enumerated last, at their type position.",
+     "evidence": "native/crates/balatro_native/src/table.rs:35, :169-173, :139-147"
+    },
+    {
+     "fact": "PlayHand/Discard: all combos of sizes min..min(n,max) (1..5; card_mask is all hand cards) in itertools lexicographic order per size, subsampled to CARD_COMBO_BUDGET=218 with rng.choice then sorted. 8 cards gives exactly 218 per block, so 436 with both blocks.",
+     "evidence": "table.rs:32, :76-84, :88-118, :206-209; jackdaw-env mask.rs:119-128 (card_mask all true, min 1, max 5); table.rs:434-436 test"
+    },
+    {
+     "fact": "UseConsumable (11) and PickPackCard (14): for each legal entity, a targeting card (consumable_target_info needs=true; max = mod_num, else max_highlighted) gives card_actions over the hand, capped at 218 per entity. Aura gives one entry per editionless hand card. Any other card gives one entry with cards=None.",
+     "evidence": "table.rs:210-232; jackdaw-env action.rs:260-275"
+    },
+    {
+     "fact": "BuyAndUse (22) is entity-only: no target entry. Its engine targets come from default_targets (the engine's choice).",
+     "evidence": "table.rs:51-53; jackdaw-env action.rs:333-336"
+    },
+    {
+     "fact": "Idle types 15-20 are enumerated whatever the jackdaw type mask says. Hand swaps and sorts only in SelectingHand with more than 1 card; joker swaps in SelectingHand/Shop with more than 1 joker. SwapHandL entities 1..n, SwapHandR 0..n-1. jackdaw also allows hand swaps in PackOpening, but the table never enumerates them.",
+     "evidence": "table.rs:161-162, :174-191; jackdaw-env mask.rs:184-186, :230-233, :268-274"
+    },
+    {
+     "fact": "Sells (9/10) are dropped in RoundEval (edit e).",
+     "evidence": "table.rs:195-197"
+    },
+    {
+     "fact": "v3 overflow rule: past max_actions (2304), the count of type<=1 entries (which come first) is kept and only the rest is subsampled to 2304-keep. The subsampled flag counts into table/subsampled. Python twin: compat_env.py:358-363.",
+     "evidence": "table.rs:236-245; native.rs:261-265, :403; scripts/compat_env.py:358-366"
+    },
+    {
+     "fact": "Every table draw (combo subsample, whole-table subsample) comes from one env-owned NpRng whose state persists across steps. Under v2/v3 it is reseeded to S9_SEED at every reset.",
+     "evidence": "table.rs:18-20; native.rs:280-284"
+    },
+    {
+     "fact": "D6 lives in wrapper_mask: prefix mask, every type 15-20 entry cleared (restored only if nothing else is legal), then the Cerulean Bell forced-card filter on 0/1, then the shop05 crash guard on targeted UseConsumable (distinct targets + 1 > max).",
+     "evidence": "table.rs:300-337"
+    },
+    {
+     "fact": "action_masks = agent_mask (wrapper_mask, or swap_mask under shop_swaps, which v3 refuses), then visit_cap_mask when visit_actions >= cap. The cap keeps only NextRound in the shop or SkipPack in a pack.",
+     "evidence": "native.rs:147-149, :591-612; table.rs:343-351; obscompat.rs:104-123"
+    },
+    {
+     "fact": "visit_actions counts every agent action in Shop/PackOpening (A2 cap 30).",
+     "evidence": "obscompat.rs:551-557; notes/decisions/v3/ablation_a2/env.sh:33-34"
+    },
+    {
+     "fact": "Index to action: a >= table.len() is a dead end. Otherwise entry = table[a], then RunWrapper.before_step, then BaseEnv::step: TableEntry::to_factored (an unknown type is ValueError), jackdaw to_engine, JSON round trip, transactional Game::step (Illegal becomes an error, the game unchanged). step_count +1 per step; max_steps cap (A2 1000).",
+     "evidence": "native.rs:356-388; env.rs:244-273; engine.rs:42-72; types.rs:74-85; env.sh:34"
+    },
+    {
+     "fact": "to_engine: UseConsumable with no or empty cards uses default_targets. PickPackCard passes Some(empty) through as is. Selection keeps the given index order.",
+     "evidence": "jackdaw-env action.rs:284-338, :158-199"
+    },
+    {
+     "fact": "The engine ignores pick order for play: select() keeps the order given, but play_cards_from_highlighted re-sorts the highlighted cards by hand position (sorted_highlighted).",
+     "evidence": "jackdaw-core action.rs:311-357; flow.rs:54-60, :414-441"
+    },
+    {
+     "fact": "Death's copy source is the rightmost highlighted card by hand position. The seal Spectrals, Aura and Cryptid use highlighted[0], which is the target order given, after the forced card.",
+     "evidence": "jackdaw-core consumables/hand.rs:24-35, :57-60, :197-209; action.rs:257-279"
+    },
+    {
+     "fact": "The only reorder actions are SwapHandLeft/Right (legal in SelectingHand and PackOpening) and SortHand. Areas::move_card, reorder and swap are pub but no Action reaches move_card or reorder. Game.gs is reachable from our crate (engine.rs builds Game{gs, rt, trace}).",
+     "evidence": "jackdaw-core action.rs:368-394; area.rs:734-736, :756-772; engine.rs:110"
+    },
+    {
+     "fact": "Draws into the hand use sort:true, and sort_after_draw re-sorts the whole hand by hand_sort. A manual arrangement survives only until the next draw (after every play or discard).",
+     "evidence": "jackdaw-core flow.rs:172-178, :230-247, :357-380"
+    },
+    {
+     "fact": "shop_refs_v3 runs only in Shop/PackOpening. It makes one shop_base row (63 wide: the v2 public row, NCARDS 0, col 62 BUYUSE) per distinct (type, entity) of types 5-14 and 22, in order of first appearance, at most 64 rows. shop_cards holds hand card k (at most 32). Per action i, refs = [base, t1, t2, t3], one-based, in the entry's card order. More than 3 targets, a target past 32 or a 65th base row leaves the ref zero and sets overflow.",
+     "evidence": "shop.rs:844-897; types.rs:28-33"
+    },
+    {
+     "fact": "The policy rebuilds each shop row as [base with NCARDS = n_targets/5, cards t1..t3]. In Shop/PackOpening every index without a ref row gets NEG (-1e8).",
+     "evidence": "scripts/v3_policy.py:70-93, :203-216; scripts/shop_head.py:56-60"
+    },
+    {
+     "fact": "The hand-play slot head works out the slot-to-cards map in Python from fixed itertools tables: lay = h*4 + has_play*2 + has_discard, N_SLOTS 436. It is on when the global hand-phase flag is set, the hand-size setting is <= 8, the hand has at least 1 card and v3[184]*16 <= 8. Inputs: pooled hand_card rows, rank/suit counts of selected and kept cards, count, kind, the 5 menu channels at the slot, and the latent.",
+     "evidence": "scripts/slot_head.py:37-74, :77-87, :118-132"
+    },
+    {
+     "fact": "In hand play a UseConsumable entry gets action_net(latent)[index] plus a menu bias of 0 (menus fill only PlayHand/Discard). The slot term is 0 because kind is 0 past the combo slots. There is no target description.",
+     "evidence": "scripts/scored_menu.py:75-83; menus.rs:46-62; slot_head.py:131"
+    },
+    {
+     "fact": "Menus and the score check key on the exact ascending card slice of a PlayHand entry.",
+     "evidence": "menus.rs:44-62; obscompat.rs:774-788"
+    },
+    {
+     "fact": "A2 is --policy v3 (hand_cap 8, no hand_refs key) with --joker-layer ao1, max-steps 1000, shop-visit-cap 30, gamma 0.99.",
+     "evidence": "notes/decisions/v3/ablation_a2/env.sh:33-37; scripts/train_ppo_baseline.py:576"
+    },
+    {
+     "fact": "The AO1 joker layer is a Python VecEnv wrapper that plays scripted SwapJokersLeft through step_one_scripted. It refuses to combine with the Spectral layer, am-rule, shop-swaps or late-starts.",
+     "evidence": "scripts/joker_order_layer.py:4-13; scripts/train_ppo_baseline.py:746-750; native.rs:319-354"
+    },
+    {
+     "fact": "The evaluation route (evaluate.make_env, used by v3_eval and rust_shop_panel) is the Python stack: RunWrapper(CompatGymEnv) + HandSummaryWrapper, not NativeEnv.",
+     "evidence": "scripts/evaluate.py:24-60; scripts/balatro_wrappers.py:133-145; scripts/rust_shop_panel.py:434, :535"
+    },
+    {
+     "fact": "The golden check hashes obs, table_tuples, action_masks and wrapper_state_json (minus NEW_RUN_FIELDS) on the native single env, the Python route, a 2-env vector and unseeded resets.",
+     "evidence": "notes/decisions/v3/v31/golden_v123.py:1-7, :23, :57-61, :88-90"
+    },
+    {
+     "fact": "WrapperState and RunWrapperState are serde-serialized whole into wrapper_state_json. A new field there changes the golden ws hash even with the flag off, unless it is skipped or popped.",
+     "evidence": "native/crates/balatro_native/src/state.rs:42-64; golden_v123.py:57-61"
+    },
+    {
+     "fact": "There are 15 Tarots with max_highlighted (max 3: Star, Moon, Sun, World; Death min=max=2) and 5 Spectrals with max_highlighted 1 (Talisman, Deja Vu, Trance, Medium, Cryptid). Aura has none (handled by edit c).",
+     "evidence": "jackdaw engine/data/centers.json (probe run on the read-only copy)"
+    },
+    {
+     "fact": "This worktree has no native/third_party (shop.rs include_str! needs ../../../third_party/jackdaw) and no .venvs, so native code cannot build here until fetch_jackdaw.sh runs.",
+     "evidence": "ls native/ (only fetch_jackdaw.sh); shop.rs:98"
+    }
+   ],
+   "design_implications": [
+    "All arms: new behaviour must sit behind new EnvConfig flags checked in EnvConfig::check (native.rs:61-90, :146-166) and in NativeVecEnv's PyO3 signature (py_vec.rs:96). Keep pending and move state in NativeEnv fields, not WrapperState or RunWrapperState (state.rs:42-54), or mark them serde skip-when-None, so the golden ws hash (golden_v123.py:57-61) stays byte-identical. Clear them in reset (native.rs:274-303) and inject_snapshot (native.rs:421-435).",
+    "All arms: a new pseudo-entry type (>=23) cannot pass TableEntry::to_factored (types.rs:74-76). step_with must intercept it before self.base.step (native.rs:368-373). type_name() returns '?' for it (types.rs:87-90), so run/action_counts needs a name map.",
+    "All arms: the hand can only be reordered via SwapHand engine steps (action.rs:373-394) or by mutating game.gs.areas.move_card/reorder directly (area.rs:756-772; no tape form). Recommended: a BaseEnv method that applies k neighbour swaps through Game::step as ONE agent step (one step_count increment), then re-encodes. BaseEnv::step (env.rs:244-273) counts each call toward max_steps. Every arrangement is lost at the next draw (flow.rs:230-247), so it must be redone each hand.",
+    "Arm T, table: with the flag on, replace the per-entity card_actions expansion at table.rs:217-220 (and the Aura expansion at :221-228) with one 'begin' entry per targeting entity (type 11 or 14, cards=None plus a marker). In the pending sub-phase, enumerate only Target(k) for each legal hand card not yet chosen, plus Done once chosen >= min. Commit automatically at max. No RNG draw (the table stays far under 218 and 2304).",
+    "Arm T, mask and validity: rebuild the shop05 Bell guard for partial picks. The forced card takes a highlight slot (action.rs:257-279; table.rs:317-334). Check the final selection on a clone (Game::step is transactional) before committing, because an Illegal refusal raises ObsError (engine.rs:66-72). Aura targets must be editionless (table.rs:224-226).",
+    "Arm T, Death order: the env must place the chosen 'copied' card to the right of the 'converted' card before UseConsumable (hand.rs:24-35). Seal Spectrals and Cryptid read highlighted[0], so pass the targets in the agent's order (Selection keeps order, jackdaw-env action.rs:158-199).",
+    "Arm T, pack phase: give target and Done entries shop_refs rows (shop.rs:863-895 accepts only types 5-14 and 22) as [base of the pending PickPackCard or UseConsumable, chosen..., candidate]. Otherwise the policy gives them NEG (v3_policy.py:216). Refs carry at most 3 targets, which is enough (max_highlighted <= 3).",
+    "Arm T, hand phase (held Tarots): shop_refs is empty outside Shop/PackOpening (shop.rs:851-853), and the policy gates the shop head on global phase flags (v3_policy.py:70-73). Fixing the 'no target description' gap therefore needs shop_refs filled in SelectingHand for UseConsumable and pending entries, plus a policy flag that turns the row head on there. That is a policy change behind the arm flag.",
+    "Arm T and Arm O, slot head: a sub-phase table in SelectingHand puts non-combo entries at indices 0..435. slot_layout (slot_head.py:63-74) would still give them play/discard slot terms. Add an obs bit (for example a new key, or a v3-key slot, plus the space in native_vec_env.py and py_vec.rs:33-60) and gate `on` with it. A new non-row key automatically enters both trunks (v3_policy.py:101-105, :117-133).",
+    "Arm O, table: ordered picks of 1-5 from 8 cards are 8,800 entries, more than 2304, so they cannot be flat entries. Keep the 218 unordered combos (slot head and menus unchanged). Then, for a PlayHand with 2 or more cards, add an order sub-phase: [PlayNow (current relative order)] + [Next = card c] for each remaining selected card, auto-finishing at the last card. On commit, permute the selected cards among their own positions so held-card order is untouched, then step PlayHand.",
+    "Arm O, menus and score check: bounds and menus score each combo in its current position order (menus.rs:44-62), and pending_check keys on the ascending slice (obscompat.rs:774-788). Either keep the table entry's cards ascending and carry the order separately, or expect the score check to count reordered plays as mismatches. memo.before_step (discard.rs:58-63) and pending_check must run on the committing step, not the sub-steps.",
+    "Arm M, table: add MoveHand(from, to) entries, n*(n-1) of them (56 at 8 cards), at type position 17/18 with the flag on. They replace the SwapHand entries, so nothing before them moves and PlayHand/Discard stay at 0..435. They are not idle-masked; joker swaps 15/16 stay as they are for AO1 (native.rs:329-332). Optionally add them in PackOpening too, which jackdaw allows (mask.rs:230-232).",
+    "Arm M, guards: keep last_move (from/to sort_ids) and moves_this_decision in NativeEnv. Reset the counter on any non-move action. In agent_mask (native.rs:600-612) clear the move that exactly undoes the last one, and clear every move once the counter reaches the cap (4). Expose moves_left in the obs so the mask stays Markov. Precedent: shop_swap_rule.SwapCounter undo and cap (scripts/shop_swap_rule.py:153-200).",
+    "Python twin (all arms): evaluation runs CompatGymEnv + RunWrapper (evaluate.py:51-60). Either port each sub-phase to compat_env._enumerate_actions (compat_env.py:298-366), balatro_wrappers.RunWrapper.action_masks and rust_shop_view.shop_refs_v3, and extend tests/test_v3_parity.py, or make evaluate.make_env refuse the flags and evaluate these arms on the native route.",
+    "Logging (arm T): table_tuples and info are the hooks. Record the BuyAndUse key from the pre-step snapshot (shop entry 22 has no cards), the committed target list at the Done step, and UseConsumable in BlindSelect and RoundEval (both appear in the jackdaw mask at mask.rs:162, :192)."
+   ],
+   "risks": [
+    "Sub-steps count as agent actions in Shop/PackOpening (obscompat.rs:551-557), toward the 30-action visit cap. visit_cap_mask can fire in the middle of a pending selection and leave only SkipPack legal (table.rs:343-351), which abandons a half-chosen target. Decide whether sub-steps count, and never cap in the middle of a pending selection.",
+    "Each sub-step is one more PPO transition. With gamma 0.99 every extra step discounts the eventual reward by 1%. Arm O can add up to 4 steps per hand and arm M up to 4 moves per decision, so credit assignment and the 1000-step cap (env.sh:34) both feel it.",
+    "Re-enumerating during a pending state with more than 8 cards in hand would draw from the table RNG (table.rs:111-118, :18-20). Pending tables must not call card_actions, or flag-on RNG streams diverge in hard-to-reason ways (flag-off golden is unaffected).",
+    "Slot head misfire: without a sub-phase gate, slot_head scores pending entries at indices 0..435 as play/discard combos (slot_head.py:63-74, :118-132). This is silent: no crash, just a biased policy.",
+    "Death direction: when the copied card sits to the left, the current unordered combo copies the wrong way. Today the agent cannot fix this, because swaps are masked by D6 (table.rs:303-307). The two-step target order is meaningless unless the env rearranges the hand before the use.",
+    "Direct area mutation (move_card) bypasses Game::step's transaction and the action tape. Replays and tape tools (engine_action_roundtrip, recorder) would not see the reorder. Engine swaps cost k Game::step clones per move.",
+    "The hand re-sorts on every sorting draw (flow.rs:230-247). An agent may learn moves that do nothing after a discard, which wastes steps. Logging should count moves undone by draws.",
+    "AO1 (joker_order_layer) is the only Python layer allowed with A2 (train_ppo_baseline.py:750). A Python pending layer would need that exclusion lifted and composition tested; it would also have to fabricate obs without stepping Rust.",
+    "Evaluation runs on the Python route (evaluate.py:51). A Rust-only feature cannot be evaluated on the standard panel without a twin or a route change. This is the 'does it affect evaluation' question the owner asked.",
+    "shop_refs allows at most 3 targets and 64 base rows (shop.rs:886-888). In an Arcana pack, a pending state plus begin entries is fine, but the format must stay within width 4."
+   ],
+   "open_questions": [
+    "Should pending sub-steps in Shop/PackOpening count toward the 30-action visit cap and run/agent_steps, and should they cost a step against max_steps 1000? (Not decided anywhere I read.)",
+    "Arm T in hand play: may the arm change the policy (turn the row head on in SelectingHand for UseConsumable and pending entries), or must V3Policy stay untouched? Without a policy change, held-Tarot targets still have no description.",
+    "Arm O: should the order sub-phase always appear for plays of 2 or more cards (the owner says not to restrict), or only when a joker or enhancement makes order matter? It always costs at least one PlayNow step.",
+    "Arms O and M: rearrange through k engine SwapHand steps (tape-visible, transactional) or through game.gs.areas.move_card (fast, no tape)? (Unverified whether jackdaw's swap event has side effects beyond the list swap; action.rs:391 shows only areas.swap.)",
+    "Evaluation: port Python twins into compat_env and balatro_wrappers, or evaluate these arms on the native route (a new route needs its own parity check)?",
+    "'Respecting parts' (owner_scope.md item 1) is still unconfirmed. If it means Spectral packs, arm T covers PickPackCard in Spectral packs through the same type-14 path.",
+    "Unverified: whether jackdaw's held-in-hand scoring (Baron, Shoot the Moon) iterates the hand left to right in a way that makes arm M's held order matter (owner_scope.md flags this as inferred, not checked)."
+   ]
+  },
+  {
+   "area": "Python env stack, flag plumbing (CLI -> manifest -> native/Python env -> resume -> v3_eval), step and visit caps, and the logging sites for arms T, O and M on top of A2",
+   "summary": "**There are two env routes, so every arm has to be built twice.**\n- **Training** never touches the Python stack. A2 trains with `--native` (manifest `jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/manifest.json`: native true, obs v3, actions 2304, max_steps 1000, shop_visit_cap 30, reward v3, joker_layer ao1). The whole env runs in Rust, through `NativeVecEnv` -> `native.rs` `NativeEnv`. The Python `make_env` factories in `train_ppo_baseline.py` are never called (line 1027 comment).\n- **Evaluation** runs on the Python stack. `v3_eval` -> `rust_shop_panel.run_job` -> `evaluate.make_env` builds `CompatGymEnv` + `RunWrapper` + `HandSummaryWrapper` + `ShopActionsWrapper`, plus `BlindRecorder`, `MechanicsWrapper` and `HandEventWrapper`. It plays on the official jackdaw wheel.\n- **Parity:** the lockstep test (`tests/test_v3_parity.py`) and the golden check (`golden_v123.py`) keep the two routes equal.\n\n**How a flag travels today.** The `hand_cap` and `shop_visit_cap` flags are the templates.\n1. argparse flag with `default=argparse.SUPPRESS`, so it is absent from `vars(args)` unless given.\n2. `check_args` / `check_v3_args` validate it.\n3. `NATIVE_ENV_ARGS` and `native_vec_env` forward it only when present.\n4. The Python `NativeVecEnv` and `config_kwargs` pass on only non-default values.\n5. The pyo3 signature in `py_vec.rs:96` leads to `EnvConfig` and `check()`.\n6. The manifest records `vars(args)`.\n7. `check_effective_v3` reads the value back from a native getter.\n8. On resume, `check_resume_v3` compares every arg except `V3_RESUME_VARYING`. A new flag needs no code there.\n9. `v3_eval.copy_spec` reads the manifest's `ENV_ARGS` and maps them through `env_flags` to `evaluate.make_env` kwargs. `check_make_env` refuses unknown kwargs, and `identity()` hashes the flags dict.\n\n**Caps.**\n- `max_steps` 1000 counts engine steps (`env.rs:256-258`; Python `balatro_env.py:235-239`). It does not count agent decisions. AO1's scripted swaps raise it by 1 each.\n- The 30-action visit cap counts every agent action in shop and pack_opening (`obscompat.rs:551-557`, `balatro_wrappers.py:306-313`). Once a visit is capped, only NextRound or SkipPack stays legal.\n- The v3 step reward is 0, so sub-steps cost no reward. They do lengthen the discounted horizon at gamma 0.99.\n- Headroom in A2's final greedy eval (3,000 V3_DEV games, measured): agent steps max 246 (p99 208); actions per visit max 25 (p99 13); hand decisions per game max 112.\n\n**Logging gaps (measured):**\n- All 11,567 BuyAndUse shop events have an empty key, because `TARGET_LIST` has no BuyAndUse.\n- No event carries `card_target`.\n- `v3_eval` hard-codes `offer_log=False`. The offer log covers the shop only, never pack contents.\n- Consumable uses at blind_select or round_eval are logged nowhere. 1299 UseConsumable minus 1115 shop, 45 pack and 78 hand events leaves 61 unlogged.",
+   "facts": [
+    {
+     "fact": "A2 trains on the native Rust route with AO1 as a VecEnv layer; the Python training make_env is never used for --native.",
+     "evidence": "jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/manifest.json args (native true, joker_layer ao1, max_steps 1000, shop_visit_cap 30, reward v3, actions 2304, gamma 0.99); scripts/train_ppo_baseline.py:1027-1031 ('fns above are never called')"
+    },
+    {
+     "fact": "Evaluation (v3_eval -> rust_shop_panel.run_job) builds the Python stack via evaluate.make_env on the official jackdaw wheel, not the native env.",
+     "evidence": "scripts/rust_shop_panel.py:434,535-545; scripts/evaluate.py:24-65; identity engine = wheel sha (rust_shop_panel.py:288-289; eval ckpt line identity.engine.wheel)"
+    },
+    {
+     "fact": "Idle types 15-20 (hand/joker swaps and sorts) are enumerated by both tables and then masked by the wrapper (D6). Hand swaps are enumerated only in selecting_hand, never in pack_opening, although the engine allows hand swaps in packs.",
+     "evidence": "balatro_wrappers.py:78,346-351; compat_env.py:167-178 (py_idle_entries), 311-317; native table.rs:69-72,155-157,165-184,300-310; jackdaw legal.rs:113-117"
+    },
+    {
+     "fact": "The obs v3 table is 2,304 entries. Types 21/22 are appended in type order. Past the cap, only non-PlayHand/Discard entries are subsampled. Targeted consumables are expanded into unordered ascending combos (Aura into one entry per editionless card).",
+     "evidence": "compat_env.py:308-366; native table.rs:139-249; v3_shapes.py:26"
+    },
+    {
+     "fact": "Death copies the rightmost highlighted card by hand position, not by target order, so the chosen order cannot express 'convert X into Y' without moving hand cards or changing the engine.",
+     "evidence": "jackdaw-core/src/consumables/hand.rs:24-36,145-152; highlight order is kept as given in action.rs:247-279"
+    },
+    {
+     "fact": "Flag template: new v3 flags use default=argparse.SUPPRESS, are validated, and are forwarded only when given. NativeVecEnv refuses rather than ignores a flag it does not take.",
+     "evidence": "train_ppo_baseline.py:546-563 (SUPPRESS), 598-637 (check_v3_args), 778-783 (needs --native), 894-919 (NATIVE_ENV_ARGS, native_vec_env)"
+    },
+    {
+     "fact": "check_resume_v3 compares every key of vars(args) except V3_RESUME_VARYING, so a new flag is covered automatically (presence included).",
+     "evidence": "train_ppo_baseline.py:580-581, 640-647, called at 1013"
+    },
+    {
+     "fact": "check_effective_v3 must be extended by hand. It compares explicit have/want entries, reading the native env's own values through per-env getters. Its result goes into manifest['effective']['v3'], and recoveries are appended to the manifest.",
+     "evidence": "train_ppo_baseline.py:650-682; 1109-1125 (effective, recoveries); getters native py_vec.rs:364-389"
+    },
+    {
+     "fact": "Native config path: Python NativeVecEnv(...) -> config_kwargs (non-default only) -> _native.NativeVecEnv pyo3 signature -> EnvConfig fields -> EnvConfig::check. Single-env twin: native_env.NativeEnv and py.rs:294. Spaces come from native_env.observation_space and balatro_native.shapes.",
+     "evidence": "native_vec_env.py:120-136; native_env.py:81-102,111-139; py_vec.rs:96-144; py.rs:294-333; native.rs:61-90,146-166; native/python/balatro_native/__init__.py:40-50"
+    },
+    {
+     "fact": "v3_eval maps manifest args to make_env flags through a hard-coded ENV_ARGS tuple and env_flags(). An arg missing there is silently dropped (no refusal). check_make_env refuses only flags make_env lacks.",
+     "evidence": "scripts/v3_eval.py:185-208 (ENV_ARGS, env_flags), 211-217 (check_make_env), 237-251 (recovery entries must agree on ENV_ARGS)"
+    },
+    {
+     "fact": "The eval cache identity includes the make_env flags dict, so a flag added only when on leaves A2's identity and cached lines unchanged.",
+     "evidence": "rust_shop_panel.py:276-289; A2 identity flags {actions, discard_menu, honest_menu, max_steps 1000, obs_version v3, reward_mode v3, shop_actions, shop_visit_cap 30} in jobs/v3a2/run/eval/v3_0_short_30M_dev/ckpt/*.jsonl"
+    },
+    {
+     "fact": "max_steps counts engine steps. AO scripted steps raise the cap by one each, on both routes.",
+     "evidence": "native env.rs:256-258; native.rs:319-345 (step_scripted max_steps += 1); jackdaw balatro_env.py:235-239; rust_scripted_shop.py:1936-1942 (cap restored), 2373-2380 (AOV/DC raise inner._max_steps)"
+    },
+    {
+     "fact": "The visit cap counts every agent action in shop/pack_opening, packs included. Once capped, only NextRound/SkipPack is kept; if no exit is legal, the mask stays uncapped. The counter resets on leaving the visit phases.",
+     "evidence": "balatro_wrappers.py:302-323,369-370,497-498; native obscompat.rs:94-123,551-557,656-658; table.rs:343-353"
+    },
+    {
+     "fact": "The v3 reward table has step 0, a blind ladder paid on hand-play exit, ante +1, win +25 and loss -1. A dead end is a loss under v3. Scripted steps start the reward at 0.",
+     "evidence": "balatro_wrappers.py:221-224,446-499; native obscompat.rs:88-92,584-664,667-683"
+    },
+    {
+     "fact": "Headroom in A2's final greedy eval (3,000 V3_DEV games): agent_steps median 139, p99 208, max 246; engine_steps max 255; PlayHand+Discard per game median 44, p99 80, max 112; actions per shop visit (events up to NextRound) median 4, p99 13, max 25. Readout: forced exits, truncations and dead ends were 0.",
+     "evidence": "probe over jobs/v3a2/run/eval/v3_0_short_30M_dev/ckpt/*.jsonl rows agent_steps/engine_steps, mech actions, events; notes/decisions/v3/ablation_a2/readout.md:92"
+    },
+    {
+     "fact": "Wrapper state is serialized into wrapper_state_json. Resume replay compares it, and the golden check hashes it after popping only NEW_RUN_FIELDS.",
+     "evidence": "native state.rs:43-64; v3_train.py:142-182 (moves, _live wrapper, replay compare); golden_v123.py:23,57-61"
+    },
+    {
+     "fact": "V3Policy gives NEG to every action without a populated shop_refs row in shop and pack_opening. shop_refs covers types 5-14 and 22 with at most 3 targets, in hand order.",
+     "evidence": "scripts/v3_policy.py:72-90,216; native shop.rs:837-844; Python twin rust_shop_view.py:382"
+    },
+    {
+     "fact": "The score menus are keyed by the PlayHand entry's card set, and the score check runs on PlayHand entries.",
+     "evidence": "native menus.rs:18-66; native.rs:357-360,390-394 (pending_check/record_check); hand_features.py:282-347"
+    },
+    {
+     "fact": "ActionType(t).name is evaluated for every agent action, so a synthetic action type above 22 raises on the Python route ('?' on native).",
+     "evidence": "balatro_wrappers.py:460; v3_eval.py:145; rust_scripted_shop.py:1704; native types.rs:88-90"
+    },
+    {
+     "fact": "BuyAndUse shop events carry no key: TARGET_LIST lacks BuyAndUse, so event() leaves key and set blank (all 11,567 BuyAndUse events in A2's eval have key '').",
+     "evidence": "rust_scripted_shop.py:1167-1169,1700-1716; probe over A2 eval ckpt events"
+    },
+    {
+     "fact": "The shop event log is written only in shop/pack_opening and never records card_target. HandEventWrapper logs only SellJoker/UseConsumable in selecting_hand, without targets. Uses at blind_select/round_eval are logged nowhere: 1299 UseConsumable (mech) - 1115 shop - 45 pack - 78 hand = 61 unlogged (26 of them Tarot per opportunity.md).",
+     "evidence": "rust_scripted_shop.py:2330-2334; rust_shop_panel.py:83,86-127,165-166 (EVENT_COLUMNS, HAND_EVENT_COLUMNS); notes/decisions/v3/two_step_tarot/opportunity.md:92-95; A2 eval ckpt probe"
+    },
+    {
+     "fact": "The offer log exists but v3_eval turns it off. It covers only shop_cards, shop_boosters and shop_vouchers in phase shop, never pack contents.",
+     "evidence": "v3_eval.py:312 (tasks tuple passes offer_log False); rust_shop_panel.py:502-503,563,573,890; rust_scripted_shop.py:1678-1697,2042-2043,2358-2362"
+    },
+    {
+     "fact": "MechanicsWrapper counts UseConsumable and BuyAndUse by set only, not by key, phase or target.",
+     "evidence": "v3_eval.py:58-170"
+    },
+    {
+     "fact": "JokerOrderLayer (AO1) acts only on a sampled shop NextRound. It reads the ante from the observation, gated on the native step counter being unchanged.",
+     "evidence": "joker_order_layer.py:1-33,127-220 (149,161-164)"
+    },
+    {
+     "fact": "There is no .venvs folder in this worktree; the venv is ~/personal_projects/balatro_rl/.venvs/py-rust023.",
+     "evidence": "ls of the worktree .venvs: no such directory"
+    },
+    {
+     "fact": "UNVERIFIED: whether PlayHand scores cards in hand order or in the given target order. Not read in jackdaw.",
+     "evidence": "not checked"
+    }
+   ],
+   "design_implications": [
+    "ALL ARMS, CLI: add `--tarot-steps`, `--ordered-play` and `--hand-moves` (and any `--hand-move-cap N`) in `build_parser` with `default=argparse.SUPPRESS`, store_true included (pattern at train_ppo_baseline.py:546-563). A plain False default lands in `vars(args)`, changes every new manifest and makes `check_resume_v3` (:645) refuse resumes of runs launched before the change.",
+    "ALL ARMS, validation: refuse without `--native` and `--policy v3` in `check_args` (pattern train_ppo_baseline.py:778-783). Add to `V3_ONLY` (:573) if the flag needs `--policy v3`. Arms T, O and M are separate arms, so refuse combining them with each other, as shop08/shop13 do (:742-750, 776).",
+    "ALL ARMS, forwarding: append to `NATIVE_ENV_ARGS` (train_ppo_baseline.py:894), which forwards only when given. Python `NativeVecEnv.__init__` and `config_kwargs` (native_vec_env.py:120-136, native_env.py:81-102) emit the kwarg only when on. `NativeEnv.__init__` (native_env.py:111-139) also passes it to `observation_space()` and `bn.shapes()` if the obs gains keys.",
+    "ALL ARMS, native config: add the param to both pyo3 signatures (py_vec.rs:96, py.rs:294), add `EnvConfig` fields and their refusals (native.rs:61-90, 146-166), and add per-env getters next to `reward_mode`/`hand_cap` (py_vec.rs:364-389, py.rs:439-452).",
+    "ALL ARMS, effective check: add have/want entries to `check_effective_v3` (train_ppo_baseline.py:662-678), reading the native getter. Optionally record a rule-version constant in `native_provenance` when the flag is on (pattern :942-945). `check_resume_v3` needs no change.",
+    "ALL ARMS, eval (top risk): add each flag to `v3_eval.ENV_ARGS` (:185) and to `env_flags` (:189-208) only when set, as `hand_cap` is at :202-203. This keeps A2's flags, its identity (rust_shop_panel.py:289) and the `v3_eval.json` pin unchanged. Add the kwarg to `evaluate.make_env` (evaluate.py:24-65) so `check_make_env` admits it. Consider failing closed in `copy_spec` on any manifest arg outside a known list. Today a forgotten flag is dropped silently and the arm's model plays in an A2 env.",
+    "ALL ARMS, flag-off byte identity (golden_v123): do not serialize new wrapper state with the flag off. Use an Option field with serde `skip_serializing_if` in `WrapperState`/`RunWrapperState` (state.rs:43-55); golden pops only `NEW_RUN_FIELDS` (golden_v123.py:23). Do not add table enumerations or RNG draws, obs keys, or info keys unless the flag is on.",
+    "ALL ARMS, resume: pending-target state, the last move and the moves-this-decision counter must be in `wrapper_state_json`, so the exact-replay compare covers them (v3_train.py:146-182). If sub-steps live in the native env (not a Python layer), replay is just the recorded agent indices.",
+    "ALL ARMS, tests: extend the `RECIPE`/`ABLATION_A2` derivations in tests/test_v3_trainer.py:249-279 (each arm = A2 + one flag), add lockstep runs with the flag on to tests/test_v3_parity.py (`V3_FLAGS`, `RUN_FIELDS`/`PY_RUN_FIELDS`), and re-run golden_v123 with the flag off.",
+    "ALL ARMS, action naming: do not invent action types above 22. `ActionType(t).name` runs on every step (balatro_wrappers.py:460, v3_eval.py:145, rust_scripted_shop.py:1704). Reuse existing types with new target encodings, or teach all four sites a pseudo-type name.",
+    "ARM T: put the two-step state at the table layer, `CompatGymEnv._enumerate_actions`/`step` (compat_env.py:240-366) and native `NativeEnv::enumerate`/`step_with` (native.rs:254-271, 356-410). A pending pick then shows a table of target entries. Intermediate sub-steps return an observation without an engine step, and only the final sub-step sends one engine `FactoredAction` with ordered `card_target`. Every upper layer (RunWrapper mask, HandSummary menus, ShopActions refs) then sees one consistent table.",
+    "ARM T, Death: the engine takes Death's source as the rightmost card by hand position (hand.rs:24-36). Ordered targets therefore do not reach the engine. Either reorder the hand with engine swaps first, as scripted steps that raise `max_steps` like AO (native.rs:338; rust_scripted_shop.py:2373-2380), or patch the engine. A patched engine leaves the Python eval route on a non-official wheel (balatro_wrappers.py:556-577).",
+    "ARM T, packs: target sub-steps in pack_opening need `shop_refs` rows (native shop.rs:837-844, Python rust_shop_view.py:382). Otherwise V3Policy gives them NEG (v3_policy.py:216). Decide whether pack sub-steps count toward the 30 visit cap (balatro_wrappers.py:306-313, obscompat.rs:551-557). If they count, `_cap_mask`/`visit_cap_mask` (balatro_wrappers.py:315-323, table.rs:343-353) can force SkipPack mid-selection. Exempting pending sub-steps, or deferring the cap while a pick is pending, avoids that.",
+    "ARM T, held Tarots in hand play: the same pending state applies in selecting_hand. The trunk scores these by table index, so target sub-step entries need a stable index block and some obs describing the pending card and targets chosen so far. An obs change has to be gated on the flag in `HandSummaryWrapper._augment_v2` (hand_features.py:349) and in native `augment_v2` (native.rs:485-559), and the policy input width grows.",
+    "ARM O: the menus and the score check are keyed by PlayHand card set (menus.rs:18-66; native.rs:357-360, 390-394). Replacing combo entries with per-card picks would remove the honest menus. The safer split keeps today's combo entry and adds order sub-steps after it (or engine-side ordering). Either way PlayHand/Discard must stay first and never be subsampled (compat_env.py:358-363, table.rs:242-248). Whether the engine scores in given order is unverified.",
+    "ARM M: add hand moves to the table at the idle-type sites without unmasking the other idle types: `py_idle_entries` (compat_env.py:167-178), native `enumerate_with` (table.rs:155-184), and the mask loops (balatro_wrappers.py:346-351, table.rs:300-310). Extend moves to pack_opening if the owner's 'respecting parts' means packs (both tables enumerate hand swaps only in selecting_hand today). The undo-move mask and the per-decision cap live in `RunWrapper.action_masks`/`step` and native `agent_mask`/`before_step` (native.rs:591-612; obscompat.rs:551). Clear the counter on any non-move action. A move of distance d done as d engine swaps uses d of the 1000 engine steps unless the cap is raised as AO does.",
+    "LOGGING (eval-only, Python route): (1) BuyAndUse key: add `'BuyAndUse': 'shop_cards'` to `TARGET_LIST` (rust_scripted_shop.py:1167), or resolve it in `event()` (:1700). (2) Offers: let v3_eval pass `offer_log=True` (v3_eval.py:312, tuple slot 4) behind a new `--offer-log` flag, and add pack_cards rows in pack_opening (rust_scripted_shop.py:2042, `OFFER_AREAS` :1678). (3) Targets: record `fa.card_target` in shop/pack events (:2330-2334) and HandEventWrapper rows (rust_shop_panel.py:112-125). (4) blind_select/round_eval uses: widen HandEventWrapper's phase test (rust_shop_panel.py:112), or better add a new stream. Prefer new stream keys with a version in `identity()` (rust_shop_panel.py:304-305 pattern) over changing `EVENT_COLUMNS`/`HAND_EVENT_COLUMNS` (:165-166), which about 20 check scripts read. `exec_row` (rust_shop_panel.py:134-153) already records type, entity and cards for every action on Round 30 routes and could be reused."
+   ],
+   "risks": [
+    "v3_eval drops unknown manifest args silently: ENV_ARGS and env_flags are hard-coded (v3_eval.py:185-208). If a new flag is not added there, the trained arm is evaluated in an A2 env with no error.",
+    "Two implementations must agree: training is native Rust and evaluation is Python (evaluate.make_env). Every arm's table, mask, sub-step state and obs must be built twice and checked by lockstep parity. Divergence means the network is evaluated on a different game than it trained on.",
+    "Golden byte-identity with flags off can break in three ways: new serialized WrapperState fields (state.rs:43-55; golden pops only NEW_RUN_FIELDS), extra table-RNG draws, or unconditional obs/info keys.",
+    "Sub-steps stretch the discount horizon. gamma 0.99 per agent step was A2's one change; extra pick and move steps per decision shrink the effective horizon in game terms, and rollouts of n_steps 1024 hold fewer games per update.",
+    "Step-cap headroom is measured on greedy A2 at 30M (max 246 agent steps, 112 hand decisions per game) and is not representative of early, exploring training. If arm O added about 5 sub-steps per play and arm M up to 4 moves per decision, worst cases approach 112*6 + about 134, roughly 800 (estimate). If sub-steps are engine swaps, they count against max_steps 1000. Pure wrapper pseudo-steps are seen by neither cap.",
+    "Arm M's per-decision move cap and its undo mask are its only stall guards. The v3 step reward is 0, so idling costs nothing until truncation, which pays 0 and bootstraps.",
+    "The visit cap can land mid-selection in a pack (sub-steps count toward 30; A2's max visit is 25). Today's cap mask would force SkipPack and lose the half-chosen Tarot.",
+    "Death needs hand position, not target order (hand.rs:24-36). An engine patch moves the eval route off the official wheel (engine_provenance official False), and identity()/run provenance change.",
+    "Index-keyed structures constrain T and O. shop_refs holds at most 3 targets (an overflow becomes an all-zero row and is NEG for the policy). hand_refs_v31 sorts cards and errors on a play/discard entry at index 436 or later (table.rs:255-277; v3.1 only). Menus are keyed by card set.",
+    "A new obs key or a changed width changes V3Policy's flattened input, so an arm cannot warm-start from A2 weights unless the obs is unchanged."
+   ],
+   "open_questions": [
+    "Should sub-steps (Tarot target picks, ordered picks, moves) be engine steps that count toward max_steps 1000, or wrapper pseudo-steps that no cap sees? Should pack sub-steps count toward the 30-action visit cap?",
+    "Does PlayHand score cards in hand order or in the given target order (unverified)? This decides whether arm O needs engine changes or hand moves before the play.",
+    "For Death (and the other source/target Tarots), do arms T and O reorder the hand with scripted swaps (AO-style, cap raised) or patch the engine? A patch has consequences for the official-wheel eval route.",
+    "Does the owner's 'respecting parts' mean pack_opening? If so, hand moves must be enumerated there too (currently selecting_hand only on both routes).",
+    "Arm O: keep today's combo PlayHand entries (honest menus intact) and add order sub-steps after them, or replace combos with per-card picks? The second loses the score menus and the score check.",
+    "Is each arm trained from scratch on the A2 recipe, or warm-started from A2? A changed observation width rules out a warm start.",
+    "Logging: may the fixes change existing stream schemas (EVENT_COLUMNS, HAND_EVENT_COLUMNS, read by about 20 check scripts), or must they be new, versioned streams? Should --offer-log be on by default for the new arms' v3_eval runs?"
+   ]
+  },
+  {
+   "area": "The network: A2's V3Policy (actor trunk, shop head, slot head, scored menus, by-index in-hand UseConsumable, critic) and what arms T, O and M must change",
+   "summary": "**What A2 is.** A2 is `V3Policy` with `hand_cap` 8 and no `hand_refs`. It is launched with `--policy v3` (ablation_a2/env.sh:33; train_ppo_baseline.py:576). Its class chain is ScoredMenuPolicy \u2192 SlotHeadPolicy \u2192 ShopHeadPolicy(offers=True) \u2192 V3Policy. The saved s1 `final.zip` has 2,157,188 parameters.\n\n**Actor trunk.** `V3ActorExtractor` flattens every observation key except the four shop-row keys (v3_policy.py:101-105), the five 2,304-long menus included. The result is 12,439 inputs. They pass through LayerNorm, then Linear 128, SiLU, Linear 128, SiLU (v3_policy.py:140-157). The first Linear alone holds 1.59M parameters. `action_net` is Linear(128\u21922304) and gives a logit for every table index.\n\n**Hand play.** The logit for each action is `action_net(latent)[i] + menu(5) @ menu_weights + slot_head term`. `slot_layout` rebuilds the slot\u2192cards map from the card count and the hands/discards flags alone, not from the table (slot_head.py:63-74). The slot head turns off above 8 cards. It scores 436 slots, each from pooled card rows, rank/suit counts, kind, menus and latent. That is 200 inputs \u2192 64 \u2192 1 (slot_head.py:96, 118-132).\n\n**In-hand UseConsumable** gets no description. Its logit is `action_net(latent)[index]` plus zero menu and zero slot term (build_plan.md:102, 253). Its index moves with hand size, discards left and the number of sells.\n\n**Shop head (shop and pack_opening).** `shop_rows` rebuilds each populated `shop_refs` row as `[shop_base row, NCARDS = n/5, shop_cards[t1], [t2], [t3]]`, 108 columns wide (v3_policy.py:76-89). `score_rows` scores it as `tanh(shop_row([row minus KEY, key_emb]) + shop_ctx(ctx))` \u2192 `tanh(shop_mid)` \u2192 `shop_out` (shop_head.py:143-148). The weights are 115\u219264, 551\u219264, 64\u219264 and 64\u21921. The scores are written into their action indices and every other index gets NEG (v3_policy.py:211-216). Arcana and Spectral pack picks are therefore already scored per (card, target triple) row, with the raw 15-wide target-card rows in fixed t1..t3 slots.\n\n**Critic.** It has its own extractor. It flattens the observation minus the menu and row keys (1055 inputs including the pooled terms). It adds the sum and max of SiLU(Linear) over the populated shop rows and the held-joker key embeddings. Then LayerNorm and [128, 128] (v3_policy.py:108-137).\n\n**Compute.** A2 measured a median of 736 steps/s per lane (ablation_a2/readout.md:107). In a synthetic micro-benchmark on Linux, the slot head took 70% of a minibatch and the trunk 14% (s5/report.md:35-51).\n\n**Arms.**\n- **T** can reuse the shop head as it is. Every targeting consumable has `max_highlighted` of 3 or less, and `shop_cards` has 32 rows. Target-step rows would be [item, picked so far, candidate]. In hand play this needs policy gates widened behind a flag.\n- **O** needs a new per-card pointer head. The slot features are order-blind, and three target slots are too few for five cards.\n- **M** needs a move-ref key and a pairwise head, so each move is scored by what it does and not by its index.\n\nAll three arms must keep A2's modules and parameters identical when the flags are off.",
+   "facts": [
+    {
+     "fact": "A2 is V3Policy (`--policy v3`, hand_cap 8), net_arch [128,128] SiLU, gamma 0.99, GAE lambda 0.95.",
+     "evidence": "notes/decisions/v3/ablation_a2/env.sh:33-39; scripts/train_ppo_baseline.py:576; scripts/v3_policy.py:49,176-179"
+    },
+    {
+     "fact": "A2's saved state dict (s1 final.zip, read-only probe on one thread): trunk LayerNorm(12439) then Linear 128x12439; critic trunk LayerNorm(1055) then Linear 128x1055; action_net 2304x128; slot_head 64x200 then 1x64; key_emb 300x8; shop_row 64x115; shop_ctx 64x551 (no bias); shop_mid 64x64; shop_out 1x64; shop_offer 16x16; vf_shop_row 64x115; menu_weights (5). Total 2,157,188 parameters.",
+     "evidence": "probe of jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/final.zip policy.pth (torch.load, map_location cpu)"
+    },
+    {
+     "fact": "The S5 report's 12,438 trunk width and the slot_head.py docstring's '136' slot-feature width are stale. The real figures are 12,439 and 200 (65 card features + 2 kind + 5 menus + 128 latent).",
+     "evidence": "notes/decisions/v3/s5/report.md:49; scripts/slot_head.py:10-13 vs slot_head.py:96 and the state dict"
+    },
+    {
+     "fact": "The actor extractor flattens every obs key except ROW_KEYS (shop_base, shop_cards, shop_refs, shop_actions). The critic flattens every key except MENU_KEYS and ROW_KEYS. Any new obs key therefore enters both trunks automatically and widens their first Linear.",
+     "evidence": "scripts/v3_policy.py:45-47, 101-105, 114-116"
+    },
+    {
+     "fact": "Hand-play logits are action_net(latent) + menu channels @ menu_weights + slot_head term. The slot term is nonzero only on play and discard slots of hands with 8 cards or fewer. Its slot\u2192cards map comes from entity_counts and the hands/discards flags, not from the live table.",
+     "evidence": "scripts/scored_menu.py:75-83; scripts/slot_head.py:63-74, 107-132"
+    },
+    {
+     "fact": "In-hand UseConsumable entries are scored by the base action head by index, with no row description. This is a known v3.0 limit. Their index shifts because the table is plays, then discards, then the other types in type order (UseConsumable is type 11, with one entry per target combo).",
+     "evidence": "notes/decisions/v3/build_plan.md:102, 253; native/crates/balatro_native/src/table.rs:169-238"
+    },
+    {
+     "fact": "The shop head runs only in shop and pack_opening. It packs the populated refs, rebuilds 108-wide rows, scores them, and writes the scores into their action indices. Every other index in those phases gets NEG.",
+     "evidence": "scripts/v3_policy.py:70-89, 203-216; scripts/shop_head.py:134-148"
+    },
+    {
+     "fact": "shop_refs rows are [base, t1, t2, t3] with targets in hand order. Death's first target is the converted card. shop_cards holds 32 hand rows by position, so cards beyond hand_card's 8 rows are visible to the shop head. Refs are zero outside SHOP_PHASES.",
+     "evidence": "notes/decisions/v3/build_plan.md:80-96; scripts/rust_shop_view.py:382-400; scripts/v3_shapes.py:22-24"
+    },
+    {
+     "fact": "Every targeting consumable has max_highlighted of 1, 2 or 3, so three target slots cover the two-step Tarot set.",
+     "evidence": "jackdaw crates/jackdaw-data/src/generated.rs:5147-5810, 6328-6718 (values 1.0-3.0)"
+    },
+    {
+     "fact": "Playing-card rows carry the hand position in column 12 (i/20), also for face-down cards. scrub_shop_card zeroes only times_played (and Stone columns), so shop_cards keeps the position.",
+     "evidence": "jackdaw crates/jackdaw-env/src/observation.rs:866-889; scripts/public_view.py:387-393"
+    },
+    {
+     "fact": "The critic's shop-row pooling uses the same `shop_rows` gate as the actor head (refs > 0.5 and shop phase).",
+     "evidence": "scripts/v3_policy.py:84, 122-130"
+    },
+    {
+     "fact": "V31Policy already writes head scores over action_net with index_put and no NEG fill, outside the shop phase (hand head). Its gather_sum and slot_features_n helpers score per-card selections by gather.",
+     "evidence": "scripts/v31_policy.py:149-180, 233-262"
+    },
+    {
+     "fact": "New heads in ShopHeadPolicy and SlotHeadPolicy are built after super().__init__, and the optimizer is rebuilt so they train. Their output layer starts at zero.",
+     "evidence": "scripts/shop_head.py:90-108; scripts/slot_head.py:96-101"
+    },
+    {
+     "fact": "The golden check hashes env outputs only (native, Python route, vector, resets), not policy parameters or logits.",
+     "evidence": "notes/decisions/v3/v31/golden_v123.py:1-6"
+    },
+    {
+     "fact": "A2's measured throughput was a median of 736 steps/s per lane.",
+     "evidence": "notes/decisions/v3/ablation_a2/readout.md:107"
+    },
+    {
+     "fact": "Micro-benchmark (Linux, synthetic batch, 2 threads, about 30% noise): at B=2048 the slot head took 2,313 of 3,304 ms (70%) and the actor trunk 14%. The shop head and menu bias took about 236 ms.",
+     "evidence": "notes/decisions/v3/s5/report.md:26-51"
+    },
+    {
+     "fact": "Policy flag-off identity has been checked before by building the old module beside the new one and comparing parameters and logits with th.equal.",
+     "evidence": "notes/decisions/v3/s5/report.md:20-22"
+    },
+    {
+     "fact": "The Opus council claim 'on A2 the second step needs a per-card encoder' was labelled inferred and refers to the trunk flattening hand_card. A2's shop head already scores raw per-card rows in ordered target slots.",
+     "evidence": "notes/decisions/v3/v31/deep_dive/OPUS_REPORT.md:167; notes/decisions/advisor/v3_31_deepdive_council_opus.md:122-124; scripts/v3_policy.py:85-89"
+    },
+    {
+     "fact": "Menus are looked up by the table entry's combo slice. Whether the bounds assume hand order is unverified.",
+     "evidence": "native/crates/balatro_native/src/menus.rs:22-60 (unverified beyond this line)"
+    }
+   ],
+   "design_implications": [
+    "ALL arms, flags: add policy kwargs like `offers` (shop_head.py:76), defaulting to off. Build new modules only when a flag is on, after super().__init__, and rebuild the optimizer (shop_head.py:108 pattern). Never build an unused module: it would change the state-dict keys and the RNG draws taken after it. Old A2 zips load with the defaults (SB3 stores policy_kwargs).",
+    "ALL arms, keys: any new per-action ref key (target, order or move refs, up to 2304 x k) must join ROW_KEYS or a new exclusion tuple (v3_policy.py:46-47). Otherwise both extractors flatten it, which adds about 9k inputs per (2304,4) key to the 12,439 trunk and to the 1055 critic. Small state keys (sub-step flag, picks so far, moves used, last move) may enter the trunks on purpose: the trunk and critic then see the sub-step (needed for Markov values, since the masks depend on it), at the cost of a wider first Linear only when the flag is on.",
+    "ALL arms, slot head: gate slot_layout's `on` off during any sub-step (slot_head.py:71-73). It builds the slot map from the card count, not from the table, so during a target, order or move sub-step it would add play/discard terms to whatever actions sit at indices 0-435. Turning it off also saves the 70% minibatch cost on those steps (Linux S5).",
+    "ALL arms, scoring: sub-step actions should be scored by their head in place of action_net (shop head pattern v3_policy.py:216; V31 hand head v31_policy.py:256), not added to the by-index action_net term. The env must emit zero menus on sub-step indices.",
+    "ALL arms, identity test: golden_v123.py does not cover the policy. Add a flag-off test that builds A2's V3Policy and the new one from the same seed and space and asserts equal state dicts and equal logits on real v3 observations (s5/report.md:20-22 pattern, tests/test_v3_policy_refs.py).",
+    "T, packs (v3_policy.py:76-89, 216): the target step can reuse the shop head with no new parameters. The env emits shop_refs rows [base = the picked pack card or consumable, t1..t3 = targets picked so far in pick order + candidate], plus a 'confirm with fewer targets' row (targets so far, no candidate). In pack_opening the shop head and NEG fill already apply, so the policy needs no code change there. To tell 'candidate t1, continue' from 'apply to t1 now' (identical rows across steps), add a STEP or PENDING column to shop_base only under the flag. shop_row's width then becomes 116 under the flag only, since row_shape reads it from the space (v3_policy.py:60-67).",
+    "T, in hand play: the policy must widen three gates behind the flag. (1) `shop_rows` / `shop_phase` (v3_policy.py:81-84): admit hand-play decisions with populated refs. With the flag off, refs are zero outside the shop phases, so A2 is unchanged. (2) `_logits_from_latent` (v3_policy.py:211-216): in hand play use index_put without the NEG fill, so plays and discards keep slot and menu logits. (3) The critic's pool_rows uses the same gate (v3_policy.py:122-130), so pooled rows reach the critic in hand play. The env must emit refs for in-hand UseConsumable entries (today zero outside SHOP_PHASES, rust_shop_view.py:396; native shop.rs:851). This alone removes the by-index limit (build_plan.md:253), even before two-step.",
+    "T, scope: the shop head sees each candidate on its own, with the rest of the hand only through the latent (trunk hand_card holds 8 rows). Candidates beyond row 8 are visible through shop_cards' 32 rows. No per-card encoder is needed for T on A2 (qualifies the OPUS_REPORT.md:167 inference).",
+    "O: no existing head fits. slot_features pools by sum and max, so it is order-blind (slot_head.py:77-87), and the shop row has only 3 target slots while a hand plays up to 5. Add an `order_refs` key, (index \u2192 candidate hand position, pick step), excluded from the flatten, and a pointer head: score_i = out(tanh(inp([card row i (15, incl. position col 12), one-hot step (5), sum of rows already picked, count]) + ctx(latent)[b]))). Write the scores into the order indices in place of action_net. Reuse v31_policy.gather_sum and slot_features_n (v31_policy.py:149-180) as functions, not weights. Card rows above 8 need shop_cards-style rows or a sentinel; hand_card has 8 rows.",
+    "M: add a `move_refs` key, (index \u2192 src, dst), excluded from the flatten, so a move is scored by what it does. Without it, move logits repeat the by-index limit through action_net. Use a factored pair head: score(i,j) = out(tanh(A\u00b7card_i + B\u00b7[slot one-hot j, card currently at j] + C\u00b7latent)), computed as n + n projections plus n(n-1) adds (56 pairs at 8 cards). Keep moves after plays and discards in the table (table.rs:178 puts the SwapHand entries after type 11), so the 436-slot layout and slot head stay valid. Moves used this decision and the last move belong in a small state key, because the undo mask and the cap depend on them.",
+    "Compute (estimate): new head rows per decision are at most about 9 for T (4 items, or 8 candidates + confirm), 5-8 for O and 56 for M, against 436 slot rows. Head cost per step is small. The material cost is the extra decisions: each sub-step is a full trunk + critic forward and an env step, counted in the 30M-step budget and in steps/s. Report games per hour beside steps/s when comparing with A2's 736 steps/s per lane. Gate the slot head off on sub-steps."
+   ],
+   "risks": [
+    "Sub-steps dilute the horizon. With gamma 0.99 and zero reward on sub-steps, O (up to 4 extra decisions per hand) and M (up to the move cap per decision) shrink the number of hands that gamma's roughly 100-step horizon spans, and fewer games fit the fixed step budget. The arm then also changes the effective discount and is not a single change (inferred).",
+    "Sub-steps may count against max_steps 1000 and the 30-action shop visit cap (build_plan.md 2.4). Pack target steps inside the visit cap could force exits mid-targeting (unverified; env area).",
+    "If the slot head is not gated off on sub-steps, it silently adds play/discard terms to sub-step actions at indices 0-435, because slot_layout ignores the table (slot_head.py:63-74).",
+    "A new per-action key left out of ROW_KEYS would be flattened into both trunks. That multiplies the first-layer size and memory (the dense shop layout once needed about 8 GB at B=2048, s5/report.md:31-33).",
+    "With an extra STEP column, T's flag-on shop_row width differs from A2's (116 vs 115). Warm-starting T from A2 would then need a column-padding copy. Training from scratch avoids this.",
+    "Mixing shop-head logits (zero at init) with action_net, menu and slot logits in one hand-play softmax changes in-hand consumable use from the first update. Unlike A2, in-hand UseConsumable starts near logit 0 plus the action_net bias.",
+    "Under O the menu bias may misjudge ordered hands. Menus are keyed by the sorted combo (menus.rs:60). If the bounds assume hand order, Photograph and Hanging Chad orderings score above the menu (unverified).",
+    "Hands above 8 cards (719 of 131,577 A2 hand decisions, v31/build_plan.md:20) are invisible in hand_card. Without shop_cards-style rows, O and M cannot score cards beyond row 8.",
+    "The 736 steps/s figure is A2 on the Mac. The 70% slot-head share is a Linux synthetic micro-benchmark with about 30% noise. Neither predicts the arms' throughput, which needs a smoke run."
+   ],
+   "open_questions": [
+    "Do the three arms train from scratch (as v3 does) or warm-start from A2? This decides whether flag-on width changes (STEP column, new state keys) matter.",
+    "How is a sub-step signalled to the trunk and critic: a small flattened state key (changes the trunk width under the flag) or only through ref rows (keeps the shapes, but the trunk and critic do not see the step)?",
+    "How is 'apply with fewer than max targets' represented in T: a confirm row with no candidate, or auto-apply at max with a separate stop action?",
+    "Do target, order and move sub-steps count toward max_steps 1000, the 30-action visit cap and the 30M budget? Should the trainer use gamma 1 within a decision (SMDP), which would be a trainer change beyond the network?",
+    "For O: order all k picked cards (k-1 sub-steps) or only the first scored card (one sub-step)? Pick-then-play from the hand (replacing combo slots, so the slot head is no longer used) or combo first, then order?",
+    "For M: should moves be enumerated for cards beyond hand row 8, and how do they reach the network (32-row shop_cards style key)?",
+    "Should T's in-hand rows share the shop head's weights with pack and shop rows (same item semantics), or use a separate instance of the same head shape?"
+   ]
+  },
+  {
+   "area": "Tests, checks and launch tooling for arms T, O and M on A2",
+   "summary": "**What must pass before a launch.** `notes/minimum_tests.md` sets the standing list:\n- unit tests of the changed files;\n- one smoke of the real job;\n- start models and native module sha256 pinned;\n- panel validity;\n- `tests/test_ao_rule.py` plus `ao_check.py` on every eval output;\n- the gzip CSV checks.\n\nIt also says a golden-record check is needed whenever `native/` or the observation code changes, and all three arms change at least one of these.\n\nThe golden check `golden_v123.py` hashes these, per step:\n- every obs key, the action table, the mask, reward and flags;\n- `info`, the RNG state, the engine state hash and `wrapper_state_json`;\n- native single-env, Python-route, 2-env vector and unseeded games, for obs v1, v2 and v3.\n\nIt is run twice, once with the base checkout and Python setup (the A2 job copy and py-v3a2) and once with the changed ones. The two outputs must be byte-identical (`cmp`), and so far both hashed to sha256 2246e65b1e65... with 2,361 records.\n\nEach job also has a `prelaunch_check.sh`. It diffs `env.sh`'s recipe against the pinned argument list in `tests/test_v3_trainer.py` and runs that test's \"only these keys differ\" check. It also greps for leftover names, runs `bash -n` on each script and runs a dry run of the supervisor with a fake trainer and clock.\n\n**Launch and supervision on the Mac.** Each experiment has a job copy at `jobs/<exp>/run` and scripts at `jobs/<exp>/`:\n- `install_run.sh` writes a launchd plist (ProcessType Interactive) that runs `supervisor_*.sh` under caffeinate.\n- The supervisor launches each copy in its own process group, only on AC power and never after `logs/guard.STOPPED` exists.\n- It resumes a copy from its newest checkpoint whose zip and `.resume.pkl` both match their sha256 lines in `artifacts.jsonl`, at most 4 launches per copy, never after a Traceback.\n- It writes the speed gate 10 minutes after the first launch. When all finals are verified it runs the V3_DEV evaluation, then `ao_check`, then the curve points.\n- The guard stops the run on RSS, swap growth, free memory, battery, disk use or nonzero overflow counters.\n- The v31t job (arms L and S) shows the multi-arm pattern: an `ARMS` list and one recipe flag per arm.\n\n**Evaluation.** The command is `scripts/v3_eval.py --models <3 zips> --block V3_DEV --n 1000 --out DIR`. It reads the env flags from each training manifest (a fixed list, `ENV_ARGS`) and plays arm V3AO1 greedily through `evaluate.make_env`, which is the Python route, not the native training route.\n\n**A2 twin.** Every A2 copy has the checkpoint `ckpt/ppo_15040512_steps.zip`. Its sha256 is in the ledger, and it is already evaluated on the first 200 V3_DEV deals: 37 of 600 wins (10, 17, 10 per copy). A full 1,000-deal V3_DEV evaluation at 15M does not exist yet.\n\n**Pre-registration.** It needs:\n- the question and hypothesis;\n- one change from a named baseline;\n- the verdict rule and its pairing;\n- secondary readouts, stop rules and monitoring;\n- the cost and disk use measured on this Mac;\n- a freeze: its sha256 and commit in a log row.\n\n`notes/decisions/v3/v31_tests/hypothesis.md` is the one-page format to copy: question, arms, the reading fixed before launch with bars set against runs we already have, and confounds.",
+   "facts": [
+    {
+     "fact": "The minimum list has 6 items: changed-file unit tests, one smoke, start models and module sha pinned, panel validity, AO kept (test_ao_rule.py + ao_check.py OUT), gzip CSV check. The golden-record check is required only when native/ or the observation code changes.",
+     "evidence": "notes/minimum_tests.md:6-24"
+    },
+    {
+     "fact": "golden_v123.py is run as `python golden_v123.py ROOT OUT.jsonl [v1,v2,v3]`, once with the base module and scripts and once with the changed ones; the two outputs must be byte-identical (cmp).",
+     "evidence": "notes/decisions/v3/v31/golden_v123.py:1-7"
+    },
+    {
+     "fact": "The golden check hashes, per step: obs keys, table_tuples, the mask, reward, terminated/truncated, canonical info, np_rng_state, state_hash, wrapper_state_json (with only credited_slot, visit_actions and forced_exits removed), game_seed and episode_count. It covers 24 native deals 1098000-1098023, 8 Python-route deals, a 2-env NativeVecEnv with 150 steps and 2 unseeded resets, for each of v1, v2 and v3.",
+     "evidence": "notes/decisions/v3/v31/golden_v123.py:23,57-61,75-153"
+    },
+    {
+     "fact": "The golden v3 flags are shop09_support.FLAGS (honest_menu, discard_menu, shop_actions) with actions 2304, plus an honest_menu-only set. They do NOT include reward_mode v3, shop_visit_cap 30, hand_cap or the policy, so A2's reward and visit cap and the network itself are not covered by the golden check.",
+     "evidence": "tests/shop09_support.py:26; notes/decisions/v3/v31/golden_v123.py:77-79"
+    },
+    {
+     "fact": "The expected golden output is 2,361 records with sha256 2246e65b1e65ba2203c68f02437ec62c727cf7e7ea7ffbdad038df7151a19c0c (counts nat v1 422, py v1 139, nat v2 422, py v2 139, nat v3 414, py v3 126, shop 350). I hashed the reference files with shasum myself; they exist only in another session's scratchpad (/private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-v3-1-build-55f8aa3092516fb0/27560b11-e90b-43e6-9129-95f31d6126a9/scratchpad/golden_base.jsonl and 5 siblings).",
+     "evidence": "notes/decisions/v3/v31/launch_log.tsv:5,9; shasum of the scratch golden*.jsonl files and golden.log (all 2246e65b1e65...)"
+    },
+    {
+     "fact": "The golden base was the A2 job copy (122e562e) with py-v3a2 against the merged v3.1 code. A wider regression then gave 646 passed, 21 skipped and 1 failure that already fails on the A2 base (test_native_E_inject: the official wheel has no debug_set_hand).",
+     "evidence": "notes/decisions/v3/v31/launch_log.tsv:5"
+    },
+    {
+     "fact": "Recipe pins: RECIPE (v3.0), ABLATION_A2 (RECIPE with gamma 0.99, lambda 0.95, run name v3_0_short_s1) and V31 (A2 + --hand-cap 32, policy v31). The tests assert the exact set of differing parsed keys, e.g. A2 vs v3.0 == {gamma, gae_lambda, run_name}; V31 vs A2 == {policy, hand_cap, run_name}.",
+     "evidence": "tests/test_v3_trainer.py:249-280"
+    },
+    {
+     "fact": "New trainer flags use default=argparse.SUPPRESS so an absent flag adds no manifest key. test_old_argument_lists_gain_no_keys pins this, and --hand-cap is the model: 'Absent = 8, and the manifest stays as before'.",
+     "evidence": "tests/test_v3_trainer.py:204-207; scripts/train_ppo_baseline.py:547-549"
+    },
+    {
+     "fact": "On --resume, only timesteps, resume, init_from, stop_at, the thread counts, the keep-ckpt flags and ckpt_updates may change. Any other flag differing from the first launch is refused before any write.",
+     "evidence": "scripts/train_ppo_baseline.py:578-581,640-647; tests/test_v3_trainer.py:521-532"
+    },
+    {
+     "fact": "A checkpoint is written every max(1, 50000 // rollout) updates. With 8 envs x 1024 steps that is every 6 updates (49,152 steps), so step 15,040,512 (1,836 updates) is a checkpoint step. --keep-ckpt-at keeps the first checkpoint at or past each listed step.",
+     "evidence": "scripts/train_ppo_baseline.py:280,464-465,1079"
+    },
+    {
+     "fact": "The A2 checkpoints on disk are the same for s1, s2 and s3: 540672, 1032192, then about every 1M up to 29048832, then 29933568, 29982720 and 30007296, plus resume points 19120128 (s1) and 19169280 (s3). Each step has a .zip and a .resume.pkl, and each copy has a final.zip.",
+     "evidence": "ls jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s{1,2,3}/ckpt"
+    },
+    {
+     "fact": "A2 s1's 15M checkpoint ppo_15040512_steps.zip has ledger sha256 45720e09..., the same value the 15M curve evaluation pinned.",
+     "evidence": "jobs/v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/artifacts.jsonl (grep 15040512); jobs/v3a2/run/eval/curves/v3_0_short_15040512_dev200/v3_eval.json"
+    },
+    {
+     "fact": "The A2 curve folders hold first-200-deal V3_DEV evaluations at 5013504, 10027008, 15040512, 20004864, 25018368 and final. At 15M: 37 of 600 wins (s1 10, s2 17, s3 10), mean blinds 11.82, Ante 5 Boss beaten 62.8%. The full 1,000-deal V3_DEV evaluation exists only at 30M: 408 of 3,000 (133, 149, 126).",
+     "evidence": "jobs/v3a2/run/eval/curves/*/summary.json; jobs/v3a2/run/eval/v3_0_short_30M_dev/summary.json; notes/decisions/v3/v31/launch_log.tsv:17-18"
+    },
+    {
+     "fact": "v3_eval takes the env flags from the manifest's ENV_ARGS only (obs_version, reward, shop_visit_cap, max_steps, actions, discard_menu, shop_actions, shop_swaps, discard_draws, native, hand_cap). It refuses copies whose flags differ, flags evaluate.make_env does not accept, and a restart into an --out pinned to other copies.",
+     "evidence": "scripts/v3_eval.py:187-218,272-293"
+    },
+    {
+     "fact": "The evaluation plays on the Python route: rust_shop_panel builds make_env(**flags) with the RunWrapper/HandSummary/ShopActions stack, arm V3AO1 = network decisions + AO1. Deal blocks: V3_DEV 1100000-1100999, V3_CONF_1 1200000-1200999, V3_CONF_2 1300000-1300999.",
+     "evidence": "scripts/v3_eval.py:1-21,57-58; scripts/rust_shop_panel.py:535; scripts/rust_scripted_shop.py:167,174; scripts/evaluate.py:24-64"
+    },
+    {
+     "fact": "Hand swaps and sorts are masked: action types 15-20 are IDLE and RunWrapper masks them when mask_idle is set, restoring the base mask only if nothing else is legal. D6 ('swaps stay masked') was reversed for hands on 16 Dec.",
+     "evidence": "scripts/balatro_wrappers.py:78,346-351; notes/decisions/v3/decisions.md:15,38; notes/decisions/v3/build_plan.md:118,256"
+    },
+    {
+     "fact": "Tests pin the current targeting behaviour: Death converts its first, left-ordered target into its second, with refs t1 and t2 in table order; an in-hand Strength has 36 UseConsumable entries and the shop keys are all zero outside the shop; the 218 PlayHand and 218 Discard entries are always table indices 0-435, even when the table is subsampled past 2,304.",
+     "evidence": "tests/test_v3_actions.py:349-364,380-396,445-457; scripts/v3_shapes.py:26,31-34"
+    },
+    {
+     "fact": "test_ao_rule pins the 16 legacy no-reorder arms and requires every other rust_scripted_shop arm, and every arm a route constant names, to set ao or ao2. V3AO1 sets ao=True.",
+     "evidence": "tests/test_ao_rule.py:19,71-85; scripts/rust_scripted_shop.py:167"
+    },
+    {
+     "fact": "v3.1 prelaunch_check.sh diffs env.sh recipe_args against V31 from the test (with --stop-at removed and --keep-ckpt-at 500000 and the thread counts added), runs the recipe tests, greps for A2 leftovers, runs bash -n, and runs dryrun.sh (8 scenarios).",
+     "evidence": "notes/decisions/v3/v31/prelaunch_check.sh:1-20; notes/decisions/v3/v31/launch_log.tsv:3"
+    },
+    {
+     "fact": "install_run.sh refuses on battery, while a supervisor or copy is running, or after a guard stop. It copies env, supervisor, guard, rss_sampler, hb and gate scripts to jobs/<exp>/ and prints their sha256, writes a plist (RunAtLoad, KeepAlive false, AbandonProcessGroup, ProcessType Interactive), boots out the old job, bootstraps the new one and checks the supervisor is running.",
+     "evidence": "notes/decisions/v3/v31/install_run.sh:9-47"
+    },
+    {
+     "fact": "The supervisor launches copies in their own process groups under caffeinate, only on AC and never after a guard stop. It resumes a copy from its newest checkpoint whose zip and .resume.pkl both match the ledger, otherwise renames the run folder *_dead_ and starts fresh. At most 4 launches per copy, none after a Traceback. Once all finals verify it runs V3_DEV n=1000 with 12 workers and 12 chunks, then ao_check, then curves at 5M-25M plus final on n=200.",
+     "evidence": "notes/decisions/v3/v31/supervisor_v31.sh:38-59,61-91,106-123"
+    },
+    {
+     "fact": "The guard checks: a 5 s RSS sample above 8 GB, battery below 20% on battery power, point RSS above 6.5 GB at 2 heartbeats, swap growing across 3 heartbeats, free memory below 15%, job folder above DISK_KB_MAX, and nonzero ref_overflow or subsampled. A stop writes the sticky logs/guard.STOPPED, sends SIGTERM to the copy groups and posts a notification.",
+     "evidence": "notes/decisions/v3/v31/guard_v31.sh:5-10,17-36"
+    },
+    {
+     "fact": "Multi-arm pattern from v31t: ARMS=\"L S\" run in sequence, COPY pattern ${BASE}[LS]_s[123], each arm one extra flag in recipe_args, trained to --timesteps 5000000 with --schedule-steps 30000000, a reused read-only venv because native/ was unchanged, and a gate_5m.py after each arm.",
+     "evidence": "/Users/garfield007/personal_projects/balatro_rl/jobs/v31t/env.sh:4-20,34-44,50-56"
+    },
+    {
+     "fact": "A2 trained at about 605-633 steps/s per copy with 3 copies (torch 2 / native 3 threads); v3.1 at about 365 per copy. The A2 gate passes at 450 steps/s or more.",
+     "evidence": "notes/decisions/v3/ablation_a2/launch_log.tsv B5 row; notes/decisions/v3/v31/launch_log.tsv:8; notes/decisions/v3/ablation_a2/gate_a6.sh:3-4,13-15"
+    },
+    {
+     "fact": "Pre-registration needs: question, hypothesis, recipe (one change from a named baseline), primary verdict rule with pairing, secondary readouts, stop rules, monitoring, expected cost measured on this box and expected disk use; owner approval, then freeze (sha256 + commit in a log row); later changes as dated amendments. The protocol's launch section still says systemd units, but Mac practice is launchd.",
+     "evidence": "notes/campaign_protocol.md:17-22,26-44; notes/decisions/v3/decisions.md (13 Dec kills row: launchd)"
+    },
+    {
+     "fact": "The format model, v31_tests/hypothesis.md, has: owner approval quote; Question; the arms (one change each, off by default; the recipe named against the test list; same seeds and deal streams; 30M schedules trained to a shorter --timesteps); a reading fixed before launch, with a table of bars set against A2 and v3.1 at the same step; what pass, fail and both-pass mean; diagnostics outside the bar; Confounds.",
+     "evidence": "notes/decisions/v3/v31_tests/hypothesis.md:1-57"
+    },
+    {
+     "fact": "Owner decisions: three separate arms, two side by side per night, run on the first free night after L and S; 'respecting parts' is still open.",
+     "evidence": "notes/decisions/v3/decisions.md:38-39"
+    }
+   ],
+   "design_implications": [
+    "All arms: add each flag (e.g. --two-step-tarot, --ordered-picks, --free-moves) with default=argparse.SUPPRESS so A2's manifest and resume check are unchanged (scripts/train_ppo_baseline.py:547-549,578-581). Add the flag to ENV_ARGS and env_flags (scripts/v3_eval.py:187-209), to evaluate.make_env's signature, passed only when on as `hc` is (scripts/evaluate.py:27,45), and to the native NativeVecEnv/NativeEnv. Otherwise v3_eval silently plays the arm with A2's env, or check_make_env refuses it (scripts/v3_eval.py:212-218).",
+    "All arms: in tests/test_v3_trainer.py after line 280, add pinned lists A2T, A2O and A2M (ABLATION_A2 + flag + run name) with a test that the parsed keys differing from ABLATION_A2 are exactly {flag, run_name}. prelaunch_check.sh diffs env.sh against these lists, as v31t does with V31L/V31S (jobs/v31t/env.sh:32-44).",
+    "All arms: run golden_v123.py on the base (A2 job copy + py-v3a2) and on the new code with every flag off, and `cmp` the outputs; expect 2361 records and sha256 2246e65b1e65.... Copy golden_base.jsonl from the v3.1 scratchpad into the new job's notes or logs before the scratchpad is cleared.",
+    "All arms: the golden check does not cover reward v3, shop_visit_cap 30 or V3Policy (golden_v123.py:77-79). Add a policy-off check: load A2's ppo_15040512_steps.zip and assert identical logits and values on fixed observations before and after the change (no such test found by grep). Add a lockstep parity run with each flag ON (tests/test_v3_parity.py lockstep/V3_FLAGS) so the Python evaluation route and the native training route agree.",
+    "All arms: the strongest end-to-end check that A2's path is unchanged is to evaluate A2's ppo_15040512_steps.zip x3 with the NEW job copy on V3_DEV n=1000 (the twin) and require that its first 200 deals match the existing curve game for game (jobs/v3a2/run/eval/curves/v3_0_short_15040512_dev200: 10/17/10 wins, 37/600). Write --out to the new job, not jobs/v3a2.",
+    "All arms: train with --schedule-steps 30000000 and --timesteps 15040512, or 30M with --keep-ckpt-at 15000000. Either way each arm's 15M point is exactly step 15,040,512, the same as A2's checkpoint (6-update checkpoint grid, train_ppo_baseline.py:280,1079). That gives exact twins by seed and by schedule point.",
+    "Arm T: logging fixes (shop offers, BuyAndUse key, Tarot targets, uses at blind select / round end) belong in v3_eval's MechanicsWrapper or the rust_scripted_shop recorder (scripts/v3_eval.py:65-120). If they go into env `info` or wrapper_state_json, they must be absent when the flag is off, because the golden check hashes info and wrapper state (golden_v123.py:88-93).",
+    "Arm T: extend tests/test_v3_actions.py:349-396 with flag-on cases: Death's converted card is chosen first wherever it sits; an in-hand held Tarot is targeted in two steps; Spectral targets (Talisman, Deja Vu, Trance, Medium, Cryptid, Aura). Keep the flag-off cases unchanged (36 in-hand Strength entries).",
+    "Arm O: ordered PlayHand entries break the pinned 'PlayHand/Discard are indices 0-435, refs ascending' layout and can exceed 2,304 (tests/test_v3_actions.py:445-457; scripts/v3_shapes.py:26,31-34). Any new layout must be flag-gated, and the test must assert subsampled and ref_overflow are 0 at P0's extreme tables (tests/test_v3_actions.py:419-443) with the flag on.",
+    "Arm M: keep joker swaps masked. Only hand moves become legal: IDLE types 15-20 masked by RunWrapper (scripts/balatro_wrappers.py:78,346-351), and AO1 counts jokers as SwapJokersLeft entries + 1 (tests/test_v3_ao1.py docstring). The undo mask and the move cap add state that must not appear in wrapper_state_json or info with the flag off. Moves are agent steps against max_steps 1000, so add a stall test (a cap of 4 moves per decision cannot reach truncation).",
+    "Launch: create jobs/<exp>/{run} as an APFS clone of a pushed head. The native module changes, so a new venv built from the job copy is needed (v31t could reuse py-v31run only because native was unchanged, jobs/v31t/env.sh:11-13). Pin the module sha256 in the launch log. Write env.sh with ARMS and a COPY pattern covering the 6 copies of two side-by-side arms. Adapt supervisor, guard, install_run, dryrun and gate from v31t, and run ao_check on every eval output (ao=True through V3AO1)."
+   ],
+   "risks": [
+    "The golden reference files exist only in another session's scratchpad (/private/tmp/claude-501/...v3-1-build.../scratchpad/golden_base.jsonl); a cleanup removes them, and then base must be regenerated from the A2 job copy + py-v3a2.",
+    "The golden check never exercises reward_mode v3, shop_visit_cap 30 or the policy network, so a change that breaks A2's recipe or V3Policy with flags off would pass it.",
+    "Two arms side by side means 6 copies x (torch 2 + native 3) threads on 15 cores, with A2 at about 620 steps/s per copy alone. Throughput per copy will drop (unverified by how much), and a 15M run (about 7 h for A2 alone, inferred) may not fit one 23:00-08:00 night.",
+    "The evaluation runs on the Python route and training on the native route. A flag implemented only natively (or with a mismatch) makes the evaluation play a different game than training; the parity lockstep with each flag ON is the guard.",
+    "If arm T, O or M changes the action count or meaning, training deal streams by --seed still match A2, but step-to-deal alignment diverges, so 'twin' means the same seed, schedule point and V3_DEV deals, not identical training data.",
+    "campaign_protocol.md still prescribes systemd units and a schedule_task heartbeat (lines 26-44), while Mac practice is launchd plus watch.sh. A pre-registration that follows the text literally would be wrong.",
+    "jobs/v31t has live L-arm logs dated 16 Dec 17:14 (v3_1L_s*.1216_171453.n1.log), so the Mac is busy; any golden, smoke or test run must wait or stay tiny.",
+    "test_native_E_inject already fails on the A2 base (no debug_set_hand in the official wheel). A regression run will show it, and it must not be mistaken for a new failure."
+   ],
+   "open_questions": [
+    "Train each arm to 15M (twin = A2 ppo_15040512, needing a new 1,000-deal V3_DEV evaluation of A2 at 15M) or to 30M (twin = A2 final, 408/3,000 already on disk)?",
+    "Which verdict bars at 15M? The A2 15M curve gives 37/600 wins and 62.8% Ante 5 Boss beaten on the first 200 deals; a 1,000-deal A2 15M evaluation does not exist yet.",
+    "Should the A2 15M twin evaluation run from the new job copy (which also proves the off path is unchanged) with output under the new job, given jobs/v3a2 is read-only in this pass?",
+    "Do the logging fixes go into env info (that changes golden unless gated) or only into the v3_eval/recorder layer?",
+    "Does 'respecting parts' (still open, decisions.md:39) add Spectral-pack scope to arm T?",
+    "Which pair runs side by side, and which arm runs alone on the second night?",
+    "Should the policy-off check (A2 logits unchanged) and the flag-on parity lockstep join notes/minimum_tests.md for this pass, or stay one-off checks?"
+   ]
+  },
+  {
+   "area": "Earlier design notes on two-step targeting, factored actions, hand order and swaps (ADVICE, REPORT, v3.0 build plan, caps reviews, v3.1 reviews, decisions log, two_step_tarot notes)",
+   "summary": "**Proposals.** Two designs appear. (1) **Env-level sub-steps** (\"two-step factored selection\"): pick the card or Tarot, then the hand cards as further env steps (ADVICE.md:69, REPORT.md:238, Astra caps option c at v3_caps_review_astra.md:35, Neon at v3_caps_review_neon.md:8,40-42). (2) **Flat joint rows**, used today: one action per (consumable, target combo), with up to 3 ordered targets stored as references (build_plan.md:80-98). No note proposes a true autoregressive policy head inside one env step. REPORT.md:334 is the closest: it suggests putting ordered selection in the targeting head (Death target 1, then target 2; leftmost card first for Hanging Chad) instead of unmasking swaps.\n\n**Risks the reviewers raised.**\n- Extra decisions per game delay the first choice's credit and change the reward horizon (v3_caps_review_astra.md:35; v3_31_plan_astra.md:87).\n- Undo loops. shop08r joker swaps showed 33-41% immediate undos (README.md:73), so ADVICE.md:168-171 keeps joker and hand swaps masked.\n- Exploration. Flat rows give one suit Tarot 92 rows against 1 row for other cards, which skews entropy and sampling (Astra :37-40; Neon :33). Two-step removes that skew.\n- Build cost: 2-3 days (Astra) or 3-5 days (Neon). Parity and resume risk: the pending sub-step, Cerulean Bell forced card, cons_max, Aura and the visit cap (Neon :42).\n\n**Measured.**\n- P0: 25% of Mega Arcana packs overflow 192 rows (Neon :7,37).\n- A2 records: 604 targeting uses in 3,000 games, about 0.2 per game, mostly in Antes 6-8. 73% of held targeting Tarots were sold. An estimated 39 of 40 Arcana offers were declined (opportunity.md:31-45,72-86).\n- In jackdaw, Death copies the rightmost card by hand position (jackdaw-core consumables/hand.rs:24-35). With combos enumerated in ascending order, the left card is always the one converted (build_plan.md:256).\n\n**Decisions.**\n- D6: swaps stay masked (decisions.md:15).\n- D-caps (a2): 2,304 actions, refs, two-step deferred to v3.1 (decisions.md:25).\n- v3.1 scope: build two-step \"alongside\", tested against v3.1 (decisions.md:37).\n- 16 Dec: D6 reversed for hands. Tarot fixes, ordered picks and free moves with guards approved as three separate arms on A2, run after L and S (decisions.md:38-39).\n\n**Conflicts with the new scope.**\n- The 16 Dec scope overrides every reviewer's \"defer\" (v3_31_plan_astra.md:81-87; Neon council :10,74; Opus council :123-125).\n- The arms sit on A2, not on v3.1 as decisions.md:37 said.\n- opportunity.md:22 says two-step \"does not touch\" held Tarots, but Arm T now includes them (Astra caps :41 already required that).\n- ADVICE.md:171 says ordered target features fix Death without swaps. That is only partly true, because orientation is fixed by hand position.\n- D6 is reversed for hands only. Joker swaps stay masked (design_ideas.md:153-159), and sorts 19-20 are not addressed.\n- The owner says \"don't restrict the agent\" (owner_scope.md:13), yet Arm M has guards. The owner approved the guards (decisions.md:39).",
+   "facts": [
+    {
+     "fact": "ADVICE offers two-step factored targeting only as a v3.1 fallback: pick the card or Tarot first, then the hand card(s) from card embeddings, used if N_ROWS=192 hurts speed or Tarot learning.",
+     "evidence": "notes/decisions/v3/ADVICE.md:69; also :234 (risk row 4) and :263 (later improvement)"
+    },
+    {
+     "fact": "ADVICE keeps joker swaps (types 15-16) and hand swaps (17-18) masked through Dec-Jan to avoid undo loops. It claims that exposing target-card 0 (converted) and target-card 1 (copied) lets the network pick Death's pair without swaps.",
+     "evidence": "notes/decisions/v3/ADVICE.md:168-171"
+    },
+    {
+     "fact": "The label D6 does not appear in ADVICE.md. The owner's decision row defines D6 as 'swaps stay masked', accepted from ADVICE.",
+     "evidence": "notes/decisions/v3/decisions.md:15"
+    },
+    {
+     "fact": "REPORT Change #1 proposes a two-step factored or dynamic-length shop/pack head: item first, then score each targeted hand card from its embedding. It also proposes 'ordered card selection for Death/Hanging Chad (or bounded hand swaps)'. Its main risk is that more targeting combinations widen early exploration.",
+     "evidence": "notes/decisions/v3/REPORT.md:236-245"
+    },
+    {
+     "fact": "REPORT's open question on hand order says full SwapHandLeft/Right adds action loops unless capped. It suggests ordered selection in the factored targeting head (Death: target 1 then target 2; PlayHand: leftmost card first under Hanging Chad or Glass) may be cleaner.",
+     "evidence": "notes/decisions/v3/REPORT.md:334"
+    },
+    {
+     "fact": "REPORT lists exact scoring order (played cards, held cards, jokers left to right) as a strategy pillar in 204 of 468 videos. It is blocked because action types 15-20 are masked.",
+     "evidence": "notes/decisions/v3/REPORT.md:105, :198"
+    },
+    {
+     "fact": "The v3.0 build plan stores shop rows as references: shop_base (64,63), shop_cards (32,15), and shop_refs (2304,4) holding [base,t1,t2,t3], with targets in hand order. Death's first target is the converted card.",
+     "evidence": "notes/decisions/v3/build_plan.md:80-98"
+    },
+    {
+     "fact": "The build plan keeps swaps 15-18 and sorts 19-20 masked (D6). Its known limits: in-hand UseConsumable is scored by index with no row description, BuyAndUse targets are chosen by the engine, and Death's left/right is fixed by hand order.",
+     "evidence": "notes/decisions/v3/build_plan.md:102, :118, :250-256"
+    },
+    {
+     "fact": "Astra's caps review recommends 2,304 flat actions with refs and defers two-step targeting. It names the two-step costs: delayed credit for the first choice, fewer game moves in the same budget, a pending state that must survive resume, and both-route agreement on forced cards, caps, rewards and discounting. Estimate: 2-3 extra build days.",
+     "evidence": "notes/decisions/advisor/v3_caps_review_astra.md:3-4, :35"
+    },
+    {
+     "fact": "Astra measured exploration skew: with equal logits, 92 legal rows for one Tarot get 92 times the sampling probability of a one-row item. Astra also says two-step targeting must cover held uses in hand play, and that a flat second-stage list needs up to 218 combinations.",
+     "evidence": "notes/decisions/advisor/v3_caps_review_astra.md:37-41"
+    },
+    {
+     "fact": "Neon's caps review defers option (c) to v3.1. It estimates 3-5 build days for a synthetic sub-phase in Rust and Python (pending-target state and obs, sequential picks plus confirm, Cerulean Bell forced_card and cons_max guards across partial picks, Aura filter, visit-cap accounting, exact resume replay). It notes the 92:1 entropy skew, about +0.135 implicit bonus at ent_coef 0.03.",
+     "evidence": "notes/decisions/advisor/v3_caps_review_neon.md:8, :33, :40-42"
+    },
+    {
+     "fact": "P0 measured that 25% (101 of 399) of natural Mega Arcana packs exceed 192 rows (max 341). With 2 held suit Tarots and 2 jokers, the 640-action table overflows and shifts slot-head indices.",
+     "evidence": "notes/decisions/advisor/v3_caps_review_neon.md:7, :37-38; notes/decisions/advisor/v3_caps_review_astra.md:14-20"
+    },
+    {
+     "fact": "Owner decision D-caps (13 Dec): option (a2), Astra's reference storage with 2,304 actions. Both reviews deferred two-step targeting to v3.1.",
+     "evidence": "notes/decisions/v3/decisions.md:25"
+    },
+    {
+     "fact": "v3.1 scope (15 Dec): the owner said to build two-step Tarot targeting 'next, alongside' v3.1, tested as its own run against v3.1.",
+     "evidence": "notes/decisions/v3/decisions.md:37"
+    },
+    {
+     "fact": "Astra's v3.1 plan review defers two-step targeting because it 'would also change the number of decisions and the reward horizon per game'. Revisit only if the speed smoke fails or use stays poor despite opportunities.",
+     "evidence": "notes/decisions/advisor/v3_31_plan_astra.md:81-87"
+    },
+    {
+     "fact": "The Opus deep-dive council: two-step goes on whichever base wins (A2 today). On A2 the second step needs a per-card encoder, an architecture change in its own right. Count the opportunity first.",
+     "evidence": "notes/decisions/advisor/v3_31_deepdive_council_opus.md:123-125"
+    },
+    {
+     "fact": "The Neon deep-dive council says defer two-step targeting (it counted 0.135 Arcana packs per game). opportunity.md shows the 405 figure is copy s3 only; pooled, A2 bought 0.176 per game.",
+     "evidence": "notes/decisions/advisor/v3_31_deepdive_council_neon.md:10, :74; notes/decisions/v3/two_step_tarot/opportunity.md:110-113"
+    },
+    {
+     "fact": "A2's measured targeting opportunity in 3,000 games: 528 Arcana packs bought (0.176 per game), 475 targeting Tarot pack picks, 44 targeting Spectral picks, 78 held targeting Tarots used in hand play, 228 held targeting Tarots sold. That is about 604 targeting uses, roughly one every five games, mostly in Antes 6-8.",
+     "evidence": "notes/decisions/v3/two_step_tarot/opportunity.md:31-45, :63-65; count_output.txt:8-14, :66-74"
+    },
+    {
+     "fact": "opportunity.md defined two-step targeting as applying to pack picks only and said it 'does not touch' held Tarots used in hand play (site 2). It also lists logging gaps: no shop offers (offer_log False), no BuyAndUse card key, no Tarot targets, and 26 uses at blind select or round end not streamed.",
+     "evidence": "notes/decisions/v3/two_step_tarot/opportunity.md:16-22, :88-100"
+    },
+    {
+     "fact": "shop08r (joker swaps unmasked in the shop, at most 10 per visit, -0.02 per step) measured -0.04 \u00b1 0.31 blinds. 41%, 33% and 34% of swaps were undos, and cap-hit visits held 44-59% of swaps.",
+     "evidence": "README.md:73 (ADVICE cites it as README.md:70, which is stale in this worktree)"
+    },
+    {
+     "fact": "The original stall (run01) was 396 SortHandRank steps in a row, i.e. hand sorts, not joker swaps. Since then idle types 15-20 are masked.",
+     "evidence": "notes/decisions/shop08_facts.md:42-45; scripts/balatro_wrappers.py:78; native/crates/balatro_native/src/table.rs:36, :70-71, :174-180"
+    },
+    {
+     "fact": "jackdaw has its own free-move cap (swaps and sorts, default 10 in a row). Our envs turn it off with max_free_moves=None.",
+     "evidence": "jobs/v3a2/run/native/third_party/jackdaw/crates/jackdaw-env/src/env.rs:36-58; scripts/compat_env.py:191; notes/decisions/shop08_facts.md:75"
+    },
+    {
+     "fact": "jackdaw's Death picks the copied card as the rightmost highlighted card by hand position, not by the order of the target list. The other highlighted cards become copies of it. jackdaw also allows hand swaps inside Arcana and Spectral packs for this reason.",
+     "evidence": "jobs/v3a2/run/native/third_party/jackdaw/crates/jackdaw-core/src/consumables/hand.rs:24-35, :145-152; jackdaw-core/src/legal.rs:114-117"
+    },
+    {
+     "fact": "jackdaw enumerates target selections by size, then in lexicographic order of legal positions, so the first index is always left of the second.",
+     "evidence": "jobs/v3a2/run/native/third_party/jackdaw/crates/jackdaw-env/src/gym.rs:230-260"
+    },
+    {
+     "fact": "16 Dec owner scope: 'we should be able to rearrange our hands full stop' (D6 reversed for hands). Moving a card many places in one go is expected. Played-card order matters (Photograph + Hanging Chad, Lucky card first). 'not to restrict the agent'. Joker order per hand: not now. 'Respecting parts' is unclear (read as Spectral packs).",
+     "evidence": "notes/decisions/v3/two_step_tarot/owner_scope.md:5-14; notes/decisions/v3/decisions.md:38"
+    },
+    {
+     "fact": "The owner approved three separate arms (Tarot fixes; ordered picks; free moves with guards), built and reviewed now, run two side by side per night on the first free night after L and S. 'Respecting parts' is still open.",
+     "evidence": "notes/decisions/v3/decisions.md:39"
+    },
+    {
+     "fact": "Joker swaps by the agent stay masked; per-hand joker order is a future idea, to revisit once hand rearranging shows how ordered choices behave in training.",
+     "evidence": "notes/design_ideas.md:153-159"
+    },
+    {
+     "fact": "About 44 hand decisions per A2 game (131,577 hand decisions over 3,000 V3_DEV games).",
+     "evidence": "notes/decisions/advisor/v3_31_plan_astra.md:91"
+    },
+    {
+     "fact": "Under the v3 reward each agent step pays 0 (r_step 0). The 30-move per-visit cap applies only to shop visits (cash-out to NextRound, packs included), and max_steps is 1000.",
+     "evidence": "notes/decisions/v3/build_plan.md:119-124, :128-131; decisions.md:15"
+    }
+   ],
+   "design_implications": [
+    "T (Tarot fixes): the second step must cover pack picks AND held targeting consumables in hand play. The site that opportunity.md:20-22 left out is now in scope, and Astra already required it (v3_caps_review_astra.md:41). Replace the index-scored in-hand UseConsumable (build_plan.md:102, :253) with described target rows or a target step.",
+    "T: Death's 'converted first, copied second, wherever they sit' cannot be expressed through target order alone. jackdaw picks the copied card by hand position (jackdaw-core consumables/hand.rs:24-35). The env must either reorder the hand before use, which also changes the order cards return to the deck (legal.rs:114-117), or pass an explicit source. Either way both routes (native table.rs and Python compat_env.py) must agree, and the off-by-default flag must keep golden_v123 byte-identical.",
+    "T: the pending sub-step state must be in the observation, survive the exact resume (build_plan.md:162-172 replays agent actions per env), and handle Cerulean Bell forced_card, cons_max and Aura filters across partial picks (v3_caps_review_neon.md:42). Decide whether target steps count toward the 30-move shop visit cap (build_plan.md:119-121).",
+    "T: on A2 the per-card scorer for step 2 is an architecture change (v3_31_deepdive_council_opus.md:123-124). A2 already holds shop_cards (32,15) features (build_plan.md:89), so scoring hand cards from those rows may be the smallest change. Unverified: whether V3Policy can do this without new modules.",
+    "T logging: add shop offers (offer_log is False today), the key of each BuyAndUse, the targets of each Tarot use, and consumable uses or sells at blind select and round end. Today's streams keep only shop, pack_opening and selecting_hand (opportunity.md:90-100).",
+    "O (ordered picks): the order of PlayHand cards changes scoring (Hanging Chad and Photograph, REPORT.md:105, :198). Today play combos are unordered ascending selections (jackdaw-env gym.rs:230-260; slot head over 436 play/discard slots, v3_31_plan_astra.md:38). If O is built as sequential per-card picks, each hand play grows from 1 decision to up to 6, against about 44 hand decisions per game (v3_31_plan_astra.md:91). That changes the gamma 0.99 horizon for every hand (inferred). An ordered single action instead explodes the action count (up to 5! orders per combo; inferred). The choice must be explicit.",
+    "O: 'the engine arranges them' executes the agent's own chosen order. It must not become a scripted move choice (AGENTS.md 'The network learns everything'). State that in the pre-registration.",
+    "M (free moves): move any hand card to any slot in one step (owner_scope.md:8). Guards: mask the exact undo of the last move and cap moves per decision (e.g. 4). Hand play has no per-visit cap today (build_plan.md:119-121) and r_step is 0 under the v3 reward (build_plan.md:128), so a loop costs nothing but gamma discounting until max_steps 1000. jackdaw's own max_free_moves (env.rs:36-58, off at compat_env.py:191) is a ready precedent. Count moves per decision, undos and cap hits, as shop08r did (README.md:73).",
+    "M: the reversal covers hand cards only. Joker swaps 15-16 stay masked (design_ideas.md:153-159). Sorts 19-20 (the run01 stall, shop08_facts.md:42) need an explicit ruling. A new move action type in table.rs is_idle (table.rs:70-71) and balatro_wrappers.IDLE_ACTION_TYPES (balatro_wrappers.py:78) must not be caught by the idle mask by accident.",
+    "All arms: new flags off by default. golden_v123 (notes/decisions/v3/v31/golden_v123.py) and the A8-style v1/v2 golden must stay identical. Every arm keeps AO1 (V3AO1-style arm, build_plan.md:183-184) for test_ao_rule."
+   ],
+   "risks": [
+    "Reward horizon: every reviewer flagged that more decisions per game delay credit (v3_caps_review_astra.md:35; v3_31_plan_astra.md:87). For T the added steps are small (about 0.2 targeting uses per game, opportunity.md:45). For O (per-card picks) and M (up to 4 moves per decision) they could add tens to hundreds of steps per game under gamma 0.99 (inferred from about 44 hand decisions per game).",
+    "Undo loops: shop08r saw 33-41% immediate undos even with a -0.02 step cost and a 10-swap cap (README.md:73). Under the v3 reward the step cost is 0 (build_plan.md:128), so only the guards prevent loops. A two-move cycle (A->B, C->D, B->A) can evade a 'mask only the last move's undo' guard (inferred).",
+    "The shop08r evidence is weaker than ADVICE implies: it tested joker swaps in the shop on a migrated legacy model, not hand moves from scratch. run01's stall (hand sorts) is the closer precedent (shop08_facts.md:42-45).",
+    "Exploration: today's flat rows give suit Tarots a 92:1 sampling and entropy edge (v3_caps_review_astra.md:37-40; v3_caps_review_neon.md:33). A two-step T removes that skew, which by itself changes how often Tarots are picked. That confounds any T vs A2 readout (inferred).",
+    "Opportunity is small: about 0.2 targeting uses per game, mostly in Antes 6-8 (opportunity.md:74-75). A2 also ignores Standard packs, so avoidance may be about deck building in general rather than targeting (opportunity.md:79-82). T may show no win-rate change on 3 copies.",
+    "Build and parity risk: a new pending sub-phase in Rust and Python, Bell forced_card, cons_max, Aura, visit cap and exact resume replay (v3_caps_review_neon.md:42), at an estimated 2-5 build days per reviewer (Astra :35, Neon :8).",
+    "Death orientation: if the env reorders the hand to put the copied card rightmost, that also changes the order cards return to the deck (jackdaw legal.rs:114-117), and both routes must match."
+   ],
+   "open_questions": [
+    "What does 'respecting parts' mean? It is still open in decisions.md:38-39 and owner_scope.md:6-7, read as Spectral packs but not confirmed.",
+    "Arm O: sequential per-card env steps, or one ordered action? This decides the horizon change and the action count. No earlier note specifies it beyond REPORT.md:334.",
+    "Do Arm M's moves apply only during selecting_hand, or also in Arcana and Spectral packs (where jackdaw allows hand swaps, legal.rs:114-117)? Do sorts 19-20 stay masked?",
+    "Do T's target sub-steps and M's moves count toward the 30-move shop visit cap and max_steps 1000?",
+    "The 16 Dec rows supersede the reviewers' 'defer two-step' advice (v3_31_plan_astra.md:87; Neon council :74) and the decisions.md:37 plan to test against v3.1. Should the decision log record explicitly that the base is now A2?",
+    "Is the A2 per-card scorer for T's second step built from the existing shop_cards features, or as a new encoder (Opus council :123-124)? This decides whether T stays a single-change arm. Unverified.",
+    "Should D6 be formally amended in decisions.md to read 'hand swaps reversed by Arm M; joker swaps and sorts stay masked'?"
+   ]
+  }
+ ],
+ "critic": {
+  "confirmed": [
+   "Played cards score in hand-position order, and the order the agent picks them in is thrown away. sorted_highlighted re-sorts rt.highlighted by hand position (jobs/v3a2/run/native/third_party/jackdaw/crates/jackdaw-core/src/flow.rs:52-60). play_cards_from_highlighted calls it, then queues one DrawCard Hand->Play (sort:false) per card in that order (flow.rs:414-441). evaluate_play reads full_hand from the Play area and re-sorts the scoring cards into play order (jackdaw-core/src/scoring.rs:228-262). Checked by reading the code.",
+   "Hanging Chad retriggers ctx.scoring_hand.first(), the leftmost scoring card. Photograph applies to the first face card in scoring_hand. Neither looks at the first card picked or the first card played (jackdaw-core/src/joker/batch_c.rs:422-426 and :171-176). Arm O's 'put this card first' therefore only works if that card scores.",
+   "Held cards are evaluated left to right in hand order. For each held card, eval_held_card runs first, then every joker's Individual context in joker order, and Red Seal repetitions run before the next card (jackdaw-core/src/scoring.rs:435-470). I read the loop. I did not re-run the Baron + Shoot the Moon probe (reader 1's 348 vs 244).",
+   "Death copies the rightmost highlighted card, by hand position, onto every other highlighted card. The order the targets were given in has no effect (jackdaw-core/src/consumables/hand.rs:23-36 for the rightmost choice, :143-153 for death_copy).",
+   "Target order matters for no targeted consumable except Death. Strength, the suit Tarots and the enhance Tarots loop over every highlighted card (consumables/hand.rs:38-52). The seal Spectrals (hand.rs:58-63), Aura and Cryptid (hand.rs:197-221) read highlighted[0], but all of these take only one target. Whether any of these effects use RNG in an order-dependent way is unverified.",
+   "Targets reach the engine as hand indices, in the order given. to_engine passes card_target through. When there is none, UseConsumable and BuyAndUse fall back to default_targets, and PickPackCard does too, but only when card_target is None (jackdaw-env/src/action.rs:283-338). consumable_highlight puts the Cerulean Bell forced card first, then the targets, silently skips a repeated index, and refuses an out-of-range index or more than 5 cards (jackdaw-core/src/action.rs:254-280). Both routes share this conversion: the Python route's factored_to_engine_action calls the same Rust factored_to_engine (py-rust023 site-packages jackdaw/env/rust_env.py:71-74).",
+   "Every draw into the hand can wipe a manual order. After a sorting draw, sort_after_draw calls sort_hand (jackdaw-core/src/flow.rs:225-247). sort_hand only inserts the new last card when the earlier cards are already in sort order. Otherwise it reorders the whole hand (flow.rs:355-392). A pack deal also goes through draw_from_deck_to_hand (jackdaw-core/src/packs.rs:331-335), so a pack's hand starts sorted.",
+   "SwapHandLeft and SwapHandRight are legal in SelectingHand and PackOpening, and they only call areas.swap: no event is queued and nothing else changes. SortHand needs SelectingHand (jackdaw-core/src/action.rs:368-394). No Action variant moves a card more than one place.",
+   "D6 is enforced in two places, one per route. Native: wrapper_mask clears every idle type 15-20 entry and restores the base mask only if nothing else is legal (native/crates/balatro_native/src/table.rs:300-311; is_idle at table.rs:69-71). Python: RunWrapper.action_masks does the same with IDLE_ACTION_TYPES {15..20} (scripts/balatro_wrappers.py:76-78, :340-351).",
+   "Hand swaps and sorts are put in the table only in SelectingHand with more than one card, and joker swaps only in SelectingHand or Shop (native table.rs:160-162, :174-191; Python twin scripts/compat_env.py:165-177). Neither route lists hand swaps in PackOpening, although the engine allows them there.",
+   "jackdaw-env's free-move cap is off on both routes. The native table uses Legality::Vanilla and never forbid_free_moves (native/crates/balatro_native/src/table.rs:15), and CompatGymEnv sets max_free_moves=None (scripts/compat_env.py:191). Reader 1's warning about the cap of 10 does not apply to our env.",
+   "The 2,304-entry table lists each targeting consumable as one entry per unordered ascending card combination (card_actions over the legal cards, min..max), Aura as one entry per editionless hand card, and any other card as one bare entry (native table.rs:209-232). For Death (2 targets) the left card is therefore always the one converted, and today the agent cannot choose the other direction.",
+   "max_steps counts BaseEnv::step calls, which are engine steps: step_count += 1 and truncation at >= max_steps (native/crates/balatro_native/src/env.rs:243-260). The Python route does the same with _step_count (py-rust023 jackdaw/env/balatro_env.py:233-242). step_scripted raises max_steps by 1 before each AO1 swap (native.rs:319-345). A sub-step that makes no engine call is never seen by max_steps.",
+   "In step_with, the score-check pending_check, memo.before_step and run.before_step (agent_steps, action_counts, visit counter) all key on table[a] and run before the engine step (native.rs:368-381; obscompat.rs:548-560). A pseudo sub-step has to skip or redefine every one of them.",
+   "The policy fills every index without a shop_refs row with NEG in shop and pack_opening: th.where(shop, NEG, logits).index_put(...) (scripts/v3_policy.py:203-216; shop_phase at :68-72). Any O, M or T sub-step entry in a pack therefore needs a ref row or a policy change.",
+   "slot_layout builds the play/discard slot map from the card count and the hands/discards flags alone, never from the table (scripts/slot_head.py:63-74). Sub-step entries at indices 0-435 in SelectingHand would wrongly get slot-head terms.",
+   "Honest menus and the score check key on the exact card slice of a PlayHand entry (native/crates/balatro_native/src/menus.rs:44-62; obscompat.rs:772-785).",
+   "A flag reaches training like this. The v3 flags use default=argparse.SUPPRESS (scripts/train_ppo_baseline.py:543-569). check_resume_v3 compares every key of vars(args) except V3_RESUME_VARYING (:580-581, :640-647), so a new SUPPRESS flag is covered on resume automatically. NATIVE_ENV_ARGS forwards only flags that were given, and refuses when NativeVecEnv lacks the parameter (:894-913).",
+   "A flag reaches evaluation only through v3_eval. ENV_ARGS is a fixed tuple and env_flags builds the make_env kwargs by hand (scripts/v3_eval.py:185-208). A manifest arg outside that list is silently dropped. check_make_env refuses only kwargs that make_env lacks (:211-217). make_env builds the Python stack, not the native env (scripts/evaluate.py:24-65).",
+   "The golden check hashes obs, the table, the mask, reward, info, the RNG state, the state hash and wrapper_state_json, with only credited_slot, visit_actions and forced_exits popped (notes/decisions/v3/v31/golden_v123.py:23, :50-61, :70-90). Its v3 flags are shop09_support.FLAGS plus actions 2304 (golden_v123.py:77-78; tests/shop09_support.py:26). It does not cover reward_mode v3, shop_visit_cap 30 or the policy network.",
+   "Resume replays agent moves (an int, or [index, sort_id] for a scripted AO swap). It then compares the state hash, wrapper_state_json, the table RNG state and max_steps against the bundle (scripts/v3_train.py:140-180). WrapperState is serialized whole (native/crates/balatro_native/src/state.rs:40-65).",
+   "Pack hands go back to the deck unsorted (jackdaw-core/src/packs.rs:302-315). Area::shuffle sorts by sort_id before shuffling (jackdaw-core/src/area.rs:1030-1040), so the order of a pack's hand does not change later deals. That the shuffle runs before every round's draw is unverified; reader 1 cites flow.rs:120-125.",
+   "This worktree has native/crates but no native/third_party and no .venvs (ls). Its fetch_jackdaw.sh is identical to the A2 job copy's and pins jackdaw cb107f4. The vendored copy in jobs/v3a2 is at cb107f4 (git log), so the engine source the readers read is the source this worktree builds against.",
+   "The golden reference files still exist, for now, in another session's scratchpad: golden_base.jsonl, golden_new.jsonl, golden_job.jsonl and golden.jsonl, each 3,797,372 bytes (ls of /private/tmp/claude-501/-Users-garfield007--t3-worktrees-balatro-rl-v3-1-build-55f8aa3092516fb0/27560b11-e90b-43e6-9129-95f31d6126a9/scratchpad/). I did not re-check the sha256."
+  ],
+  "wrong": [
+   "The task brief and readers 5 and 6 are out of date. Both say 'respecting parts' is still open and three arms are planned. notes/decisions/v3/decisions.md:40-41 (16 Dec, 18:30 and 18:45 SGT, commit bb935553) says otherwise: (1) hand rearranging also applies inside Spectral packs, for arms O and M 'wherever a hand is dealt'; (2) a fourth arm J, joker moves during a blind with M's guards, is approved and built now; (3) the owner signs off dropping AO1 for arm J, and whether that applies to J only, every new arm or the whole project is still open.",
+   "Reader 6 says 'joker swaps 15-16 stay masked' (design_ideas.md:153-159), and reader 5 says the same for arm M. decisions.md:40 supersedes this for arm J. 'Hand swaps only' is wrong for the project as a whole and right only inside arm M.",
+   "Reader 1 lists as a risk that wrapper swaps hit jackdaw-env's free-move cap of 10 (jackdaw-env/src/env.rs:38). Neither of our routes uses that cap: native table.rs:15 never uses forbid_free_moves, and scripts/compat_env.py:191 sets max_free_moves=None.",
+   "Several readers say the targets for the seal Spectrals, Aura and Cryptid must be passed 'in the agent's order'. That is moot. Each takes exactly one target and reads highlighted[0] (consumables/hand.rs:58-63, :197-221), and the multi-target Tarots other than Death treat every highlighted card the same way (hand.rs:38-52). Target order reaches the result only for Death, and only through hand position.",
+   "Reader 6 says reordering the hand for Death 'also changes the order cards return to the deck'. That is literally true (packs.rs:302-315, sort:false), but it does not matter: the next shuffle sorts by sort_id first (area.rs:1030-1040). Reader 1 has this right.",
+   "Reader 2's evidence 'ls native/ (only fetch_jackdaw.sh)' is wrong. native/ holds Cargo.toml, crates/, python/, tools/ and more. Only third_party/ is missing, so the claim that the crate cannot build here without fetch_jackdaw.sh still stands.",
+   "Reader 3 says 'Moves are agent steps against max_steps 1000', reader 5 says the same, and reader 3 elsewhere says max_steps counts engine steps, not decisions. Neither is true as a general rule. max_steps counts BaseEnv::step calls (env.rs:254-258). A move made of k engine swaps uses k of them unless the cap is raised as step_scripted does (native.rs:338), and a pure wrapper sub-step uses none."
+  ],
+  "contradictions": [
+   "Where the pending, move and undo state lives. Reader 2 puts it in NativeEnv fields outside WrapperState so the golden hash stays the same. Readers 3 and 5 want it in wrapper_state_json so the resume replay compare covers it (v3_train.py:140-180). These fit together if it goes in WrapperState as an Option field with serde skip_serializing_if = None: the golden hash stays the same with the flag off (golden_v123.py:57-61) and resume compares it with the flag on. A NativeEnv-only field would replay deterministically but never be compared.",
+   "New action types. Reader 2 proposes pseudo-entry types of 23 or above, caught in step_with before base.step. Reader 3 says never add types above 22, because ActionType(t).name runs on every agent step on the Python route (scripts/balatro_wrappers.py:455-460) and in v3_eval and rust_scripted_shop. JokerOrderLayer also reads table_types_one bytes (scripts/joker_order_layer.py:152-157). Pseudo-types need a name map at every one of those sites. Otherwise use existing types (11 or 14 with a marker, 17 or 18 entity encodings).",
+   "How O and M reorder the hand. Reader 2 offers direct mutation of game.gs.areas.move_card or reorder, which is fast but invisible on the tape. Readers 1 and 3 prefer engine SwapHand steps. Evaluation runs CompatGymEnv on the official wheel, where move_card is not reachable from Python (reader 1, jackdaw-py lib.rs method list; I did not verify this). Neighbour SwapHand steps through Game.step are therefore the only reorder both routes can do identically, unless both routes get a new binding.",
+   "Where step 2 of arm T gets its card scorer. The Opus council and reader 6 (v3_31_deepdive_council_opus.md:123-124) say A2 needs a new per-card encoder. Reader 4 says the existing shop head already scores [base, t1, t2, t3] rows with raw shop_cards rows in pack_opening (v3_policy.py:76-89), so packs need no new module. I confirmed only the pack-phase NEG and index_put path (v3_policy.py:203-216). Hand play still needs the gates widened behind a flag.",
+   "Throughput baseline. Reader 4 gives 736 steps/s median per lane (ablation_a2/readout.md:107, over 435 heartbeat windows). Reader 5 gives 605-633 (launch_log.tsv:7, the gate window at 09:37Z). Both are right for their windows. The build plan should name which one is the bar.",
+   "Arm O's layout. Reader 5 says ordered PlayHand entries break the pinned 0-435 layout and can exceed 2,304. Readers 2 and 4 propose keeping the 218 unordered combos and adding order sub-steps afterwards, which keeps the layout. Only the second is compatible with tests/test_v3_actions.py:445-457 and the slot head as they stand.",
+   "What 'two-step' covers. opportunity.md:16-22 says it does not touch held Tarots in hand play. decisions.md:38 includes them (the Tarot fixes are 'held Tarots in hand play, Spectral targeting and logging'). The owner row is the one that holds."
+  ],
+  "gaps": [
+   "Arm J, joker moves during a blind (decisions.md:40-41), was surveyed by no reader. Its table slots, guards, policy scoring, the AO1 drop, the collision with tests/test_ao_rule.py and AGENTS.md 'Joker reorder', the eval arm (V3AO1 always reorders) and ao_check/finalize_panel refusing a no-AO arm all need a plan, plus the owner's answer on J-only versus project-wide.",
+   "O and M inside Arcana and Spectral packs is now in scope (decisions.md:40). The table never lists hand swaps in PackOpening (table.rs:161; compat_env.py:168). The policy NEG-fills every pack index without a shop_refs row (v3_policy.py:216), so pack moves and order steps need ref rows or a pack-phase policy change. Mega packs allow two picks, and a manual order persists between them because no draw happens in between (packs.rs:331-335). Nobody covered that.",
+   "Death reorder side effect in arm T. To make 'converted first, copied second' work, the env must put the copied card to the right of the converted one (hand.rs:23-36). In SelectingHand that order persists until the next draw (flow.rs:225-247, :355-392), so it changes held and played order for the next play. T would then also change hand order and stop being a single-change arm. The plan must swap the cards back after the use, which takes 2|a-b|-1 neighbour swaps each way if the cards between them are to stay put. Nobody covered this.",
+   "The Cerulean Bell forced card and Death. consumable_highlight puts the forced card first (action.rs:262-264), and Death takes the rightmost card by position among all highlighted cards, the forced card included (hand.rs:27-33). With the Bell active, the forced card can be either the source or the target depending on where it sits. The two-step mask and the reorder must handle both cases. Readers noted the Bell's slot count but not its effect on Death's direction.",
+   "A pending selection needs a guaranteed legal finish. Once T's 'begin' entry is taken, there must be a legal completion or a cancel. Cases: the Aura editionless filter, the Bell guard (table.rs:316-334), the visit cap firing mid-selection (table.rs:343-353), and a pack hand with too few cards. A cancel or back action is an uncapped loop unless capped, because pseudo sub-steps never reach max_steps (env.rs:254-258) and hand play has no visit cap.",
+   "Arm O's interaction with honest menus and the score check. Menus and bounds are computed per combo at its current positions (menus.rs:44-62), and pending_check keys on the ascending slice (obscompat.rs:772-785). An O reorder makes the actual score differ from the menu's prediction, and that shows up as score-check mismatches in info. Nobody specified whether the score check should be keyed on the ordered play or reported separately. Whether the bounds model card order at all is unverified.",
+   "Cost of recomputing menus during M moves. Each M move re-encodes the obs, and in hand play that recomputes honest bounds and menus over up to 218 combos. The per-move cost and its effect on steps/s were not measured (unverified).",
+   "With O's in-slot permutation, the PlayHand index set does not change: the same hand indices end up holding the picked cards in a new order. The engine then re-sorts by position (flow.rs:52-60), so the committed PlayHand can reuse the original entry's cards unchanged. Nobody stated this, though it simplifies both routes.",
+   "If a reorder runs as k engine swaps inside one agent step, it must be in the resume record: replay re-runs only agent moves and scripted [index, sort_id] pairs (v3_train.py:163-169), and it compares max_steps (v3_train.py:149). Either the swaps follow deterministically from the agent index, or the step_scripted-style cap raise must be reproduced and recorded.",
+   "tests/test_v3_trainer.py:206-209 (test_old_argument_lists_gain_no_keys) checks a fixed list of keys. New flags are not covered until they are added to that set.",
+   "Interaction with the AO1 layer. JokerOrderLayer gates on the step count matching the one at which it read the ante (joker_order_layer.py:147-165), and it looks up table types per index. Nobody checked whether T, O or M sub-steps in the shop or a pack (step count unchanged under pseudo-steps) or new type bytes break its exit decision or its _exit_lt2 path.",
+   "The A2 policy-off identity check is not part of golden_v123. Reader 4 proposed a state-dict and logits check, but nobody named which observations to use. Note also that the worktree's code is not A2's: 19 files in scripts and native differ from job commit 122e562e (git diff --stat), the v3.1 merge. The golden base must be the A2 job copy, and A2's identity flags must be re-derived from the new v3_eval.",
+   "Logging of BlindSelect and RoundEval uses: targeted consumables are illegal outside SelectingHand and packs (reader 1, consumables.rs:271-295; not re-read). The 61 unlogged uses (26 of them Tarots, opportunity.md:92-95) are therefore no-target consumables. Nobody said which Tarots those are (Hermit, Temperance, Judgement and the like), so the 'Tarot targets' log fix does not apply to them."
+  ]
+ }
+}

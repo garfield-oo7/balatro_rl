@@ -16,6 +16,7 @@ Deal 909700 (prefix S9H, non-panel).
 from __future__ import annotations
 
 import functools
+from importlib.metadata import version
 
 import numpy as np
 import pytest
@@ -30,6 +31,10 @@ USE = 11                 # jackdaw ActionType.UseConsumable
 USABLE_COL = 3           # consumable row: usable (jackdaw-env observation.rs)
 FOIL = {"foil": True, "chips": 50, "type": "foil"}
 DEAL = 909700
+JACKDAW_130 = tuple(int(x) for x in version("jackdaw").split("+")[0].split(".")[:2]) >= (1, 3)
+#: on 1.3.0 the Python lane offers Aura on editioned hand cards too, so its Aura boundary no longer holds
+PY_LANE_130 = ("jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura "
+               "guard); Python lane retired (owner, 17 Dec 2026)")
 
 
 @functools.lru_cache(maxsize=None)
@@ -154,6 +159,8 @@ def aura_boundary(ma: dict, mb: dict, aura_idx: int, down_idx: int, only: bool) 
 @pytest.mark.parametrize("kind", ["python", "native"])
 @pytest.mark.parametrize("only", [False, True], ids=["other_editionless", "only_editionless"])
 def test_decision3_aura_pair_differs_only_inside_the_boundary(only, kind):
+    if JACKDAW_130 and kind == "python":
+        pytest.skip(PY_LANE_130)
     r = _route(kind, "v2")
     fx = _aura_fixture(only)
     ma, mb = S.pair(r, fx)
@@ -168,6 +175,8 @@ def test_decision3_aura_pair_differs_only_inside_the_boundary(only, kind):
 @pytest.mark.parametrize("only", [False, True], ids=["other_editionless", "only_editionless"])
 def test_decision3_aura_pair_v1_record(only):
     """v1 on the same pair: the same Aura boundary plus the v1 leaks (gate F tallies, draws), recorded."""
+    if JACKDAW_130 and not only:
+        pytest.skip(PY_LANE_130)               # Python route only; with other editionless cards the tables now match
     fx = _aura_fixture(only)
     d = S.diff(*S.pair(_py("v1"), fx))
     print(f"v1 {fx.name}: diff {d}")

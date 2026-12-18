@@ -18,7 +18,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "scripts")
-from v3_eval import ARM, game_records  # noqa: E402
+from v3_eval import game_records  # noqa: E402
+
+ARM = "V3AO1"                                           # A and v3.0 were evaluated with AO1
 
 
 def load(d):

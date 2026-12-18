@@ -71,54 +71,6 @@ def test_trained_version_registry_covers_ov2_models():
             assert reevaluate.TRAINED_OBS_VERSION[path] == ("v2" if agent.startswith("shop10v_") else "v1"), agent
 
 
-@need_models
-@pytest.mark.parametrize("k", [1, 2, 3])
-@pytest.mark.parametrize("arm,folder", [("AO", "+shopAO"), ("A", "+ownshopG0")])
-def test_v1_identity_equals_the_recorded_one(k, arm, folder):
-    """H4 for provenance: a v1 identity today is byte-for-byte the recorded shop07 identity (minus model/thresholds)."""
-    import rust_shop_panel as rsp
-    rec = json.loads((ROOT / f"data/jackdaw_0.2.3/shop_baseline/shop04c_s{k}{folder}/identity.json").read_text())
-    rec.pop("model"), rec.pop("thresholds")
-    got = rsp.identity(FINAL.format(k), dict(next(r for r in reevaluate.ROWS if r[0] == f"shop04c_s{k}")[3]), arm)
-    assert "obs" not in got
-    assert json.dumps(got, sort_keys=True) == json.dumps(rec, sort_keys=True)
-
-
-@need_models
-def test_v2_identity_block_and_name_check():
-    import public_view as pv
-    import rust_shop_panel as rsp
-    path, flags = rsp.agent_row("shop04c_s1+ov2")
-    ident = rsp.identity(path, flags, "AO")
-    assert ident["obs"] == {"eval_obs_version": "v2", "trained_obs_version": "v1", "v2_digest": pv.digest(),
-                            "exposure": True}
-    ov.name_matches_provenance("shop04c_s1+ov2", ident)
-    with pytest.raises(ov.ObsVersionError):
-        ov.name_matches_provenance("shop04c_s1", ident)
-    v1 = rsp.identity(*rsp.agent_row("shop04c_s1"), "AO")
-    with pytest.raises(ov.ObsVersionError):
-        ov.name_matches_provenance("shop04c_s1+ov2", v1)
-    assert ident != v1                                          # a v1 cache line can never match a v2 identity
-
-
-def test_record_refuses_arm_a_export_for_v1_agents_before_any_write(tmp_path):
-    import rust_shop_panel as rsp
-    blank = {"model": "m", "identity": {"flags": {}}, "rows": [], "events": [], "hand_events": [], "blinds": [], "hands": [],
-             "game_end": [], "af_changes": [], "af_sales": [], "ao_log": []}
-    res = [{"agent": "shop04c_s1+ov2", "arm": "AO", **blank}, {"agent": "shop04c_s1", "arm": "A", **blank}]
-    out = tmp_path / "data"
-    with pytest.raises(SystemExit, match="ov2 agents only"):
-        rsp.record(res, {}, "", out=out, export_a=True)
-    assert not out.exists()                                    # refused before the first folder was written
-
-
-@need_models
-def test_lh2_arm_needs_an_ov2_agent():
-    import rust_shop_panel as rsp
-    with pytest.raises(SystemExit, match="LH2 needs an obs v2 agent"):
-        rsp.run_job(("shop04c_s1", "LH2", 1, 909995, {}))
-
-
 def test_digest_is_stable_and_covers_constants(monkeypatch):
     import public_view as pv
     d = pv.digest()
@@ -231,22 +183,3 @@ def _fake_results(tmp_path, agents, arms, offset=909000, n=3):
     return p
 
 
-def test_record_from_reads_without_rewriting(tmp_path):
-    """Sol freeze r1.1: --record-from records an already validated results.json; its bytes (the sha256 validity
-    examined) never change, and a file that is not exactly agents x arms over the deals is refused."""
-    import hashlib
-    import rust_shop_panel as rsp
-    agents, arms = ["shop04c_s1+ov2", "shop04c_s2+ov2"], ["A", "AO"]
-    p = _fake_results(tmp_path, agents, arms)
-    before = hashlib.sha256(p.read_bytes()).hexdigest()
-    th, res = rsp.load_results_for_record(str(p), agents, arms, 3, 909000)
-    assert th == {"t": 1} and len(res) == 4
-    assert hashlib.sha256(p.read_bytes()).hexdigest() == before
-    for bad in ((agents[:1], arms, 3, 909000), (agents, ["A"], 3, 909000), (agents, arms, 4, 909000), (agents, arms, 3, 1)):
-        with pytest.raises(SystemExit):
-            rsp.load_results_for_record(str(p), *bad)
-    d = json.loads(p.read_text())
-    d["results"][0]["rows"][1]["seed"] = 909000                     # a duplicate deal
-    p.write_text(json.dumps(d))
-    with pytest.raises(SystemExit, match="once each"):
-        rsp.load_results_for_record(str(p), agents, arms, 3, 909000)

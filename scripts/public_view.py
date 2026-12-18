@@ -162,7 +162,7 @@ def check_fail_closed(game, hand, f_on: bool) -> None:
 
 def _play_area(game) -> list:
     """The play area's cards (jackdaw Game._view; native reads areas.play()). No fallback: a failed read raises."""
-    return list(game._view("play") or [])  # noqa: SLF001
+    return list(game.view("play") or [])
 
 
 def owns_stone(game, hand) -> bool:
@@ -357,6 +357,31 @@ def scrub_card_rows(rows: np.ndarray, cards: list) -> np.ndarray:
         if all_up[0] < n:
             out[all_up[0], SCORING_COL] = 1.0
     return out
+
+
+def hand_refs_v31(table: list, phase: str) -> tuple[np.ndarray, bool]:
+    """v3.1 `hand_refs` (`hand_cap=32`, `v3_shapes.HAND_REFS_V3`) and whether a selected card was past the 32 hand rows.
+    Row i is `[kind, c1..c5]` for table entry i: kind 1 PlayHand, 2 Discard, 0 anything else; c the one-based hand
+    positions of its cards in ascending order, 0 = absent; all zero outside hand play. A card past `HAND_ROWS_V31` (no
+    visible row) is written as `HAND_REF_SENTINEL` (33), so the card count and order stay right, and the flag is set
+    (`hand/ref_overflow`). A play/discard entry at
+    index 436 or later raises (the table rule keeps them first). Native twin: table.rs `hand_refs_v31`."""
+    from v3_shapes import HAND_REF_SENTINEL, HAND_REFS_V3, HAND_ROWS_V31
+    refs = np.zeros(HAND_REFS_V3, dtype=np.float32)
+    overflow = False
+    if phase != "selecting_hand":
+        return refs, overflow
+    for i, fa in enumerate(table):
+        t = int(fa.action_type)
+        if t > 1:
+            continue
+        if i >= HAND_REFS_V3[0]:
+            raise RuntimeError(f"hand_refs: play/discard entry at index {i} (rows {HAND_REFS_V3[0]})")
+        cards = sorted(fa.card_target or ())
+        overflow |= any(k >= HAND_ROWS_V31 for k in cards)
+        refs[i, 0] = t + 1
+        refs[i, 1:1 + len(cards)] = [k + 1 if k < HAND_ROWS_V31 else HAND_REF_SENTINEL for k in cards]
+    return refs, overflow
 
 
 def scrub_shop_card(v: np.ndarray, card) -> np.ndarray:

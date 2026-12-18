@@ -1,0 +1,40 @@
+Old results still read (design.md 3.2), checked 2026-12-18 05:17 SGT at 44a49fe1 against readings taken at 50f606de before any edit.
+Script: proof/old_panels.sh. Panels read only from ~/personal_projects/balatro_rl/jobs/{v3,v3a,v3a2,v31}/run/eval/*_30M_dev.
+
+Exit codes with the new code:
+v3_0 summary exit 0
+v3_0 panel_valid exit 0
+v3_0 export exit 0
+A summary exit 0
+A panel_valid exit 0
+A export exit 0
+A2 summary exit 0
+A2 panel_valid exit 0
+A2 export exit 0
+v3_1 summary exit 0
+v3_1 panel_valid exit 0
+
+Byte comparison, new vs old (summary text, panel_valid output, export rows):
+same A.panel_valid.txt
+same A.summary.txt
+same A2.panel_valid.txt
+same A2.summary.txt
+same v3_0.panel_valid.txt
+same v3_0.summary.txt
+same v3_1.panel_valid.txt
+same v3_1.summary.txt
+same A.rows.csv
+same A2.rows.csv
+same v3_0.rows.csv
+
+panel_valid verdicts:
+v3_0: PANEL VALID
+A: PANEL VALID
+A2: PANEL VALID
+v3_1: PANEL VALID
+
+export_rows vs data/v3/v3_dev_eval.csv, columns 1-29: 12 of 12 rows (v3.0, v3.0-myopic, v3.0-short x 4 copies) found identical.
+
+Repeated 2026-12-18 06:02 SGT from the deletion rehearsal (a scratch copy of the branch with the 155-file list removed and the kept-file
+edits applied; diagnose_hand_play.py was kept afterwards, which only adds a file back): all 11 outputs byte-identical to
+the 50f606de readings, every exit 0, all four PANEL VALID.

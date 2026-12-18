@@ -13,3 +13,4 @@ native/target/
 .venvs
 jobs/
 archive/
+.obsidian/

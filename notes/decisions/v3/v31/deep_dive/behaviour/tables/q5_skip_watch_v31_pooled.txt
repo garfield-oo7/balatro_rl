@@ -1,0 +1,45 @@
+block V3_DEV, 3000 games, copies: v3_1_s1, v3_1_s2, v3_1_s3
+
+## Skips per game and win rate, per copy
+v3_1_s1: 3.38 skips per game, win rate 1.3%
+v3_1_s2: 0.00 skips per game, win rate 3.6%
+v3_1_s3: 3.40 skips per game, win rate 3.1%
+
+## Skip rate by ante and blind (skipped / reached), pooled
+Ante 1: Small 410/3000 = 14%   Big 777/2986 = 26%
+Ante 2: Small 1283/2925 = 44%   Big 894/2913 = 31%
+Ante 3: Small 1215/2805 = 43%   Big 685/2799 = 24%
+Ante 4: Small 829/2721 = 30%   Big 245/2708 = 9%
+Ante 5: Small 301/2383 = 13%   Big 49/2349 = 2%
+Ante 6: Small 70/1547 = 5%   Big 11/1504 = 1%
+Ante 7: Small 6/766 = 1%   Big 0/735 = 0%
+Ante 8: Small 1/299 = 0%   Big 0/289 = 0%
+
+## Tags taken, by ante band (count; share of the band's skips)
+Antes 1-2 (3364 skips): polychrome 343 (10%), holo 323 (10%), foil 287 (9%), investment 164 (5%), coupon 153 (5%), skip 142 (4%)
+Antes 3-4 (2974 skips): polychrome 229 (8%), holo 204 (7%), buffoon 200 (7%), foil 180 (6%), negative 177 (6%), meteor 158 (5%)
+Antes 5-6 (431 skips): polychrome 63 (15%), foil 59 (14%), holo 46 (11%), orbital 36 (8%), negative 27 (6%), buffoon 24 (6%)
+Antes 7-8 (7 skips): holo 3 (43%), foil 2 (29%), boss 1 (14%), coupon 1 (14%)
+
+## Edition-tag skips (Polychrome, Holographic, Foil) in Antes 5-8
+173 skips in 2382 games that reached Ante 5 (0.07 per such game); by tag: polychrome 63, foil 61, holo 49
+Board at the skip: mean 5.28 jokers, full in 159/173 = 92%, mean 1.54 already editioned; board may have changed before entry (Buffoon/Ethereal/Top-up skip between) in 0
+Jokers on the board at the skip: 3: 1, 4: 9, 5: 113, 6: 42, 7: 6, 8: 2
+What became of the tag (its own free joker of its edition within 3 shops):
+  all (173): free joker not taken 111/173 = 64%, taken, sold a joker first 23/173 = 13%, taken, slot was open 20/173 = 12%, no shop (game ended) 16/173 = 9%, taken, gone by the next blind 3/173 = 2%
+  board full (159): free joker not taken 107/159 = 67%, taken, sold a joker first 23/159 = 14%, no shop (game ended) 15/159 = 9%, taken, slot was open 12/159 = 8%, taken, gone by the next blind 2/159 = 1%
+  board not full (14): taken, slot was open 8/14 = 57%, free joker not taken 4/14 = 29%, taken, gone by the next blind 1/14 = 7%, no shop (game ended) 1/14 = 7%
+  polychrome (63): free joker not taken 36/63 = 57%, taken, sold a joker first 12/63 = 19%, taken, slot was open 11/63 = 17%, no shop (game ended) 3/63 = 5%, taken, gone by the next blind 1/63 = 2%
+  holo (49): free joker not taken 31/49 = 63%, no shop (game ended) 8/49 = 16%, taken, sold a joker first 5/49 = 10%, taken, slot was open 5/49 = 10%
+  foil (61): free joker not taken 44/61 = 72%, taken, sold a joker first 6/61 = 10%, no shop (game ended) 5/61 = 8%, taken, slot was open 4/61 = 7%, taken, gone by the next blind 2/61 = 3%
+Taken with the edition seen: in a later shop than the first 5/43 = 12%; still on the board at game end 40/43 = 93%
+
+## Ante 8 skips: 1; tag cannot pay off before the game ends: 0 (Big for a shop or money tag, no shop follows; Investment, paid after the last Boss)
+
+## What a late skip forgoes in cash (beaten Small/Big blinds, Antes 5-8; shop not counted)
+Small: median $9.0 paid at cash-out over 4500 blinds
+Big: median $10.0 paid at cash-out over 4256 blinds
+
+## Win rate among games that reached Ante 5, by edition-tag skips in Antes 5-8 (descriptive only)
+none: 68/2217 = 3%
+one or more: 12/165 = 7%

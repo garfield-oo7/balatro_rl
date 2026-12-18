@@ -306,38 +306,10 @@ def test_rollback_after_git_convert_restores_the_index(tmp_path):
 
 
 def test_guard_stream_list_covers_every_recorded_stream():
-    src = (gd.ROOT / "scripts" / "rust_shop_panel.py").read_text()
-    import shop26_stage_c as sc                                          # Stage C streams: written via f"{name}.csv.gz"
-    written = set(__import__("re").findall(r'"(\w+)\.csv\.gz"', src)) | {n for v in sc.STREAMS.values() for n in v}
+    """Every stream recorded in a data/**/shop_baseline/<cell>/ folder is one the guard knows. The recorders that wrote
+    them (rust_shop_panel.py, shop26_stage_c.py) left in the AO cut (18 Dec 2026); the committed files remain."""
+    written = {f.stem for f in rf.csv_tree(gd.ROOT / "data") if f.parent.parent.name == "shop_baseline"}
     assert written and written <= set(gd.STREAMS), written - set(gd.STREAMS)
-
-
-def _synthetic_job(**kw):
-    import rust_shop_panel as panel
-    ident = {"model_sha256": "f" * 64, "engine": {}, "flags": {}}
-    row = {"seed": 796541, "blinds": 3, "ante": 2, "won": False, "steps": 50, "visits": []}
-    return {"agent": "a", "arm": "A", "model": "m.zip", "identity": ident, "rows": [row], "seconds": 1.0,
-            "events": [], "hand_events": [], **{k: [] for k in (*panel.RECORDER_STREAMS, *panel.AF_STREAMS)}, **kw}
-
-
-def test_record_writes_gz_replaces_plain_and_removes_offers_in_both_forms(tmp_path):
-    import rust_shop_panel as panel
-    d = tmp_path / "shop_baseline" / "a+ownshop"
-    d.mkdir(parents=True)
-    _old_write_csv(d / "events.csv", ROWS)                              # an earlier plain recording
-    _old_write_csv(d / "offers.csv", ROWS)
-    panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
-    assert not [p.name for p in d.iterdir() if p.name.endswith(".csv")]
-    assert rf.read_bytes(d / "offers.csv").startswith(b"seed")
-    _old_write_csv(d / "offers.csv", ROWS)                              # a stale plain twin is refused, not mixed
-    with pytest.raises(FileExistsError):
-        panel.record([_synthetic_job(offer_log=True, offers=[])], {}, "t", out=tmp_path, overwrite=True)
-    (d / "offers.csv").unlink()
-    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
-    assert not rf.exists(d / "offers.csv")
-    (d / "offers.csv").write_text("seed\n")                             # plain only, no offer log: removed too
-    panel.record([_synthetic_job()], {}, "t", out=tmp_path, overwrite=True)
-    assert not rf.exists(d / "offers.csv")
 
 
 def test_allowlist_has_no_stale_rows():

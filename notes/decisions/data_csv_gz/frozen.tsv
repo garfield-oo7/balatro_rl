@@ -30,3 +30,5 @@ notes/research/spectral_probe/analyse_sources.py	d9b21e763a9c840440b444ded243bc6
 notes/research/spectral_probe/measure_sources.py	33fec159ea01c3a01c98e676b4eb6809e3d5252d	a885298a6 2026-11-07	runs/{a.agent}/final.zip
 scripts/shop01_lanes.sh	ddeaf7b2fff03c64e40d9f2e351e9e4fe739b9eb	9375ef715 2026-11-01	results.json; runs/; runs/shop01_gate_; runs/shop01_lanes.lock
 scripts/shop01b_lanes.sh	fd662e8f75cb6434be0c741bd22c620f6ed0045f	a383850fc 2026-11-02	results.json; runs/; runs/shop01b_gate_; runs/shop01b_lanes.lock
+notes/decisions/v3/ao_cut/deletion/kept_edits.patch	731bf7c815eba65ebd0d3a4569a657446f61e652	a54eb2d5 2026-12-18	none (AO-cut record, 18 Dec 2026: already applied, kept as the record of the deletion; not run again)
+notes/decisions/v3/ao_cut/deletion/edit_subcommands.py	8d85906c30c075d1f4816e01a89a2f11f0e83be1	58b3d467 2026-12-18	none (AO-cut record, 18 Dec 2026: already applied, kept as the record of the deletion; not run again)

@@ -1,9 +1,10 @@
 """Win panel rows (shop04 pre-registration, secondary 5; owner round 5 Q5 = A): one row per game of the 3,000-deal win
-panel (deals 400000-402999) in data/jackdaw_0.2.3/win_panel.csv, separate from the 300-deal panel CSVs, plus each
+panel (deals 400000-402999) in data/jackdaw_<installed jackdaw>/win_panel.csv (reevaluate.data_dir: the 0.2.3 rows
+in data/jackdaw_0.2.3/, 1.3.0 rows in data/jackdaw_1.3.0/), separate from the 300-deal panel CSVs, plus each
 copy's win rate with its Wilson 95% interval. Pooled counts across copies are descriptive only (the copies play the
 same deals, so their games are not independent trials).
 
-    export_win_panel.py DIR [DIR ...] [--data data/jackdaw_0.2.3/win_panel.csv] [--print-only]
+    export_win_panel.py DIR [DIR ...] [--data data/jackdaw_<installed jackdaw>/win_panel.csv] [--print-only]
 
 DIR is a `rust_shop_panel.py --seeds 3000 --seed-offset 400000 --out DIR` folder: its `ckpt/<agent>_<arm>*.jsonl`
 games are read (chunks merged). Every (agent, arm) found must hold exactly the 3,000 deals 400000-402999; rows already
@@ -49,10 +50,17 @@ def read_dir(d: Path) -> dict[tuple[str, str], dict[int, dict]]:
     return games
 
 
+def default_data() -> Path:
+    """The win panel CSV of the installed jackdaw: a game on one engine version is no record of another."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from reevaluate import data_dir
+    return data_dir() / "win_panel.csv"
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("dirs", nargs="+")
-    p.add_argument("--data", default=str(ROOT / "data" / "jackdaw_0.2.3" / "win_panel.csv"))
+    p.add_argument("--data", default=str(default_data()))
     p.add_argument("--print-only", action="store_true")
     args = p.parse_args()
     new: dict[tuple[str, str], dict[int, dict]] = {}
@@ -72,6 +80,7 @@ def main() -> None:
     if args.print_only:
         return
     path = Path(args.data)
+    path.parent.mkdir(parents=True, exist_ok=True)   # data/jackdaw_1.3.0/ may not exist yet (checkpoint 3, Neon)
     keep = [r for r in csv.DictReader(open(path)) if (r["agent"], r["arm"]) not in new] if path.exists() else []
     rows = keep + [{"agent": a, "arm": arm, "seed": s, "blinds": x["blinds"], "won": x["won"]}
                    for (a, arm), g in sorted(new.items()) for s, x in sorted(g.items())]

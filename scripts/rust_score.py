@@ -606,7 +606,7 @@ class Scorer:
         if getattr(g, "dict_only", False):  # a lookahead node whose board deck is edited in its dict (SHORT_NODE_FIX)
             return False
         with _guarded(self.live):
-            if self.view.drop_face_down and any(c.get("facing") == "back" for c in g._view("hand")):  # noqa: SLF001
+            if self.view.drop_face_down and any(c.get("facing") == "back" for c in g.view("hand")):
                 return False
             frozen = g.clone()
             board = g.clone()
@@ -618,14 +618,14 @@ class Scorer:
                     return False             # the dict route raises what it raised before (KeyError on an unknown id)
             if self.view.hands_left_extra:
                 board.debug_set(hands=float(g._g.hands_left) + self.view.hands_left_extra)  # noqa: SLF001
-            blind = board._view("blind") or {}  # noqa: SLF001
+            blind = board.view("blind") or {}
             if blind.get("key") == "bl_hook":
                 board.debug_set_blind_disabled(True)
-                blind = board._view("blind")  # noqa: SLF001
+                blind = board.view("blind")
             if blind.get("key") == "bl_final_bell":
                 board.debug_clear_forced_selection()
-            hand_dicts = board._view("hand")  # noqa: SLF001
-            jokers = board._view("jokers")  # noqa: SLF001
+            hand_dicts = board.view("hand")
+            jokers = board.view("jokers")
             self.live_dollars = int(g._g.dollars)  # noqa: SLF001
         self._frozen, self._hand_arg = frozen, (None if hand is None else list(hand))
         self.tooth = blind.get("key") == "bl_tooth" and not blind.get("disabled")

@@ -68,15 +68,26 @@ def test_training_make_env_uses_rust_shop_view():
 # ---------------------------------------------------------------- (b) provenance without vcs_info
 def test_jackdaw_commit_names_the_wheel_version_and_the_data_folder():
     import reevaluate
-    assert reevaluate.jackdaw_commit() == "0.2.3"
-    assert reevaluate.data_dir().name == "jackdaw_0.2.3"
+    assert reevaluate.jackdaw_commit() == "1.3.0"
+    assert reevaluate.data_dir().name == "jackdaw_1.3.0"
     assert reevaluate.previous_versions("0.2.3")[0] == "42404f6"
+
+
+def test_previous_versions_of_1_3_0_are_the_older_ones_nearest_first():
+    import reevaluate
+    assert reevaluate.previous_versions("1.3.0") == ["0.2.3", "42404f6", "ca0c061", "e66de78"]
+    assert reevaluate.previous_versions("0.2.3") == ["42404f6", "ca0c061", "e66de78"]
+
+
+def test_win_panel_export_defaults_to_the_installed_engine_folder():
+    import export_win_panel
+    assert export_win_panel.default_data() == ROOT / "data" / "jackdaw_1.3.0" / "win_panel.csv"
 
 
 def test_engine_provenance_names_a_known_official_wheel():
     from balatro_wrappers import OFFICIAL_WHEELS, engine_provenance
     p = engine_provenance()
-    assert p["version"] == "0.2.3" and p["label"].startswith("jackdaw 0.2.3")
+    assert p["version"] == "1.3.0" and p["label"].startswith("jackdaw 1.3.0")
     assert p["wheel"] in OFFICIAL_WHEELS, p
     assert p["wheel_sha256"] == OFFICIAL_WHEELS[p["wheel"]]
     assert p["official"] is True
@@ -95,7 +106,7 @@ def test_run_manifest_runs_on_the_wheel():
     import train_ppo_baseline as t
     args = t.build_parser().parse_args(["--shop-actions", "--discard-menu", "--actions", "640"])
     m = t.run_manifest(args)
-    assert m["jackdaw_commit"] == "0.2.3"
+    assert m["jackdaw_commit"] == "1.3.0"
     assert m["engine"]["official"] is True
     json.dumps(m)
 
@@ -122,7 +133,7 @@ def test_init_from_is_exclusive_with_resume_and_carries_the_resume_overrides():
 def test_output_folder_new_for_init_from_existing_for_resume(tmp_path):
     import train_ppo_baseline as t
     out = t.output_dir(argparse.Namespace(run_name="w1", resume=None, init_from="a.zip"), root=tmp_path)
-    assert out.is_dir() and out.parent.name == "jackdaw_0.2.3"
+    assert out.is_dir() and out.parent.name == "jackdaw_1.3.0"
     with pytest.raises(FileExistsError):                  # a warm start never reuses a run folder
         t.output_dir(argparse.Namespace(run_name="w1", resume=None, init_from="a.zip"), root=tmp_path)
     assert t.output_dir(argparse.Namespace(run_name="w1", resume="ck.zip", init_from=None), root=tmp_path) == out
@@ -180,18 +191,6 @@ def test_the_native_run_folder_is_the_lanes_and_the_panel_rows_go_to_the_wheels_
 
 
 # ---------------------------------------------------------------- hand-play drift readout
-def test_drift_readout_of_the_start_model_on_its_own_states_agrees_fully(tmp_path):
-    """Control: shop02_s1 read on the decisions it made itself agrees 1.0 everywhere (1 game, seed 796990)."""
-    zp = ROOT / "runs" / "shop02_s1" / "final.zip"
-    if not zp.exists():
-        pytest.skip("runs/shop02_s1/final.zip not copied into this checkout")
-    import hand_drift
-    states = hand_drift.record(1, games=1, seed0=796990, out=tmp_path / "s1.npz")
-    res = hand_drift.readout(str(zp), 1, states=states)
-    assert res["all"]["n"] > 10 and res["all"]["agree"] == 1.0
-    assert hand_drift.SELL_JOKER == 9 and hand_drift.USE_CONSUMABLE == 11
-
-
 # ---------------------------------------------------------------- Sol code review r1 fixes
 OFFICIAL_LINUX = "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl"
 URL = "https://github.com/TylerFlar/jackdaw-balatro/releases/download/v0.2.3/" + OFFICIAL_LINUX
@@ -291,7 +290,7 @@ def _lane(tmp_path, *args, **env):
     (root / "runs" / "shop02_s1").mkdir(parents=True)
     (root / "runs" / "shop02_s1" / "final.zip").write_bytes(b"z")
     return root, lambda: subprocess.run(["bash", str(root / "scripts" / LANE.name), *args], capture_output=True, text=True,
-                                        env={**os.environ, "PY": "/bin/true", "DRY": "1", **env})
+                                        env={**os.environ, "PY": shutil.which("true"), "DRY": "1", **env})
 
 
 def test_lane_dry_run_waiver_and_recovery(tmp_path):

@@ -1,0 +1,82 @@
+# AO cut: final checks at the final code (18 Dec 2026, SGT). Python .venvs/py-j130. Worktree ao-cut.
+
+## 1. Full test suite at 03e14710 (started Fri Dec 18 13:11:39 +08 2026)
+19 failed, 1125 passed, 132 skipped, 1 warning in 208.57s (0:03:28)
+Failures (19):
+FAILED tests/test_data_csv_gz.py::test_repo_has_no_unaudited_stream_csv_lines
+FAILED tests/test_noao_smoke_check.py::test_a_smoke_shaped_run_passes
+FAILED tests/test_reevaluate_modes.py::test_agents_without_modes_selects_only_greedy_rows
+FAILED tests/test_rs_honest_ported.py::test_a_face_down_cards_properties_never_reach_the_observation
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[structural_combos-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[draw_gaps-hand_features.py]
+FAILED tests/test_rs_score_cards.py::test_helper_bodies_byte_identical_to_42404f6[keep_sets-baselines.py]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_exchange]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L4_house_discard_after_luchador]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_single]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_several]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_hand_all]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discard]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_vampire]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_midas_pareidolia_hand]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L6_twin_play_counters]
+FAILED tests/test_shop09_h1.py::test_v1_pair_differs[L5_stone_discarded_face_down_vampire]
+FAILED tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models
+FAILED tests/test_shop10_registry.py::test_trained_version_registry
+
+Reading: 17 are the brief's baseline failures in kept files (test_reevaluate_modes 1, test_rs_honest_ported 1,
+test_rs_score_cards 3, test_shop09_h1 10, test_shop09_versioning 1, test_shop10_registry 1). The baseline's other 8
+(test_forced_card 2, test_full_combo_table 1, test_round30 1, test_rs_honest_facedown 1, test_rs_rulefix_g40 2,
+test_win_terminates 1) were in deleted files. test_noao_smoke_check is the environmental line
+(proof/smoke_check_env.txt). test_repo_has_no_unaudited_stream_csv_lines was new: two AO-cut record files
+(deletion/kept_edits.patch, deletion/edit_subcommands.py) tracked after the rehearsal's base. Fixed in a5adcef5 by
+pinning them in notes/decisions/data_csv_gz/frozen.tsv; then tests/test_data_csv_gz.py: 32 passed, audit 0 lines.
+The fix touches only the CSV guard's lists, so the full suite was not rerun (minimum-tests rule).
+Baseline in the brief: 1372 passed, 539 skipped, 25 failed. After the cut: 1125 passed, 132 skipped, 18 failed
+(17 baseline + the environmental line); 1,268 kept tests compared by name in the rehearsal, 0 changed.
+
+## 2. scripts/gzip_data_csv.py check (a5adcef5)
+check: every shop_baseline CSV is gzipped, no pairs, no temp files
+
+## 3. tests/test_ao_rule.py (a5adcef5)
+20 passed in 0.07s
+
+## 4. No-AO dry run (dryrun.sh, 03e14710)
+CHECK lines: 117
+not ok: 0
+DRYRUN PASS
+
+## 5. public_view.digest() (a5adcef5)
+ba50e1b769a765ba650aa894289d0a41ed4853210969e2133f03d46a11f625cd
+
+## 6. prelaunch_check.sh against this worktree (J=<scratch> with run -> worktree, PY=.venvs/py-j130/bin/python), a5adcef5
+pmset: Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 
+head: a5adcef535104f21993c0468f3203407bf3d4d24
+recipe: env.sh = NO_AO without --stop-at 07:40, plus --keep-ckpt-at 15000000
+ok   test_v3_trainer recipe and NO_AO tests
+module: /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/native/python/balatro_native/_native.abi3.so sha256 e27ded40c7ed4fdc87f1a59f3acb40b68029bd20c8c2e34f61dce4d3ba252278
+ok   jackdaw wheel 1.3.0, official, sha256 8c0598e5
+FAIL module is this copy's build (under /Users/garfield007/.t3/worktrees/balatro_rl/ao-cut-4b506ae77a274321/native/python)
+ok   JACKDAW_SHA 8a26e59a
+ok   public_view.digest() ba50e1b7
+FAIL jackdaw clone at '' or not clean
+ok   native/ and the tracked files clean
+ok   golden record 6a502b05c26fc526368a55fabadfa83b2e9ace3bffe0272cc9dee7386e043a77 (2361)
+FAIL tests: 1 failed, 37 passed, 1 skipped in 3.36s
+ok   dry run: DRYRUN PASS (/var/folders/4w/1l_dhjc55dn9cmg8b_h1y27r0000gn/T/tmp.5r78Y9EjMz/dryrun.out)
+PRELAUNCH FAIL
+
+Reading: the three FAIL lines all come from this worktree having no engine build of its own: the venv's
+balatro_native.pth loads the a2 worktree's build (module line, and the one test_noao_smoke_check line, the same
+cause as proof/smoke_check_env.txt), and native/third_party/jackdaw is git-ignored and absent here (present in
+the a2 worktree). The same script passed with no FAIL on 17 Dec in the a2 worktree, whose build the venv loads
+(notes/decisions/v3/noao_baseline/prelaunch_2026-12-17_worktree_py-j130.txt). The job copy builds its own engine.
+Recipe line, NO_AO tests, jackdaw wheel, JACKDAW_SHA, digest, golden record, tracked files and the dry run: ok.
+
+The prelaunch's one skip (17 Dec in the a2 worktree: 36 passed, no skip) is
+"SKIPPED tests/test_jackdaw_pin.py:28: no jackdaw clone at <worktree>/native/third_party/jackdaw (native/fetch_jackdaw.sh
+makes it)". It has the same cause as the jackdaw-clone FAIL line.
+Other readers of frozen.tsv: only gzip_data_csv.py, tests/test_data_csv_gz.py and the one-off 17 Dec clean-up tool
+notes/decisions/disk/main_cleanup/consolidate.py (not a test). So rerunning tests/test_data_csv_gz.py covers the
+a5adcef5 fix.
+The first clean prelaunch of the post-cut code will be install_night.sh in the job copy, which refuses the night on any
+FAIL. Until then, the claim that it passes there is a prediction.

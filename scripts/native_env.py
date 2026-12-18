@@ -23,7 +23,7 @@ import gymnasium as gym
 import numpy as np
 
 import balatro_native as bn
-from v3_shapes import ACTIONS_V3, D_V3, MAX_COUNTS_V3, shop_spaces_v3
+from v3_shapes import ACTIONS_V3, D_V3, HAND_ROWS_V31, check_hand_cap, hand_refs_space, max_counts_v3, shop_spaces_v3
 
 STUB_PIECES: tuple[str, ...] = ()   # every piece (A-E, O) merged; integration gates in plan.md
 
@@ -45,14 +45,15 @@ def native_shop_cap(shop_actions: bool, shop_cap: int | None, obs_version: str) 
 
 
 def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = None,
-                      shop_swaps: bool = False, obs_version: str = "v1", v3_shop: bool = False) -> gym.spaces.Dict:
+                      shop_swaps: bool = False, obs_version: str = "v1", v3_shop: bool = False,
+                      hand_cap: int = 8) -> gym.spaces.Dict:
     """The Python stack's observation space: CompatGymEnv's (`jd env/gymnasium_wrapper.py`) plus
     HandSummaryWrapper's keys (`scripts/hand_features.py:209-221`), plus ShopActionsWrapper's `shop_actions`
     (`shop_rows` rows of 62, of 63 with `shop_swaps`, shop08) when `shop_rows` is not None. Under v3: 8 jokers,
     4 consumables and the `v3` key (v3 build plan 2.1); with `v3_shop` the shop keys `shop_base`, `shop_cards`,
-    `shop_refs` (2.2) instead of `shop_actions`."""
+    `shop_refs` (2.2) instead of `shop_actions`. `hand_cap=32` (v3.1): 32 hand rows and the `hand_refs` key."""
     v3 = obs_version == "v3"
-    caps = MAX_COUNTS_V3 if v3 else _MAX_COUNTS
+    caps = max_counts_v3(hand_cap) if v3 else _MAX_COUNTS
     s: dict[str, gym.spaces.Space] = {"global": gym.spaces.Box(-np.inf, np.inf, shape=(235,), dtype=np.float32)}
     for (name, w), n in zip(_WIDTHS, caps):
         s[name] = gym.spaces.Box(-np.inf, np.inf, shape=(n, w), dtype=np.float32)
@@ -72,10 +73,13 @@ def observation_space(actions: int, discard_menu: bool, shop_rows: int | None = 
         s.update(shop_spaces_v3(actions))
     if v3:
         s["v3"] = gym.spaces.Box(low=-np.inf, high=np.inf, shape=(D_V3,), dtype=np.float32)
+    if hand_cap == HAND_ROWS_V31:
+        s["hand_refs"] = hand_refs_space()
     return gym.spaces.Dict(s)
 
 
-def config_kwargs(obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None) -> dict:
+def config_kwargs(obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None,
+                  hand_cap: int = 8) -> dict:
     """The keyword arguments the native constructors get beyond the pre-shop09 ones: only the non-default values, so a
     v1/v2 legacy env makes exactly the old call. Checks each value as the Python route does."""
     if obs_version not in OBS_VERSIONS:
@@ -85,6 +89,7 @@ def config_kwargs(obs_version: str = "v1", reward_mode: str = "legacy", shop_vis
     if shop_visit_cap is not None and (isinstance(shop_visit_cap, bool) or not isinstance(shop_visit_cap, int)
                                        or shop_visit_cap < 1):
         raise ValueError("shop_visit_cap must be None or at least 1")
+    check_hand_cap(hand_cap, obs_version)
     kw: dict = {}
     if obs_version != "v1":
         kw["obs_version"] = obs_version
@@ -92,6 +97,8 @@ def config_kwargs(obs_version: str = "v1", reward_mode: str = "legacy", shop_vis
         kw["reward_mode"] = reward_mode
     if shop_visit_cap is not None:
         kw["shop_visit_cap"] = shop_visit_cap
+    if hand_cap != 8:
+        kw["hand_cap"] = hand_cap
     return kw
 
 
@@ -104,9 +111,10 @@ class NativeEnv(gym.Env):
     def __init__(self, seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, rng_seed: int | None = None,
                  shop_actions: bool = False, shop_cap: int | None = None, shop_swaps: bool = False, *,
-                 obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None):
+                 obs_version: str = "v1", reward_mode: str = "legacy", shop_visit_cap: int | None = None,
+                 hand_cap: int = 8):
         super().__init__()
-        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap)    # v1 legacy: the pre-shop09 call, unchanged
+        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap, hand_cap)   # v1 legacy: the pre-shop09 call
         if obs_version == "v3" and shop_swaps:
             raise ValueError("obs v3 refuses shop_swaps (column 62 is BUYUSE under v3; swaps stay masked)")
         if obs_version == "v3" and actions != ACTIONS_V3:
@@ -121,14 +129,15 @@ class NativeEnv(gym.Env):
         v3_shop = shop_actions and obs_version == "v3"
         self._env = bn.NativeEnv(seed_prefix, actions, max_steps, honest_menu, discard_menu, discard_draws, rng_seed,
                                  shop_actions, rows, shop_swaps, **kw)
-        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
+        self.observation_space = observation_space(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop, hand_cap)
         self.action_space = gym.spaces.Discrete(actions)
-        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop)
+        self._shapes = bn.shapes(actions, discard_menu, rows, shop_swaps, obs_version, v3_shop, hand_cap)
         self.shop_swaps = shop_swaps
         self.seed_prefix = seed_prefix
         self.obs_version = obs_version
         self.reward_mode = reward_mode
         self.shop_visit_cap = shop_visit_cap
+        self.hand_cap = hand_cap
 
     def reset(self, *, seed: int | None = None, options=None):
         super().reset(seed=seed)
@@ -169,7 +178,7 @@ class NativeEnv(gym.Env):
 def make_native_env(seed_prefix: str = "EVAL", honest_menu: bool = True, discard_menu: bool = False,
                     actions: int = 500, max_steps: int = 600, shop_actions: bool = False,
                     shop_cap: int | None = None, shop_swaps: bool = False, *, obs_version: str = "v1",
-                    reward_mode: str = "legacy", shop_visit_cap: int | None = None) -> NativeEnv:
+                    reward_mode: str = "legacy", shop_visit_cap: int | None = None, hand_cap: int = 8) -> NativeEnv:
     return NativeEnv(seed_prefix=seed_prefix, honest_menu=honest_menu, discard_menu=discard_menu, actions=actions,
                      max_steps=max_steps, shop_actions=shop_actions, shop_cap=shop_cap, shop_swaps=shop_swaps,
-                     obs_version=obs_version, reward_mode=reward_mode, shop_visit_cap=shop_visit_cap)
+                     obs_version=obs_version, reward_mode=reward_mode, shop_visit_cap=shop_visit_cap, hand_cap=hand_cap)

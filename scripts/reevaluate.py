@@ -247,7 +247,7 @@ def jackdaw_commit() -> str:
 
 # Simulator versions in the order the project used them; data/eval_summary.csv holds e66de78's rows, every later
 # version has data/jackdaw_<commit>/. A replay compares with the nearest older version that has the row.
-VERSIONS = ["e66de78", "ca0c061", "42404f6", "0.2.3"]
+VERSIONS = ["e66de78", "ca0c061", "42404f6", "0.2.3", "1.3.0"]
 
 
 def data_dir(commit: str | None = None, root: Path = ROOT) -> Path:

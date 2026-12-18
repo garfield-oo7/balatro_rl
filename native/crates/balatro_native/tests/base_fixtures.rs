@@ -6,12 +6,25 @@ use balatro_native::env::{BaseEnv, BaseObs, encode_base};
 use balatro_native::fixtures::{FxReader, fixture_files};
 use balatro_native::nprng::NpRng;
 use balatro_native::types::{ENTITY_KEYS, TableEntry};
-use jackdaw_env::observation::Encoder;
+use jackdaw_env::observation::{D_PLAYING_CARD, Encoder};
 
 /// `global` columns ObsCompat or the [232] fix may change (wrappers.md 2.2; brief: 6-9, 13, 14, 18-21, 122-133,
 /// 226, 232, 234).
 fn excluded(c: usize) -> bool {
     matches!(c, 6..=9 | 13 | 14 | 18..=21 | 122..=133 | 226 | 232 | 234)
+}
+
+/// The v1 features jackdaw 1.3.0's player view changed (upgrade 17 Dec 2026,
+/// notes/decisions/upstream/jackdaw_130/repin.md; jackdaw-env `observation.rs` module doc, "Player view"). The fx1
+/// fixtures were recorded on 0.2.3, so these differ by design: the discard histogram `global[159:211]`, the draw
+/// proximity `global[227:229]`, the draw outs `global[230:232]`, a playing card's times played (column 11), and a Stone
+/// card's rank, suit, rank chips and face flag (columns 0, 1, 2, 8). `col` is the global index or the card row's column.
+fn changed_in_130(key: &str, col: usize, stone_row: bool) -> bool {
+    match key {
+        "global" => matches!(col, 159..=210 | 227 | 228 | 230 | 231),
+        "hand_card" | "pack_card" => col == 11 || (stone_row && matches!(col, 0 | 1 | 2 | 8)),
+        _ => false,
+    }
 }
 
 #[test]
@@ -24,6 +37,7 @@ fn a_fixture_base_encoder() {
     let mut total = 0u64;
     let mut diffs: Vec<String> = Vec::new();
     let mut excl_diffs = std::collections::BTreeMap::<usize, u64>::new();
+    let mut v130_diffs = std::collections::BTreeMap::<String, u64>::new();
     let mut snap_errs = 0u64;
     let mut no_raw = 0u64;
     let mut checked_roundtrip = false;
@@ -51,12 +65,25 @@ fn a_fixture_base_encoder() {
             let mut enc = Encoder::new();
             let mut obs = BaseObs::default();
             encode_base(&mut enc, &game, &mut obs);
+            let areas = &game.gs.areas;
             let mut cmp = |key: &str, ours: &[f32], rec_v: &[f32], is_global: bool| {
                 assert_eq!(ours.len(), rec_v.len(), "{key} length");
+                let stones: Vec<bool> = match key {
+                    "hand_card" => areas.hand().iter().map(|c| c.is_stone()).collect(),
+                    "pack_card" => areas.pack_cards().iter().map(|c| c.is_stone()).collect(),
+                    _ => Vec::new(),
+                };
                 for (i, (a, b)) in ours.iter().zip(rec_v).enumerate() {
                     if a.to_bits() != b.to_bits() {
+                        let (col, stone) = if key.ends_with("_card") {
+                            (i % D_PLAYING_CARD, stones.get(i / D_PLAYING_CARD).copied().unwrap_or(false))
+                        } else {
+                            (i, false)
+                        };
                         if is_global && excluded(i) {
                             *excl_diffs.entry(i).or_default() += 1;
+                        } else if changed_in_130(key, col, stone) {
+                            *v130_diffs.entry(format!("{key}[{col}]{}", if stone { " stone" } else { "" })).or_default() += 1;
                         } else if diffs.len() < 200 {
                             diffs.push(format!("{name} k={} t={} {key}[{i}] recorded={b:?} ours={a:?}", rec.k, rec.t));
                         } else {
@@ -80,6 +107,10 @@ fn a_fixture_base_encoder() {
         diffs.len()
     );
     println!("A-fixture: differences at excluded global columns (ObsCompat/[232], informational): {excl_diffs:?}");
+    println!(
+        "A-fixture: differences in the v1 features jackdaw 1.3.0 changed (informational, {} in all): {v130_diffs:?}",
+        v130_diffs.values().sum::<u64>()
+    );
     for d in diffs.iter().filter(|d| !d.is_empty()).take(50) {
         println!("  DIFF {d}");
     }

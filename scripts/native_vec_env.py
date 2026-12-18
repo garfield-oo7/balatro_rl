@@ -124,9 +124,9 @@ class NativeVecEnv(VecEnv):
                  actions: int = 500, max_steps: int = 600, discard_draws: int = 6, threads: int | None = None,
                  rng_seeds: Sequence[int | None] | None = None, shop_actions: bool = False, shop_cap: int | None = None,
                  shop_swaps: bool = False, *, obs_version: str = "v1", reward_mode: str = "legacy",
-                 shop_visit_cap: int | None = None):
+                 shop_visit_cap: int | None = None, hand_cap: int = 8):
         n = len(seed_prefixes)
-        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap)    # v1 legacy: the pre-shop09 calls, unchanged
+        kw = config_kwargs(obs_version, reward_mode, shop_visit_cap, hand_cap)   # v1 legacy: the pre-shop09 calls
         if threads is None:
             threads = max(1, min(n, os.cpu_count() or 1))
         self._vec = _native.NativeVecEnv(list(seed_prefixes), actions, max_steps, honest_menu, discard_menu,
@@ -145,6 +145,7 @@ class NativeVecEnv(VecEnv):
         self.obs_version = obs_version
         self.reward_mode = reward_mode
         self.shop_visit_cap = shop_visit_cap
+        self.hand_cap = hand_cap
         self.metadata = env.metadata
         self.actions: np.ndarray | None = None
 
@@ -211,21 +212,8 @@ class NativeVecEnv(VecEnv):
         raw, r, term, trunc, info = step_one_captured(self._vec, i, int(a), "NativeVecEnv.step_one_arrays", context)
         return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
 
-    def step_one_scripted(self, i: int, a: int, sort_id: int, context: dict | None = None):
-        """shop26 Stage C: env i alone, one scripted SwapJokersLeft at table index `a` moving the joker `sort_id`
-        (`NativeEnv::step_scripted`: no step cost, no agent step, the step cap raised by one; any guard failure raises,
-        after the crash capture). No autoreset. Returns what `step_one_arrays` returns."""
-        from crash_capture import capture_native, native_pre
-        pre = native_pre(self._vec, {i: int(a)}, indices=[i])
-        try:
-            raw, r, term, trunc, info = self._vec.step_one_scripted(i, int(a), int(sort_id))
-        except Exception as exc:
-            capture_native(self._vec, pre, exc, "NativeVecEnv.step_one_scripted", {"sort_id": int(sort_id), **(context or {})})
-            raise
-        return bn.as_arrays(raw, self.envs[i]._shapes), float(r), bool(term), bool(trunc), bn.as_info(info)
-
     def max_steps_of(self, i: int) -> int:
-        """Env i's current step cap (scripted steps raise it by one each; a reset restores the configured cap)."""
+        """Env i's current step cap."""
         return int(self._vec.max_steps(i))
 
     def inject_snapshot_of(self, i: int, snapshot_text: str) -> dict:
@@ -277,10 +265,10 @@ def make_native_vec_env(n_envs: int, seed_prefix: str = "TRAIN", honest_menu: bo
                         actions: int = 500, max_steps: int = 600, threads: int | None = None,
                         shop_actions: bool = False, shop_cap: int | None = None, *,
                         obs_version: str = "v1", reward_mode: str = "legacy",
-                        shop_visit_cap: int | None = None) -> NativeVecEnv:
+                        shop_visit_cap: int | None = None, hand_cap: int = 8) -> NativeVecEnv:
     """The training factory's envs (`train_ppo_baseline.make_env(i, ...)`: env i plays prefix `f"{seed_prefix}{i}"`;
     pass `seed_prefix=f"TRAIN{seed}x"` for `--seed-in-prefix`)."""
     return NativeVecEnv([f"{seed_prefix}{i}" for i in range(n_envs)], honest_menu=honest_menu, discard_menu=discard_menu,
                         actions=actions, max_steps=max_steps, threads=threads, shop_actions=shop_actions,
                         shop_cap=shop_cap, obs_version=obs_version, reward_mode=reward_mode,
-                        shop_visit_cap=shop_visit_cap)
+                        shop_visit_cap=shop_visit_cap, hand_cap=hand_cap)

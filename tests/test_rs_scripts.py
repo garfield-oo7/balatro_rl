@@ -19,7 +19,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -85,41 +84,16 @@ def test_run_panel_random_policy_equal_on_both_engines():
 
 
 # ---------------------------------------------------------------- sim_smoke.py
-def test_sim_smoke_prints_two_labelled_lines():
-    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
-    res = subprocess.run([sys.executable, str(ROOT / "scripts" / "sim_smoke.py"), "0.5"], capture_output=True,
-                         text=True, env=env, timeout=300)
-    assert res.returncode == 0, res.stderr[-3000:]
-    out = res.stdout
-    assert "jackdaw 0.2.3" in out
-    compat = [ln for ln in out.splitlines() if ln.startswith("compat env")]
-    fast = [ln for ln in out.splitlines() if ln.startswith("fast path")]
-    assert len(compat) == 1 and len(fast) == 1, out
-    assert "max_free_moves=None" in compat[0] and "on_refusal=raise" in compat[0] and "steps/s" in compat[0]
-    assert "max_free_moves=10" in fast[0] and "on_refusal=truncate" in fast[0] and "steps/s" in fast[0]
-
-
-def test_sim_smoke_measure_survives_an_empty_table():
-    """A bare CompatGymEnv can reach an empty table (balatro_wrappers note 4); the smoke loop ends that episode
-    instead of raising on rng.choice([])."""
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import sim_smoke
-    env = bw.make_base_env()
-    env.reset(seed=710501)
-    env._action_table = []  # noqa: SLF001
-    r = sim_smoke.measure(env, 0.2, np.random.default_rng(0), reset_first=False)
-    assert r["dead_ends"] >= 1 and r["steps"] > 0
-
-
 # ---------------------------------------------------------------- versioned run folders, version label
-# the official wheel is "0.2.3"; the score API build is "0.2.3+scoreapi.<commit>" (score_api/plan.md; folded in 82d8c86)
-WHEEL_VERSION = re.compile(r"0\.2\.3(\+scoreapi\.[0-9a-f]+)?")
+# the official 1.3.0 wheel (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md); it carries the score
+# API upstream, so there is no "+scoreapi" build any more
+WHEEL_VERSION = re.compile(r"1\.3\.0")
 
 
 def test_version_label_from_metadata_and_the_commit_reader_names_the_wheel_version():
     v = bw.jackdaw_version()
     assert WHEEL_VERSION.fullmatch(v), v
-    assert bw.engine_label() == f"jackdaw {v} (ACTION_VERSION 2)"
+    assert bw.engine_label() == f"jackdaw {v} (ACTION_VERSION 3)"
     sys.path.insert(0, str(ROOT / "scripts"))
     import reevaluate
     # the wheel's direct_url.json has no vcs_info: the reader gives the package version (first Rust campaign, 9a990be;

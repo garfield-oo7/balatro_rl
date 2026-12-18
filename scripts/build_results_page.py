@@ -322,6 +322,34 @@ def shop26c_table() -> str:
             'shop and hand play, so about 14.6 blinds is not comparable to the LHF2RR78AOa4 baseline rows below.</p>')
 
 
+#: The v3 evaluation rows (data/v3/v3_dev_eval.csv's columns, written by notes/decisions/v3/ablation_a/export_rows.py)
+#: by the jackdaw version they were played on: one file per engine, so each row carries its version by where it lives.
+#: Every row before the 1.3.0 upgrade (v3.0, Ablation A, A2) is 0.2.3 and stays in data/v3/.
+V3_ROW_FILES = {"0.2.3": "v3/v3_dev_eval.csv", "1.3.0": "jackdaw_1.3.0/v3_dev_eval.csv"}
+
+
+def v3_table() -> str:
+    """The v3 card's table: every row of V3_ROW_FILES that exists, with its engine version."""
+    out = []
+    for engine, name in V3_ROW_FILES.items():
+        if not (DATA / name).exists():
+            continue
+        for r in read(name):
+            pct = lambda k: f"{100 * float(r[k]):.1f}"   # noqa: E731
+            who = "<b>all copies</b>" if r["copy"] == "pooled" else r["copy"]
+            out.append(f"<tr><td>{r['recipe']}</td><td>{who}</td><td>jackdaw {engine}</td><td>{r['arm']}</td>"
+                       f"<td class=num>{int(r['train_steps']) / 1e6:.0f}M</td><td>{r['block']}</td>"
+                       f"<td class=num>{r['wins']} / {r['n']} ({pct('win_rate')}%, {pct('win_lo95')}&ndash;{pct('win_hi95')}%)</td>"
+                       f"<td class=num>{float(r['mean_blinds']):.2f}</td><td class=num>{pct('boss_beaten_a5')}%</td></tr>")
+    return ('<div class="tablewrap"><table><tr><th>Recipe</th><th>Copy</th><th>Engine</th><th>Arm</th>'
+            '<th class=num>Steps</th><th>Deals</th><th class=num>Wins (Wilson 95%)</th><th class=num>Mean blinds</th>'
+            '<th class=num>Ante 5 Boss beaten</th></tr>' + "\n".join(out) + '</table></div>'
+            '<p class="read"><b>How to read it.</b> Greedy play on the V3_DEV deals, 1,000 per copy. Arm V3AO1 is the '
+            'network with the scripted joker reorder AO1 at the shop exits; arm V3 is the network alone, joker order '
+            'included. A row on another engine version plays a changed game, so rows on different engines are a '
+            'descriptive comparison, not a paired one.</p>')
+
+
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
 
 
@@ -345,6 +373,7 @@ def main() -> None:
     html = TEMPLATE
     for old, new in UPGRADES:
         html = html.replace(f"__UPGRADE_ROWS_{old}_{new}__", upgrade_table(old, new))
+    html = html.replace("__V3_TABLE__", v3_table())
     html = html.replace("__RUST_CARD__", RUST_CARD.replace("__SHOP26C_TABLE__", shop26c_table())
                                                  .replace("__ROUND31_TABLE__", round31_table())
                                                  .replace("__ROUND32_TABLE__", round32_table()))
@@ -824,6 +853,13 @@ tr.best td { background: var(--felt-soft); }
 </header>
 
 <div class="tiles" id="tiles"></div>
+
+<div class="grid one">
+  <div class="card" id="v3">
+    <h2>v3: new networks that make every decision, by engine version</h2>
+    __V3_TABLE__
+  </div>
+</div>
 
 <div class="grid one">
   <div class="card" id="rust-0.2.3">

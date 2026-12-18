@@ -1,0 +1,6 @@
+# macOS-27.0.1-arm64-arm-64bit-Mach-O arm python 3.13.14
+n_jokers	orders	hand_s	per_play_us	no_swap_per_play_us	swap_share
+5	120	0.0008	6.7	6.1	0.08
+6	720	0.0033	4.6	4.0	0.12
+7	5040	0.0225	4.5	3.9	0.12
+8	40320	0.2006	5.0	4.4	0.12

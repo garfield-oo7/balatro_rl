@@ -1,0 +1,75 @@
+{
+ "NUM_CENTER_KEYS": 299,
+ "v31": {
+  "joker": {
+   "valid_rows": 29464,
+   "zero_key": 40,
+   "max_frac_err": 1.52587890625e-05,
+   "distinct_ids": 95,
+   "max_id": 224.0,
+   "padded_rows_nonzero": 0
+  },
+  "consumable": {
+   "valid_rows": 164,
+   "zero_key": 0,
+   "max_frac_err": 3.814697265625e-06,
+   "distinct_ids": 20,
+   "max_id": 67.0,
+   "padded_rows_nonzero": 0
+  },
+  "shop_item": {
+   "valid_rows": 10723,
+   "zero_key": 0,
+   "max_frac_err": 1.52587890625e-05,
+   "distinct_ids": 224,
+   "max_id": 299.0,
+   "padded_rows_nonzero": 0
+  },
+  "pack_phase": {
+   "decisions": 621,
+   "with_pack_card_rows": 621,
+   "valid_rows": 2159,
+   "valid_rows_rank_0": 2011,
+   "valid_rows_face_down": 2005,
+   "with_shop_refs_rows": 621
+  },
+  "hand_padded_rows_nonzero": 0,
+  "hand_count_max": 14
+ },
+ "v3": {
+  "joker": {
+   "valid_rows": 33304,
+   "zero_key": 60,
+   "max_frac_err": 1.52587890625e-05,
+   "distinct_ids": 109,
+   "max_id": 224.0,
+   "padded_rows_nonzero": 0
+  },
+  "consumable": {
+   "valid_rows": 164,
+   "zero_key": 0,
+   "max_frac_err": 3.814697265625e-06,
+   "distinct_ids": 20,
+   "max_id": 66.0,
+   "padded_rows_nonzero": 0
+  },
+  "shop_item": {
+   "valid_rows": 13926,
+   "zero_key": 0,
+   "max_frac_err": 1.52587890625e-05,
+   "distinct_ids": 222,
+   "max_id": 299.0,
+   "padded_rows_nonzero": 0
+  },
+  "pack_phase": {
+   "decisions": 536,
+   "with_pack_card_rows": 536,
+   "valid_rows": 1787,
+   "valid_rows_rank_0": 1726,
+   "valid_rows_face_down": 1724,
+   "with_shop_refs_rows": 536
+  },
+  "hand_padded_rows_nonzero": 0,
+  "hand_count_max": 11
+ }
+}

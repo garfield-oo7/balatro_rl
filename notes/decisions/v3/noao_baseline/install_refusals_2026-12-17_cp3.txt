@@ -1,0 +1,18 @@
+--- install_night.sh night2 2026-12-19 on dry-run scenario n14's folders
+night2 check 2026-12-19 12:00 SGT, <scratch>/inst_n14/job/run
+ok   s1: final.zip verified (9149a1639fd729ca74b4353844d37528182883bc3b68bda8c864cd7064dd1043); nothing to resume
+info s2: checkpoint 98304 not verified against artifacts.jsonl (a cut save)
+FAIL s2: no checkpoint in runs/jackdaw_1.3.0/dry_noao_s2 whose zip and .resume.pkl match artifacts.jsonl (night 2 would not restart it)
+FAIL s3: no run folder runs/jackdaw_1.3.0/dry_noao_s3 (night 2 never starts a copy fresh)
+ok   smoke.PASS names this head and module (dry_smoke earlier)
+NIGHT2 CHECK FAIL
+night2 check FAILED: see <scratch>/inst_n14/job/run/logs/night2_check.2026-12-19.txt
+exit 1
+no plist, no prelaunch output: refused before both
+--- install_night.sh night1 2026-12-19 on dry-run scenario n2's folders
+<scratch>/inst_n2/job/run/runs/jackdaw_1.3.0/dry_noao_s1
+<scratch>/inst_n2/job/run/runs/jackdaw_1.3.0/dry_noao_s2
+<scratch>/inst_n2/job/run/runs/jackdaw_1.3.0/dry_noao_s3
+night1: the run folders above exist, so this is not night 1
+exit 1
+no plist, no prelaunch output: refused before both

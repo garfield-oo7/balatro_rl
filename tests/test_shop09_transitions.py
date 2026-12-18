@@ -134,11 +134,3 @@ def test_amber_acorn_active_disabled_defeated():
     assert "round_eval" in str(r2.game.phase) and _gates(r2) == (False, False)
 
 
-def test_ao_fire_refuses_a_face_down_joker():
-    """Blast decision 6: AO reads only public joker order, so `fire` raises if any joker is face down."""
-    import joker_order_rule as jor
-    from balatro_wrappers import run_wrapper_of
-    r, _ = _route(909492, [("boss", "bl_final_acorn"), ("add", "j_joker"), ("add", "j_joker"), ("step", SELECT)])
-    assert any(j.face_down for j in r.game.jokers)
-    with pytest.raises(AssertionError, match="face down"):
-        jor.fire(r.env, run_wrapper_of(r.env), 909492, 0, 0)

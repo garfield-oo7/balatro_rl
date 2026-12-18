@@ -1,0 +1,74 @@
+........................................................................ [  7%]
+...............ss...........................s.........s................. [ 15%]
+.......ss.............................ssss.............................. [ 22%]
+.......................................................sssssssssssssssss [ 30%]
+sssssss......ssssssssssssssssssssssssssssssssssssssssss.sssssss......... [ 37%]
+.......s.s.s..........sssss.sss.s....................................... [ 45%]
+..........................sssssss....................................... [ 53%]
+...............................................ssssssssssssssssssss..... [ 60%]
+.........................................sss............................ [ 68%]
+........................................................................ [ 75%]
+........................................................................ [ 83%]
+........................................................................ [ 91%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+=============================== warnings summary ===============================
+tests/test_native_W2.py::test_obscompat_rebuild_with_huge_ints
+  /Users/garfield007/.t3/worktrees/balatro_rl/a2-two-step-tarot-cfa6d62d2c14528c/scripts/obs_compat.py:259: RuntimeWarning: overflow encountered in cast
+    v[13] = r.hands_left / 10.0                                  # H
+
+tests/test_shop05_search_layer.py::test_layer_masks_counts_per_env_and_resets_at_episode_end
+tests/test_shop05_search_layer.py::test_env_method_indices_and_plain_methods_pass_through
+tests/test_shop05_search_layer.py::test_taking_nextround_while_bound_fails_loudly
+tests/test_shop05_search_layer.py::test_pack_and_new_visit_semantics_match_the_counter
+  /Users/garfield007/personal_projects/balatro_rl/.venvs/py-j130/lib/python3.13/site-packages/stable_baselines3/common/vec_env/base_vec_env.py:78: UserWarning: The `render_mode` attribute is not defined in your environment. It will be set to None.
+    warnings.warn("The `render_mode` attribute is not defined in your environment. It will be set to None.")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_rs_shop_panel.py:59: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_rs_shop_panel.py:76: runs/shop02_s1/final.zip not copied into this checkout
+SKIPPED [1] tests/test_v3_trainer.py:254: this NativeVecEnv has reward_mode (S0 merged)
+SKIPPED [1] tests/test_v3_trainer.py:336: this NativeVecEnv has hand_cap (Track N merged)
+SKIPPED [2] tests/test_native_E_live.py:102: NOBS_E_CKPT_DIR not set
+SKIPPED [2] tests/test_native_F.py:331: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+SKIPPED [2] tests/test_native_F.py:338: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+SKIPPED [1] tests/test_shop05_search_layer.py:133: runs/shop02_s1/final.zip not in this checkout
+SKIPPED [14] tests/test_shop08_a5.py:333: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:385: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:399: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:419: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:433: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:493: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [4] tests/test_shop08_a5.py:501: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [6] tests/test_shop08_a5.py:590: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:617: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [16] tests/test_shop08_a5.py:705: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [16] tests/test_shop08_a5.py:719: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_a5.py:727: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_layer.py:279: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_layer.py:292: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [3] tests/test_shop08_parity.py:119: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [3] tests/test_shop08_parity.py:125: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop08_parity.py:131: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [2] tests/test_shop09_aura_boundary.py:163: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+SKIPPED [1] tests/test_shop09_aura_boundary.py:179: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+SKIPPED [9] tests/test_shop09_native.py:72: jackdaw >= 1.3.0: v1 leak fixed upstream (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md)
+SKIPPED [7] tests/test_shop09_native.py:208: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+SKIPPED [1] tests/test_shop10_lanes.py:481: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [2] tests/test_shop10_lanes.py:494: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:509: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:527: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [6] tests/test_shop10_lanes.py:534: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:547: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:560: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:582: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:590: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:598: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:604: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:611: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:618: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [1] tests/test_shop10_lanes.py:625: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+SKIPPED [2] tests/test_spectral_layer.py:581: runs/shop02_s1/final.zip not in this checkout
+SKIPPED [1] tests/test_spectral_layer.py:627: model not in this checkout
+824 passed, 125 skipped, 5 warnings in 145.58s (0:02:25)

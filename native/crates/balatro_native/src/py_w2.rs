@@ -154,3 +154,20 @@ pub fn _w2_obscompat_rebuild(
     oc.rebuild(&mut v, game.gs.phase, &game).map_err(err)?;
     Ok(v.to_vec())
 }
+
+/// Unit 6 joker-order check (tests and the cost timing; `adapter_design.md` section 2): the game of `snap` with the
+/// setup ops of `ops` (a JSON list) applied in order by `Game::apply_setup_op`, as snapshot text. Ops are jackdaw's
+/// parity-spec ops: `{"op": "add", "key": "j_joker", "edition": "foil"}` (through `Game::debug_add`; edition one of
+/// foil, holo, polychrome, negative), `{"op": "set", "dollars": 10}`, `{"op": "action", "action": [...]}`,
+/// `{"op": "force_boss", "key": "bl_hook"}`. The text goes into a live env through `NativeEnv.inject_snapshot`.
+#[pyfunction]
+pub fn _jo_board(snap: &str, ops: &str) -> PyResult<String> {
+    let mut g = engine::from_snapshot_text(snap).map_err(err)?;
+    let ops: serde_json::Value =
+        serde_json::from_str(ops).map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("ops: bad JSON: {e}")))?;
+    let list = ops.as_array().ok_or_else(|| pyo3::exceptions::PyValueError::new_err("ops must be a JSON list"))?;
+    for (i, op) in list.iter().enumerate() {
+        g.apply_setup_op(op).map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("op {i} {op}: {e}")))?;
+    }
+    Ok(engine::snapshot_text(&g))
+}

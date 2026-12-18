@@ -1,0 +1,88 @@
+907 passed, 200 skipped, 5 warnings in 381.49s (0:06:21)
+[2] tests/test_native_E_live.py:102: NOBS_E_CKPT_DIR not set
+[2] tests/test_native_F.py:331: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+[2] tests/test_native_F.py:338: no checkpoint in /Users/garfield007/jru/stage2_1113/ckpt
+[1] tests/test_shop05_search_layer.py:133: runs/shop02_s1/final.zip not in this checkout
+[14] tests/test_shop08_a5.py:333: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:385: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:399: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:419: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:433: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:493: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[4] tests/test_shop08_a5.py:501: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[6] tests/test_shop08_a5.py:590: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:617: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[16] tests/test_shop08_a5.py:705: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[16] tests/test_shop08_a5.py:719: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_a5.py:727: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_layer.py:279: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_layer.py:292: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[3] tests/test_shop08_parity.py:119: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[3] tests/test_shop08_parity.py:125: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop08_parity.py:131: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[2] tests/test_shop09_aura_boundary.py:163: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+[1] tests/test_shop09_aura_boundary.py:179: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+[9] tests/test_shop09_native.py:72: jackdaw >= 1.3.0: v1 leak fixed upstream (upgrade 17 Dec 2026, notes/decisions/upstream/jackdaw_130/repin.md)
+[7] tests/test_shop09_native.py:208: needs /Users/garfield007/jru/wt_launch/runs/jackdaw_0.2.3+scoreapi.597d581/shop04c_s1/final.zip
+[1] tests/test_shop10_lanes.py:481: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[2] tests/test_shop10_lanes.py:494: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:509: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:527: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[6] tests/test_shop10_lanes.py:534: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:547: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:560: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:582: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:590: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:598: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:604: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:611: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:618: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[1] tests/test_shop10_lanes.py:625: launcher preflight tests need the shop10 module a6471310 (run on the Mac module venv)
+[2] tests/test_spectral_layer.py:581: runs/shop02_s1/final.zip not in this checkout
+[1] tests/test_spectral_layer.py:627: model not in this checkout
+[1] tests/test_v3_trainer.py:254: this NativeVecEnv has reward_mode (S0 merged)
+[1] tests/test_v3_trainer.py:336: this NativeVecEnv has hand_cap (Track N merged)
+[1] tests/test_shop26c_eval.py:197: model absent
+[1] tests/test_shop26c_eval.py:207: model absent
+[1] tests/test_shop26c_eval.py:222: model absent
+[1] tests/test_shop26c_eval.py:249: model absent
+[1] tests/test_shop26c_eval.py:293: model absent
+[1] tests/test_shop26c_eval.py:307: model absent
+[1] tests/test_shop26c_eval.py:315: model absent
+[1] tests/test_shop26c_eval.py:323: model absent
+[1] tests/test_shop26c_eval.py:365: model absent
+[1] tests/test_shop26c_eval.py:389: model absent
+[1] tests/test_shop26c_eval.py:400: model absent
+[1] tests/test_shop26c_eval.py:431: model absent
+[1] tests/test_shop26c_eval.py:466: model absent
+[1] tests/test_shop26c_eval.py:513: model absent
+[1] tests/test_shop26c_eval.py:550: model absent
+[1] tests/test_shop26c_eval.py:575: model absent
+[1] tests/test_rs_scripts.py:70: the frozen 42404f6 checkout or its venv is missing
+[1] tests/test_rs_first_campaign.py:187: runs/shop02_s1/final.zip not copied into this checkout
+[1] tests/test_shop26c_close.py:76: model absent
+[13] tests/test_shop26c_close.py:103: model absent
+[20] tests/test_shop26c_close.py:120: model absent
+[1] tests/test_shop26c_close.py:140: model absent
+[1] tests/test_shop26c_close.py:175: model absent
+[2] tests/test_shop26c_close.py:227: model absent
+[3] tests/test_shop26c_close.py:241: model absent
+[1] tests/test_shop26c_close.py:259: model absent
+[1] tests/test_shop26c_close.py:277: model absent
+[1] tests/test_shop26c_close.py:310: model absent
+[1] tests/test_shop26c_close.py:348: model absent
+[2] tests/test_shop26c_close.py:375: model absent
+[1] tests/test_shop26c_close.py:393: model absent
+[2] tests/test_shop26c_close.py:457: model absent
+[2] tests/test_shop26c_close.py:477: model absent
+[5] tests/test_shop26c_close.py:495: model absent
+[1] tests/test_shop26c_close.py:510: model absent
+[1] tests/test_native_E_inject.py:184: jackdaw >= 1.3.0: the Python lane offers Aura on editioned cards (compat_env.py:347 has no Aura guard); Python lane retired (owner, 17 Dec 2026)
+
+Rust (cargo_fixtures_130_after.log, cargo_all_130_after.log: 18 of 18 test binaries pass):
+G1-O: 3688 records (3588 steps), 866680 global values compared, 0 differences
+G1-O: differences in the global features jackdaw 1.3.0 changed (informational, 1624 in all): {159: 33, 160: 37, 161: 30, 162: 11, 163: 38, 164: 31, 165: 29, 166: 25, 167: 36, 168: 39, 169: 45, 170: 33, 171: 27, 172: 43, 173: 38, 174: 33, 175: 29, 176: 21, 177: 30, 178: 32, 179: 19, 180: 19, 181: 34, 182: 26, 183: 15, 184: 23, 185: 19, 186: 27, 187: 50, 188: 32, 189: 24, 190: 21, 191: 39, 192: 39, 193: 37, 194: 12, 195: 48, 196: 23, 197: 7, 198: 34, 199: 28, 200: 33, 201: 24, 202: 21, 203: 44, 204: 15, 205: 11, 206: 21, 207: 28, 208: 31, 209: 13, 210: 24, 227: 3, 228: 1, 230: 93, 231: 46}
+A-fixture: 3688 records, 0 differences outside the excluded columns; snap_err 0, no raw 0
+A-fixture: differences at excluded global columns (ObsCompat/[232], informational): {7: 575, 8: 925, 9: 514, 13: 1396, 14: 961, 18: 1569, 19: 1266, 20: 1569, 122: 423, 124: 1569, 125: 11, 126: 21, 127: 51, 128: 35, 130: 338, 226: 11}
+A-fixture: differences in the v1 features jackdaw 1.3.0 changed (informational, 7932 in all): {"global[159]": 33, "global[160]": 37, "global[161]": 30, "global[162]": 11, "global[163]": 38, "global[164]": 31, "global[165]": 29, "global[166]": 25, "global[167]": 36, "global[168]": 39, "global[169]": 45, "global[170]": 33, "global[171]": 27, "global[172]": 43, "global[173]": 38, "global[174]": 33, "global[175]": 29, "global[176]": 21, "global[177]": 30, "global[178]": 32, "global[179]": 19, "global[180]": 19, "global[181]": 34, "global[182]": 26, "global[183]": 15, "global[184]": 23, "global[185]": 19, "global[186]": 27, "global[187]": 50, "global[188]": 32, "global[189]": 24, "global[190]": 21, "global[191]": 39, "global[192]": 39, "global[193]": 37, "global[194]": 12, "global[195]": 48, "global[196]": 23, "global[197]": 7, "global[198]": 34, "global[199]": 28, "global[200]": 33, "global[201]": 24, "global[202]": 21, "global[203]": 44, "global[204]": 15, "global[205]": 11, "global[206]": 21, "global[207]": 28, "global[208]": 31, "global[209]": 13, "global[210]": 24, "global[227]": 3, "global[228]": 1, "global[230]": 93, "global[231]": 46, "hand_card[0] stone": 7, "hand_card[11]": 6265, "hand_card[11] stone": 1, "hand_card[1] stone": 7, "hand_card[2] stone": 7, "pack_card[0] stone": 8, "pack_card[1] stone": 4, "pack_card[2] stone": 8, "pack_card[8] stone": 1}
+A-replay: 100 games, 3688 records, 3588 steps; 0 failures

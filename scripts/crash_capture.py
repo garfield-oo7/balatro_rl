@@ -213,9 +213,9 @@ class CrashCaptureWrapper(gym.Wrapper):
 
     def _pre(self, action) -> dict:
         try:
-            from balatro_wrappers import run_wrapper_of
-            rw = run_wrapper_of(self.env)
-            inner = rw.env._inner                       # noqa: SLF001 (jackdaw BalatroEnvironment)
+            from native_eval import run_of
+            rw = run_of(self.env)
+            inner = getattr(rw.env, "_inner", None)     # noqa: SLF001 (jackdaw BalatroEnvironment; none on the native face)
             return {"state_hash": rw.cache.game.state_hash(), "phase": rw._phase(),  # noqa: SLF001
                     "step_count": getattr(inner, "_step_count", None), "agent_steps": getattr(rw, "_agent_steps", None)}
         except Exception:                              # noqa: BLE001
@@ -224,8 +224,8 @@ class CrashCaptureWrapper(gym.Wrapper):
 
     def _capture(self, pre: dict, action, exc: BaseException) -> Path | None:
         try:
-            from balatro_wrappers import run_wrapper_of
-            rw = run_wrapper_of(self.env)
+            from native_eval import run_of
+            rw = run_of(self.env)
             game = rw.cache.game
             rec: dict[str, Any] = {"route": "eval", "source": self.source, "time_utc": _now(), "pid": os.getpid(),
                                    "seed": self.seed, "action": int(action), "exception": _exc_info(exc),

@@ -1,0 +1,9 @@
+Pair                   29844  29.7%
+Two Pair               26810  26.7%
+High Card              18971  18.9%
+Straight               11030  11.0%
+Full House              4921   4.9%
+Flush                   4230   4.2%
+Three of a Kind         4006   4.0%
+Four of a Kind           404   0.4%
+Straight Flush           160   0.2%

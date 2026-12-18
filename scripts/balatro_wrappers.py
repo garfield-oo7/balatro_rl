@@ -131,7 +131,8 @@ def install_fast_enumeration() -> None:
 
 
 def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shaping: bool = False,
-                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS, *, obs_version: str = "v1") -> CompatGymEnv:
+                  full_combos: bool = True, actions: int = DEFAULT_ACTIONS, *, obs_version: str = "v1",
+                  hand_cap: int = 8) -> CompatGymEnv:
     set_combo_budget(full_combos)
     set_action_space(actions)
     install_full_card_table()
@@ -142,6 +143,7 @@ def make_base_env(max_steps: int = 600, seed_prefix: str = "TRAIN", reward_shapi
         seed_prefix=seed_prefix,
         reward_shaping=reward_shaping,
         obs_version=obs_version,          # shop09 (scripts/public_view.py): S9 in CompatGymEnv.reset
+        hand_cap=hand_cap,                # v3.1: 32 hand rows (obs v3 only)
     )
 
 
@@ -531,6 +533,7 @@ def jackdaw_version() -> str:
 OFFICIAL_WHEELS = {
     "jackdaw-0.2.3-cp312-abi3-manylinux_2_28_x86_64.whl": "07d093d1ec1669cf76fe2cc6966fb33e35671fc591f442737412ffd16f1025a8",
     "jackdaw-0.2.3-cp312-abi3-macosx_11_0_arm64.whl": "cded1ff536fd55edd5ef2499b4710f5123916c282f1970b669793437c17c4cd1",
+    "jackdaw-1.3.0-cp312-abi3-macosx_11_0_arm64.whl": "8c0598e549dbee37f31d2147766fd49477d9bb070279ed052d84d6e5458f4b3e",
 }
 
 

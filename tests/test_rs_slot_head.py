@@ -27,7 +27,6 @@ import pytest
 import torch as th
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_rs_players_support as P  # noqa: E402
 
 import balatro_wrappers as bw  # noqa: E402
 import compat_env as ce  # noqa: E402

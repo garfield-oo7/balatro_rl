@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 import shop_head as sh  # noqa: E402
 import shop_view as sv  # noqa: E402
-from test_shop_head import _base_model, _fixture_obs, _probs, _shop_obs  # noqa: E402
+from test_shop_head import _base_model, _fixture_obs, _probs  # noqa: E402
 
 ORACLE = ROOT / "tests/fixtures/shop01b_oracle.npz"     # logs/shop01b/oracle_snapshot.py, taken before the change
 SHOP01_S1 = ROOT / "runs/shop01_s1/final.zip"
@@ -55,35 +55,6 @@ def test_offers_keep_the_base_policy_outside_the_shop_bit_for_bit(tmp_path):
     obs, mask = _fixture_obs()
     obs["shop_item"] = np.random.default_rng(0).random(obs["shop_item"].shape).astype(np.float32)   # offers present, ignored
     assert th.equal(_probs(base.policy, obs, mask), _probs(model.policy, obs, mask))
-
-
-def test_offers_read_the_valid_rows_only_and_round_trip(tmp_path):
-    from sb3_contrib import MaskablePPO
-    model = _offer_model(tmp_path)
-    pol = model.policy
-    obs, mask = _shop_obs()
-    t = {k: th.as_tensor(v) for k, v in obs.items()}
-    n = th.round(t["entity_counts"][:, sh.E_SHOP_ITEM])
-    assert (n > 0).all() and (n < t["shop_item"].shape[1]).all()
-    with th.no_grad():
-        latent = pol.extract_latent(t)
-        head = pol.shop_logits(t, latent)
-        t2 = dict(t, shop_item=t["shop_item"].clone())              # change a valid offer's cost: logits move
-        t2["shop_item"][:, 0, 2] += 1.0
-        assert not th.allclose(pol.shop_logits(t2, latent), head)
-        t3 = dict(t, shop_item=t["shop_item"].clone())              # change the padding past the count: nothing moves
-        pad = th.arange(t["shop_item"].shape[1]) >= n.unsqueeze(1)
-        t3["shop_item"][pad] = 0.7
-        assert th.equal(pol.shop_logits(t3, latent), head)
-        t4 = dict(t, entity_counts=t["entity_counts"].clone())      # no offers at all: finite, and equal to zeroed rows
-        t4["entity_counts"][:, sh.E_SHOP_ITEM] = 0
-        none = pol.shop_logits(t4, latent)
-        assert th.isfinite(none).all()
-        assert th.equal(pol.offer_pool(t4), th.zeros(len(n), 2 * sh.OFFER))
-    model.save(str(tmp_path / "shop01b.zip"))
-    back = MaskablePPO.load(str(tmp_path / "shop01b.zip"), device="cpu")
-    assert back.policy.offers is True
-    assert th.equal(_probs(back.policy, obs, mask), _probs(pol, obs, mask))
 
 
 def test_train_bc_offers_trains_the_offer_encoder_and_the_saved_model_agrees(tmp_path):

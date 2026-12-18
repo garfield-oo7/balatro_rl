@@ -95,7 +95,8 @@ def lockstep(deal: int, flags: tuple = tuple(V3_FLAGS.items()), driver=menu_choi
     o_p, i_p = py.env.reset(seed=deal)
     o_n, i_n = ne.reset(seed=deal)
     rng = np.random.default_rng(deal)
-    stats = {"steps": 0, "shop": 0, "max_ante": 1, "max_jokers": 0, "end": None, "capped_pack": 0, "forced_exits": 0}
+    stats = {"steps": 0, "shop": 0, "max_ante": 1, "max_jokers": 0, "max_hand": 0, "end": None, "capped_pack": 0,
+             "forced_exits": 0}
     cap = fl.get("shop_visit_cap")
     for t in range(int(fl.get("max_steps", 600)) + 1):
         where = f"deal {deal} step {t}"
@@ -113,6 +114,7 @@ def lockstep(deal: int, flags: tuple = tuple(V3_FLAGS.items()), driver=menu_choi
         stats["forced_exits"] = sn["run"][7]
         stats["max_ante"] = max(stats["max_ante"], int(py.base.live_game.ante))
         stats["max_jokers"] = max(stats["max_jokers"], int(o_p["entity_counts"][1]))
+        stats["max_hand"] = max(stats["max_hand"], len(py.base.live_game.hand))
         if stats["end"] is not None:
             break
         a = driver(rng, m, tp, o_p) if m.any() else len(tp)
@@ -245,20 +247,20 @@ def test_v3_lockstep_legacy_reward_with_cap():
 
 # ------------------------------------------------------------------------------------------------ the v3 caps
 class PyV3(S.PyRoute):
-    """shop09_support's Python route (inject, table, mask) built with the v3 flags."""
+    """shop09_support's Python route (inject, table, mask) built with the v3 flags (or `flags`, e.g. `hand_cap=32`)."""
 
-    def __init__(self):
-        p = Py(**V3_FLAGS)
+    def __init__(self, flags: dict = V3_FLAGS):
+        p = Py(**flags)
         self.version, self.env, self.rw, self.base, self.hs, self.sw = "v3", p.env, p.rw, p.base, p.hs, p.env
 
 
 class NatV3(S.NatRoute):
-    """shop09_support's native route built with the v3 flags (its companion set by the caller)."""
+    """shop09_support's native route built with the v3 flags (or `flags`; its companion set by the caller)."""
 
-    def __init__(self):
+    def __init__(self, flags: dict = V3_FLAGS):
         from native_env import make_native_env
         self.version, self.syncs, self.py = "v3", 0, None
-        self.env = make_native_env(seed_prefix=PREFIX, **V3_FLAGS)
+        self.env = make_native_env(seed_prefix=PREFIX, **flags)
         self.nat = self.env.native
 
 

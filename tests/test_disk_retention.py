@@ -107,14 +107,6 @@ def test_prune_callback_removes_files_in_safe_order(tmp_path):
         "ppo_250000_steps.zip"]
 
 
-def test_record_from_reads_a_finalized_results_gz(tmp_path):
-    import rust_shop_panel as rsp
-    out = _panel(tmp_path, [100, 101, 102])
-    fp.finalize(out)
-    th, res = rsp.load_results_for_record(str(out / "results.json"), ["a"], ["A"], 3, 100)
-    assert res[0]["rows"][2]["seed"] == 102
-
-
 def test_flags_absent_leave_args_unchanged():
     args = build_parser().parse_args([])
     assert not any(k.startswith("keep_ckpt") for k in vars(args))

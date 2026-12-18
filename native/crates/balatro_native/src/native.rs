@@ -15,7 +15,7 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{ACTIONS_V3, Bounds, D_GLOBAL, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -84,6 +84,9 @@ pub struct EnvConfig {
     pub reward_mode: RewardMode,
     /// v3 build plan 2.4: agent actions per shop visit before only the exit is legal (None: no cap).
     pub shop_visit_cap: Option<u32>,
+    /// v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): hand rows kept, 8 (v3.0, the default) or 32 (obs v3
+    /// only), which also adds the `hand_refs` key.
+    pub hand_cap: usize,
 }
 
 impl EnvConfig {
@@ -101,6 +104,7 @@ impl EnvConfig {
             obs_version: ObsVersion::V1,
             reward_mode: RewardMode::Legacy,
             shop_visit_cap: None,
+            hand_cap: 8,
         }
     }
 
@@ -121,6 +125,18 @@ impl EnvConfig {
         }
     }
 
+    /// Entity rows kept per array: the obs version's, with the hand at `hand_cap`.
+    pub fn max_counts(&self) -> [usize; 5] {
+        let mut caps = self.obs_version.max_counts();
+        caps[0] = self.hand_cap;
+        caps
+    }
+
+    /// v3.1: `hand_cap=32` (32 hand rows and the `hand_refs` key).
+    pub fn hand_refs(&self) -> bool {
+        self.hand_cap == HAND_ROWS_V31
+    }
+
     /// RunWrapper's episode rules (reward mode and visit cap).
     pub fn rules(&self) -> obscompat::Rules {
         obscompat::Rules { reward: self.reward_mode, visit_cap: self.shop_visit_cap }
@@ -136,6 +152,12 @@ impl EnvConfig {
         }
         if self.obs_version == ObsVersion::V3 && self.actions != ACTIONS_V3 {
             return Err(format!("obs v3 needs actions={ACTIONS_V3} (v3_shapes.ACTIONS_V3), got {}", self.actions));
+        }
+        if !HAND_CAPS.contains(&self.hand_cap) {
+            return Err(format!("hand_cap must be one of {HAND_CAPS:?}, got {}", self.hand_cap));
+        }
+        if self.hand_cap != 8 && self.obs_version != ObsVersion::V3 {
+            return Err(format!("hand_cap={} needs obs v3 (v3.1 build plan 2)", self.hand_cap));
         }
         if self.shop_visit_cap == Some(0) {
             return Err("shop_visit_cap must be None or at least 1".into());
@@ -161,6 +183,8 @@ pub struct Obs {
     pub shop_refs: Option<shop::ShopRefs>,
     /// obs v3: the `v3` key (`D_V3` = 185 floats, build plan 2.1, `public::v3_key`), present only under v3.
     pub v3: Option<Vec<f32>>,
+    /// v3.1 `hand_cap=32`: `hand_refs` (436 x 6, `table::hand_refs_v31`).
+    pub hand_refs: Option<Vec<f32>>,
 }
 
 /// One step's result: `(obs, reward, terminated, truncated, info)`.
@@ -190,6 +214,9 @@ pub struct NativeEnv {
     pub subsampled: i64,
     /// obs v3: shop-phase observations with a shop entry left without a ref (`ShopActionsWrapper.ref_overflow`).
     pub ref_overflow: i64,
+    /// v3.1 `hand_cap=32`: observations with a play/discard card past the 32 hand rows (the sentinel 33) this episode
+    /// (`HandSummaryWrapper.hand_ref_overflow`).
+    pub hand_ref_overflow: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
     cap: u64,
 }
@@ -202,7 +229,7 @@ impl NativeEnv {
 
     pub fn with_base(cfg: EnvConfig, base: BaseEnv) -> NativeEnv {
         let cap = base.max_steps;
-        let last_base = BaseObs::with_caps(cfg.obs_version.max_counts());
+        let last_base = BaseObs::with_caps(cfg.max_counts());
         NativeEnv {
             cfg,
             base,
@@ -215,12 +242,13 @@ impl NativeEnv {
             over_cap: OverCap::default(),
             subsampled: 0,
             ref_overflow: 0,
+            hand_ref_overflow: 0,
         }
     }
 
     /// A zeroed base observation with this env's entity caps.
     fn blank_base(&self) -> BaseObs {
-        BaseObs::with_caps(self.cfg.obs_version.max_counts())
+        BaseObs::with_caps(self.cfg.max_counts())
     }
 
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
@@ -265,6 +293,7 @@ impl NativeEnv {
         // HandSummaryWrapper.reset
         self.ws.score_check = obscompat::ScoreCheck::default();
         self.ws.memo.reset();
+        self.hand_ref_overflow = 0;
         let mut out = self.augment()?;
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
@@ -364,6 +393,9 @@ impl NativeEnv {
             obscompat::score_counters_info(&self.ws.score_check, &mut info);
         }
         let mut obs = self.augment()?;
+        if self.cfg.hand_refs() && (terminated || truncated) {
+            info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
+        }
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
         if self.augment_shop(&mut obs)? && (terminated || truncated) {
             if self.cfg.obs_version == ObsVersion::V3 {
@@ -441,7 +473,7 @@ impl NativeEnv {
             mr = Some(r);
         }
         self.bounds = bounds;
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3: None })
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3: None, hand_refs: None })
     }
 
     /// obs v2 (and v3, which adds the `v3` key): `HandSummaryWrapper._augment_v2(obs, cache, phase)` (`scripts/hand_features.py`) on the last base
@@ -516,7 +548,14 @@ impl NativeEnv {
             Some(m) => Some(public::v3_key(game, m)?),
             None => None,
         };
-        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3 })
+        let hand_refs = if self.cfg.hand_refs() {
+            let (refs, overflow) = table::hand_refs_v31(&self.table, phase)?;
+            self.hand_ref_overflow += i64::from(overflow);
+            Some(refs)
+        } else {
+            None
+        };
+        Ok(Obs { base, hand_summary, menu, menu_high, menu_hidden, menu_discard: md, menu_discard_ratio: mr, shop_actions: None, shop_refs: None, v3, hand_refs })
     }
 
     /// `ShopActionsWrapper._augment` (piece S): count an over-cap shop table, then `obs["shop_actions"]` from the live
