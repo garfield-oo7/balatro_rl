@@ -1,91 +1,13 @@
-From 96ed96bc78c53087f7f41c080a5dc00ffaa8eab7 Mon Sep 17 00:00:00 2001
+From 020439ec9d593cca4bb940104fd51f842977bae2 Mon Sep 17 00:00:00 2001
 From: garfield-oo7 <agamjyot01@gmail.com>
-Date: Fri, 18 Dec 2026 13:00:14 +0530
+Date: Fri, 18 Dec 2026 14:51:59 +0530
 Subject: [PATCH 07/10] perf(core): hybrid sorted Map building in
- snapshot::export and 4 KB HashSink in canon::digest
+ snapshot::export
 
 ---
- crates/jackdaw-core/src/canon.rs    |  26 +-
  crates/jackdaw-core/src/snapshot.rs | 398 +++++++++++++++-------------
- 2 files changed, 232 insertions(+), 192 deletions(-)
+ 1 file changed, 218 insertions(+), 180 deletions(-)
 
-diff --git a/crates/jackdaw-core/src/canon.rs b/crates/jackdaw-core/src/canon.rs
-index 707533f..a4ebc5e 100644
---- a/crates/jackdaw-core/src/canon.rs
-+++ b/crates/jackdaw-core/src/canon.rs
-@@ -33,7 +33,7 @@ impl Sink for Vec<u8> {
- /// canonical byte vector.
- struct HashSink {
-     hasher: Sha256,
--    buf: [u8; 512],
-+    buf: [u8; 4096],
-     len: usize,
- }
- 
-@@ -41,7 +41,7 @@ impl HashSink {
-     fn new() -> Self {
-         Self {
-             hasher: Sha256::new(),
--            buf: [0; 512],
-+            buf: [0; 4096],
-             len: 0,
-         }
-     }
-@@ -109,7 +109,6 @@ pub fn digest(v: &Value) -> String {
- }
- 
- fn number(x: f64, out: &mut impl Sink) {
--    out.push(b'D');
-     let bits = if x.is_nan() {
-         CANONICAL_NAN
-     } else if x == 0.0 {
-@@ -117,16 +116,21 @@ fn number(x: f64, out: &mut impl Sink) {
-     } else {
-         x.to_bits()
-     };
--    out.extend(&bits.to_be_bytes());
-+    let mut buf = [0u8; 9];
-+    buf[0] = b'D';
-+    buf[1..].copy_from_slice(&bits.to_be_bytes());
-+    out.extend(&buf);
- }
- 
--fn length(n: usize, out: &mut impl Sink) {
--    out.extend(&(n as u32).to_be_bytes());
-+fn tag_len(tag: u8, n: usize, out: &mut impl Sink) {
-+    let mut buf = [0u8; 5];
-+    buf[0] = tag;
-+    buf[1..].copy_from_slice(&(n as u32).to_be_bytes());
-+    out.extend(&buf);
- }
- 
- fn string(s: &str, out: &mut impl Sink) {
--    out.push(b'S');
--    length(s.len(), out);
-+    tag_len(b'S', s.len(), out);
-     out.extend(s.as_bytes());
- }
- 
-@@ -165,8 +169,7 @@ fn encode_into(v: &Value, out: &mut impl Sink) {
-         Value::Number(n) => number(n.as_f64().expect("a JSON number"), out),
-         Value::String(s) => string(s, out),
-         Value::Array(items) => {
--            out.push(b'[');
--            length(items.len(), out);
-+            tag_len(b'[', items.len(), out);
-             for item in items {
-                 encode_into(item, out);
-             }
-@@ -175,8 +178,7 @@ fn encode_into(v: &Value, out: &mut impl Sink) {
-             if let Some(x) = marker(map) {
-                 return number(x, out);
-             }
--            out.push(b'{');
--            length(map.len(), out);
-+            tag_len(b'{', map.len(), out);
-             // `serde_json::Map` is a BTreeMap unless `preserve_order` is enabled, so keys are
-             // already in UTF-8 byte order; avoid allocating and sorting a Vec in that case.
-             if keys_sorted(map) {
 diff --git a/crates/jackdaw-core/src/snapshot.rs b/crates/jackdaw-core/src/snapshot.rs
 index de66bcc..2cc1395 100644
 --- a/crates/jackdaw-core/src/snapshot.rs

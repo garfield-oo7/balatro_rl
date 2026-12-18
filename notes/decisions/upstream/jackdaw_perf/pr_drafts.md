@@ -35,11 +35,12 @@ This PR replaces those calls in `crates/jackdaw-core/src/snapshot.rs` with a loc
 **Summary**
 1. `snapshot.rs`: Build error paths lazily via a borrowed `Path<'a>` enum instead of eagerly formatting `String` paths on every field read in `Obj` (note: `modifiers` and `orbital_choices` still format error paths on import); track seen keys in a 48-slot inline array (spilling to `Vec` only above 48 distinct keys) with O(1) `done()` check; short-circuit empty `extra` objects in `extra_from`.
 2. `card.rs`: Replace `format!("{suit}_{rank}")` + hash lookup in `Base::front_for` with a static `[[Option<CardId>; 13]; 4]` lookup table (`FRONT_BY_SUIT_RANK`).
-3. `canon.rs`: Skip sorting keys into a `Vec` when a `serde_json::Map`'s keys are already sorted (default `BTreeMap` backing), and stream canonical bytes directly into SHA-256 through a stack-buffered `HashSink`.
+3. `canon.rs`: Detect once per process via `OnceLock<bool>` (`map_is_sorted`) whether `serde_json::Map` is backed by `BTreeMap` (always UTF-8 sorted, default) or `IndexMap` (`preserve_order` enabled downstream), avoiding both temporary `Vec` sorting allocations and double map traversal; stream canonical bytes directly into `Sha256` through an L1-resident `1 KB` (16 SHA-256 blocks) `HashSink` with direct `write_str`/`write_num`/`write_tag_len` methods and a `#[cold]` flush path. Adds unit test `canon::tests::digest_matches_encode_and_unsorted_fallback`.
 
-**Benchmarks (`base → P5` endpoint, `bench_raw.txt` Section 10)**
-- `Game::from_snapshot(&val)`: **275.6 µs → 74.7 µs** (**3.69× faster**); allocs (`ALLOC01`): **7,145 → 47 allocs/op** (-99.3%), **373 KB → 54 KB** (-85.4%).
-- `canon::digest(&snap)` [isolated]: **335 → 1 alloc/op** (`158 KB → 64 B`), with an isolated wall-time trade-off of `116.6 → 126.7 µs` (`+8.6%`). *(Happy to drop `HashSink` if maintainers prefer wall time over peak heap in isolated `canon::digest`.)*
+**Benchmarks (`base → P5` endpoint, `bench_raw.txt` Section A7)**
+- `Game::from_snapshot(&val)`: **306.3 µs → 84.4 µs** (**3.63× faster**); allocs (`ALLOC01`): **7,145 → 47 allocs/op** (-99.3%), **373 KB → 54 KB** (-85.4%).
+- `canon::digest(&snap)` [isolated]: **130.8 µs → 119.3 µs** (**1.10× faster**); allocs (`ALLOC01`): **335 → 1 alloc/op** (`158 KB → 64 B`, `-99.96%` heap bytes, `1 KB` stack).
+- `canon::digest(&hand_game.snapshot())`: **370.1 µs → 203.5 µs** (**1.82× faster** at P5; **1.90× faster** at P10).
 
 ---
 
@@ -109,21 +110,20 @@ This PR adds:
 
 ---
 
-## PR 7: `perf(core): hybrid sorted Map building in snapshot::export and 4 KB HashSink in canon::digest`
+## PR 7: `perf(core): hybrid sorted Map building in snapshot::export`
 - **Patch file:** `patches/0007-perf-core-hybrid-sorted-Map-building-in-snapshot-exp.patch`
-- **Standalone?** Builds on PR 1 + PR 2.
+- **Standalone?** Builds on PR 1 (1-file patch touching only `snapshot.rs`).
 
 ### Draft PR Body
 **Summary**
-1. `snapshot.rs`: Replaces `obj!` on fixed-schema export objects with `obj_sorted!` (keys in strictly ascending order, verified by `debug_assert!`):
-   - Objects with `<= 11` keys fit in a single `BTreeMap` leaf node (`B = 6`, `CAPACITY = 11`), so direct `Map::insert` avoids node splits and extra staging buffers.
-   - Objects with `>= 12` keys use `Map::from_iter`'s dense bulk builder, packing 11 keys per leaf for fewer node allocations and faster `BTreeMap::drop`.
-   - Adds a `num(0.0)` fast path avoiding `Number::from_f64` for common zero fields.
-2. `canon.rs`: Increases `HashSink`'s stack buffer from `512 B` to `4096 B` and combines tag+length / tag+f64 writes into single `extend` calls.
+In `snapshot.rs`, replaces `obj!` on fixed-schema export objects with `obj_sorted!` (keys in strictly ascending order, verified by `debug_assert!`):
+- Objects with `<= 11` keys fit in a single `BTreeMap` leaf node (`B = 6`, `CAPACITY = 11`), so direct `Map::insert` avoids node splits and extra staging buffers.
+- Objects with `>= 12` keys use `Map::from_iter`'s dense bulk builder, packing 11 keys per leaf for fewer node allocations and faster `BTreeMap::drop`.
+- Adds a `num(0.0)` fast path avoiding `Number::from_f64` for common zero fields.
 
-**Benchmarks (`bench_raw.txt` Sections 6 & 10)**
+**Benchmarks (`bench_raw.txt` Sections 6 & A7)**
 - Interleaved 10k V3 rollout (`P6 → P7`, isolated commit delta): paired median ratio vs base **1.787× → 1.839×**.
-- Combined `P5 → P10` endpoint for `Game::snapshot()`: **78.7 µs → 70.8 µs** (-10.1%, **2.96× faster than base**).
+- Combined `P5 → P10` endpoint for `Game::snapshot()`: **83.8 µs → 72.5 µs** (-13.5%, **3.25× faster than base**; Section 10 calm-load run: `78.7 → 70.8 µs`, `2.96×`).
 - Trade-off (`P5 → P10` `alloc_stats` endpoint): `Game::snapshot()` net heap allocations rise by `+105` (`3,548 → 3,653` allocs, `372 KB → 456 KB` transient bytes) while reducing total export wall time.
 
 ---
@@ -188,11 +188,11 @@ Four self-contained engine and Gym env optimizations that speed up both search/l
 **Benchmarks (`bench_raw.txt` Sections 6–9)**
 - Interleaved 10k V3 rollout (`P9 → P10`, isolated commit delta): paired median ratio vs base **2.069× → 2.141×**; 25k A/B paired median **2.156×** (`4,676.9 → 10,038.1 steps/s`).
 - Upstream `rollout 100000 --deep` (5 interleaved rounds): **+12.8% paired median** (`269,756 → 306,273 steps/s`, up from `+8.0%` at P5; identical checksum `96532`).
-- Upstream `rollout 10000 --deep --verify` (3 alternating pairs): **41,501 → 57,455 steps/s** (**1.39× faster**; identical `verify hash 9f6829b17cda0fff`, checksum `9603`).
+- Upstream `rollout 10000 --deep --verify` (3 alternating pairs, Section A6 at `05b99a4`): **35,704 → 54,016 steps/s** (**1.51× faster**; identical `verify hash 9f6829b17cda0fff`, checksum `9603`).
 
-**Verification (full stack P1–P10, logged in `bench_raw.txt`)**
+**Verification (full stack P1–P10 at `05b99a4`, logged in `bench_raw.txt` Sections A1–A7)**
 - `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`: **PASS**
-- `jackdaw` `cargo test --release -- --test-threads=2`: **194 passed, 0 failed, 1 ignored**
+- `jackdaw` `cargo test --release -- --test-threads=2`: **195 passed, 0 failed, 1 ignored**
 - `balatro_native` `cargo test --release -- --test-threads=2`: **65 passed, 0 failed, 1 ignored**
 - Golden records (`notes/decisions/upstream/jackdaw_130/g2/golden_130.jsonl`): **1,330 / 1,330 checked, 0 mismatches**
 - `rollout 10000 --deep --verify`: identical `verify hash 9f6829b17cda0fff` (checksum `9603`)
