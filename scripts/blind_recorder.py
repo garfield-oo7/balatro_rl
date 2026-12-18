@@ -73,6 +73,7 @@ class BlindRecorder(gym.Wrapper):
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
         self.seed = None
+        self._rw_cache = None
         self._clear()
 
     def _clear(self) -> None:
@@ -88,8 +89,11 @@ class BlindRecorder(gym.Wrapper):
         return self.env.action_masks()
 
     def _rw(self):
-        from native_eval import run_of
-        return run_of(self.env)
+        rw = self._rw_cache
+        if rw is None:
+            from native_eval import run_of
+            rw = self._rw_cache = run_of(self.env)
+        return rw
 
     def _snap(self) -> dict[str, Any]:
         import rust_shop_state as rs3
@@ -115,7 +119,11 @@ class BlindRecorder(gym.Wrapper):
 
     # ---- streams
     def _hand(self, rw) -> None:
-        ls = rw.cache.game.view("last_score")  # (jackdaw's decoded section: non-finite numbers as floats)
+        from native_eval import RunFace
+        if isinstance(rw, RunFace):
+            ls = self._snap()["sim"]["last_score"]
+        else:
+            ls = rw.cache.game.view("last_score")  # (jackdaw's decoded section: non-finite numbers as floats)
         o = self._open or {}
         self._hand_no += 1
         self.hands.append({"seed": self.seed, "blind_no": o.get("blind_no", 0), "ante": o.get("ante", ""),

@@ -113,6 +113,7 @@ class MechanicsWrapper(gym.Wrapper):
 
     def __init__(self, env: gym.Env) -> None:
         super().__init__(env)
+        self._rw_cache = None
         self._clear()
 
     def _clear(self) -> None:
@@ -137,8 +138,10 @@ class MechanicsWrapper(gym.Wrapper):
         return obs, info
 
     def step(self, action):
-        from native_eval import run_of
-        rw = run_of(self.env)
+        rw = self._rw_cache
+        if rw is None:
+            from native_eval import run_of
+            rw = self._rw_cache = run_of(self.env)
         watch = None
         if not rw.scripted:
             self._count(rw, int(action))
@@ -177,7 +180,7 @@ class MechanicsWrapper(gym.Wrapper):
         n = int(round(float(o["v3"][V3_HAND]) * 16))
         if n >= 16:                                     # v3[V3_HAND] clips at 16 cards
             import rust_shop_state as rs3
-            n = len(rs3.snapshot_of(rw.cache).raw.get("hand") or [])
+            n = len(rs3.snapshot_of(rw.cache).d["areas"]["hand"])
         h["max_hand_len"] = max(h["max_hand_len"], n)
         h["hand_over_8"] += n > 8
         h["hand_over_32"] += n > 32
@@ -194,19 +197,19 @@ class MechanicsWrapper(gym.Wrapper):
         t = int(fa.action_type)
         self.actions[ActionType(t).name] += 1
         if t == SKIP_BLIND:
-            rr = rs3.snapshot_of(rw.cache).raw.get("round_resets") or {}
+            rr = rs3.snapshot_of(rw.cache).d.get("round_resets") or {}
             states = rr.get("blind_states") or {}
             slot = next((s for s in ("Small", "Big") if states.get(s) == "Select"), "unknown")
             self.skips.append({"ante": int(rr.get("ante", 0)), "slot": slot,
                                "tag": str((rr.get("blind_tags") or {}).get(slot) or "unknown")})
             return
-        area = {OPEN_BOOSTER: "shop_boosters", USE_CONSUMABLE: "consumables", BUY_AND_USE: "shop_cards",
+        area = {OPEN_BOOSTER: "shop_booster", USE_CONSUMABLE: "consumables", BUY_AND_USE: "shop_jokers",
                 REDEEM_VOUCHER: "shop_vouchers"}.get(t)
         if area is None:
             return
-        pool = rs3.snapshot_of(rw.cache).raw.get(area) or []
+        pool = rs3.snapshot_of(rw.cache).d["areas"][area]
         e = fa.entity_target
-        key, kind = v3_play.item(pool[e]) if e is not None and e < len(pool) else ("", "")
+        key, kind = v3_play.item_from_dict(pool[e], rs3._centers()) if e is not None and e < len(pool) else ("", "")  # noqa: SLF001
         if t == OPEN_BOOSTER:
             self.packs[pack_kind(key)] += 1
         elif t == USE_CONSUMABLE:

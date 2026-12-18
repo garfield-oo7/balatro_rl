@@ -36,6 +36,9 @@ HAND_PHASE_TYPES = {SELL_JOKER: "SellJoker", USE_CONSUMABLE: "UseConsumable"}
 TARGET_LIST = {"BuyCard": "shop_cards", "RedeemVoucher": "shop_vouchers", "OpenBooster": "shop_boosters",
                "SellJoker": "jokers", "SellConsumable": "consumables", "UseConsumable": "consumables",
                "PickPackCard": "pack_cards"}
+TARGET_AREA_D = {"BuyCard": "shop_jokers", "RedeemVoucher": "shop_vouchers", "OpenBooster": "shop_booster",
+                 "SellJoker": "jokers", "SellConsumable": "consumables", "UseConsumable": "consumables",
+                 "PickPackCard": "pack_cards"}
 SCORE_CHECK = ("checks", "matches", "mismatch_random", "mismatch_view", "mismatch_unexplained")
 VISIT = {"ante": 0, "dollars_in": 0, "reserve": 0, "joker_buys": 0, "planet_buys": 0, "pack_picks": 0,
          "packs_opened": 0, "swaps": 0, "exceptions": 0, "pack_estimates": 0, "packs_declined": 0, "rerolls": 0,
@@ -59,6 +62,68 @@ def item(card) -> tuple[str, str]:
 
 def _set(card) -> str:
     return str((getattr(card, "ability", None) or {}).get("set", ""))
+
+
+def item_from_dict(card: dict, centers: dict) -> tuple[str, str]:
+    """(key, set) of a snapshot card dict without building an RsCard."""
+    center_key = card.get("center")
+    center = centers.get(center_key, {}) if center_key is not None else {}
+    key = center_key or center.get("name", "") or "RsCard"
+    kind = center.get("set") or ("Booster" if str(key).startswith("p_") else "Voucher" if str(key).startswith("v_") else "?")
+    return str(key), str(kind)
+
+
+def _set_from_dict(card: dict, centers: dict) -> str:
+    return str(centers.get(card.get("center"), {}).get("set", ""))
+
+
+def _round_interest_d(d: dict) -> int:
+    g = d["game"]
+    money = g.get("dollars", 0)
+    if money < 5 or (d.get("modifiers") or {}).get("no_interest"):
+        return 0
+    return int(g.get("interest_amount", 1)) * int(min(money // 5, g.get("interest_cap", 25) // 5))
+
+
+def _event_from_dict(d: dict, phase: str, fa, seed: int, centers: dict, action_type_cls) -> dict:
+    name = action_type_cls(fa.action_type).name
+    key, kind, cost = "", "", ""
+    area = TARGET_AREA_D.get(name)
+    if area is not None and fa.entity_target is not None:
+        pool = d["areas"][area]
+        if fa.entity_target < len(pool):
+            card = pool[fa.entity_target]
+            key, kind = item_from_dict(card, centers)
+            cost = (card.get("costs") or {}).get("cost")
+    if name == "Reroll":
+        cr = d.get("current_round") or {}
+        cost = 0 if cr.get("free_rerolls", 0) > 0 else cr.get("reroll_cost", 5)
+    return {"seed": seed, "ante": int((d.get("round_resets") or {}).get("ante", 0) or 0), "phase": phase,
+            "action": name, "key": key, "set": kind, "cost": cost, "dollars": int(d["game"].get("dollars", 0)),
+            "rule": ""}
+
+
+def _count_action_from_dict(d: dict, phase: str, fa, visits: list[dict], interest: list, centers: dict) -> None:
+    t = int(fa.action_type)
+    if t == CASH_OUT:
+        interest.append(_round_interest_d(d))
+    if phase not in SHOP_PHASES or not visits:
+        return
+    v = visits[-1]
+    if t == REROLL:
+        cr = d.get("current_round") or {}
+        v["rerolls"] += 1
+        v["reroll_spend"] += 0 if cr.get("free_rerolls", 0) > 0 else int(cr.get("reroll_cost", 5))
+    elif t == BUY and fa.entity_target is not None:
+        kind = _set_from_dict(d["areas"]["shop_jokers"][fa.entity_target], centers)
+        if kind == "Joker":
+            v["joker_buys"] += 1
+        elif kind == "Planet":
+            v["planet_buys"] += 1
+    elif t == PICK and fa.entity_target is not None and _set_from_dict(d["areas"]["pack_cards"][fa.entity_target], centers) == "Joker":
+        v["pack_picks"] += 1
+    elif t == OPEN:
+        v["packs_opened"] += 1
 
 
 def event(raw: dict, phase: str, fa, seed: int) -> dict:
@@ -108,9 +173,13 @@ def count_action(raw: dict, phase: str, fa, visits: list[dict], interest: list) 
 def play_game(env, model, seed: int, events: list, trace: list | None = None) -> dict:
     """One greedy game on `env` (a `reader_stack` env): its row; shop-phase rows go to `events`, and with `trace` a
     (step, action, state hash after the step) per step."""
+    from jackdaw.env import ActionType
+
     import rust_shop_state as rs3
     from native_eval import run_of
+    from v3_shapes import V3_HAND
     rw = run_of(env)
+    centers = rs3._centers()  # noqa: SLF001
     obs, info = env.reset(seed=seed)
     visits: list[dict] = []
     interest: list = []
@@ -120,31 +189,34 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None) ->
     while not done:
         phase = rw._phase()  # noqa: SLF001
         table = rw.action_table
-        raw = rs3.snapshot_of(rw.cache).raw if phase in SNAPSHOT_PHASES else None
+        d = rs3.snapshot_of(rw.cache).d if phase in SNAPSHOT_PHASES else None
         if phase == "shop" and last_phase not in SHOP_PHASES:
-            visits.append({**VISIT, "ante": int(raw["round_resets"]["ante"]), "dollars_in": int(raw.get("dollars", 0))})
+            visits.append({**VISIT, "ante": int(d["round_resets"]["ante"]), "dollars_in": int(d["game"].get("dollars", 0))})
         last_phase = phase
         mask = env.action_masks()
         a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
         masked_taken += int(not mask[a])
         if phase == "selecting_hand":
-            hand = rs3.snapshot_of(rw.cache).raw.get("hand") or []
             size = round(float(obs["global"][15]) * 15)
             hand_decisions += 1
             hand_over_8 += int(size > 8)
-            cards_over_8 += int(size <= 8 and len(hand) > 8)
+            if size <= 8:
+                if "v3" in obs:
+                    cards_over_8 += int(round(float(obs["v3"][V3_HAND]) * 16) > 8)
+                else:
+                    cards_over_8 += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
             table_full += int(len(table) >= len(mask))
         fa = table[a] if a < len(table) else None
-        if fa is not None and raw is not None:
+        if fa is not None and d is not None:
             if phase in SHOP_PHASES:
-                events.append(event(raw, phase, fa, seed))
-            count_action(raw, phase, fa, visits, interest)
+                events.append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+            _count_action_from_dict(d, phase, fa, visits, interest, centers)
         obs, _, term, trunc, info = env.step(a)
         if trace is not None:
             trace.append((steps, a, rw.cache.game.state_hash()))
         steps += 1
         done = term or trunc
-    jokers = [item(j)[0] for j in rs3.snapshot_of(rw.cache).raw.get("jokers") or []]
+    jokers = [item_from_dict(j, centers)[0] for j in rs3.snapshot_of(rw.cache).d["areas"]["jokers"]]
     return {"seed": seed, "blinds": int(info.get("run/blinds_beaten", 0)), "ante": int(info.get("run/ante", 1)),
             "won": int(bool(info.get("run/won", False))), "steps": steps, "dead_end": int("run/dead_end" in info),
             "masked_taken": masked_taken, "hand_decisions": hand_decisions, "hand_size_over_8": hand_over_8,
@@ -164,6 +236,7 @@ class HandEventWrapper(gym.Wrapper):
         super().__init__(env)
         self.events: list[dict] = []
         self.seed = None
+        self._rw_cache = None
 
     def action_masks(self):
         return self.env.action_masks()
@@ -173,8 +246,10 @@ class HandEventWrapper(gym.Wrapper):
         return self.env.reset(**kw)
 
     def step(self, action):
-        from native_eval import run_of
-        rw = run_of(self.env)
+        rw = self._rw_cache
+        if rw is None:
+            from native_eval import run_of
+            rw = self._rw_cache = run_of(self.env)
         if rw._phase() == "selecting_hand":  # noqa: SLF001
             table = rw.action_table
             fa = table[int(action)] if int(action) < len(table) else None

@@ -181,6 +181,16 @@ class V3Policy(ShopHeadPolicy):
         self.reference = is_reference(self.observation_space)
         if self.swaps:
             raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
+        self._mode_synced: bool | None = None
+
+    def train(self, mode: bool = True):
+        self._mode_synced = mode
+        return super().train(mode)
+
+    def set_training_mode(self, mode: bool) -> None:
+        if self._mode_synced is mode and self.training is mode:
+            return
+        self.train(mode)
 
     def _shop_row_shape(self) -> tuple[int, int]:
         return row_shape(self.observation_space)

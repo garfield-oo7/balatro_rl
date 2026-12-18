@@ -193,6 +193,7 @@ class CrashCaptureWrapper(gym.Wrapper):
         self.source = source
         self.seed = None
         self.captures: list[Path] = []
+        self._rw_cache = None
 
     def action_masks(self):
         return self.env.action_masks()
@@ -211,10 +212,20 @@ class CrashCaptureWrapper(gym.Wrapper):
                 self.captures.append(path)
             raise
 
+    def _rw(self):
+        rw = self._rw_cache
+        if rw is None:
+            from native_eval import run_of
+            rw = self._rw_cache = run_of(self.env)
+        return rw
+
     def _pre(self, action) -> dict:
         try:
-            from native_eval import run_of
-            rw = run_of(self.env)
+            from native_eval import RunFace
+            rw = self._rw()
+            if isinstance(rw, RunFace):
+                n = rw.native
+                return {"episode_count": n.episode_count, "step_count": n.step_count, "phase": rw._phase()}  # noqa: SLF001
             inner = getattr(rw.env, "_inner", None)     # noqa: SLF001 (jackdaw BalatroEnvironment; none on the native face)
             return {"state_hash": rw.cache.game.state_hash(), "phase": rw._phase(),  # noqa: SLF001
                     "step_count": getattr(inner, "_step_count", None), "agent_steps": getattr(rw, "_agent_steps", None)}
@@ -224,8 +235,8 @@ class CrashCaptureWrapper(gym.Wrapper):
 
     def _capture(self, pre: dict, action, exc: BaseException) -> Path | None:
         try:
-            from native_eval import run_of
-            rw = run_of(self.env)
+            from native_eval import RunFace
+            rw = self._rw()
             game = rw.cache.game
             rec: dict[str, Any] = {"route": "eval", "source": self.source, "time_utc": _now(), "pid": os.getpid(),
                                    "seed": self.seed, "action": int(action), "exception": _exc_info(exc),
@@ -241,7 +252,13 @@ class CrashCaptureWrapper(gym.Wrapper):
                     rec[name] = fn()
                 except Exception:                      # noqa: BLE001
                     rec[f"{name}_error"] = traceback.format_exc()
-            rec["candidate"] = rec.get("state_hash") is not None and rec.get("state_hash") == pre.get("state_hash")
+            if isinstance(rw, RunFace) and "state_hash" not in pre:
+                n = rw.native
+                rec["now"] = {"episode_count": n.episode_count, "step_count": n.step_count}
+                pre_ids = (pre.get("episode_count"), pre.get("step_count"))
+                rec["candidate"] = None if None in pre_ids else (n.episode_count, n.step_count) == pre_ids
+            else:
+                rec["candidate"] = rec.get("state_hash") is not None and rec.get("state_hash") == pre.get("state_hash")
             return write_capture(rec)
         except Exception:                              # noqa: BLE001
             _warn("capture failed")
