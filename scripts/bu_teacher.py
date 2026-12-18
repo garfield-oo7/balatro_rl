@@ -356,6 +356,21 @@ class Scorer:
             self.queries += 1
         return v
 
+    def best_now(self, snap: dict, drop: int | None = None) -> float:
+        """Best play score on the live hand as it is (debuffs kept), or with joker `drop` sold and the blind disabled
+        (Verdant Leaf: a sale lifts the debuff, jackdaw shop.rs:347). Same honest menu, on the scratch env."""
+        s = json.loads(json.dumps(snap))
+        s["blind"].update(chips=SCORE_TARGET)
+        s["game"]["chips"] = 0
+        if drop is not None:
+            s["areas"]["jokers"] = [j for k, j in enumerate(s["areas"]["jokers"]) if k != drop]
+            s["blind"]["disabled"] = True
+            for c in s["areas"]["hand"]:
+                c["debuff"] = False
+        o = self.env.inject_snapshot(json.dumps(s))
+        m, tt = self.env.action_masks(), self.env.table_tuples()
+        return max([float(o["menu"][i]) for i in np.flatnonzero(m) if tt[i][0] == PLAY] + [0.0]) * SCORE_TARGET
+
     def gain(self, jokers_before: list, jokers_after: list, hands_before: dict, hands_after: dict | None = None) -> float:
         """Mean log2 score ratio after/before over the reference hands (0 when there is none)."""
         if not self.refs:
@@ -401,7 +416,7 @@ class Teacher:
     counts: Counter = field(default_factory=Counter)
     scorer: Scorer | None = None
     snap: dict | None = None
-    verdant: str = "never"           # Verdant Leaf: "never" sell (default, verdant_branch.json), "if_needed", "always"
+    verdant: str = "judge"           # Verdant Leaf: "judge" (default: sell only if a sale scores more now), "never", "if_needed", "always"
 
     # ---- dispatch
     def act(self, p: Public, legal: list[Act], obs: dict, snap: dict | None = None) -> tuple[int, str]:
@@ -452,6 +467,8 @@ class Teacher:
         if p.blind_key == "bl_final_leaf" and not p.blind_disabled and SELL_J in by_type and p.jokers \
                 and self._verdant_sell(p, by_type, obs):
             weakest = min(range(len(p.jokers)), key=lambda i: self._keep_value(p, p.jokers[i]))
+            if self.verdant == "judge" and self.scorer is not None and self.snap is not None:
+                weakest = max(range(len(p.jokers)), key=lambda i: self.scorer.best_now(self.snap, i))
             return next(a for a in by_type[SELL_J] if a.entity == weakest), "verdant_sell"
         for a in by_type.get(USE, []):          # planets held: use them now
             if not a.cards and p.consumables[a.entity].key in PLANET_HAND:
@@ -501,6 +518,12 @@ class Teacher:
         (which scores the debuffed cards as they are) times the hands left cannot reach the chips still needed."""
         if self.verdant == "never":
             return False
+        if self.verdant == "judge":            # sell only if some sale scores more on this hand than keeping all
+            sc, snap = self.scorer, self.snap
+            if sc is None or snap is None or p.jokers_face_down:
+                return False
+            keep = sc.best_now(snap)
+            return max(sc.best_now(snap, i) for i in range(len(p.jokers))) > keep
         if self.verdant == "always":
             return p.chips_scored == 0 and p.hands_left == 4 + ("v_grabber" in p.vouchers_owned) \
                 + ("v_nacho_tong" in p.vouchers_owned)

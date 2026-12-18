@@ -82,14 +82,16 @@ which disables it (`jackdaw-core/src/blind.rs:250`, `shop.rs:347`). The agent's 
 debuffed cards: on three Ante 8 boards the debuff cost 7-9% of the best hand, selling one joker 35-75%.
 
 `verdant_branch.py` replays every teacher v7 game that met Verdant Leaf (scratch deals 1450000-1451999) to its first
-hand there and finishes it three ways, paired by game (`verdant_branch.json`):
+hand there and finishes it four ways, paired by game (`verdant_branch.json`):
 
 | Rule | Wins of 37 |
 |---|---|
+| judge: sell only if selling some joker scores more on this hand than keeping all (scorer, `best_now`) | **25** |
 | never sell | 22 |
 | sell only if the menu's best hand times hands left is short | 17 |
 | always sell one joker (v7) | 13 |
 
-never minus always: +0.243 (standard error 0.072; 9 games better, 0 worse). never minus if_needed: +0.135 (SE 0.057;
-5 to 0). Teacher v8 keeps the jokers by default. This contradicts the swarm brief's reading of A2's "78/80 Verdant
-Leaf no-sell" as a failure.
+judge against always: 12 games better, 0 worse; against if_needed 8 to 0; against never 4 to 1 (too few to separate
+these two). judge sold in 23 of the 37 games, choosing the joker whose sale scores most. Teacher v8 uses judge. This
+contradicts the swarm brief's reading of A2's "78/80 Verdant Leaf no-sell" as a failure: keeping the jokers is often
+right, and the trade depends on the board.

@@ -3,6 +3,7 @@
  "wins": {
   "never": 22,
   "if_needed": 17,
+  "judge": 25,
   "always": 13
  },
  "rows": [
@@ -29,6 +30,12 @@
     "menu_before": 0.296999990940094,
     "menu_after": 0.058559998869895935
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.296999990940094,
+    "menu_after": null
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -54,6 +61,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3097499907016754,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.3097499907016754,
@@ -89,6 +102,12 @@
     "menu_before": 0.39941999316215515,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.39941999316215515,
+    "menu_after": null
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -114,6 +133,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.7473000288009644,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.7473000288009644,
@@ -149,6 +174,12 @@
     "menu_before": 0.3840000033378601,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.3840000033378601,
+    "menu_after": null
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -174,6 +205,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.05240999907255173,
+    "menu_after": 0.0678199976682663
+   },
+   "judge": {
     "won": false,
     "sold": 1,
     "menu_before": 0.05240999907255173,
@@ -209,6 +246,12 @@
     "menu_before": 0.06440000236034393,
     "menu_after": 0.04729999974370003
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.06440000236034393,
+    "menu_after": 0.0696600005030632
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -238,6 +281,12 @@
     "sold": 1,
     "menu_before": 0.1988999992609024,
     "menu_after": 0.14048999547958374
+   },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.1988999992609024,
+    "menu_after": 0.21010999381542206
    },
    "always": {
     "won": false,
@@ -269,6 +318,12 @@
     "menu_before": 0.2013700008392334,
     "menu_after": 0.21062999963760376
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2013700008392334,
+    "menu_after": 0.4147399961948395
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -294,6 +349,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.08479999750852585,
+    "menu_after": 0.10819999873638153
+   },
+   "judge": {
     "won": false,
     "sold": 1,
     "menu_before": 0.08479999750852585,
@@ -329,6 +390,12 @@
     "menu_before": 0.30796000361442566,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.30796000361442566,
+    "menu_after": null
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -358,6 +425,12 @@
     "sold": 0,
     "menu_before": 0.304639995098114,
     "menu_after": null
+   },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.304639995098114,
+    "menu_after": 0.35519999265670776
    },
    "always": {
     "won": false,
@@ -389,6 +462,12 @@
     "menu_before": 0.009180000051856041,
     "menu_after": 0.003449999960139394
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.009180000051856041,
+    "menu_after": 0.010370000265538692
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -414,6 +493,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.27755001187324524,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.27755001187324524,
@@ -449,6 +534,12 @@
     "menu_before": 0.6047999858856201,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6047999858856201,
+    "menu_after": null
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -474,6 +565,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.4352000057697296,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.4352000057697296,
@@ -509,6 +606,12 @@
     "menu_before": 0.15299999713897705,
     "menu_after": 0.09954000264406204
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.15299999713897705,
+    "menu_after": 0.2507399916648865
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -538,6 +641,12 @@
     "sold": 1,
     "menu_before": 0.06509999930858612,
     "menu_after": 0.029440000653266907
+   },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.06509999930858612,
+    "menu_after": 0.10623999685049057
    },
    "always": {
     "won": false,
@@ -569,6 +678,12 @@
     "menu_before": 0.07959999889135361,
     "menu_after": 0.06902000308036804
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.07959999889135361,
+    "menu_after": 0.10758999735116959
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -599,6 +714,12 @@
     "menu_before": 0.03150000050663948,
     "menu_after": 0.039420001208782196
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.03150000050663948,
+    "menu_after": 0.06641999632120132
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -628,6 +749,12 @@
     "sold": 1,
     "menu_before": 0.13937999308109283,
     "menu_after": 0.11705999821424484
+   },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.13937999308109283,
+    "menu_after": 0.17868000268936157
    },
    "always": {
     "won": false,
@@ -660,6 +787,12 @@
     "menu_before": 1.1288000345230103,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 1.1288000345230103,
+    "menu_after": 0.9312000274658203
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -689,6 +822,12 @@
     "sold": 1,
     "menu_before": 0.017550000920891762,
     "menu_after": 0.007499999832361937
+   },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.017550000920891762,
+    "menu_after": 0.019999999552965164
    },
    "always": {
     "won": false,
@@ -720,6 +859,12 @@
     "menu_before": 0.2941499948501587,
     "menu_after": null
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2941499948501587,
+    "menu_after": 0.33965998888015747
+   },
    "always": {
     "won": true,
     "sold": 1,
@@ -749,6 +894,12 @@
     "sold": 1,
     "menu_before": 0.2484000027179718,
     "menu_after": 0.195250004529953
+   },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.2484000027179718,
+    "menu_after": null
    },
    "always": {
     "won": true,
@@ -780,6 +931,12 @@
     "menu_before": 0.2505599856376648,
     "menu_after": 0.0680508092045784
    },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.2505599856376648,
+    "menu_after": 0.3880400061607361
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -810,6 +967,12 @@
     "menu_before": 0.10965000092983246,
     "menu_after": 0.0742499977350235
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.10965000092983246,
+    "menu_after": 0.12177000194787979
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -836,6 +999,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.25075000524520874,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.25075000524520874,
@@ -871,6 +1040,12 @@
     "menu_before": 0.15449999272823334,
     "menu_after": 0.07363999634981155
    },
+   "judge": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.15449999272823334,
+    "menu_after": null
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -896,6 +1071,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.6904600262641907,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.6904600262641907,
@@ -931,6 +1112,12 @@
     "menu_before": 0.19005000591278076,
     "menu_after": 0.05183999985456467
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19005000591278076,
+    "menu_after": 0.20448000729084015
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -961,6 +1148,12 @@
     "menu_before": 0.19740000367164612,
     "menu_after": 0.1326799988746643
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.19740000367164612,
+    "menu_after": 0.21828000247478485
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -986,6 +1179,12 @@
     "menu_after": null
    },
    "if_needed": {
+    "won": true,
+    "sold": 0,
+    "menu_before": 0.37626999616622925,
+    "menu_after": null
+   },
+   "judge": {
     "won": true,
     "sold": 0,
     "menu_before": 0.37626999616622925,
@@ -1021,6 +1220,12 @@
     "menu_before": 0.17907999455928802,
     "menu_after": 0.04859999939799309
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.17907999455928802,
+    "menu_after": 0.20127999782562256
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -1050,6 +1255,12 @@
     "sold": 1,
     "menu_before": 0.27059999108314514,
     "menu_after": 0.15928000211715698
+   },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.27059999108314514,
+    "menu_after": 0.20482000708580017
    },
    "always": {
     "won": false,
@@ -1081,6 +1292,12 @@
     "menu_before": 0.23849999904632568,
     "menu_after": 0.2113099992275238
    },
+   "judge": {
+    "won": false,
+    "sold": 1,
+    "menu_before": 0.23849999904632568,
+    "menu_after": 0.2508000135421753
+   },
    "always": {
     "won": false,
     "sold": 1,
@@ -1110,6 +1327,12 @@
     "sold": 1,
     "menu_before": 0.1976500004529953,
     "menu_after": 0.10961999744176865
+   },
+   "judge": {
+    "won": true,
+    "sold": 1,
+    "menu_before": 0.1976500004529953,
+    "menu_after": 0.2598400115966797
    },
    "always": {
     "won": false,

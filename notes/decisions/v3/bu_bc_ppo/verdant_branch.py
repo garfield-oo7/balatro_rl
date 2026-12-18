@@ -1,7 +1,7 @@
 """Verdant Leaf keep-or-sell, paired by game (bu_bc_ppo, 19 Dec 2026). Diagnostic only, scratch deals only.
 
 For each teacher game that met Verdant Leaf, replay its recorded actions exactly to the first hand-play decision of that
-blind, then finish the game three ways with the teacher's Verdant rule set to "never", "if_needed" and "always". Also
+blind, then finish the game four ways with the teacher's Verdant rule set to "never", "if_needed", "judge" and "always". Also
 reads the agent's own score menu before and right after a sale, to see whether obs v3 shows the trade.
 
 Usage: .venvs/py-j130/bin/python notes/decisions/v3/bu_bc_ppo/verdant_branch.py GAMES.jsonl [GAMES.jsonl ...] > out.json
@@ -14,6 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 import numpy as np  # noqa: E402
 import bu_teacher as bt  # noqa: E402
 from bu_teacher_run import make_env  # noqa: E402
+
+
+RULES = ("never", "if_needed", "judge", "always")
 
 
 def to_branch(env, g):
@@ -62,7 +65,7 @@ def main():
             if g["end"]["blind"] != "bl_final_leaf" and not g["rules"].get("verdant_sell"):
                 continue
             row = {"deal": g["deal"]}
-            for rule in ("never", "if_needed", "always"):
+            for rule in RULES:
                 obs = to_branch(env, g)
                 if obs is None:
                     break
@@ -72,7 +75,7 @@ def main():
             if "always" in row:
                 rows.append(row)
     n = len(rows)
-    summary = {r: sum(x[r]["won"] for x in rows) for r in ("never", "if_needed", "always")}
+    summary = {r: sum(x[r]["won"] for x in rows) for r in RULES}
     print(json.dumps({"games": n, "wins": summary, "rows": rows}, indent=1))
 
 
