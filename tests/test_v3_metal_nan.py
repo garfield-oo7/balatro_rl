@@ -286,8 +286,10 @@ def test_turbo_slot_head_tanh_saturation_matches_cpu():
 def test_metal_trainer_infinite_ratio_takes_clipped_zero_gradient():
     """`old_log_prob = -100` with a positive advantage: ratio = +inf, the clipped branch wins, its gradient is 0.
 
-    CPU PyTorch autograd itself returns NaN here (`ExpBackward`: 0 * inf), so the reference caps the log-ratio at 80
-    before `exp`, which keeps every loss value and gives the clipped branch's exact zero gradient.
+    The +inf approx_kl makes train_epochs raise, so the CPU policy is untouched; the Metal weights after the step must
+    still be finite and match the reference. CPU PyTorch autograd itself returns NaN here (`ExpBackward`: 0 * inf), so
+    the reference caps the log-ratio at 80 before `exp`: every loss value is the same and the clipped branch's
+    gradient is exactly zero.
     """
     v3_metal_train = _metal_train()
     pol_cpu = _policy(83)
@@ -302,16 +304,25 @@ def test_metal_trainer_infinite_ratio_takes_clipped_zero_gradient():
     ref = _cpu_ppo_step(pol_cpu, buf, np.random.permutation(total), max_log_ratio=80.0)
     assert math_finite(ref.values())
 
+    before = {k: v.clone() for k, v in pol_mtl.state_dict().items()}
     tr = v3_metal_train.V3MetalTrainer(pol_mtl)
     np.random.seed(7)
-    res = tr.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+    with pytest.raises(FloatingPointError, match="approx_kl"):
+        tr.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
     assert np.isfinite(tr._param_buf).all(), "0 * inf = NaN reached the Metal weights"
-    assert _all_finite(pol_mtl) == []
-    assert res["approx_kl_divs"][0] == float("inf")  # SB3 logs the same +inf approx_kl
-    assert abs(res["pg_losses"][0] - ref["pg"]) < 1e-5
-    assert abs(res["loss_val"] - ref["loss"]) < 1e-5
-    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_mtl.parameters()))
+    for k, v in pol_mtl.state_dict().items():
+        assert th.equal(v, before[k]), f"CPU policy {k} changed after a failed update"
+
+    # The Metal weights did take the (finite) step: read them out and compare with the capped CPU reference.
+    gpu = copy.deepcopy(pol_mtl)
+    named = dict(gpu.named_parameters())
+    with th.no_grad():
+        for sl in range(v3_metal_train.P_NUM_SLICES):
+            if sl != v3_metal_train.P_PI_LIN1_W_ZERO:
+                tr._read_param_tensor(tr._param_buf, sl, named[v3_metal_train._SLICE_PARAM_NAMES[sl]])
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), gpu.parameters()))
     assert max_w < 1e-5, f"infinite-ratio max weight diff {max_w}"
+    assert max((a - before[n]).abs().max().item() for n, a in gpu.state_dict().items()) > 0.0
 
 
 # --- 3. Fail fast on NaN in the rollout -------------------------------------------------------------------------------

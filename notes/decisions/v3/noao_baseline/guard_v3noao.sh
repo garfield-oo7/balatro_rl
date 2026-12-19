@@ -7,8 +7,9 @@
 # Every 30 s: 5 s peak RSS > 8 GB (rss_samples.tsv), battery < 20% on battery power.
 # Every 5 min (hb.sh line -> logs/heartbeats.tsv): point RSS > 6.5 GB at 2 heartbeats in a row, swap growing across
 # 3 heartbeats, memory_pressure free < 15%, jobs/v3noao > DISK_KB_MAX, ref_overflow_total or subsampled_total != 0,
-# a nan or inf metric value in the last 2,000 lines of a copy's newest log (explained_variance exempt: SB3 prints nan
-# when the returns have zero variance; approx_kl may be inf when one ratio overflows; v3_noao_s1 post-mortem).
+# a nan or inf metric value in the last 2,000 lines of a running copy's newest log written since this guard started
+# (explained_variance exempt: SB3 prints nan when the returns have zero variance; v3_noao_s1 post-mortem). A finished
+# or dead copy's old log is never read, so an earlier night's NaN log cannot stop tonight's copies.
 # On a rule: logs/guard.STOPPED first (sticky: the supervisor launches nothing more, this guard refuses to start again,
 # and install_night.sh refuses the next night until a human has read logs/guard.log and moved the file aside), then
 # kill -TERM each copy's process group (the newest checkpoint and its .resume.pkl stay), and SIGKILL to any group still
@@ -34,13 +35,13 @@ deadline() {
     for g in $(pgids); do echo "BACKSTOP $(date -u -r "$(now)" +%FT%TZ): SIGKILL pgid $g" >> logs/guard.log; kill -KILL -- -$g; done
   fi
 }
-# First non-finite SB3 table row ("|    loss    | nan    |") per copy, from the newest log of each copy.
+# First non-finite SB3 table row ("|    loss    | nan    |") among the running copies' newest logs.
 nonfinite() {
   for k in $SEEDS; do
-    f=$(ls -t logs/${RUN}_s$k.*.log 2>/dev/null | head -1); [ -n "$f" ] || continue
+    pgrep -f "run-name ${RUN}_s$k( |$)" >/dev/null || continue
+    f=$(ls -t logs/${RUN}_s$k.*.log 2>/dev/null | head -1); [ -n "$f" ] && [ "$f" -nt "$st" ] || continue
     tail -n 2000 "$f" | grep -iE '^\|[[:space:]]+[A-Za-z0-9_./-]+[[:space:]]+\|[[:space:]]+[-+]?(nan|inf)[[:space:]]+\|' \
-      | grep -v explained_variance | grep -viE 'approx_kl[[:space:]]+\|[[:space:]]+\+?inf[[:space:]]' \
-      | head -1 | tr -s ' ' | sed "s|^|s$k |"
+      | grep -v explained_variance | head -1 | tr -s ' ' | sed "s|^|s$k |"
   done | head -1
 }
 over=0; i=0; sw=()

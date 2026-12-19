@@ -480,17 +480,17 @@ class V3MetalTrainer:
 
     def _fail_if_non_finite(self, results: Any, mb_offset: int, n_per_epoch: int) -> None:
         """Raise `FloatingPointError` (and poison the trainer) if the last native call produced a non-finite loss
-        statistic or a non-finite global grad norm. The Adam step of such a minibatch was skipped on the GPU, so the
-        weights stay as they were for diagnosis and are never copied to the CPU policy.
+        statistic (approx_kl included: +inf means a ratio overflowed) or a non-finite global grad norm.
 
-        `approx_kl` may be +inf without error: SB3 logs the same value when one sample's ratio overflows
-        (`log_ratio > 88.7`), and that sample's clipped surrogate has an exact zero gradient.
+        The GPU skipped the Adam step of every minibatch with a non-finite grad norm, so no NaN reaches the Metal
+        weights; the other minibatches of the same call did step them. The CPU policy keeps its weights from before
+        the call, because nothing is synced after a raise.
         """
         first = ctypes.c_int(-1)
         n_bad_grad = int(self.lib.metal_trainer_nonfinite_grads(self._handle, ctypes.byref(first)))
         for i, r in enumerate(results):
             vals = {f: float(getattr(r, f)) for f in _RESULT_FLOATS}
-            bad = [f for f, v in vals.items() if not math.isfinite(v) and not (f == "approx_kl" and v == math.inf)]
+            bad = [f for f, v in vals.items() if not math.isfinite(v)]
             if bad:
                 mb = mb_offset + i
                 self._poisoned = True
