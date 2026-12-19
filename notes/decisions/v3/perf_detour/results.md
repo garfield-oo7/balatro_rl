@@ -2,6 +2,53 @@
 
 This branch measures how fast the unchanged No-AO policy can learn. It makes no claim about win rate. The reference is a Git archive of `77565a0b`. The first verified change is `463a40d0`. See [STATE.md](STATE.md) for the current acceptance decisions.
 
+## Verified throughput through W3
+
+The latest accepted implementation is `83911afb`. It won all 20 paired comparisons with the archive. Three copies together delivered 65,882 steps/s at Step-0 and 64,742 at 100M. Training accounted for most of the improvement with three copies. That phase fell from 280.7 to 139.8 ms per rollout at Step-0 and from 202.2 to 122.2 ms at 100M. It includes both GPU work and waiting. The W4 driver has passed correctness checks and is still waiting for a complete speed comparison. None of its results enter this table.
+
+Each condition has five paired blocks. The Mac reported AC power on all 160 start and completion checks, at 89–90% charge with no thermal warning. I used a consistent order within each repetition, archive first, W2 for the three-copy cells, then W3. I measured updates 8–19 and checked that the other copies were running throughout. Startup and the initial checkpoint had already finished. The first row for each condition below is the archive.
+
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB | Max footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 1 | 77565a0b | 197.5 | 142.6 | 9.2 | 347.9 | 382.3 | 23,549 | 23,549 | 964 | 1,348 | 1,355 |
+| Step-0 | 1 | W3 | 180.0 | 133.3 | 2.5 | 316.1 | 322.3 | 25,919 | 25,919 | 905 | 1,296 | 1,296 |
+| Step-0 | 3 | 77565a0b | 263.3 | 280.7 | 11.2 | 560.0 | 617.0 | 14,628 | 43,946 | 976 | 1,354 | 1,369 |
+| Step-0 | 3 | W3 | 237.3 | 139.8 | 3.7 | 373.0 | 423.1 | 21,961 | 65,882 | 921 | 1,306 | 1,312 |
+| 100M | 1 | 77565a0b | 203.7 | 154.0 | 10.5 | 368.4 | 405.8 | 22,235 | 22,235 | 958 | 1,362 | 1,368 |
+| 100M | 1 | W3 | 182.2 | 119.5 | 2.6 | 304.1 | 318.5 | 26,935 | 26,935 | 920 | 1,329 | 1,331 |
+| 100M | 3 | 77565a0b | 280.3 | 202.2 | 13.2 | 533.4 | 608.2 | 15,357 | 46,268 | 986 | 1,387 | 1,397 |
+| 100M | 3 | W3 | 252.0 | 122.2 | 3.7 | 379.6 | 405.1 | 21,581 | 64,742 | 946 | 1,352 | 1,357 |
+
+The geometric mean of the paired throughput gains was 10.2% for one copy and 40.5% for three at Step-0. At 100M it was 20.7% and 33.9%. The approximate 95% intervals on these four estimates, using Student's t on log ratios, were 9.4–11.0%, 22.5–61.2%, 18.9–22.5% and 20.5–48.6% respectively. These intervals describe repeat-to-repeat variability on this Mac. They do not account for a fixed running order, a different machine or a different trained policy.
+
+### How to read the timings
+
+One rollout is 1,024 decisions in each of eight environments. Training uses five epochs of four minibatches of 2,048. There are no changes to the policies' legal actions, observations, deal stream, game rules, reward, optimizer schedule or joker order. The 100M case starts from the read-only training-seed-1 checkpoint at 100,007,936 steps. It uses its trained weights and optimizer state with the late learning-rate and entropy settings, then draws fresh deals for each training seed.
+
+Each block ran one process or three separate processes. They used training seed 1 alone or seeds 1, 2 and 3 together. I timed from entry to collection until the end of training, including the interval between iterations. Collection time excludes checkpoint work. Training includes GPU lock wait, staging, minibatches and CPU synchronization. Logging plus checkpoint time includes the rollout-start boundary, recovery verification and the interval before training. The result excludes import, compilation, startup, and the final checkpoint and model on process exit. The full run is never charged an end-of-run save on every short timing block.
+
+For a block I used mean seconds per update across its copies. The per-copy rate is 8,192 divided by that mean. The aggregate is the sum of separately observed copy rates. Reported phase times and rates are medians across blocks, so phase medians can differ slightly from the median total. The p95 uses nearest rank across measured per-process rollout times. Each memory value is a per-process maximum in MiB. Adding the peaks would count some shared resources more than once.
+
+I used `ru_maxrss`, the largest `ri_phys_footprint` observed just after a measured update, and `ri_lifetime_max_phys_footprint` from macOS `proc_pid_rusage` version 4. The latter includes process startup and final saving. For comparisons I paired aggregate rates by workload, copy count and repetition, then took the geometric mean of the ratios. A pooled three-copy result gives the two workloads equal weight. With few repeats, one busy interval can change a small gain. All complete paired blocks stay in the report.
+
+### Reproducing a block
+
+I used `git archive 77565a0b` for the control, the worktree's `.venvs/py-j130/bin/python` and separate output directories under `/tmp/perf_detour_bench`. Each process started in its own source tree. The probe set `balatro_wrappers.RUNS_ROOT` to the block directory before invoking `train_ppo_baseline.main()`. The shared interpreter supplies the archived extension when `PYTHONPATH` is unset. For the new native build I set `PYTHONPATH` to the worktree's `native/python` and used the release wheel recipe in [the blueprint](blueprint.md). The interpreter, installed module and original training jobs remain untouched.
+
+All blocks used `BALATRO_MPS_HYBRID=1`, `BALATRO_METAL_TRAIN=1`, `BALATRO_AMX_ACTOR=1`, `BALATRO_AMX_THREADS=2`, `BALATRO_PINGPONG=1`, `OMP_NUM_THREADS=1`, `VECLIB_MAXIMUM_THREADS=1` and `PYTHONHASHSEED=0`. The three processes started 400 ms apart and shared a per-user lock file. In three-copy blocks I measured only rollouts that ran while the other two processes were active. The control ignores the new lock setting.
+
+```text
+--policy v3 --native --discard-menu --shop-actions --obs-version v3 --actions 2304
+--max-steps 1000 --shop-visit-cap 30 --reward v3 --n-envs 8 --n-steps 1024
+--batch-size 2048 --n-epochs 5 --gamma 0.99 --gae-lambda 0.95 --norm-reward
+--seed-in-prefix --keep-ckpt 2 --torch-threads 2 --native-threads 3
+--lr 0.0003 --ent-coef 0.03 --lr-schedule linear --lr-final 3e-5
+--ent-schedule linear --ent-final 0.005 --schedule-steps 100000000
+--keep-ckpt-at 30000000 60000000 --seed S --run-name sS --timesteps T
+```
+
+Here `S` is the training seed. `T` equals the starting step plus 8,192 times the total rollout count, including warmups and the trailing overlap check. The 100M case adds `--init-from PATH --reseed`. Its input SHA-256 is `fb404426be33e61b32dd4d9e88524266cabdb81ebbe9fb5d72de6e878fe98fdf`. The logged late learning rate was 0.00003 and the entropy coefficient was 0.005. The stress check set the existing menu weights to 12 before the first trainer synchronization. It never changed the legal action set.
+
 ## What changed in each wave
 
 ### W1, Metal training and the lock — 463a40d0

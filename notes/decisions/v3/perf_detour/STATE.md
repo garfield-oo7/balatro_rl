@@ -17,6 +17,8 @@ Branch `perf-detour-astra-blitz`, archive reference `77565a0b`. Keep all measure
 
 - W3 rejected split products (slower, still allocated), BNNS (rounding), NEON multiplication (slower), preprojecting shop prefixes (no material gain), sharing biased Play and Discard sums (changed log probabilities) and an exact partial slot variant (−3.38% in the nested test).
 
+The full phase times, measured and lifetime memory peaks, confidence intervals and exact flags for the last accepted version are in the opening table and methods of `results.md`. The W3 benchmark labeled the live checkout `work` and its archive control `base`.
+
 ## W4 progress
 
 Dropped R1. The same-build comparison gave +0.37%, below the 2% threshold. The installed comparison gave +3.24%. The three Rust hypotheses passed parity, but the gain did not survive the rebuild control. Evidence in `w3_profile`, `r1_gate.log`, `r1_replaycheck.log`, `r1-release.log`, `r1-lint-compare.log`, `r1_ab` and `r1_matched`. The pinned Clippy reports three existing lint errors on the archive and R1. The worktree wheel and scripts are in `builds/r1`, `build_native.sh` and `compare_build.py` under the scratch root.
