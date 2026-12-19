@@ -114,7 +114,16 @@ I used the original installed extension as one control. I also rebuilt the origi
 
 The paired change was +1.29% at Step-0 and +5.22% at 100M. Across both, R1 won 7 of 8 pairs with a +3.24% geometric mean. I retained the Step-0 pair where the candidate lost 12.02%. All 1,134 loss comparisons and all deal streams matched. The Mac reported AC power at 90% throughout.
 
-**Decision pending.** The Mac went onto battery while the second comparison waited for a quiet desktop. No timing block from that comparison had started. I restored the candidate wheel and resumed the idle check once AC returned. Both benchmark arms use frozen W3 trainer scripts, with each binary loaded from the worktree. The rollout driver prototype is separate.
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 3 | W3 rebuilt | 257.3 | 134.4 | 4.1 | 395.5 | 444.4 | 20,737 | 62,213 | 926 | 1,316 |
+| Step-0 | 3 | R1 | 257.6 | 134.8 | 4.0 | 396.5 | 506.5 | 20,668 | 62,008 | 921 | 1,314 |
+| 100M | 3 | W3 rebuilt | 248.2 | 121.2 | 3.8 | 377.7 | 433.4 | 21,698 | 65,101 | 945 | 1,357 |
+| 100M | 3 | R1 | 238.6 | 123.9 | 3.6 | 367.2 | 395.5 | 22,310 | 66,930 | 950 | 1,360 |
+
+The paired change was -2.88% at Step-0 and +3.72% at 100M. Across both, R1 won 4 of 8 pairs with a +0.37% geometric mean.
+
+**Dropped R1.** Its three changes together fell short of 2% against the unchanged rebuild. The original installed binary and a fresh wheel differ enough that attributing the whole first comparison to Rust source edits would be misleading. The first attempt to measure the rebuilt control stopped before the first block when power switched to battery. I resumed on AC.
 
 Both new builds reproduced all 24,576 recorded actions, observations, masks, raw rewards, episode boundaries and events. The candidate passed 71 release tests, with one ignored speed test, and 263 Python checks with two skips. All nine policy and training-seed comparisons, deterministic repeats, resume and smoke evaluations matched the archive. The candidate's observation source digest was `3172473c710896b48ae4bb7b046cf61526688aa8b1979ce17ba31fff2ac80128`. It changes when the Rust source changes. I kept the signed files, compared repeated evaluations without timing fields, then compared the same model with both binaries and the archived model excluding only the differing file identities and timings. All gameplay records and summaries agreed.
 
