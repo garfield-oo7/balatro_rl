@@ -549,7 +549,12 @@ struct BufferSlabsC {
     uint64_t masks_base;       int64_t masks_step;
 };
 
-static void rollout_forward_amx_chunk(
+// Returns 0, or AMX_NONFINITE when a legal logit, a value or the softmax normaliser is not finite (the actions of such
+// rows are -1 and their log-probs NaN). MaskableCategorical raises ValueError on the same input; the Python wrapper does
+// too, instead of the old silent pick of the last legal action.
+static constexpr int AMX_NONFINITE = 1;
+
+static int rollout_forward_amx_chunk(
     const ActorWeights* __restrict__ W,
     int B,
     const float* __restrict__ x_pi_act,    // (B, d_pi_act) or nullptr when S != nullptr
@@ -1138,6 +1143,7 @@ static void rollout_forward_amx_chunk(
     }
 
     // 6. Masked sampling across B envs (serial when B <= 4 to avoid barrier overhead)
+    std::atomic<int> status{0};
     pool_for(B, (B > 4) ? use_gcd : 0, [&](int b) {
         int legal_idx[A_DIM];
         float legal_val[A_DIM];
@@ -1171,6 +1177,14 @@ static void rollout_forward_amx_chunk(
                 ++n_leg;
             }
         }
+        bool finite = std::isfinite(out_values[b]);
+        for (int i = 0; i < n_leg; ++i) finite = finite && std::isfinite(legal_val[i]);
+        if (!finite) {
+            out_actions[b] = -1;
+            out_log_probs[b] = NAN;
+            status.store(AMX_NONFINITE, std::memory_order_relaxed);
+            return;
+        }
         if (n_leg <= 1) {
             out_actions[b] = n_leg == 1 ? (int64_t)legal_idx[0] : 0;
             out_log_probs[b] = n_leg == 1 ? 0.0f : -std::log((float)A_DIM);
@@ -1180,6 +1194,12 @@ static void rollout_forward_amx_chunk(
         vvexpf(legal_exp, legal_val, &n_leg);
         double sum_e = 0.0;
         for (int i = 0; i < n_leg; ++i) sum_e += (double)legal_exp[i];
+        if (!(std::isfinite(sum_e) && sum_e > 0.0)) {
+            out_actions[b] = -1;
+            out_log_probs[b] = NAN;
+            status.store(AMX_NONFINITE, std::memory_order_relaxed);
+            return;
+        }
         double target = (double)u_rand[b] * sum_e;
         double cdf = 0.0;
         int chosen = n_leg - 1;
@@ -1190,9 +1210,10 @@ static void rollout_forward_amx_chunk(
         out_actions[b] = (int64_t)legal_idx[chosen];
         out_log_probs[b] = legal_val[chosen] - (float)std::log(sum_e);
     });
+    return status.load(std::memory_order_relaxed);
 }
 
-extern "C" void rollout_forward_amx(
+extern "C" int rollout_forward_amx(
     const ActorWeights* __restrict__ W,
     int B,
     const float* __restrict__ x_pi_act,
@@ -1218,10 +1239,11 @@ extern "C" void rollout_forward_amx(
     int64_t* __restrict__ out_actions,
     float* __restrict__ out_log_probs
 ) {
-    if (B <= 0) return;
+    if (B <= 0) return 0;
+    int status = 0;
     for (int off = 0; off < B; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, B - off);
-        rollout_forward_amx_chunk(
+        status |= rollout_forward_amx_chunk(
             W, cb,
             x_pi_act + (size_t)off * W->d_pi_act,
             vf_flat + (size_t)off * W->d_vf_flat,
@@ -1253,9 +1275,10 @@ extern "C" void rollout_forward_amx(
             out_log_probs + off
         );
     }
+    return status;
 }
 
-extern "C" void masked_sample_only(
+extern "C" int masked_sample_only(
     int B,
     const float* __restrict__ logits,
     const uint8_t* __restrict__ masks,
@@ -1263,7 +1286,8 @@ extern "C" void masked_sample_only(
     int64_t* __restrict__ out_actions,
     float* __restrict__ out_log_probs
 ) {
-    if (B <= 0) return;
+    if (B <= 0) return 0;
+    int status = 0;
     int legal_idx[A_DIM];
     float legal_val[A_DIM];
     float legal_exp[A_DIM];
@@ -1281,6 +1305,14 @@ extern "C" void masked_sample_only(
                 ++n_leg;
             }
         }
+        bool finite = true;
+        for (int i = 0; i < n_leg; ++i) finite = finite && std::isfinite(legal_val[i]);
+        if (!finite) {
+            out_actions[b] = -1;
+            out_log_probs[b] = NAN;
+            status = AMX_NONFINITE;
+            continue;
+        }
         if (n_leg <= 1) {
             out_actions[b] = n_leg == 1 ? (int64_t)legal_idx[0] : 0;
             out_log_probs[b] = n_leg == 1 ? 0.0f : -std::log((float)A_DIM);
@@ -1290,6 +1322,12 @@ extern "C" void masked_sample_only(
         vvexpf(legal_exp, legal_val, &n_leg);
         double sum_e = 0.0;
         for (int i = 0; i < n_leg; ++i) sum_e += (double)legal_exp[i];
+        if (!(std::isfinite(sum_e) && sum_e > 0.0)) {
+            out_actions[b] = -1;
+            out_log_probs[b] = NAN;
+            status = AMX_NONFINITE;
+            continue;
+        }
         double target = (double)u_rand[b] * sum_e;
         double cdf = 0.0;
         int chosen = n_leg - 1;
@@ -1300,6 +1338,7 @@ extern "C" void masked_sample_only(
         out_actions[b] = (int64_t)legal_idx[chosen];
         out_log_probs[b] = legal_val[chosen] - (float)std::log(sum_e);
     }
+    return status;
 }
 
 // 16-wide ARM NEON exact float32 -> uint8 conversion (rejects <0, >255, non-integer, NaN, Inf).
@@ -1435,7 +1474,7 @@ extern "C" void buf_copy_obs_and_masks(
     }
 }
 
-extern "C" void rollout_forward_amx_from_slabs_range(
+extern "C" int rollout_forward_amx_from_slabs_range(
     const ActorWeights* __restrict__ W,
     const BufferSlabsC* __restrict__ S,
     int env_start,
@@ -1451,7 +1490,8 @@ extern "C" void rollout_forward_amx_from_slabs_range(
     int64_t* __restrict__ out_actions,
     float* __restrict__ out_log_probs
 ) {
-    if (env_count <= 0) return;
+    if (env_count <= 0) return 0;
+    int status = 0;
     const int64_t p = (int64_t)pos;
 
     const float* jk = reinterpret_cast<const float*>(S->joker_base + (uint64_t)(p * S->joker_step));
@@ -1474,7 +1514,7 @@ extern "C" void rollout_forward_amx_from_slabs_range(
     for (int off = 0; off < env_count; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, env_count - off);
         int goff = env_start + off;
-        rollout_forward_amx_chunk(
+        status |= rollout_forward_amx_chunk(
             W, cb,
             nullptr,
             nullptr,
@@ -1506,9 +1546,10 @@ extern "C" void rollout_forward_amx_from_slabs_range(
             out_log_probs + off
         );
     }
+    return status;
 }
 
-extern "C" void rollout_forward_amx_from_slabs(
+extern "C" int rollout_forward_amx_from_slabs(
     const ActorWeights* __restrict__ W,
     const BufferSlabsC* __restrict__ S,
     int B,
@@ -1523,7 +1564,7 @@ extern "C" void rollout_forward_amx_from_slabs(
     int64_t* __restrict__ out_actions,
     float* __restrict__ out_log_probs
 ) {
-    rollout_forward_amx_from_slabs_range(
+    return rollout_forward_amx_from_slabs_range(
         W, S, 0, B, pos, x_pi_buf, vf_flat_buf, u_rand, use_gcd,
         out_values, out_latent_pi, out_logits, out_actions, out_log_probs
     );

@@ -12,6 +12,7 @@ from __future__ import annotations
 import ctypes
 import functools
 import hashlib
+import math
 import os
 import platform
 import shutil
@@ -148,6 +149,9 @@ class _MinibatchResultC(ctypes.Structure):
     ]
 
 
+_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss")
+
+
 def _cache_dir() -> Path:
     base = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
     return base / "balatro_rl"
@@ -218,6 +222,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_get_steps.restype = None
         lib.metal_trainer_is_poisoned.argtypes = [ctypes.c_void_p]
         lib.metal_trainer_is_poisoned.restype = ctypes.c_int
+        lib.metal_trainer_nonfinite_grads.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)]
+        lib.metal_trainer_nonfinite_grads.restype = ctypes.c_int
         lib.metal_trainer_stage_rollout.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RolloutObsPtrsC)]
         lib.metal_trainer_stage_rollout.restype = None
         lib.metal_trainer_run_minibatches.argtypes = [
@@ -472,6 +478,33 @@ class V3MetalTrainer:
             self._poisoned = True
             raise RuntimeError("Native Metal trainer was invalidated after a GPU command buffer failure")
 
+    def _fail_if_non_finite(self, results: Any, mb_offset: int, n_per_epoch: int) -> None:
+        """Raise `FloatingPointError` (and poison the trainer) if the last native call produced a non-finite loss
+        statistic or a non-finite global grad norm. The Adam step of such a minibatch was skipped on the GPU, so the
+        weights stay as they were for diagnosis and are never copied to the CPU policy.
+
+        `approx_kl` may be +inf without error: SB3 logs the same value when one sample's ratio overflows
+        (`log_ratio > 88.7`), and that sample's clipped surrogate has an exact zero gradient.
+        """
+        first = ctypes.c_int(-1)
+        n_bad_grad = int(self.lib.metal_trainer_nonfinite_grads(self._handle, ctypes.byref(first)))
+        for i, r in enumerate(results):
+            vals = {f: float(getattr(r, f)) for f in _RESULT_FLOATS}
+            bad = [f for f, v in vals.items() if not math.isfinite(v) and not (f == "approx_kl" and v == math.inf)]
+            if bad:
+                mb = mb_offset + i
+                self._poisoned = True
+                raise FloatingPointError(
+                    f"V3MetalTrainer: non-finite {', '.join(bad)} at minibatch {mb} (epoch {mb // n_per_epoch}): {vals}; "
+                    f"{n_bad_grad} minibatch(es) in this call had a non-finite grad norm and skipped their Adam step"
+                )
+        if n_bad_grad:
+            self._poisoned = True
+            raise FloatingPointError(
+                f"V3MetalTrainer: non-finite global grad norm at minibatch {mb_offset + first.value} "
+                f"(epoch {(mb_offset + first.value) // n_per_epoch}); {n_bad_grad} minibatch(es) skipped their Adam step"
+            )
+
     def __del__(self) -> None:
         h = getattr(self, "_handle", None)
         if h:
@@ -713,6 +746,7 @@ class V3MetalTrainer:
             if ran != n_mb_tot:
                 self._poisoned = True
                 raise RuntimeError(f"Native Metal trainer command buffer failed (rc={ran}, expected={n_mb_tot})")
+            self._fail_if_non_finite(res_arr, 0, n_mb_ep)
             for i in range(ran):
                 r = res_arr[i]
                 pg_losses.append(float(r.pg_loss))
@@ -740,6 +774,7 @@ class V3MetalTrainer:
                     if ran < 0 or (not check_kl and ran != n_mb_ep):
                         self._poisoned = True
                         raise RuntimeError(f"Native Metal trainer command buffer failed (rc={ran})")
+                    self._fail_if_non_finite(res_arr[:ran], epoch * n_mb_ep, n_mb_ep)
                     for i in range(ran):
                         r = res_arr[i]
                         pg_losses.append(float(r.pg_loss))
@@ -767,6 +802,8 @@ class V3MetalTrainer:
                         if ran_one != 1:
                             self._poisoned = True
                             raise RuntimeError(f"Native Metal trainer command buffer failed on tail minibatch (rc={ran_one})")
+                        n_mb_ep = -(-total // batch_size)
+                        self._fail_if_non_finite(res_one, epoch * n_mb_ep + start // batch_size, n_mb_ep)
                         r = res_one[0]
                         pg_losses.append(float(r.pg_loss))
                         entropy_losses.append(float(r.ent_loss))
@@ -784,6 +821,9 @@ class V3MetalTrainer:
                 if not continue_training:
                     break
 
+        if not np.isfinite(self._param_buf).all():
+            self._poisoned = True
+            raise FloatingPointError("V3MetalTrainer: non-finite weights after the Adam step; not copied to the CPU policy")
         self.sync_weights_to_cpu()
         return {
             "entropy_losses": entropy_losses,
