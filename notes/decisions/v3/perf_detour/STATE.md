@@ -25,8 +25,8 @@ Dropped R1. The same-build comparison gave +0.37%, below the 2% threshold. The i
 
 ### R2 verification
 
-The isolated driver passes the nine trajectory checks, both repeats of V3_SMOKE, the per-step stop and resume check, 271 focused Python tests and 67 Rust release tests. The whole Python suite has 1,234 passes, 131 skips and the same 19 failing cases as the archive. One failure on the worktree is the old source pin, and the unchanged checker passes 15 of 15 with the measured new digest. The standalone driver patch is `r2a.patch`. The binary is `builds/r2b/native/python/balatro_native/_native.abi3.so`. See `r2b-combined.log`, `r2b_verify.log`, `r2b_sweep.log`, `r2b_eval.log`, `r2ball.log`, `r2ball-stock.log`, `r2b-pins.log` and `r2b-lint-compare.log`. No change to the shared installation or game engine.
+The two shared-pool candidates missed 2%. Their source is saved in `r2a.patch` and `driver_experiment.py` under the scratch directory. Evidence in `r2b_ab`, `r2b_gate.log`, `r2c_ab`, `r2c_gate.log`, `r2ball.log`, `r2ball-stock.log`, `r2b-pins.log`, `r2b-lint-compare.log` and the timing tables in the report. Keep the signed smoke outputs intact.
 
 ## Next
 
-Finish `r2b_ab`. If the existing timing process has stopped, use `bash /tmp/perf_detour_bench/clean.sh bash /tmp/perf_detour_bench/native_pairs.sh r2b_ab work+native+BALATRO_FUSED_ROLLOUT=0 work+native --continue-blocks` on quiet AC in the approved window. The gate uses four alternating pairs at each stage and the geometric mean of the eight paired three-copy ratios. Only commit a measured gain of at least 2%. Then profile remaining simulator work, measure the four Tier A cases against the archive, and commit the exact report before working on optional B1, B2 and conditional B3.
+Check the remaining scheduling option with the original AMX helper. Compare only the finished profiles. No engine repin, scripted play or global fast math.

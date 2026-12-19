@@ -178,7 +178,7 @@ Both new builds reproduced all 24,576 recorded actions, observations, masks, raw
 
 #### R2, one call for all eight environments
 
-The W3 trainer called Rust and C++ at every half-step. In the prototype Python draws exactly the same uniform random numbers up front. Rust calls the existing AMX policy on the same two groups of four environments while the opposite group advances. A single pool supplies simulator workers and a helper for the policy. The calling thread can finish the job on its own. Rust returns the actions, values, log probabilities, rewards, done flags and events in step order. Python still applies the episode updates, truncation corrections, normalization, callbacks and advantages.
+The W3 trainer called Rust and C++ at every half-step. In the prototype Python draws exactly the same uniform random numbers up front. Rust calls the existing AMX policy on the same two groups of four environments while the opposite group advances. In the first prototype a single pool supplies simulator workers and a helper for the policy. The calling thread can finish the job on its own. Rust returns the actions, values, log probabilities, rewards, done flags and events in step order. Python still applies the episode updates, truncation corrections, normalization, callbacks and advantages.
 
 The driver runs only on the standard eight-environment stack with the original callback methods, three simulator threads and two actor threads. The Python package must expose the new native method. Older installations, custom callbacks and other layouts use the existing path. Setting `BALATRO_FUSED_ROLLOUT=0` forces that path with the same wheel for comparisons.
 
@@ -190,7 +190,29 @@ I first ran the driver alongside the discard prototype while the Mac was too bus
 
 The isolated full suite again passed 1,234 tests, skipped 131 and failed on 19 test names that also failed in the archive. One failure differed in cause. In the archive, the smoke check expected its own installed extension under the checkout. The prototype loaded its own extension, but the historical test pins the original `64cabfd4…` source digest. With the newly recorded `12f3f8c8…` digest the same checker passed all 15 predicates on the same two-deal fixture. Supplying the old digest failed exactly the three source-identity checks. The old tests and pins stayed intact.
 
-**Pending speed comparison.** The code remains a worktree prototype until the three-copy trials finish. The two arms load the same extension. Only the control sets `BALATRO_FUSED_ROLLOUT=0`.
+Each comparison used the same worktree extension for both arms. Only the per-step control set `BALATRO_FUSED_ROLLOUT=0`. Every arm ran in fresh processes, with four alternating pairs at each stage. Each process ran 27 rollouts, with rollouts 8–19 timed. Each comparison matched all 1,134 logged loss values and every deal stream. Each build also ran the clean-shell parity checks before timing.
+
+**A shared worker pool.** The first simulator worker helped the AMX policy. A third background worker took simulator work while it was busy. Paired throughput changed by -1.89% at Step-0 and +4.44% at 100M. The combined change was +1.23% with 4 of 8 pairs faster.
+
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 3 | Per step | 226.4 | 139.6 | 3.6 | 369.4 | 393.3 | 22,179 | 66,540 | 916 | 1,316 |
+| Step-0 | 3 | One call | 226.1 | 146.1 | 3.9 | 376.1 | 411.5 | 21,784 | 65,353 | 947 | 1,328 |
+| 100M | 3 | Per step | 240.1 | 125.2 | 3.5 | 369.0 | 404.9 | 22,201 | 66,604 | 946 | 1,357 |
+| 100M | 3 | One call | 225.4 | 121.4 | 3.5 | 349.5 | 380.1 | 23,436 | 70,309 | 950 | 1,358 |
+
+**A dedicated worker for the actor.** I reserved the extra worker to help the policy and gave it the same scheduling priority as the original AMX helper. The two ordinary simulator workers retained their existing priority. Paired throughput changed by -0.79% at Step-0 and +4.24% at 100M. The combined change was +1.69% with 4 of 8 pairs faster.
+
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 3 | Per step | 228.9 | 137.1 | 3.6 | 369.7 | 387.3 | 22,158 | 66,477 | 915 | 1,309 |
+| Step-0 | 3 | One call | 214.5 | 152.2 | 3.7 | 371.0 | 403.8 | 22,078 | 66,236 | 948 | 1,331 |
+| 100M | 3 | Per step | 236.0 | 125.6 | 3.5 | 366.2 | 409.2 | 22,372 | 67,124 | 950 | 1,362 |
+| 100M | 3 | One call | 225.0 | 121.6 | 3.6 | 351.2 | 384.3 | 23,323 | 69,974 | 950 | 1,358 |
+
+This build used observation source digest `4fdb186e2b91a959cb49369bd9fac5dd3a0501d592c2fac3d1a0fc8d4f065ded` and module SHA-256 `62421f11b869912fc1b3f37ac790dcfa72970921d4505454d2c1596742caac41`.
+
+**Neither shared-pool implementation cleared 2%. The remaining candidate will keep the original C++ helper while retaining one call per rollout.**
 
 ## Checks against the archived code
 
