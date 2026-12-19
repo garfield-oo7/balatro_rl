@@ -35,14 +35,17 @@ BASE_SHAPES = {
 V3_MAX_COUNTS, D_V3, SHOP_BASE_V3, SHOP_CARDS_V3, SHOP_REF_WIDTH_V3, ACTIONS_V3 = _native.v3_shapes()
 #: v3.1 `hand_cap=32` (notes/decisions/v3/v31/build_plan.md section 2): the hand rows and the `hand_refs` shape
 HAND_ROWS_V31, HAND_REFS_V3 = _native.v31_hand_shapes()
+#: `--joker-moves` (arm J): `pending` dim, `move_jokers` (16, 15), `move_refs` (32, 5)
+PENDING_DIM, MOVE_JOKERS_V3, MOVE_REFS_V3 = _native.v3_move_shapes()
 
 
 def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_swaps: bool = False,
-           obs_version: str = "v1", v3_shop: bool = False, hand_cap: int = 8) -> dict[str, tuple[int, ...]]:
+           obs_version: str = "v1", v3_shop: bool = False, hand_cap: int = 8,
+           joker_moves: bool = False) -> dict[str, tuple[int, ...]]:
     """`shop_rows`: the shop_actions cap when the env has the key (piece S, v1/v2), else None. `shop_swaps` (shop08):
     rows of 63 (the SWAP column), else 62. `obs_version` "v3": the v3 entity caps and the `v3` key; `v3_shop`: the v3
     shop keys `shop_base`, `shop_cards`, `shop_refs` (build plan 2.2). `hand_cap=32` (v3.1): 32 hand rows and
-    `hand_refs`."""
+    `hand_refs`. `joker_moves=True`: `pending`, `move_jokers`, `move_refs`."""
     s = dict(BASE_SHAPES)
     v3 = obs_version == "v3"
     if v3:
@@ -59,6 +62,10 @@ def shapes(actions: int, discard_menu: bool, shop_rows: int | None = None, shop_
         s["shop_base"], s["shop_cards"], s["shop_refs"] = tuple(SHOP_BASE_V3), tuple(SHOP_CARDS_V3), (actions, SHOP_REF_WIDTH_V3)
     if v3:
         s["v3"] = (D_V3,)
+    if joker_moves:
+        s["pending"] = (PENDING_DIM,)
+        s["move_jokers"] = tuple(MOVE_JOKERS_V3)
+        s["move_refs"] = tuple(MOVE_REFS_V3)
     return s
 
 

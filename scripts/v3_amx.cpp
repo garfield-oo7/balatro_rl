@@ -314,6 +314,16 @@ struct ActorWeights {
     const float* shop_mid_b;    // (64,)
     const float* shop_out_w;    // (64,)
     float        shop_out_b;
+
+    // Move head (--joker-moves, optional: has_move_head == 0 leaves everything as before)
+    int          has_move_head;
+    const float* move_row_w;    // (64, 83)
+    const float* move_row_b;    // (64,)
+    const float* move_ctx_w;    // (64, 128)
+    const float* move_mid_w;    // (64, 64)
+    const float* move_mid_b;    // (64,)
+    const float* move_out_w;    // (64,)
+    float        move_out_b;
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -321,6 +331,10 @@ static constexpr int N_SLOTS = 436;
 static constexpr int A_DIM = 2304;
 static constexpr int ROW_W = 108;
 static constexpr int ROW_IN_W = 115;
+static constexpr int MOVE_JOKERS_N = 16;
+static constexpr int MOVE_REFS_N = 32;
+static constexpr int MOVE_REFS_W = 5;
+static constexpr int MOVE_ROW_IN_W = 83;
 
 static inline void silu_inplace(float* x, int n) {
     alignas(64) float neg[2048];
@@ -547,6 +561,9 @@ struct BufferSlabsC {
     uint64_t shop_item_base;   int64_t shop_item_step;
     uint64_t consumable_base;  int64_t consumable_step;
     uint64_t masks_base;       int64_t masks_step;
+    uint64_t pending_base;     int64_t pending_step;
+    uint64_t move_jokers_base; int64_t move_jokers_step;
+    uint64_t move_refs_base;   int64_t move_refs_step;
 };
 
 // Returns 0, or AMX_NONFINITE when a legal logit, a value or the softmax normaliser is not finite (the actions of such
@@ -575,6 +592,9 @@ static int rollout_forward_amx_chunk(
     const uint8_t* __restrict__ shop_refs_u8, // (B, 2304, 4) uint8 or nullptr if float32 shop_refs
     const float* __restrict__ shop_item,   // (B, 10, 9) or nullptr if !any_shop
     const float* __restrict__ consumable,  // (B, 4, 7) or nullptr if !any_shop
+    const float* __restrict__ pending_obs, // (B, 16) or nullptr if !has_move_head
+    const float* __restrict__ move_jokers, // (B, 16, 15) or nullptr if !has_move_head
+    const float* __restrict__ move_refs,   // (B, 32, 5) or nullptr if !has_move_head
     const uint8_t* __restrict__ masks,     // (B, 2304)
     const float* __restrict__ u_rand,      // (B,)
     int use_gcd,
@@ -584,12 +604,15 @@ static int rollout_forward_amx_chunk(
     int64_t* __restrict__ out_actions,     // (B,)
     float* __restrict__ out_log_probs      // (B,)
 ) {
-    // Detect shop phase per env
+    // Detect substep & shop phase per env
+    uint8_t substep_mask[MAX_CHUNK];
     uint8_t shop_mask[MAX_CHUNK];
     int any_shop = 0;
     for (int b = 0; b < B; ++b) {
+        uint8_t is_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
+        substep_mask[b] = is_sub;
         const float* g = global_obs + (size_t)b * 235;
-        uint8_t is_sh = (g[3] > 0.5f || g[4] > 0.5f) ? 1 : 0;
+        uint8_t is_sh = (!is_sub && (g[3] > 0.5f || g[4] > 0.5f)) ? 1 : 0;
         shop_mask[b] = is_sh;
         any_shop |= is_sh;
     }
@@ -671,10 +694,10 @@ static int rollout_forward_amx_chunk(
     alignas(64) float h_vf1[MAX_CHUNK * 128];
     alignas(64) float h_vf2[MAX_CHUNK * 128];
 
-    // Check if any non-shop env has a legal action >= 436 (cheap NEON scan)
+    // Check if any non-shop non-substep env has a legal action >= 436 (cheap NEON scan)
     int need_full_act = 0;
     for (int b = 0; b < B && !need_full_act; ++b) {
-        if (shop_mask[b]) continue;
+        if (shop_mask[b] || substep_mask[b]) continue;
         const uint8_t* mk = masks + (size_t)b * A_DIM;
         int a = N_SLOTS;
         uint8x16_t acc = vdupq_n_u8(0);
@@ -794,7 +817,7 @@ static int rollout_forward_amx_chunk(
     const float32x4_t vmw4 = vdupq_n_f32(W->menu_w[4]);
 
     for (int b = 0; b < B; ++b) {
-        if (shop_mask[b]) continue;
+        if (shop_mask[b] || substep_mask[b]) continue;
         float* lg = out_logits + (size_t)b * A_DIM;
         const float* p0 = m0 + (size_t)b * menu_stride;
         const float* p1 = m1 + (size_t)b * menu_stride;
@@ -820,7 +843,7 @@ static int rollout_forward_amx_chunk(
     int hand_lay[MAX_CHUNK];
     int n_hand = 0;
     for (int b = 0; b < B; ++b) {
-        if (shop_mask[b]) continue;
+        if (shop_mask[b] || substep_mask[b]) continue;
         const float* g = global_obs + (size_t)b * 235;
         int h = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 0]), 0), 8);
         int on = (g[1] > 0.5f)
@@ -1142,13 +1165,95 @@ static int rollout_forward_amx_chunk(
         }
     }
 
+    // 5b. Move head (--joker-moves): runs after shop_head / -1e8 fill, overwrites move_refs action indices.
+    if (W->has_move_head && move_jokers != nullptr && move_refs != nullptr) {
+        alignas(64) float xm[MOVE_REFS_N * MOVE_ROW_IN_W];
+        alignas(64) float ctx_m[64];
+        alignas(64) float h1_m[MOVE_REFS_N * 64];
+        alignas(64) float h2_m[MOVE_REFS_N * 64];
+        alignas(64) float z_m[MOVE_REFS_N];
+        int act_m[MOVE_REFS_N];
+        for (int b = 0; b < B; ++b) {
+            float* lg = out_logits + (size_t)b * A_DIM;
+            if (substep_mask[b]) {
+                float32x4_t vneg = vdupq_n_f32(-1e8f);
+                for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
+            }
+            const float* refs = move_refs + (size_t)b * MOVE_REFS_N * MOVE_REFS_W;
+            const float* mj = move_jokers + (size_t)b * MOVE_JOKERS_N * 15;
+            int nm = 0;
+            for (int r = 0; r < MOVE_REFS_N; ++r) {
+                const float* rr = refs + r * MOVE_REFS_W;
+                if (rr[0] <= 0.5f) continue;
+                int kind = (int)std::lrintf(rr[0]);
+                int a_idx = (int)std::lrintf(rr[1]);
+                int fr = (int)std::lrintf(rr[2]);
+                int to = (int)std::lrintf(rr[3]);
+                float is_undo = (float)std::lrintf(rr[4]);
+                float* dst = xm + nm * MOVE_ROW_IN_W;
+                std::memset(dst, 0, MOVE_ROW_IN_W * sizeof(float));
+                int kc = std::min(std::max(kind - 1, 0), 2);
+                dst[kc] = 1.0f;
+                int fr_ok = (fr >= 1 && fr <= MOVE_JOKERS_N) ? 1 : 0;
+                int to_ok = (to >= 1 && to <= MOVE_JOKERS_N) ? 1 : 0;
+                int fk = 0, tk = 0;
+                if (fr_ok) {
+                    const float* frow = mj + (fr - 1) * 15;
+                    std::memcpy(dst + 3, frow, 15 * sizeof(float));
+                    dst[18 + (fr - 1)] = 1.0f;
+                    fk = std::min(std::max((int)std::lrintf(frow[0] * (float)W->n_keys), 0), W->n_keys);
+                }
+                if (to_ok) {
+                    const float* trow = mj + (to - 1) * 15;
+                    std::memcpy(dst + 34, trow, 15 * sizeof(float));
+                    dst[49 + (to - 1)] = 1.0f;
+                    tk = std::min(std::max((int)std::lrintf(trow[0] * (float)W->n_keys), 0), W->n_keys);
+                }
+                dst[65] = is_undo;
+                dst[66] = (kind == 3 && fr_ok && to_ok) ? ((float)(to - fr) / (float)MOVE_JOKERS_N) : 0.0f;
+                std::memcpy(dst + 67, W->pi_key_emb + (size_t)fk * 8, 8 * sizeof(float));
+                std::memcpy(dst + 75, W->pi_key_emb + (size_t)tk * 8, 8 * sizeof(float));
+                act_m[nm] = a_idx;
+                ++nm;
+            }
+            if (nm == 0) continue;
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 128, 1.0f,
+                        W->move_ctx_w, 128, out_latent_pi + b * 128, 1, 0.0f, ctx_m, 1);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, 64, MOVE_ROW_IN_W, 1.0f,
+                        xm, MOVE_ROW_IN_W, W->move_row_w, MOVE_ROW_IN_W, 0.0f, h1_m, 64);
+            for (int r = 0; r < nm; ++r) {
+                float* hr = h1_m + r * 64;
+                for (int j = 0; j < 64; j += 4) {
+                    float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->move_row_b + j), vld1q_f32(ctx_m + j)));
+                    vst1q_f32(hr + j, v);
+                }
+            }
+            int n64 = nm * 64;
+            vvtanhf(h1_m, h1_m, &n64);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, 64, 64, 1.0f,
+                        h1_m, 64, W->move_mid_w, 64, 0.0f, h2_m, 64);
+            for (int r = 0; r < nm; ++r) {
+                float* hr = h2_m + r * 64;
+                for (int j = 0; j < 64; j += 4) {
+                    vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->move_mid_b + j)));
+                }
+            }
+            vvtanhf(h2_m, h2_m, &n64);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, nm, 64, 1.0f, h2_m, 64, W->move_out_w, 1, 0.0f, z_m, 1);
+            const float mob = W->move_out_b;
+            for (int r = 0; r < nm; ++r) {
+                lg[act_m[r]] = z_m[r] + mob;
+            }
+        }
+    }
+
     // 6. Masked sampling across B envs (serial when B <= 4 to avoid barrier overhead)
     std::atomic<int> status{0};
     pool_for(B, (B > 4) ? use_gcd : 0, [&](int b) {
         int legal_idx[A_DIM];
         float legal_val[A_DIM];
         float legal_exp[A_DIM];
-        int scan_lim = (shop_mask[b] || need_full_act) ? A_DIM : N_SLOTS;
+        int scan_lim = (shop_mask[b] || substep_mask[b] || need_full_act) ? A_DIM : N_SLOTS;
         const float* lg = out_logits + (size_t)b * A_DIM;
         const uint8_t* mk = masks + (size_t)b * A_DIM;
         int n_leg = 0;
@@ -1230,6 +1335,9 @@ extern "C" int rollout_forward_amx(
     const float* __restrict__ shop_refs,
     const float* __restrict__ shop_item,
     const float* __restrict__ consumable,
+    const float* __restrict__ pending_obs,
+    const float* __restrict__ move_jokers,
+    const float* __restrict__ move_refs,
     const uint8_t* __restrict__ masks,
     const float* __restrict__ u_rand,
     int use_gcd,
@@ -1265,6 +1373,9 @@ extern "C" int rollout_forward_amx(
             nullptr,
             shop_item ? (shop_item + (size_t)off * W->shop_item_n * W->shop_item_w) : nullptr,
             consumable ? (consumable + (size_t)off * W->consumable_dim) : nullptr,
+            pending_obs ? (pending_obs + (size_t)off * 16) : nullptr,
+            move_jokers ? (move_jokers + (size_t)off * MOVE_JOKERS_N * 15) : nullptr,
+            move_refs ? (move_refs + (size_t)off * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
             masks + (size_t)off * A_DIM,
             u_rand + off,
             use_gcd,
@@ -1510,6 +1621,9 @@ extern "C" int rollout_forward_amx_from_slabs_range(
     const float* si = reinterpret_cast<const float*>(S->shop_item_base + (uint64_t)(p * S->shop_item_step));
     const float* co = reinterpret_cast<const float*>(S->consumable_base + (uint64_t)(p * S->consumable_step));
     const uint8_t* mk = reinterpret_cast<const uint8_t*>(S->masks_base + (uint64_t)(p * S->masks_step));
+    const float* pe = S->pending_base ? reinterpret_cast<const float*>(S->pending_base + (uint64_t)(p * S->pending_step)) : nullptr;
+    const float* mj = S->move_jokers_base ? reinterpret_cast<const float*>(S->move_jokers_base + (uint64_t)(p * S->move_jokers_step)) : nullptr;
+    const float* mr = S->move_refs_base ? reinterpret_cast<const float*>(S->move_refs_base + (uint64_t)(p * S->move_refs_step)) : nullptr;
 
     for (int off = 0; off < env_count; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, env_count - off);
@@ -1536,6 +1650,9 @@ extern "C" int rollout_forward_amx_from_slabs_range(
             sr_u8 + (size_t)goff * A_DIM * 4,
             si + (size_t)goff * W->shop_item_n * W->shop_item_w,
             co + (size_t)goff * W->consumable_dim,
+            pe ? (pe + (size_t)goff * 16) : nullptr,
+            mj ? (mj + (size_t)goff * MOVE_JOKERS_N * 15) : nullptr,
+            mr ? (mr + (size_t)goff * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
             mk + (size_t)goff * A_DIM,
             u_rand + off,
             use_gcd,

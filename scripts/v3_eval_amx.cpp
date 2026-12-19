@@ -148,6 +148,8 @@ extern "C" void eval_nonshop_exact_amx(
     const float* __restrict__ m0, const float* __restrict__ m1, const float* __restrict__ m2,
     const float* __restrict__ m3, const float* __restrict__ m4,
     const uint8_t* __restrict__ mask,      // (2304,)
+    int override_a,                        // -1 if unused, else action index overwritten by move_head
+    float override_z,                      // exact PyTorch move_head logit for override_a
     int64_t* __restrict__ out_action,
     float* __restrict__ out_margin,
     float* __restrict__ out_err_bound
@@ -404,7 +406,7 @@ extern "C" void eval_nonshop_exact_amx(
 
     for (int i = 0; i < n_leg_lt; ++i) {
         int a = leg_lt[i];
-        float v = lg_lt[a];
+        float v = (a == override_a) ? override_z : lg_lt[a];
         if (!std::isfinite(v)) { bad = true; break; }
         if (seen == 0 || v > top1) {
             if (seen > 0) top2 = top1;
@@ -418,10 +420,15 @@ extern "C" void eval_nonshop_exact_amx(
     if (!bad) {
         for (int i = 0; i < n_leg_ge; ++i) {
             int a = leg_ge[i];
-            float v = dot128(W->act_w + (size_t)a * 128, latent_pi) + W->act_b[a];
+            float v;
+            if (a == override_a) {
+                v = override_z;
+            } else {
+                v = dot128(W->act_w + (size_t)a * 128, latent_pi) + W->act_b[a];
+                double ea = g_act * ((double)W->act_w_l2[a] * lat_l2 + (double)W->act_b_abs[a]);
+                if (ea > max_act_err) max_act_err = ea;
+            }
             if (!std::isfinite(v)) { bad = true; break; }
-            double ea = g_act * ((double)W->act_w_l2[a] * lat_l2 + (double)W->act_b_abs[a]);
-            if (ea > max_act_err) max_act_err = ea;
             if (seen == 0 || v > top1) {
                 if (seen > 0) top2 = top1;
                 top1 = v;
@@ -439,6 +446,11 @@ extern "C" void eval_nonshop_exact_amx(
                           + (double)W->max_act_b_abs
                           + max_menu_bias_all
                           + (slot_on ? ((double)W->slot_w2_l1 + (double)W->slot_b2_abs) : 0.0);
+    if (override_a >= 0) {
+        if (!std::isfinite(override_z)) bad = true;
+        double oz = std::fabs((double)override_z);
+        if (oz > max_raw_all_ub) max_raw_all_ub = oz;
+    }
     double logsumexp_ub = max_raw_all_ub + 7.75; // log(2304) < 7.7425
     double norm_err = 4.0 * U32 * (max_raw_all_ub + logsumexp_ub + 1.0);
     double err_bound = max_act_err + max_slot_err + norm_err;

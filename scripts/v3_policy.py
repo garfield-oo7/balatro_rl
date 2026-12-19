@@ -38,13 +38,15 @@ from stable_baselines3.common.policies import BaseModel
 from stable_baselines3.common.preprocessing import preprocess_obs
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, CombinedExtractor
 
-from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, NEG, ShopHeadPolicy
+from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, ShopHeadPolicy
 from shop_view import KEY, NCARDS, VALID
 from slot_head import SlotHeadPolicy
+from v3_shapes import MOVE_JOKERS_V3, MOVE_ROW_IN_W
 
 MENU_KEYS = ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio")
 REF_KEYS = ("shop_base", "shop_cards", "shop_refs")
-ROW_KEYS = REF_KEYS + ("shop_actions",)    # the shop-row keys: read by the head and the critic pooling, never flattened
+MOVE_ROW_KEYS = ("move_jokers", "move_refs")
+ROW_KEYS = REF_KEYS + ("shop_actions",) + MOVE_ROW_KEYS    # row keys: read by heads/critic pooling, never flattened
 VF_ROW = 64                         # width of one encoded shop row in the critic
 NET_ARCH = [128, 128]
 
@@ -68,9 +70,47 @@ def row_shape(space: gym.spaces.Dict) -> tuple[int, int]:
 
 
 def shop_phase(obs: dict) -> th.Tensor:
-    """(B,) bool: the decision is in the shop or pack_opening phase."""
+    """(B,) bool: the decision is in the shop or pack_opening phase (and top-level when `pending` is present)."""
     g = obs["global"]
-    return (g[:, G_PHASE_SHOP] > 0.5) | (g[:, G_PHASE_PACK] > 0.5)
+    sh = (g[:, G_PHASE_SHOP] > 0.5) | (g[:, G_PHASE_PACK] > 0.5)
+    if "pending" in obs:
+        sh = sh & (obs["pending"][:, 0] > 0.5)
+    return sh
+
+
+def move_rows(obs: dict, n_keys: int) -> tuple[th.Tensor, th.Tensor, th.Tensor, th.Tensor, th.Tensor]:
+    """Populated `--joker-moves` entries across the batch: `(b, a, base_67, from_key_id, to_key_id)`."""
+    refs = obs["move_refs"]
+    mj = obs["move_jokers"].float()
+    dtype = mj.dtype
+    device = mj.device
+    b, r = th.nonzero(refs[..., 0] > 0.5, as_tuple=True)
+    if len(b) == 0:
+        empty_i = b.new_empty(0, dtype=th.long)
+        return empty_i, empty_i, mj.new_empty((0, 67)), empty_i, empty_i
+    row = th.round(refs[b, r]).long()
+    kind = row[:, 0]
+    a = row[:, 1]
+    fr = row[:, 2]
+    to = row[:, 3]
+    is_undo = row[:, 4].to(dtype)
+    n_slots = MOVE_JOKERS_V3[0]
+    fr_valid = (fr >= 1) & (fr <= n_slots)
+    to_valid = (to >= 1) & (to <= n_slots)
+    fr_idx = th.where(fr_valid, fr, fr.new_zeros(()))
+    to_idx = th.where(to_valid, to, to.new_zeros(()))
+    mj_pad = F.pad(mj, (0, 0, 1, 0))
+    fr_row = mj_pad[b, fr_idx]
+    to_row = mj_pad[b, to_idx]
+    kind_oh = F.one_hot((kind - 1).clamp(0, 2), 3).to(dtype)
+    fr_oh = F.one_hot((fr_idx - 1).clamp(0, n_slots - 1), n_slots).to(dtype) * fr_valid.unsqueeze(-1).to(dtype)
+    to_oh = F.one_hot((to_idx - 1).clamp(0, n_slots - 1), n_slots).to(dtype) * to_valid.unsqueeze(-1).to(dtype)
+    dir_dist = th.where((kind == 3) & fr_valid & to_valid, (to - fr).to(dtype) / float(n_slots),
+                        th.zeros(len(b), dtype=dtype, device=device))
+    base_67 = th.cat([kind_oh, fr_row, fr_oh, to_row, to_oh, is_undo.unsqueeze(-1), dir_dist.unsqueeze(-1)], dim=1)
+    fr_key = th.where(fr_valid, th.round(fr_row[:, 0] * n_keys).long().clamp(0, n_keys), fr.new_zeros(()))
+    to_key = th.where(to_valid, th.round(to_row[:, 0] * n_keys).long().clamp(0, n_keys), to.new_zeros(()))
+    return b, a, base_67, fr_key, to_key
 
 
 def shop_rows(obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
@@ -191,6 +231,18 @@ class V3Policy(ShopHeadPolicy):
         self.reference = is_reference(self.observation_space)
         if self.swaps:
             raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
+        self.joker_moves = "move_refs" in self.observation_space.spaces
+        if self.joker_moves:
+            latent = self.mlp_extractor.latent_dim_pi
+            self.move_row = th.nn.Linear(MOVE_ROW_IN_W, HIDDEN)
+            self.move_ctx = th.nn.Linear(latent, HIDDEN, bias=False)
+            self.move_mid = th.nn.Linear(HIDDEN, HIDDEN)
+            self.move_out = th.nn.Linear(HIDDEN, 1)
+            th.nn.init.zeros_(self.move_out.weight)
+            th.nn.init.zeros_(self.move_out.bias)
+            self.optimizer = self.optimizer_class(
+                self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs
+            )
         self._mode_synced: bool | None = None
         self._cache_shop_rows: bool = False
         self._cached_shop_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
@@ -263,8 +315,18 @@ class V3Policy(ShopHeadPolicy):
         if obs is None:
             return logits
         shop = shop_phase(obs)
-        if not shop.any():
-            return logits
-        b, a, rows = shop_rows(obs) if cached_rows is None else cached_rows
-        z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
-        return th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
+        if shop.any():
+            b, a, rows = shop_rows(obs) if cached_rows is None else cached_rows
+            z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
+            logits = th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
+        if self.joker_moves:
+            substep = obs["pending"][:, 0] <= 0.5
+            if substep.any():
+                logits = th.where(substep.unsqueeze(1), NEG, logits)
+            bm, am, base67, fk, tk = move_rows(obs, self.n_keys)
+            if len(bm) > 0:
+                xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
+                hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
+                zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                logits = logits.index_put((bm, am), zm)
+        return logits

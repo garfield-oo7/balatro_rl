@@ -184,6 +184,8 @@ def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
     on = (g[:, G_PHASE_HAND] > 0.5) & (th.round(g[:, G_HAND_SIZE] * 15) <= 8) & (h > 0)
     if "v3" in obs:                 # obs v3 also gives the actual hand length (The Serpent can leave 10 cards in hand)
         on = on & (th.round(obs["v3"][:, V3_HAND] * 16) <= N_CARDS)
+    if "pending" in obs:            # --joker-moves: slot head off on sub-steps (PickFrom / PickTo)
+        on = on & (obs["pending"][:, 0] > 0.5)
     return lay, on
 
 

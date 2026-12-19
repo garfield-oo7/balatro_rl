@@ -141,6 +141,7 @@ def _load_eval_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.eval_nonshop_exact_amx.restype = None
@@ -222,6 +223,17 @@ def can_use_eval_amx(model: Any) -> bool:
     for mk in pol.menu_keys:
         if tuple(sp[mk].shape) != (2304,):
             return False
+    if getattr(pol, "joker_moves", False):
+        if (
+            "pending" not in sp or tuple(sp["pending"].shape) != (16,)
+            or "move_jokers" not in sp or tuple(sp["move_jokers"].shape) != (16, 15)
+            or "move_refs" not in sp or tuple(sp["move_refs"].shape) != (32, 5)
+            or not (isinstance(pol.move_row, nn.Linear) and pol.move_row.in_features == 83 and pol.move_row.out_features == 64)
+            or not (isinstance(pol.move_ctx, nn.Linear) and pol.move_ctx.in_features == 128 and pol.move_ctx.out_features == 64 and pol.move_ctx.bias is None)
+            or not (isinstance(pol.move_mid, nn.Linear) and pol.move_mid.in_features == 64 and pol.move_mid.out_features == 64)
+            or not (isinstance(pol.move_out, nn.Linear) and pol.move_out.in_features == 64 and pol.move_out.out_features == 1)
+        ):
+            return False
     return True
 
 
@@ -236,6 +248,7 @@ class AMXEvalActor:
         self.model = model
         self.pol: v3_policy.V3Policy = model.policy
         self.pol.set_training_mode(False)
+        self.joker_moves = bool(getattr(self.pol, "joker_moves", False))
         self.lib = lib
         self.tie_margin = float(tie_margin)
         self.fast_amx = bool(fast_amx)
@@ -442,7 +455,49 @@ class AMXEvalActor:
             S.b_out = float(pol.shop_out.bias.item())
 
     @th.no_grad()
-    def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor) -> int:
+    def _score_move_exact(self, obs: dict[str, np.ndarray], latent_pi: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        """Exact B=1 PyTorch move_head logits for populated `move_refs` rows: returns `(a_idx, z)`."""
+        pol = self.pol
+        sub_obs = {
+            "move_refs": th.from_numpy(obs["move_refs"]).unsqueeze(0),
+            "move_jokers": th.from_numpy(obs["move_jokers"]).unsqueeze(0),
+        }
+        bm, am, base67, fk, tk = v3_policy.move_rows(sub_obs, self.n_keys)
+        if len(bm) == 0:
+            return am, latent_pi.new_empty(0)
+        xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
+        hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
+        zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
+        return am, zm
+
+    @th.no_grad()
+    def _predict_substep_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor,
+                               extra_margin: float = 0.0) -> int:
+        am, zm = self._score_move_exact(obs, latent_pi)
+        if len(am) == 0:
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+        logits = latent_pi.new_full((2304,), v3_policy.NEG)
+        logits[am] = zm
+        max_all_z = float(zm.max().item())
+        masked = th.where(th.from_numpy(mask), logits, -1e8)
+        top2_vals, top2_idx = th.topk(masked, 2)
+        t1, t2 = float(top2_vals[0].item()), float(top2_vals[1].item())
+        u32 = 5.960464477539063e-8
+        lse_ub = abs(max_all_z) + 7.75
+        norm_guard = max(self.tie_margin, extra_margin, 8.0 * u32 * (abs(t1) + lse_ub + 1.0))
+        if (
+            np.isfinite(t1) and np.isfinite(t2) and np.isfinite(max_all_z)
+            and (t1 - lse_ub) > -1e7
+            and (t1 - t2) > norm_guard
+        ):
+            return int(top2_idx[0].item())
+        self.fallback_count += 1
+        return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
+    @th.no_grad()
+    def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor,
+                            extra_margin: float = 0.0) -> int:
         """0-ULP bit-exact shop/pack greedy prediction using canonical PyTorch B=1 ops (skips action_net/slot_head)."""
         pol = self.pol
         refs_np = obs["shop_refs"]
@@ -484,14 +539,19 @@ class AMXEvalActor:
         z = pol.score_rows(rows, ctx.expand(n_rows, -1))
         logits = latent_pi.new_full((2304,), v3_policy.NEG)
         logits[th.from_numpy(a_np)] = z
-        # Exact SB3 pre-mask logsumexp guard: unpopulated slots are -1e8, so max_all_z bounds logsumexp(logits).
         max_all_z = float(z.max().item())
+        if self.joker_moves:
+            am, zm = self._score_move_exact(obs, latent_pi)
+            if len(am) > 0:
+                logits[am] = zm
+                max_all_z = max(max_all_z, float(zm.max().item()))
+        # Exact SB3 pre-mask logsumexp guard: unpopulated slots are -1e8, so max_all_z bounds logsumexp(logits).
         masked = th.where(th.from_numpy(mask), logits, -1e8)
         top2_vals, top2_idx = th.topk(masked, 2)
         t1, t2 = float(top2_vals[0].item()), float(top2_vals[1].item())
         u32 = 5.960464477539063e-8
         lse_ub = abs(max_all_z) + 7.75
-        norm_guard = max(self.tie_margin, 8.0 * u32 * (abs(t1) + lse_ub + 1.0))
+        norm_guard = max(self.tie_margin, extra_margin, 8.0 * u32 * (abs(t1) + lse_ub + 1.0))
         if (
             np.isfinite(t1) and np.isfinite(t2) and np.isfinite(max_all_z)
             and (t1 - lse_ub) > -1e7
@@ -532,9 +592,23 @@ class AMXEvalActor:
         latent_pi = self.pol.mlp_extractor.policy_net(self.flat_t).contiguous()
 
         g = obs["global"]
+        if self.joker_moves and float(obs["pending"][0]) <= 0.5:
+            self.out_margins[0] = 1e9
+            return self._predict_substep_exact(obs, mask, latent_pi)
         if g[3] > 0.5 or g[4] > 0.5:
             self.out_margins[0] = 1e9
             return self._predict_shop_exact(obs, mask, latent_pi)
+
+        override_a = -1
+        override_z = 0.0
+        if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
+            am, zm = self._score_move_exact(obs, latent_pi)
+            if len(am) == 1:
+                override_a = int(am[0].item())
+                override_z = float(zm[0].item())
+            elif len(am) > 1:
+                self.fallback_count += 1
+                return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
         # 3. Non-shop: B=1 C++ AMX action_net + slot_head + proven Higham Theorem 3.1 error bound
         hc = obs["hand_card"]
@@ -555,6 +629,7 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
+            override_a, override_z,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])
@@ -588,7 +663,15 @@ class AMXEvalActor:
         self.mk_u8[:] = mask
         gb = self._f32_c(g)
         ec = self._f32_c(obs["entity_counts"])
+        if self.joker_moves and float(obs["pending"][0]) <= 0.5:
+            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            self.out_margins[0] = 1e9
+            return self._predict_substep_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
         if g[3] > 0.5 or g[4] > 0.5:
+            if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
+                lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+                self.out_margins[0] = 1e9
+                return self._predict_shop_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
             jk = self._f32_c(obs["joker"])
             co = self._f32_c(obs["consumable"])
             si = self._f32_c(obs["shop_item"])
@@ -610,6 +693,18 @@ class AMXEvalActor:
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
             return int(self.out_action[0])
 
+        override_a = -1
+        override_z = 0.0
+        if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
+            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            am, zm = self._score_move_exact(obs, lat_t)
+            if len(am) == 1:
+                override_a = int(am[0].item())
+                override_z = float(zm[0].item())
+            elif len(am) > 1:
+                self.fallback_count += 1
+                return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
         hc = self._f32_c(obs["hand_card"])
         v3 = self._f32_c(obs["v3"])
         self.lib.eval_nonshop_exact_amx(
@@ -618,6 +713,7 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
+            override_a, override_z,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])
