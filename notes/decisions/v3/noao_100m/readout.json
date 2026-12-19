@@ -1,0 +1,124 @@
+{
+ "paired": {
+  "s1": {
+   "wins": [
+    133,
+    214
+   ],
+   "only": [
+    65,
+    146
+   ],
+   "sign_test_p": 2.48e-08
+  },
+  "s2": {
+   "wins": [
+    149,
+    215
+   ],
+   "only": [
+    78,
+    144
+   ],
+   "sign_test_p": 1.12e-05
+  },
+  "s3": {
+   "wins": [
+    126,
+    234
+   ],
+   "only": [
+    61,
+    169
+   ],
+   "sign_test_p": 6.43e-13
+  },
+  "pooled": {
+   "only": [
+    204,
+    459
+   ],
+   "sign_test_p": 1.67e-23,
+   "win_rate_diff": 0.085,
+   "diff_95ci_deal_clustered": [
+    0.0663,
+    0.1037
+   ]
+  }
+ },
+ "seed_differences": {
+  "points": {
+   "s1": 8.1,
+   "s2": 6.6,
+   "s3": 10.8
+  },
+  "mean": 8.5,
+  "sd": 2.13,
+  "t95_df2": [
+   3.2,
+   13.8
+  ]
+ },
+ "copies": {
+  "per_copy": {
+   "s1": {
+    "wins": 214,
+    "collapse": false,
+    "outlier": false
+   },
+   "s2": {
+    "wins": 215,
+    "collapse": false,
+    "outlier": false
+   },
+   "s3": {
+    "wins": 234,
+    "collapse": false,
+    "outlier": false
+   }
+  },
+  "mean_points": 22.1,
+  "sd_points": 1.13
+ },
+ "ref_copies": {
+  "per_copy": {
+   "s1": {
+    "wins": 133,
+    "collapse": false,
+    "outlier": false
+   },
+   "s2": {
+    "wins": 149,
+    "collapse": false,
+    "outlier": false
+   },
+   "s3": {
+    "wins": 126,
+    "collapse": false,
+    "outlier": false
+   }
+  },
+  "mean_points": 13.6,
+  "sd_points": 1.18
+ },
+ "training_deals": {
+  "s1": {
+   "rows": 976971,
+   "distinct": 976971,
+   "repeated_ids": 0,
+   "first_8_resets_ok": true
+  },
+  "s2": {
+   "rows": 960366,
+   "distinct": 960366,
+   "repeated_ids": 0,
+   "first_8_resets_ok": true
+  },
+  "s3": {
+   "rows": 982195,
+   "distinct": 982195,
+   "repeated_ids": 0,
+   "first_8_resets_ok": true
+  }
+ }
+}
