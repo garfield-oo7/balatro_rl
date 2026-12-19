@@ -8,11 +8,15 @@ Branch `perf-detour-astra-blitz`, archive reference `77565a0b`. Keep all measure
 
 - W2, `b0daddd8`, pushed. Kept the retention-aware checkpoint cadence, atomic streaming writer, buffered deal logs and the exact built-in callback, reward and advantage path. Check `w2_strict`, `w2_steady`, `p1_cross`, `w2_clean_tests.log`, `w2_clean_verify.log`, `w2_sweep.log`, `w2_retention.log`, `w2_eval.log` and `w2stock.log`. All 19 full-suite failures reproduce on the archive.
 
+- W3, `83911afb`, pushed. Kept the four-row Accelerate transpose and parallel, reusable shop inputs. Fresh three-copy paired gain over W2 was +2.48% across both workloads. Evidence in `w3_gate.log`, `w3_verify.log`, `w3_sweep.log`, `w3_eval.log`, `w3_bench`, `w3_nested`, `w3_screen`, `w3_candidates.log` and `c1/`.
+
 ## Rejected
 
 - Reordering the shop reductions changed deal streams during shop stress. Preserving accumulation order fixed it.
 - Two-stage slot reduction and the coalesced shop-output kernel did not improve three-copy time consistently. Both remain out.
 
+- W3 rejected split products (slower, still allocated), BNNS (rounding), NEON multiplication (slower), preprojecting shop prefixes (no material gain), sharing biased Play and Discard sums (changed log probabilities) and an exact partial slot variant (−3.38% in the nested test).
+
 ## Next
 
-Measure W3 actor layouts, allocations, shop scratch and slot reuse on real Step-0 and 100M inputs. Reject drift and sub-2% three-copy changes. Keep the stock native extension through W3. Build W4 in the worktree only, using the pinned jackdaw bundle. Profile before deciding on a fused rollout loop. Complete and push the exact Tier A comparison before testing opt-in B1 and B2. Only consider B3 if the late-policy Rust profile justifies it. No scripted play, changes to game decisions, global fast math, fork repin or edits to the shared environment.
+Profile the accepted W3 rollout with one and three copies, at Step-0 and 100M. Measure the Python, PyO3 and actor handoff before deciding on R2. For W4 compare R1 with the unchanged native module. Build the pinned wheel in the worktree only, using the bundle and `mimalloc_v2`. Keep the shared Python setup and all original runs untouched. Commit and push the complete exact Tier A comparison before any opt-in B1 and B2 tests. Only test B3 if the late-policy Rust profile warrants it. No scripting, changes to game decisions, global fast math or fork repin.

@@ -42,6 +42,48 @@ A separate three-copy test measured 24 updates after the initial checkpoint. The
 
 The last check ran two mirror-image schedules of eight six-update periods. It compared the middle four updates of each period at identical rollout indices, training seeds and losses. The clean-shell suite passed 262 checks with three skips. All nine seed and workload combinations matched every archived rollout and optimizer update tested. The resume and evaluation checks passed.
 
+### W3, actor memory layout and parallel shops — 83911afb
+
+In each group of four environments the actor now interleaves the four rows before three matrix products. This avoids the large temporary allocations seen with the original Accelerate layout. The shop critic and policy share packed inputs in a reusable buffer. The actor skips groups of 16 empty references and distributes the hand and shop work across the same workers. It keeps the original vector tanh and all finite-value checks.
+
+I measured the candidates separately before the full comparison. Four mirrored three-copy comparisons per workload ran in a single training process per copy, reversing the order of actor variants. Each variant ran for nine updates. I timed the middle five, with every copy on the same variant. The percentage gains below use the geometric mean of paired aggregate-rate ratios. I weighted the two workloads equally.
+
+| Addition | Step-0 | 100M | Both | Wins in eight pairs |
+| --- | ---: | ---: | ---: | ---: |
+| Share shop inputs, schedule shops and hands together | +4.74% | +2.43% | +3.58% | 7 |
+| Interleave four input rows, on top of the shop change | +2.94% | +1.76% | +2.35% | 8 |
+| Reuse Play and Discard work, on top of both | −6.38% | −0.29% | −3.38% | 3 |
+
+The exact Play and Discard candidate stayed out. One Step-0 block was 21.9% slower with it. I kept that block in the calculation. The earlier screen also found the standalone change cost 3.05% at Step-0 and gained just 1.64% at 100M.
+
+The clean-shell suite passed 262 checks and skipped three. The three training seeds across Step-0, shop stress and 100M matched the baseline observations, masks, actions, rewards, advantages, deal logs, weights and optimizer state exactly. The repeated seed-1 runs and stop/resume checks also matched. Both V3_SMOKE evaluation routes and AO checks passed.
+
+**Fresh processes.** I interleaved the archived build, W2 for the three-copy cases and W3 five times per workload. Each process ran 27 rollouts. I timed rollouts 8–19, after the initial checkpoint, and checked the remaining eight kept every copy active. Totals below are median aggregate rates across the five blocks. Rollout p95 is in milliseconds.
+
+| Weights | Copies | Archive | W2 | W3 | Archive p95 | W3 p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 1 | 23,549 | — | 25,919 | 382.3 | 322.3 |
+| Step-0 | 3 | 43,946 | 64,507 | 65,882 | 617.0 | 423.1 |
+| 100M | 1 | 22,235 | — | 26,935 | 405.8 | 318.5 |
+| 100M | 3 | 46,268 | 62,024 | 64,742 | 608.2 | 405.1 |
+
+W3 beat the archive in all 20 comparisons. Against W2, paired three-copy gains were +0.10% at Step-0 and +4.92% at 100M. W3 won 8 of ten pairs for a combined +2.48%. All 2,808 comparisons of logged training losses and all deal streams matched. The 160 power readings showed AC at 89–90% battery with no thermal warning. The early-policy estimate varies between the two tests. Most of the reliable benefit is in the shop-heavy workload.
+
+#### How I chose the AMX operations
+
+The first profile overstated time in the allocator. Only 23 of 1,148 samples of the original first actor multiplication showed the caller's named stack. Of those, six reached `_xzm_malloc_large_huge`. Most of the other samples were inside an unnamed BLAS kernel. The call did allocate, but a percentage calculated from just the named stacks is misleading. I used full-actor replays and wall time to make the decision.
+
+| Experiment | What happened |
+| --- | --- |
+| Split the input at 2,048 columns | An isolated multiplication looked faster, but this still hit large allocation and the Step-0 actor grew from 163.3 to 166.8 ms. |
+| Preallocate a BNNS matrix workspace | All four layouts changed the first actor product. The ordinary row-major layout differed in 487 of 512 output elements, with maximum absolute error 9.06e-6. |
+| 4 by 16 NEON multiply | Exact with the same FMA order, but 41.1 µs versus 17.5 µs for the original first actor multiplication in the layout screen. |
+| Interleave the four input rows for Accelerate | Original actor and critic samples included 6 and 12 hits in large allocation. The transposed actor, critic, full and short action calls had no sampled hits in 1,229, 1,189, 1,232 and 1,251 samples, respectively. Sampling cannot prove that no allocator call ever occurs. |
+| Project shared shop prefixes first | This added complexity and brought no material improvement over packing once and sharing work between hand and shop rows. The 100M medians were 118.2 and 118.3 ms in replay. |
+| Share all Play and Discard sums | Reordering the bias changed log probabilities by up to 4.77e-7. I rejected this. An exact candidate kept separate biased card prefixes and shared the maximum projection only where Accelerate adds the previous accumulator last. |
+
+All five exact candidates agreed with the stock actor on actions, values and sampled log probabilities on 8,192 real inputs per workload. For production batches of four, the stock and candidate actors differed from dense CPU PyTorch by the same amounts. The maximum value and log-probability errors were 1.10e-6 and 9.54e-7 at Step-0, 1.19e-6 and 1.01e-5 under shop stress, and 3.70e-6 and 9.29e-5 at 100M. Changing the CPU reference batch to 64 increased its maximum late log-probability discrepancy to 1.47e-4. The 1e-6 optimizer gate applies to the change in weights after an update. The pointwise CPU differences predate this branch.
+
 ## Checks against the archived code
 
 The reference starts with the public observation digest `64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06`. The stock native module SHA-256 is `f54126f2b97a7fea846fb8e648e59005f1e4b99c4c46546606e1443ad7b17e69`. The jackdaw source commit is `02635fb9654c23359ad422b77a8da5937c4f622d`. All commands used the shared Python interpreter directly. Through W3 the shared environment supplied the unmodified native module.
