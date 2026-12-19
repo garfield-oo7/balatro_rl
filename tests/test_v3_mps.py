@@ -1273,8 +1273,8 @@ def test_native_metal_trainer_all_36_layouts_and_offer_tie_splitting():
 
 
 @pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
-def test_native_metal_trainer_bit_deterministic_and_nan_grad_propagation():
-    """Two runs on identical input produce bit-identical weights, and NaN in returns propagates NaN safely."""
+def test_native_metal_trainer_bit_deterministic_and_nan_fails_fast():
+    """Two runs on identical input produce bit-identical weights, and NaN in returns raises with the weights intact."""
     import v3_metal_train
     if not v3_metal_train.metal_train_available():
         pytest.skip("native metal trainer unavailable")
@@ -1312,13 +1312,16 @@ def test_native_metal_trainer_bit_deterministic_and_nan_grad_propagation():
     for k, va in pol_a.state_dict().items():
         assert th.equal(va, pol_b.state_dict()[k]), f"non-deterministic weight in {k}"
 
-    # Poison returns with NaN -> grad_clip_scale_reduce must propagate NaN (not clamp scale to 1.0!)
+    # Poison returns with NaN -> the non-finite grad norm skips the Adam step and train_epochs raises (v3_noao_s1
+    # post-mortem): the weights stay finite and the CPU policy is never overwritten with NaN.
     buf.returns[0] = float("nan")
     pol_nan = copy.deepcopy(pol0)
     tr_nan = v3_metal_train.V3MetalTrainer(pol_nan)
-    tr_nan.train_epochs(buf, batch_size=8, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
-    assert th.isnan(pol_nan.value_net.bias).all()
-    assert th.isnan(pol_nan.action_net.bias).all()
+    with pytest.raises(FloatingPointError):
+        tr_nan.train_epochs(buf, batch_size=8, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None)
+    assert np.isfinite(tr_nan._param_buf).all()
+    for k, v in pol0.state_dict().items():
+        assert th.equal(v, pol_nan.state_dict()[k]), f"NaN update leaked into CPU {k}"
 
 
 @pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS with compile_shader")

@@ -150,11 +150,11 @@ def _load_amx_lib():
             ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
-        lib.rollout_forward_amx.restype = None
+        lib.rollout_forward_amx.restype = ctypes.c_int
         lib.masked_sample_only.argtypes = [
             ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
-        lib.masked_sample_only.restype = None
+        lib.masked_sample_only.restype = ctypes.c_int
         lib.float_to_u8_exact.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int64]
         lib.float_to_u8_exact.restype = ctypes.c_int
         lib.check_menu_tails_zero.argtypes = [
@@ -182,7 +182,7 @@ def _load_amx_lib():
             ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
-        lib.rollout_forward_amx_from_slabs.restype = None
+        lib.rollout_forward_amx_from_slabs.restype = ctypes.c_int
         lib.rollout_forward_amx_from_slabs_range.argtypes = [
             ctypes.POINTER(_ActorWeightsC), ctypes.POINTER(_BufferSlabsC),
             ctypes.c_int, ctypes.c_int, ctypes.c_int,
@@ -190,7 +190,7 @@ def _load_amx_lib():
             ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
-        lib.rollout_forward_amx_from_slabs_range.restype = None
+        lib.rollout_forward_amx_from_slabs_range.restype = ctypes.c_int
         lib.vecnorm_step_reward.argtypes = [
             ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -317,6 +317,15 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
     if vnet[0].normalized_shape != (d_vf_flat + 128 + 8,):
         return False
     return True
+
+
+def _check_status(rc: int, where: str) -> None:
+    """Raise like `MaskableCategorical` (ValueError) when the native sampler saw a non-finite logit or value."""
+    if rc != 0:
+        raise ValueError(
+            f"AMXRolloutActor.{where}: non-finite legal logit, value or softmax normaliser (status {rc}); "
+            "the policy weights or observations contain NaN/Inf"
+        )
 
 
 class AMXRolloutActor:
@@ -613,7 +622,7 @@ class AMXRolloutActor:
         # Always draw from PyTorch CPU RNG once per call so resume bundles replay bit-for-bit.
         u_rand_t = th.rand(B, dtype=th.float32)
 
-        self.lib.rollout_forward_amx(
+        rc = self.lib.rollout_forward_amx(
             ctypes.byref(self.W), B,
             self.x_pi_buf.ctypes.data, self.vf_flat_buf.ctypes.data,
             jk_arr.ctypes.data, ec_arr.ctypes.data, hc_arr.ctypes.data,
@@ -626,6 +635,7 @@ class AMXRolloutActor:
             self.out_values.ctypes.data, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
             self.out_actions.ctypes.data, self.out_lp.ctypes.data,
         )
+        _check_status(rc, "forward_rollout_np")
         return self.out_actions[:B], self.out_values[:B], self.out_lp[:B]
 
     def bind_buffer(self, buf: Any) -> bool:
@@ -745,7 +755,7 @@ class AMXRolloutActor:
     ) -> None:
         """Single-call forward reading directly from bound `V3RolloutBuffer` row `pos` and writing
         `(values, actions, log_probs)` directly into caller-provided row buffers."""
-        self.lib.rollout_forward_amx_from_slabs(
+        rc = self.lib.rollout_forward_amx_from_slabs(
             ctypes.byref(self.W), ctypes.byref(self._bound_slabs),
             B, pos,
             self.x_pi_buf.ctypes.data, self.vf_flat_buf.ctypes.data, u_rand_ptr,
@@ -753,6 +763,7 @@ class AMXRolloutActor:
             out_values_ptr, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
             out_actions_ptr, out_lp_ptr,
         )
+        _check_status(rc, "forward_rollout_buf_row")
 
     def forward_rollout_buf_range(
         self, env_start: int, env_count: int, pos: int, u_rand_ptr: int,
@@ -760,7 +771,7 @@ class AMXRolloutActor:
     ) -> None:
         """Forward pass over envs `[env_start, env_start + env_count)` from bound `V3RolloutBuffer` row `pos`,
         writing contiguous `(env_count,)` outputs into caller-provided row pointers (used by half-batch ping-pong)."""
-        self.lib.rollout_forward_amx_from_slabs_range(
+        rc = self.lib.rollout_forward_amx_from_slabs_range(
             ctypes.byref(self.W), ctypes.byref(self._bound_slabs),
             env_start, env_count, pos,
             self.x_pi_buf.ctypes.data, self.vf_flat_buf.ctypes.data, u_rand_ptr,
@@ -768,6 +779,7 @@ class AMXRolloutActor:
             out_values_ptr, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
             out_actions_ptr, out_lp_ptr,
         )
+        _check_status(rc, "forward_rollout_buf_range")
 
     @th.no_grad()
     def forward_rollout(

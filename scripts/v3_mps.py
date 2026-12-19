@@ -138,7 +138,7 @@ kernel void slot_fwd_fused(
         for (int k = 0; k < 15; k++) acc = fma(tg_pm[k], wm[k], acc);
         for (int k = 0; k < 5; k++) acc = fma(tg_menu[k], wmn[k], acc);
 
-        float hj = tanh(acc);
+        float hj = metal::precise::tanh(acc);  // fast tanh returns 0 / NaN past 43.67 (v3_noao_s1)
         h_out[b_base_h + s * 64 + j] = hj;
 
         float ssum = simd_sum(hj * w2_j);
@@ -735,8 +735,8 @@ kernel void slot_fwd_simd(
             acc1 = fma(mnk, wmn1[k], acc1);
         }
 
-        float h0 = tanh(acc0);
-        float h1 = tanh(acc1);
+        float h0 = metal::precise::tanh(acc0);  // fast tanh returns 0 / NaN past 43.67 (v3_noao_s1)
+        float h1 = metal::precise::tanh(acc1);
         h_out[b_base_h + s * 64 + j0] = h0;
         h_out[b_base_h + s * 64 + j1] = h1;
 

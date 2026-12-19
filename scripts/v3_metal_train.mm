@@ -1816,11 +1816,17 @@ kernel void fused_logits_cat_ppo_fwd(
             float dc = (ratio > lo && ratio < hi) ? 1.0f : 0.0f;
             float w1 = (s1 < s2) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
             float w2 = (s2 < s1) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
-            out_glp[b] = -(1.0f / (float)B) * (w1 + w2 * dc) * adv * ratio;
+            // A zero multiplier is an exact zero subgradient (clipped branch selected): never 0 * (+inf ratio) = NaN.
+            // A NaN ratio keeps the product so the NaN reaches the grad norm and the Adam step is skipped.
+            float g_mult = w1 + w2 * dc;
+            out_glp[b] = (g_mult == 0.0f && !isnan(ratio)) ? 0.0f : (-(1.0f / (float)B) * g_mult * adv * ratio);
 
-            mb_rows[4 * b + 0] = -min(s1, s2);
+            // IEEE min/clamp drop a NaN operand (min(NaN, x) = x, clamp(NaN) = lo): report NaN explicitly so a
+            // non-finite ratio or advantage never shows up as a finite pg_loss / clip_fraction.
+            bool bad = isnan(ratio) || isnan(s1) || isnan(s2);
+            mb_rows[4 * b + 0] = bad ? NAN : -min(s1, s2);
             mb_rows[4 * b + 1] = -ent;
-            mb_rows[4 * b + 2] = (fabs(ratio - 1.0f) > clip_rng) ? 1.0f : 0.0f;
+            mb_rows[4 * b + 2] = bad ? NAN : ((fabs(ratio - 1.0f) > clip_rng) ? 1.0f : 0.0f);
             mb_rows[4 * b + 3] = (ratio - 1.0f) - log_ratio;
         }
     }
@@ -2027,12 +2033,15 @@ kernel void flat_grad_norm_sq(
     }
 }
 
-// 38. Grad clip scale reduce (IEEE-754 NaN-propagating!)
+// 38. Grad clip scale reduce. A non-finite global norm (NaN or +inf) writes the -1 sentinel, which makes
+// flat_adam_step skip the update, and records it in the run's sticky flag: scale_o[1] counts non-finite minibatches,
+// scale_o[2] holds the first one's index (the host clears both before each run_minibatches call).
 kernel void grad_clip_scale_reduce(
     device const float* part_sq [[buffer(0)]],
-    device float*       scale_o [[buffer(1)]],
+    device float*       scale_o [[buffer(1)]], // [scale, n_nonfinite, first_nonfinite_mb, unused]
     constant int&       count   [[buffer(2)]],
     constant float&     max_n   [[buffer(3)]],
+    constant int&       mb_idx  [[buffer(4)]],
     uint tid  [[thread_index_in_threadgroup]],
     uint lane [[thread_index_in_simdgroup]],
     uint sid  [[simdgroup_index_in_threadgroup]])
@@ -2046,9 +2055,15 @@ kernel void grad_clip_scale_reduce(
     if (sid == 0) {
         float v = simd_sum((lane < 8) ? tg[lane] : 0.0f);
         if (lane == 0) {
-            float norm = sqrt(v);
-            float coef = max_n / (norm + 1e-6f);
-            scale_o[0] = (coef >= 1.0f) ? 1.0f : coef;
+            if (!isfinite(v)) {
+                scale_o[0] = -1.0f;
+                if (scale_o[1] == 0.0f) scale_o[2] = (float)mb_idx;
+                scale_o[1] = scale_o[1] + 1.0f;
+            } else {
+                float norm = sqrt(v);
+                float coef = max_n / (norm + 1e-6f);
+                scale_o[0] = (coef >= 1.0f) ? 1.0f : coef;
+            }
         }
     }
 }
@@ -2074,8 +2089,10 @@ kernel void flat_adam_step(
     if (!pi.active) return;
     uint i = lblk * 256u + tid;
     if (i >= pi.count) return;
+    float scale = scale_in[0];
+    if (!(scale >= 0.0f)) return; // non-finite grad norm: keep params and moments intact for diagnosis
     uint idx = pi.offset + i;
-    float g = grads[idx] * scale_in[0];
+    float g = grads[idx] * scale;
     float p = params[idx];
     if (hp.weight_decay != 0.0f) g = fma(hp.weight_decay, p, g);
     float m = fma(hp.beta1, exp_a[idx], (1.0f - hp.beta1) * g);
@@ -2365,7 +2382,19 @@ struct MetalTrainerEngine {
         if (!queue) return false;
 
         NSError *err = nil;
+        // Default (fast) math, and MTLMathModeSafe alone, compile tanh(x) to 0.0 for x in [43.67, 44.36] and NaN past
+        // ln(FLT_MAX)/2 on Apple GPUs (v3_noao_s1 post-mortem). Safe mode plus precise functions keeps tanh, exp, log,
+        // sqrt and isnan IEEE-exact (+1 past the cliff, NaN stays NaN) for about +1% end-to-end.
         MTLCompileOptions *opts = [MTLCompileOptions new];
+        if (@available(macOS 15.0, *)) {
+            opts.mathMode = MTLMathModeSafe;
+            opts.mathFloatingPointFunctions = MTLMathFloatingPointFunctionsPrecise;
+        } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            opts.fastMathEnabled = NO;
+#pragma clang diagnostic pop
+        }
         lib = [dev newLibraryWithSource:kMetalTrainMSL options:opts error:&err];
         if (!lib) {
             fprintf(stderr, "[v3_metal_train] Metal compile error: %s\n", err.localizedDescription.UTF8String);
@@ -2801,7 +2830,9 @@ struct MetalTrainerEngine {
             int t = hit.bi % bs;
             int env = hit.bi / bs;
             size_t fi = (size_t)t * ne + env;
-            const float* base_row = obs.shop_base + (fi * bn + (hit.r0 - 1)) * bw;
+            // Same bounds as v3_amx.cpp extract_shop_rows_env(_u8): base row clamped, card targets past cn zero-filled.
+            int bidx = std::min(std::max(hit.r0 - 1, 0), bn - 1);
+            const float* base_row = obs.shop_base + (fi * bn + bidx) * bw;
             const float* cards_base = obs.shop_cards + fi * cn * cw;
 
             // Build full 108-float row on stack, extract KEY, store 107 nokey floats!
@@ -2812,7 +2843,7 @@ struct MetalTrainerEngine {
             int tgts[3] = {hit.r1, hit.r2, hit.r3};
             for (int q = 0; q < 3; q++) {
                 float* dst_c = full_row + bw + q * cw;
-                if (tgts[q] > 0) memcpy(dst_c, cards_base + (tgts[q] - 1) * cw, (size_t)cw * 4);
+                if (tgts[q] > 0 && tgts[q] <= cn) memcpy(dst_c, cards_base + (tgts[q] - 1) * cw, (size_t)cw * 4);
                 else memset(dst_c, 0, (size_t)cw * 4);
             }
             int k_id = (int)lrintf(full_row[key_col]);
@@ -2845,6 +2876,12 @@ struct MetalTrainerEngine {
             ensure_batch_cap(B, max_ns, n_mb);
 
             if (poisoned) return -99;
+            {
+                // Clear the sticky non-finite grad flag: nothing is in flight between calls.
+                float* cs = (float*)b_clip_scale.contents;
+                cs[1] = 0.0f;
+                cs[2] = -1.0f;
+            }
             const uint8_t* on_hand = (const uint8_t*)b_on_hand_all.contents;
             const uint8_t* shop_all = (const uint8_t*)b_shop_all.contents;
             const bool check_kl = (check_kl_flag != 0);
@@ -3793,6 +3830,7 @@ struct MetalTrainerEngine {
                         [enc setBuffer:b_clip_scale offset:0 atIndex:1];
                         [enc setBytes:&n_part length:4 atIndex:2];
                         [enc setBytes:&max_grad_norm length:4 atIndex:3];
+                        [enc setBytes:&m length:4 atIndex:4];
                         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
                         AdamHyper hp{(float)beta1, (float)beta2, (float)adam_eps, (float)weight_decay, n_adam_tgs};
@@ -3939,6 +3977,13 @@ void metal_trainer_get_steps(void* handle, uint32_t* out_steps, uint8_t* out_has
     auto* eng = (MetalTrainerEngine*)handle;
     memcpy(out_steps, eng->param_step, P_NUM_SLICES * sizeof(uint32_t));
     for (int p = 0; p < P_NUM_SLICES; p++) out_has_grad[p] = eng->last_has_grad[p] ? 1 : 0;
+}
+
+int metal_trainer_nonfinite_grads(void* handle, int* first_mb) {
+    // Minibatches of the last run_minibatches call whose global grad norm was non-finite (their Adam step was skipped).
+    const float* cs = (const float*)((MetalTrainerEngine*)handle)->b_clip_scale.contents;
+    if (first_mb) *first_mb = (int)cs[2];
+    return (int)cs[1];
 }
 
 int metal_trainer_is_poisoned(void* handle) {
