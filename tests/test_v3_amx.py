@@ -990,4 +990,89 @@ def test_astra_blocker_regressions(monkeypatch):
         venv5.close()
 
 
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+@pytest.mark.parametrize("n_envs", [1, 2, 8])
+def test_batched_rewards_and_gae_match_sb3(n_envs):
+    from stable_baselines3.common.buffers import RolloutBuffer
+    from stable_baselines3.common.running_mean_std import RunningMeanStd
 
+    lib = v3_amx._load_amx_lib()
+    rng = np.random.default_rng(417)
+    gamma, lam, clip, eps = 0.997, 0.929, 10.0, 1e-8
+    steps = 1024
+    obs = gym.spaces.Box(-1.0, 1.0, (1,))
+    buf = RolloutBuffer(steps, obs, gym.spaces.Discrete(2), n_envs=n_envs, gamma=gamma, gae_lambda=lam)
+    raw = rng.normal(0, 3, (steps, n_envs)).astype(np.float32)
+    dones = rng.random(raw.shape) < 0.15
+    rms = RunningMeanStd(shape=())
+    ret = rng.normal(0, 2, n_envs)
+    state = [ret.copy(), np.array(rms.mean), np.array(rms.var), np.array(rms.count)]
+    for t in range(steps):
+        ret = ret * gamma + raw[t]
+        rms.update(ret)
+        buf.rewards[t] = np.clip(raw[t] / np.sqrt(rms.var + eps), -clip, clip)
+        ret[dones[t]] = 0
+    rewards = np.empty_like(raw)
+    lib.vecnorm_rollout_reward(
+        steps, n_envs, raw.ctypes.data, dones.ctypes.data, *(a.ctypes.data for a in state),
+        gamma, clip, eps, 1, 1, rewards.ctypes.data,
+    )
+    for a, b in zip([rewards, *state], [buf.rewards, ret, rms.mean, rms.var, rms.count]):
+        np.testing.assert_array_equal(a, b)
+
+    buf.values[:] = rng.normal(size=raw.shape)
+    buf.episode_starts[0] = 1.0
+    buf.episode_starts[1:] = dones[:-1]
+    last = th.tensor(rng.normal(size=n_envs), dtype=th.float32)
+    buf.compute_returns_and_advantage(last, dones[-1])
+    advantages, returns = buf.advantages.copy(), buf.returns.copy()
+    buf.advantages.fill(np.nan)
+    buf.returns.fill(np.nan)
+    v3_amx.compute_gae(lib, buf, last, dones[-1])
+    np.testing.assert_array_equal(buf.advantages, advantages)
+    np.testing.assert_array_equal(buf.returns, returns)
+
+
+@pytest.mark.skipif(not (v3_amx.amx_actor_available() and v3_mps.mps_hybrid_available()), reason="requires Apple Silicon")
+def test_stats_only_rollout_matches_custom_callback_on_time_limits(tmp_path):
+    from stable_baselines3.common.callbacks import BaseCallback, CallbackList
+    from train_ppo_baseline import stats_callback
+
+    class Observe(BaseCallback):
+        def _on_step(self):
+            assert set(("actions", "rewards", "infos", "values", "log_probs", "dones")) <= self.locals.keys()
+            self.seen.append(self.locals["rewards"].copy())
+            return True
+
+    def collect(with_observer):
+        env = v3t.RecordingNativeVecEnv(
+            ["TRUNC_0", "TRUNC_1"], honest_menu=True, discard_menu=True, actions=2304, max_steps=3,
+            threads=1, shop_actions=True, obs_version="v3", reward_mode="v3", shop_visit_cap=30,
+            deal_log=tmp_path / str(with_observer),
+        )
+        vn = v3_buffer.FastVecNormalize(env, norm_obs=False, norm_reward=True)
+        try:
+            model = v3_buffer.V3MaskablePPO(
+                v3_policy.V3Policy, vn, n_steps=16, batch_size=16, n_epochs=1, device="cpu", seed=7,
+                rollout_buffer_class=v3_buffer.V3RolloutBuffer, mps_hybrid=True, amx_actor=True,
+            )
+            model._setup_learn(32)
+            stats = stats_callback()
+            observer = Observe()
+            observer.seen = []
+            cb = CallbackList([stats, observer] if with_observer else [stats])
+            cb.init_callback(model)
+            assert v3_buffer._infos_only(cb) == (not with_observer)
+            buf = model.rollout_buffer
+            assert model.collect_rollouts(vn, cb, buf, 16)
+            assert stats.truncations > 0 and stats.n_calls == 16
+            if with_observer:
+                np.testing.assert_array_equal(observer.seen, buf.rewards)
+            return [buf.actions, buf.rewards, buf.advantages, buf.returns, vn.returns, vn.old_reward,
+                    vn.ret_rms.mean, vn.ret_rms.var, vn.ret_rms.count, stats.truncations, stats.episodes,
+                    env.deal_log.read_bytes()]
+        finally:
+            vn.close()
+
+    for fast, observed in zip(collect(False), collect(True)):
+        np.testing.assert_array_equal(fast, observed)

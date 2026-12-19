@@ -1593,8 +1593,9 @@ static double pairwise_sum_f64(const double* x, int n) {
 }
 
 // Prevent Apple Clang -ffp-contract=fast from fusing a*b+c into fmadd where NumPy does separate mul+add.
-static inline double no_fma_mul(double a, double b) {
-    double r = a * b;
+template <typename T>
+static inline T no_fma_mul(T a, T b) {
+    T r = a * b;
     asm volatile("" : "+w"(r));
     return r;
 }
@@ -1664,5 +1665,40 @@ extern "C" void vecnorm_step_reward(
     }
     for (int i = 0; i < B; ++i) {
         if (dones[i]) returns_buf[i] = 0.0;
+    }
+}
+
+// Rewards are consumed after collection. Replay the same fp64 running statistics in
+// time order, resetting each environment immediately after its terminal reward.
+extern "C" void vecnorm_rollout_reward(
+    int steps, int n_envs, const float* raw, const uint8_t* dones,
+    double* returns_buf, double* mean, double* var, double* count,
+    double gamma, double clip, double eps, int training, int normalize, float* out
+) {
+    for (int t = 0; t < steps; ++t) {
+        size_t off = (size_t)t * n_envs;
+        vecnorm_step_reward(n_envs, raw + off, dones + off, returns_buf, mean, var, count,
+                            gamma, clip, eps, training, normalize, out + off);
+    }
+}
+
+extern "C" void cpp_gae_f32(
+    int steps, int n_envs, const float* rewards, const float* values,
+    const float* starts, const float* last, const uint8_t* dones,
+    float gamma, float gamma_lambda, float* advantages, float* returns_buf
+) {
+    // NumPy rounds after each multiply. Fusing the multiply with the following
+    // add here changes later advantages, even when every input is identical.
+    for (int t = steps - 1; t >= 0; --t) {
+        bool final = t == steps - 1;
+        for (int e = 0; e < n_envs; ++e) {
+            size_t i = (size_t)t * n_envs + e;
+            float live = 1.0f - (final ? (float)dones[e] : starts[i + n_envs]);
+            float next_value = final ? last[e] : values[i + n_envs];
+            float next_gae = final ? 0.0f : advantages[i + n_envs];
+            float delta = rewards[i] + no_fma_mul(gamma * next_value, live) - values[i];
+            advantages[i] = delta + no_fma_mul(gamma_lambda * live, next_gae);
+            returns_buf[i] = advantages[i] + values[i];
+        }
     }
 }

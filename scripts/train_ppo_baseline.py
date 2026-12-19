@@ -94,6 +94,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
     class BalatroStatsCallback(BaseCallback):
         """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
 
+        _v3_infos_only = True
+
         def __init__(self, window: int = 200, dead_end_log: Path | None = None):
             super().__init__()
             self.antes: deque[int] = deque(maxlen=window)
@@ -234,21 +236,20 @@ def deal_log_callback(path: Path, per_env: int):
 
 
 MILESTONE = 50_000
+DEFAULT_KEEP_EVERY = 1_000_000
 
 
 HEALTH_HISTORY = 12                  # updates kept in each milestone sidecar (shop03's update-health rule)
 ARTIFACT_LEDGER = "artifacts.jsonl"
 
 
-def record_artifact(run_dir: Path, rel: str, run: str) -> None:
+def record_artifact(run_dir: Path, rel: str, run: str, sha256: str | None = None) -> None:
     """shop26 Stage C (Sol code review r3 finding 2): one line {"run", "file", "sha256"} appended to the run folder's
     artifacts.jsonl, and flushed to disk, as soon as the trainer has written `rel` (a milestone zip, its sidecar,
     final.zip, the teacher log). The lane and the evaluation admission (shop26_stage_c.lane_copy) check every artifact
     they read against these lines, so a file put in the folder after its save is refused, also before lane_done."""
-    import hashlib
     import os
-    line = json.dumps({"run": run, "file": rel, "sha256": hashlib.sha256((run_dir / rel).read_bytes()).hexdigest()},
-                      sort_keys=True)
+    line = json.dumps({"run": run, "file": rel, "sha256": sha256 or zip_sha256(run_dir / rel)}, sort_keys=True)
     with open(run_dir / ARTIFACT_LEDGER, "a") as f:
         f.write(line + "\n")
         f.flush()
@@ -300,11 +301,38 @@ def milestone_callback(save_dir: Path, anchor: int, every: int = MILESTONE, ledg
 
 def save_final(model, out: Path, ledger: str | None = None) -> None:
     """final.zip; with `ledger` (the run name), it enters artifacts.jsonl (`record_artifact`)."""
-    model.save(str(out / "final"))
-    if ledger is not None:
-        for rel in ("final.zip",):
-            if (out / rel).is_file():
-                record_artifact(out, rel, ledger)
+    if ledger is None:
+        model.save(str(out / "final"))
+    else:
+        import v3_train as v3t
+        record_artifact(out, "final.zip", ledger, v3t.save_zip(model, out / "final.zip"))
+
+
+def crosses_milestone(previous: int | None, step: int, every: int, anchor: int, at: tuple) -> bool:
+    """Periodic milestones are relative to the original start. Named steps are absolute."""
+    if any((previous is None or previous < t) and t <= step for t in at):
+        return True
+    start = anchor if previous is None else max(anchor, previous)
+    return every > 0 and (step - anchor) // every > (start - anchor) // every
+
+
+class V3CheckpointPlan:
+    """Retention sets the save schedule only when enabled with a positive interval and no explicit --ckpt-updates."""
+
+    def __init__(self, args, rollout: int):
+        self.rollout = rollout
+        self.first = max(1, MILESTONE // rollout)
+        self.every = getattr(args, "keep_ckpt_every", DEFAULT_KEEP_EVERY)
+        self.at = tuple(getattr(args, "keep_ckpt_at", ()))
+        aligned = getattr(args, "keep_ckpt", 0) and self.every > 0
+        self.updates = getattr(args, "ckpt_updates", None if aligned else self.first)
+
+    def due(self, t: int, anchor: int) -> bool:
+        if self.updates is not None:
+            return (t // self.rollout) % self.updates == 0
+        # Keep the early recovery used by the No-AO smoke. Resume never moves the original anchor.
+        return (t == anchor + self.first * self.rollout
+                or crosses_milestone(t - self.rollout, t, self.every, anchor, self.at))
 
 
 def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
@@ -321,23 +349,33 @@ def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_e
     if not done:
         return []
     keep = set(done[-keep_latest:]) | set(protect)
-    thresholds = set(keep_at)
-    if keep_every > 0:
-        thresholds |= set(range(anchor + keep_every, done[-1] + 1, keep_every))
-    for t in thresholds:
-        first = next((s for s in done if s >= t), None)
-        if first is not None:
-            keep.add(first)
+    previous = None
+    for step in done:
+        if crosses_milestone(previous, step, keep_every, anchor, keep_at):
+            keep.add(step)
+        previous = step
     return [s for s in done if s not in keep]
 
 
-def ckpt_complete(zip_path: Path, sidecar: bool) -> bool:
+def ckpt_complete(zip_path: Path, sidecar: bool, ledger: dict[str, str] | None = None) -> bool:
     """A save is complete when its zip reads back whole and holds system_info.txt, the member SB3's
     save_to_zip_file writes last (an interrupted save can close the archive with valid CRCs but missing members,
     Sol review r2 finding 1), and, with `sidecar` (the milestone callback, which writes it last), its .json parses."""
+    import hashlib
+    import io
     import zipfile
     try:
-        with zipfile.ZipFile(zip_path) as z:
+        # A cut v3 save may have two complete files but only one ledger row. It cannot replace a recovery.
+        source = zip_path
+        if ledger is not None:
+            bundle = zip_path.with_suffix(".resume.pkl")
+            if ledger.get(f"ckpt/{bundle.name}") != zip_sha256(bundle):
+                return False
+            data = zip_path.read_bytes()
+            if ledger.get(f"ckpt/{zip_path.name}") != hashlib.sha256(data).hexdigest():
+                return False
+            source = io.BytesIO(data)
+        with zipfile.ZipFile(source) as z:
             if "system_info.txt" not in z.namelist() or z.testzip() is not None:
                 return False
         if sidecar:
@@ -348,7 +386,7 @@ def ckpt_complete(zip_path: Path, sidecar: bool) -> bool:
 
 
 def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, anchor: int, interval: int,
-                        sidecar: bool, keep_at: tuple = (), protect: set[int] = frozenset()):
+                        sidecar: bool, keep_at: tuple = (), protect: set[int] = frozenset(), require_bundle: bool = False):
     """Runs after the checkpoint callback: removes the saves ckpt_to_prune names. A removed save's files go in the
     order .json, .layer.json, .resume.pkl (v3), .zip, so a half-removed save never looks complete."""
     import re
@@ -360,14 +398,27 @@ def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, ancho
         last = -interval                                # scan the folder twice per save interval, not every step
         checked: dict = {}                              # step -> complete, so each zip is read back once
 
+        _v3_infos_only = True
+
         def _on_step(self) -> bool:
             if self.num_timesteps - self.last < interval // 2 or not save_dir.exists():
                 return True
             self.last = self.num_timesteps
             saves = [int(m.group(1)) for f in save_dir.iterdir() if (m := pat.match(f.name))]
+            ledger = None
+            if require_bundle:
+                # If every save would be kept, an incomplete one cannot make another expendable.
+                if not ckpt_to_prune(saves, set(saves), keep_latest, keep_every, anchor, keep_at, protect):
+                    return True
+                run = save_dir.parent
+                try:
+                    rows = (run / ARTIFACT_LEDGER).read_text().splitlines()
+                    ledger = {r["file"]: r["sha256"] for r in map(json.loads, rows) if r["run"] == run.name}
+                except (OSError, ValueError, TypeError, KeyError):
+                    return True  # Preserve every recovery if the ledger is missing or torn.
             for st in saves:
                 if not self.checked.get(st):
-                    self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar)
+                    self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar, ledger)
             complete = {st for st in saves if self.checked[st]}
             for st in ckpt_to_prune(saves, complete, keep_latest, keep_every, anchor, keep_at, protect):
                 for suffix in (".json", ".layer.json", ".resume.pkl", ".zip"):
@@ -510,7 +561,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stop-at", default=argparse.SUPPRESS, metavar="HH:MM", help="v3: at the first update boundary "
                    "after this local time, write the resume bundle and exit 0")
     p.add_argument("--ckpt-updates", type=int, default=argparse.SUPPRESS, help="v3: write a checkpoint and its resume "
-                   f"bundle every this many updates (absent: every {MILESTONE:,} steps rounded down to updates, at least 1)")
+                   f"bundle every N updates. The default is {MILESTONE:,} steps rounded down to updates (at least 1). "
+                   "With --keep-ckpt and a positive --keep-ckpt-every, the default saves once at that first boundary "
+                   "and on the first update to reach each retention milestone.")
     return p
 
 
@@ -1019,14 +1072,17 @@ def main() -> None:
         v3_mb = int((old_manifest.get("v3") or {}).get("microbatch_size", 0)) if old_manifest is not None else V3_MICROBATCH_SIZE
         policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
         rollout = args.n_envs * args.n_steps
-        ckpt_updates = getattr(args, "ckpt_updates", max(1, MILESTONE // rollout))
-        manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout, "ckpt_updates": ckpt_updates,
+        checkpoints = V3CheckpointPlan(args, rollout)
+        manifest["v3"] = {"policy": V3_POLICIES[args.policy][1], "schedules": sched.config(), "rollout": rollout,
+                          "ckpt_updates": checkpoints.updates,
                           "norm_reward": ({"clip_reward": V3_CLIP_REWARD, "gamma": args.gamma}
                                           if getattr(args, "norm_reward", False) else None),
                           "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
                           "mps_hybrid": False, "amx_actor": False, "metal_train": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
+        if checkpoints.updates is None:
+            manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):
@@ -1146,27 +1202,30 @@ def main() -> None:
     # files)
     ledger = out.name if is_v3(args) else None
 
-    def ledger_bundle(t: int) -> None:
-        if ledger is not None:
-            for ext in (v3t.BUNDLE_SUFFIX, ".zip"):
-                record_artifact(out, f"ckpt/ppo_{t}_steps{ext}", ledger)
+    def ledger_bundle(t: int, digests: tuple[str, str]) -> None:
+        for ext, digest in zip((v3t.BUNDLE_SUFFIX, ".zip"), digests, strict=True):
+            record_artifact(out, f"ckpt/ppo_{t}_steps{ext}", ledger, digest)
 
     if is_v3(args):                                          # update-boundary saves only (build plan 2.7)
         from datetime import datetime
         deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
-        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, ckpt_updates, rollout, deadline, ledger_bundle))
+        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, lambda t: checkpoints.due(t, anchor or 0),
+                                                   deadline, ledger_bundle))
     else:
         callbacks.append(milestone_callback(out / "ckpt", anchor, ledger=ledger) if anchor is not None else
                          CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
     if getattr(args, "keep_ckpt", 0):                        # opt-in retention, after the save of the same step
         import re
-        interval = (ckpt_updates * rollout if is_v3(args) else
-                    MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs)
+        if is_v3(args):
+            interval = checkpoints.updates * rollout if checkpoints.updates is not None else max(rollout, checkpoints.every)
+        else:
+            interval = MILESTONE if anchor is not None else max(50_000 // args.n_envs, 1) * args.n_envs
         sources = [r.get("checkpoint", {}).get("path") or "" for r in manifest.get("recoveries", [])] + [args.resume or ""]
         protect = {int(m.group(1)) for x in sources if (m := re.search(r"ppo_(\d+)_steps\.zip$", x))}
-        callbacks.append(ckpt_prune_callback(out / "ckpt", args.keep_ckpt, getattr(args, "keep_ckpt_every", 1_000_000),
-                                             anchor or 0, interval, sidecar=anchor is not None,
-                                             keep_at=tuple(getattr(args, "keep_ckpt_at", ())), protect=protect))
+        callbacks.append(ckpt_prune_callback(out / "ckpt", args.keep_ckpt, getattr(args, "keep_ckpt_every", DEFAULT_KEEP_EVERY),
+                                             anchor or 0, interval, sidecar=anchor is not None and not is_v3(args),
+                                             keep_at=tuple(getattr(args, "keep_ckpt_at", ())), protect=protect,
+                                             require_bundle=is_v3(args)))
     if bundle is not None:                                   # last: building and loading drew from them
         v3t.restore_rng(model, bundle)
     stop_at_boundary = v3t.StopAtBoundary if is_v3(args) else ()   # () catches nothing
@@ -1182,8 +1241,7 @@ def main() -> None:
         if is_v3(args):                                      # the boundary after the last update
             last = out / "ckpt" / f"ppo_{model.num_timesteps}_steps"
             if not last.with_name(last.name + ".zip").exists():
-                v3t.save_bundle(model, last, sched)
-                ledger_bundle(model.num_timesteps)
+                ledger_bundle(model.num_timesteps, v3t.save_bundle(model, last, sched))
         save_final(model, out, ledger)
     finally:
         # ends the workers and their hand pools, also after a crash: non-daemon workers would

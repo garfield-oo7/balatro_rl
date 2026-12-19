@@ -198,9 +198,36 @@ def _load_amx_lib():
             ctypes.c_int, ctypes.c_int, ctypes.c_void_p,
         ]
         lib.vecnorm_step_reward.restype = None
+        lib.vecnorm_rollout_reward.argtypes = [ctypes.c_int, *lib.vecnorm_step_reward.argtypes]
+        lib.vecnorm_rollout_reward.restype = None
+        lib.cpp_gae_f32.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float, ctypes.c_float, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        lib.cpp_gae_f32.restype = None
         return lib
     except OSError:
         return None
+
+
+def compute_gae(lib, buf, last_values: th.Tensor, dones: np.ndarray) -> None:
+    """SB3's backwards pass on a contiguous, unflattened rollout."""
+    shape = (buf.buffer_size, buf.n_envs)
+    fields = (buf.rewards, buf.values, buf.episode_starts, buf.advantages, buf.returns)
+    if not all(a.shape == shape and a.dtype == np.float32 and a.flags.c_contiguous for a in fields):
+        raise ValueError("Expected contiguous float32 rollout fields of shape (steps, n_envs)")
+    if not buf.advantages.flags.writeable or not buf.returns.flags.writeable:
+        raise ValueError("Read-only GAE output buffer")
+    last = last_values.detach().cpu().contiguous().view(-1)
+    done = np.ascontiguousarray(dones, dtype=np.bool_)
+    if last.dtype != th.float32 or last.numel() != buf.n_envs or done.shape != (buf.n_envs,):
+        raise ValueError("Expected one float32 last value and one done flag per environment")
+    # SB3 multiplies the two Python floats before NumPy casts the result to float32.
+    lib.cpp_gae_f32(
+        *shape, buf.rewards.ctypes.data, buf.values.ctypes.data, buf.episode_starts.ctypes.data,
+        last.data_ptr(), done.ctypes.data, buf.gamma, buf.gamma * buf.gae_lambda,
+        buf.advantages.ctypes.data, buf.returns.ctypes.data,
+    )
 
 
 def amx_actor_available() -> bool:
