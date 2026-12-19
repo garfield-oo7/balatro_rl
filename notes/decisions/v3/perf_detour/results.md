@@ -84,6 +84,42 @@ The first profile overstated time in the allocator. Only 23 of 1,148 samples of 
 
 All five exact candidates agreed with the stock actor on actions, values and sampled log probabilities on 8,192 real inputs per workload. For production batches of four, the stock and candidate actors differed from dense CPU PyTorch by the same amounts. The maximum value and log-probability errors were 1.10e-6 and 9.54e-7 at Step-0, 1.19e-6 and 1.01e-5 under shop stress, and 3.70e-6 and 9.29e-5 at 100M. Changing the CPU reference batch to 64 increased its maximum late log-probability discrepancy to 1.47e-4. The 1e-6 optimizer gate applies to the change in weights after an update. The pointwise CPU differences predate this branch.
 
+### W4, simulator and rollout calls
+
+I measured two blocks per condition on an instrumented copy of W3. The table gives medians in milliseconds over 24 individual rollouts with one copy and 72 with three. A C++ timer covered policy inference. Python timers separated calls that start the opposite half of the simulator, calls waiting for it to finish, and event handling. The handoff column includes Python loop work, argument conversion, calling C++ and starting a simulator half. It excludes policy inference, waiting for simulator completion and processing events. The timers themselves cost time, so these figures guide the decision to build a prototype. The throughput comparisons use uninstrumented binaries.
+
+| Weights | Copies | Collect | C++ policy | Simulator wait | Events and callbacks | Handoff | Handoff p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 1 | 181.5 | 158.9 | 5.7 | 6.3 | 8.6 | 8.9 |
+| Step-0 | 3 | 254.4 | 207.6 | 13.4 | 14.4 | 16.0 | 22.3 |
+| 100M | 1 | 185.5 | 118.2 | 52.4 | 3.4 | 8.8 | 11.3 |
+| 100M | 3 | 268.7 | 177.4 | 58.6 | 9.6 | 18.4 | 23.1 |
+
+The three-copy handoff exceeded 15 ms at both ends of training. That qualified the single-call driver for testing. The 100M policy also spent about four times as long waiting for the simulator as the Step-0 policy did. A separate replay of the three recorded action streams checked all encoded observations and masks, raw rewards, done flags and episode events. The installed module's three-thread medians for a full 8,192-step replay were 72.0 ms at Step-0, 62.6 ms under shop stress and 91.8 ms at 100M. Its p95 values were 72.4, 64.0 and 92.3 ms.
+
+I rebuilt the unmodified crate from the pinned bundle in the worktree before changing the simulator. It reproduced all three recordings. The first attempt to time that build stopped at the idle check, before the first block. The headline comparison uses the originally installed module as its reference. The first mixed-import smoke script called a nonexistent top-level constructor and then assumed the wrong unseeded episode number. The corrected check uses `jackdaw._core.Game.new` and an explicit deal number, 785001, on both sides. Both import orders gave the same game-state hash.
+
+#### R1, discard scoring
+
+I tested three changes together. The scorer skips sorting when the only result is the maximum. It still removes duplicate hands and replays errors in the original order. The draw pool reuses a sorted prefix only when every card ID and public key matches, including the order of ties. The no-joker Small and Big Blind cases can keep a private draw pile across hand-only trials. Any trial that can change the board first restores the original pile. The live deck stays untouched.
+
+I used the original installed extension as one control. I also rebuilt the original source and the changed source with the same compiler, wheel features and `-C target-cpu=native`. The installed binary has 3,672,136 bytes. The two fresh builds have 3,522,048 and 3,524,224 bytes. A comparison against the installed wheel alone cannot isolate the effect of the Rust changes. Each comparison calls for four alternating pairs at each stage with three copies, seven warmups, twelve timed rollouts and eight subsequent rollouts. The decision threshold is 2% on the geometric mean of the eight paired rates in the second comparison.
+
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 3 | W3 installed | 255.8 | 135.7 | 3.9 | 395.4 | 462.9 | 20,722 | 62,167 | 921 | 1,313 |
+| Step-0 | 3 | R1 | 240.0 | 136.6 | 3.8 | 379.2 | 483.0 | 21,608 | 64,825 | 918 | 1,312 |
+| 100M | 3 | W3 installed | 264.1 | 124.0 | 4.0 | 392.1 | 446.8 | 20,910 | 62,738 | 938 | 1,359 |
+| 100M | 3 | R1 | 248.3 | 122.1 | 3.7 | 374.6 | 399.2 | 21,867 | 65,603 | 943 | 1,354 |
+
+The paired change was +1.29% at Step-0 and +5.22% at 100M. Across both, R1 won 7 of 8 pairs with a +3.24% geometric mean. I retained the Step-0 pair where the candidate lost 12.02%. All 1,134 loss comparisons and all deal streams matched. The Mac reported AC power at 90% throughout.
+
+**Decision pending.** The Mac went onto battery while the second comparison waited for a quiet desktop. No timing block from that comparison had started. I restored the candidate wheel and resumed the idle check once AC returned. Both benchmark arms use frozen W3 trainer scripts, with each binary loaded from the worktree. The rollout driver prototype is separate.
+
+Both new builds reproduced all 24,576 recorded actions, observations, masks, raw rewards, episode boundaries and events. The candidate passed 71 release tests, with one ignored speed test, and 263 Python checks with two skips. All nine policy and training-seed comparisons, deterministic repeats, resume and smoke evaluations matched the archive. The candidate's observation source digest was `3172473c710896b48ae4bb7b046cf61526688aa8b1979ce17ba31fff2ac80128`. It changes when the Rust source changes. I kept the signed files, compared repeated evaluations without timing fields, then compared the same model with both binaries and the archived model excluding only the differing file identities and timings. All gameplay records and summaries agreed.
+
+**Rust lint exceptions.** The pinned Rust 1.98.1 toolchain reported three errors under `cargo clippy --manifest-path native/Cargo.toml --all-targets -- -D warnings` on the untouched archive and on R1. Two suggest `as_chunks` in `fixtures.rs:115` and `nprng.rs:108`. The third concerns a boolean assertion in `obscompat.rs:877`. With the Python extension features on, the original also reported a mutable slice returned from a shared descriptor in `py_vec.rs`. R1 added no diagnostics. I left existing assertions and warning levels unchanged.
+
 ## Checks against the archived code
 
 The reference starts with the public observation digest `64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06`. The stock native module SHA-256 is `f54126f2b97a7fea846fb8e648e59005f1e4b99c4c46546606e1443ad7b17e69`. The jackdaw source commit is `02635fb9654c23359ad422b77a8da5937c4f622d`. All commands used the shared Python interpreter directly. Through W3 the shared environment supplied the unmodified native module.
