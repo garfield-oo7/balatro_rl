@@ -3752,5 +3752,47 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>Primer, section 6.6 (evaluation): &ldquo;these trained copies&rdquo; against &ldquo;the recipe&rdquo;, and why an ablation changes one thing at a time.</li></ul>
 </div>
 
+<div class="entry" id="v3-noao-30m">
+  <div class="head"><span class="num">78</span><h2>No-AO baseline (30M, zero scripted play): A2&rsquo;s recipe without the AO1 joker reorder won 164 of 3,000 V3_DEV deals (5.47% &plusmn; 3.78 across copies; 20 / 95 / 49 wins), on jackdaw 1.3.0 with the new Metal 4 + AMX trainer. Copy s1 collapsed below the pre-registered 33-win floor (and tripped a real Apple Metal fast-math tanh NaN bug at 22.68M before being fixed and resumed), and joker_order_check traced 183 directly lost blinds (96.2% in Antes 5&ndash;8) to locked purchase-order jokers.</h2></div>
+  <p class="note">Written 19 Dec 2026. Exploratory track, V3_DEV only (jackdaw 1.3.0 fork <code>02635fb9</code>, native route, arm V3, zero scripted play). <b>Usability flag:</b> not a clean reference baseline &mdash; copy s1 (20/1,000) tripped the pre-registered collapse floor (&lt;33 wins), copy s3 (49/1,000) tripped the outlier flag (&lt;63 wins), and provenance is mixed across the Metal NaN fix (see below). Replaced by the all-patched <code>v3_noao100m</code> run launched immediately after.</p>
+  <div class="files">notes/decisions/v3/noao_baseline/ (hypothesis.md, readout.json, guard_v3noao.sh, launch_log.tsv) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (rows v3-noao) &middot; data/jackdaw_1.3.0/v3_noao_30M_V3_DEV_summary.json &middot; commits <code>da53f784</code> (Metal/AMX NaN guards)</div>
+  <h3>What was run (and the Metal NaN post-mortem)</h3>
+  <p>After the 16 Dec rule retiring scripted play everywhere (&ldquo;No scripted play anywhere&rdquo;) and landing the Metal 4 + AMX trainer speedup (<code>21e50f2d</code>, ~37 minutes for 3 copies &times; 30M steps on the MacBook), three copies of A2&rsquo;s exact recipe without AO1 (<code>v3_noao_s1</code>, <code>_s2</code>, <code>_s3</code>; gamma 0.99, GAE lambda 0.95, 30M steps, 0% scripted play, <b>no joker-move actions yet</b>) ran on 19 Dec 04:31&ndash;05:08 SGT.</p>
+  <p><b>NaN failure &amp; root cause:</b> During iteration 2769 (step 22,683,648), copy <code>s1</code> silently went NaN, ran 7.3M more steps faster with NaN weights on the AMX rollout path, and crashed <code>v3_eval.py</code>. Forensics isolated five concrete bugs on macOS 27 (M5 Pro, Metal 4.1): (1) Apple&rsquo;s default Metal fast-math <code>tanh(x)</code> &mdash; and even <code>MTLMathModeSafe</code> without <code>MTLMathFloatingPointFunctionsPrecise</code> &mdash; returns <code>0.0</code> in <code>[43.67, 44.36]</code> and <code>NaN</code> past <code>44.362</code>; (2) PPO ratio overflow (<code>0 * +inf = NaN</code>) plus IEEE <code>min/clamp</code> hiding NaNs inside finite loss metrics; (3) Metal Adam wiping all 34 tensors on a non-finite grad norm with no fail-fast check before CPU sync; (4) <code>v3_amx.cpp</code> silently picking the last legal action on NaN logits; and (5) unclamped <code>shop_refs</code> plus no live NaN check in <code>guard_v3noao.sh</code>. All five were fixed with TDD in <code>da53f784</code> (22 new regression tests; GPT-6.3-Astra read-only review: APPROVE, 0 blockers; +0.9% end-to-end cost for Safe + Precise math).</p>
+  <p><b>Mixed binary provenance (honesty note):</b> Copies <code>s2</code> and <code>s3</code> finished 0&rarr;30M with finite weights on the pre-patch commit (<code>8701a782</code> / <code>21e50f2d</code>). The original NaN <code>s1</code> folder and failed eval were moved aside untouched (zero deletions: <code>v3_noao_s1_nan_20261219</code>, <code>v3_noao_30M_dev_failed_nan_20261219</code>), and <code>s1</code> was resumed from its verified pre-crash checkpoint (<code>ppo_22020096_steps.zip</code>) to 30M on the patched binary (<code>da53f784</code>), sailing past 22.68M cleanly in 6.1 min (21,979 st/s, 0 NaNs/Infs).</p>
+  <h3>The result</h3>
+  <div class="tablewrap"><table><thead><tr><th>Copy</th><th>v3-noao wins of 1,000 (95% CI)</th><th>A2 wins (with AO1, 0.2.3)</th><th>Mean blinds</th><th>Ante 5 / 6 / 7 Boss beaten</th><th>Skips / g</th><th>Arcana / Cel / Buf</th><th>Vouchers / g</th><th>Pre-registered flags</th></tr></thead>
+  <tbody><tr><td>s1</td><td><b>20</b> (2.00%, 1.30&ndash;3.07%)</td><td>133</td><td>12.63</td><td>59.5% / 28.0% / 9.0%</td><td>3.11</td><td>1.13 / 5.30 / 2.13</td><td>0.73</td><td><b>COLLAPSE (&lt;33)</b>, outlier</td></tr>
+  <tr><td>s2</td><td><b>95</b> (9.50%, 7.83&ndash;11.48%)</td><td>149</td><td>14.63</td><td>75.4% / 52.2% / 26.4%</td><td>3.21</td><td>0.02 / 5.25 / 2.51</td><td>0.45</td><td>clean</td></tr>
+  <tr><td>s3</td><td><b>49</b> (4.90%, 3.73&ndash;6.42%)</td><td>126</td><td>11.93</td><td>69.9% / 43.3% / 17.4%</td><td>4.82</td><td>0.48 / 4.02 / 1.93</td><td>0.00</td><td><b>outlier (&lt;63)</b></td></tr>
+  <tr><td><b>Pooled</b></td><td><b>164 / 3,000 (5.47% &plusmn; 3.78 sd)</b></td><td>408 (13.6% &plusmn; 1.2)</td><td><b>13.06 &plusmn; 1.40</b></td><td>68.3% / 41.2% / 17.6%</td><td>3.71</td><td>0.54 / 4.86 / 2.19</td><td>0.39</td><td>not a reference baseline</td></tr></tbody></table></div>
+  <ul><li><b>Descriptive contrast against A2:</b> &minus;8.13 points pooled (deal-clustered 95% CI &minus;9.53 to &minus;6.77; seed differences &minus;11.3, &minus;5.4, &minus;7.7, t95 df=2 [&minus;15.5, &minus;0.7]). Descriptive only: AO, engine (0.2.3 vs 1.3.0), scoring route, and mixed Metal math differ.</li>
+  <li><b>Integrity:</b> 0 forced exits, 0 truncations, 0 dead ends, 0 masked actions in all 3,000 games; <code>ao_check</code> PASS (0 AO firings, 0 reorder events, 0 scripted games); <code>panel_valid</code> PASS.</li>
+  <li><b>Deals won by any copy:</b> 136 / 1,000 (13.6%); won by every copy: 2 / 1,000. Median Ante 5 / Ante 8 shop dollars: $33 / $26 (s1 dropped to $12 at Ante 8).</li></ul>
+  <h3>Joker-order diagnosis (<code>joker_order_check</code>)</h3>
+  <ul><li>Across 91,960 searched multi-joker hands, purchase-order jokers sat on a best order only <b>73.0%</b> of the time (s1 80.8%, s2 70.1%, s3 68.4%).</li>
+  <li><b>183 blinds were directly lost</b> right after a hand that an optimal joker order would have beaten immediately (6.10% of all 3,000 games: s1 43, s2 64, s3 76).</li>
+  <li><b>176 of those 183 lost blinds (96.2%) happened in Antes 5&ndash;8:</b> Ante 2 = 1, Ante 4 = 6, <b>Ante 5 = 37, Ante 6 = 55, Ante 7 = 65, Ante 8 = 19</b>.</li>
+  <li>Across all games, locked joker order caused <b>2,418 rescue-eligible hands</b>, wasted <b>2,317 extra hands</b> after the first missed rescue, and left <b>90.11M chips</b> (980 chips per multi-joker hand) on the table.</li></ul>
+  <h3>The learning curve (first 200 V3_DEV deals per copy, 600 games/point)</h3>
+  <div class="tablewrap"><table><thead><tr><th>Steps</th><th>Pooled wins (of 600)</th><th>Win rate</th><th>Mean blinds</th><th>Per copy (s1 / s2 / s3 of 200)</th></tr></thead>
+  <tbody><tr><td>5M</td><td>2</td><td>0.33%</td><td>10.03</td><td>1 / 0 / 1</td></tr>
+  <tr><td>10M</td><td>2</td><td>0.33%</td><td>8.65</td><td>0 / 0 / 2</td></tr>
+  <tr><td>15M</td><td>11</td><td>1.83%</td><td>11.73</td><td>1 / 7 / 3</td></tr>
+  <tr><td>20M</td><td>24</td><td>4.00%</td><td>12.60</td><td>3 / 15 / 6</td></tr>
+  <tr><td>25M</td><td>28</td><td>4.67%</td><td>13.16</td><td>3 / 17 / 8</td></tr>
+  <tr><td>30M</td><td>39</td><td>6.50%</td><td>13.06*</td><td>6 / 23 / 10</td></tr></tbody></table></div>
+  <p>Every curve checkpoint passed <code>ao_check</code>. Win rate climbed steadily through 30M (+1.83 points in the final 5M), while entropy stayed healthy (&minus;0.77). *Mean blinds at 30M is from the full 3,000-game eval.</p>
+  <h3>What this does and does not mean</h3>
+  <ul><li>It proves the <code>da53f784</code> Metal safe+precise + AMX fail-fast fix resolves the <code>v3_noao_s1</code> NaN crash cleanly.</li>
+  <li>It proves removing AO1 without adding <code>--joker-moves</code> imposes a severe, measured late-game handicap (176 lost blinds in Antes 5&ndash;8), hitting stronger scaling seeds (s2, s3) hardest.</li>
+  <li>Because s1 collapsed below 33 wins and ran across a mixed binary boundary, this run is recorded honestly as a diagnostic baseline, not a frozen reference.</li></ul>
+  <h3>Next</h3>
+  <ul><li>Immediate pure single-variable horizon test: <b><code>v3_noao100m</code></b> (3 seeds &times; 100M steps, all on patched <code>da53f784</code>, keeping checkpoints at 30M, 60M, 100M; ~65&ndash;75 min) to establish a clean all-patched 30M reference and measure 30M &rarr; 60M &rarr; 100M scaling cleanly before adding <code>--joker-moves</code>.</li></ul>
+  <h3>Learn</h3>
+  <ul class="learn"><li><a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">Primer</a> (01_rl_primer.md), section 6: why pre-registered collapse floors and outlier flags are reported openly rather than swept aside.</li>
+  <li>Post-mortem interactive visual: <code>~/scratch/visuals/balatro_rl/v3noao_nan_and_alignment.html</code>.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>

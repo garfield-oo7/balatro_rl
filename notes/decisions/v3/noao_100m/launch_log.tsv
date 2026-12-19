@@ -1,0 +1,2 @@
+utc	step	pmset	head	module_sha256	command	result
+2026-12-19T06:43:00Z	L1 owner-approved daytime 100M horizon launch (14:38 SGT, options 1A/2A/3A; patched Metal 4 + AMX)	Now drawing from 'AC Power' (90%; AC attached)	da53f784	f54126f2b97a7fea846fb8e648e59005f1e4b99c4c46546606e1443ad7b17e69 (py-j130 home build, jackdaw 02635fb9, digest 64cabfd48d)	bash jobs/v3noao100m/run_100m.sh (v3_noao100m_s1/s2/s3, 100M steps, schedule-steps 100M, keep-ckpt-at 30M 60M, guard_100m.sh DISK_KB_MAX=16GB)	LAUNCHED
