@@ -16,10 +16,13 @@ from __future__ import annotations
 import ctypes
 import functools
 import hashlib
+import importlib.machinery
+import importlib.util
 import os
 import platform
 import shutil
 import subprocess
+import sysconfig
 from pathlib import Path
 from typing import Any
 
@@ -42,13 +45,16 @@ class _ActorWeightsC(ctypes.Structure):
         ("d_vf_flat", ctypes.c_int), ("n_actions", ctypes.c_int), ("n_keys", ctypes.c_int),
         ("pi_ln_eps", ctypes.c_float), ("vf_ln_eps", ctypes.c_float),
         ("pi_ln_w_act", ctypes.c_void_p), ("pi_ln_b_act", ctypes.c_void_p),
-        ("pi_lin1_w_act_T", ctypes.c_void_p), ("pi_lin1_b_eff", ctypes.c_void_p), ("pi_wz_gamma", ctypes.c_void_p),
+        ("pi_lin1_w_act_T", ctypes.c_void_p), ("pi_lin1_w_act_T0", ctypes.c_void_p), ("pi_lin1_w_act_T1", ctypes.c_void_p),
+        ("pi_lin1_b_eff", ctypes.c_void_p), ("pi_wz_gamma", ctypes.c_void_p),
         ("pi_lin2_w_T", ctypes.c_void_p), ("pi_lin2_b", ctypes.c_void_p),
         ("vf_key_emb", ctypes.c_void_p), ("vf_ln_w", ctypes.c_void_p), ("vf_ln_b", ctypes.c_void_p),
-        ("vf_lin1_w_T", ctypes.c_void_p), ("vf_lin1_b", ctypes.c_void_p),
+        ("vf_lin1_w_T", ctypes.c_void_p), ("vf_lin1_w_T0", ctypes.c_void_p), ("vf_lin1_w_T1", ctypes.c_void_p),
+        ("vf_lin1_b", ctypes.c_void_p),
         ("vf_lin2_w_T", ctypes.c_void_p), ("vf_lin2_b", ctypes.c_void_p),
         ("val_w", ctypes.c_void_p), ("val_b", ctypes.c_float),
-        ("act_w_T", ctypes.c_void_p), ("act_b", ctypes.c_void_p), ("menu_w", ctypes.c_void_p),
+        ("act_w_T", ctypes.c_void_p), ("act_w_436_T", ctypes.c_void_p), ("act_w_row", ctypes.c_void_p),
+        ("act_b", ctypes.c_void_p), ("menu_w", ctypes.c_void_p),
         ("s_w_sum", ctypes.c_void_p), ("s_w_pm_menu_T", ctypes.c_void_p),
         ("s_w_smk", ctypes.c_void_p), ("s_w_kept", ctypes.c_void_p),
         ("s_w_lat", ctypes.c_void_p), ("s_lay_proj", ctypes.c_void_p), ("s_lay_bias", ctypes.c_void_p),
@@ -61,12 +67,12 @@ class _ActorWeightsC(ctypes.Structure):
         ("shop_cards_n", ctypes.c_int), ("shop_cards_w", ctypes.c_int),
         ("shop_item_n", ctypes.c_int), ("shop_item_w", ctypes.c_int),
         ("consumable_dim", ctypes.c_int), ("shop_ctx_dim", ctypes.c_int),
-        ("vf_shop_row_w", ctypes.c_void_p), ("vf_shop_row_b", ctypes.c_void_p),
+        ("vf_shop_row_w", ctypes.c_void_p), ("vf_shop_row_w_T", ctypes.c_void_p), ("vf_shop_row_b", ctypes.c_void_p),
         ("pi_key_emb", ctypes.c_void_p),
         ("shop_offer_w", ctypes.c_void_p), ("shop_offer_b", ctypes.c_void_p),
         ("shop_ctx_w", ctypes.c_void_p),
-        ("shop_row_w", ctypes.c_void_p), ("shop_row_b", ctypes.c_void_p),
-        ("shop_mid_w", ctypes.c_void_p), ("shop_mid_b", ctypes.c_void_p),
+        ("shop_row_w", ctypes.c_void_p), ("shop_row_w_T", ctypes.c_void_p), ("shop_row_b", ctypes.c_void_p),
+        ("shop_mid_w", ctypes.c_void_p), ("shop_mid_w_T", ctypes.c_void_p), ("shop_mid_b", ctypes.c_void_p),
         ("shop_out_w", ctypes.c_void_p), ("shop_out_b", ctypes.c_float),
     ]
 
@@ -78,6 +84,7 @@ class _BufferSlabsC(ctypes.Structure):
         ("pi_src_strides", ctypes.c_void_p), ("pi_dst_offs", ctypes.c_void_p), ("pi_copy_ws", ctypes.c_void_p),
         ("vf_base_ptrs", ctypes.c_void_p), ("vf_step_bytes", ctypes.c_void_p),
         ("vf_src_strides", ctypes.c_void_p), ("vf_dst_offs", ctypes.c_void_p), ("vf_copy_ws", ctypes.c_void_p),
+        ("vf_to_pi_idx", ctypes.c_void_p),
         ("joker_base", ctypes.c_uint64), ("joker_step", ctypes.c_int64),
         ("ec_base", ctypes.c_uint64), ("ec_step", ctypes.c_int64),
         ("hc_base", ctypes.c_uint64), ("hc_step", ctypes.c_int64),
@@ -114,31 +121,48 @@ def _load_amx_lib():
     if clang is None:
         return None
     src_bytes = _CPP_PATH.read_bytes()
-    build_flags = [
+    py_inc = sysconfig.get_paths().get("include")
+    has_py_h = bool(py_inc and (Path(py_inc) / "Python.h").is_file())
+    base_flags = [
         "-std=c++17", "-O3", "-mcpu=native", "-ffp-contract=fast",
         "-shared", "-fPIC", "-DACCELERATE_NEW_LAPACK",
         "-framework", "Accelerate",
     ]
-    tag = hashlib.sha256(src_bytes + ("\n" + " ".join(build_flags)).encode("utf-8")).hexdigest()[:12]
-    cdir = _cache_dir()
-    cdir.mkdir(parents=True, exist_ok=True)
-    so_path = cdir / f"v3_amx_{tag}.dylib"
-    if not so_path.is_file():
-        tmp_path = cdir / f"v3_amx_{tag}.{os.getpid()}.tmp.dylib"
-        try:
-            subprocess.run(
-                [clang, *build_flags, str(_CPP_PATH), "-o", str(tmp_path)],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            os.replace(tmp_path, so_path)
-        except Exception:
+    pyext_flags = (
+        [*base_flags, "-DBALATRO_PY_EXT", f"-I{py_inc}", "-undefined", "dynamic_lookup"]
+        if has_py_h
+        else base_flags
+    )
+
+    def _compile_cached(flags: list[str]) -> Path | None:
+        tag = hashlib.sha256(src_bytes + ("\n" + " ".join(flags)).encode("utf-8")).hexdigest()[:12]
+        cdir = _cache_dir()
+        cdir.mkdir(parents=True, exist_ok=True)
+        path = cdir / f"v3_amx_{tag}.dylib"
+        if not path.is_file():
+            tmp_path = cdir / f"v3_amx_{tag}.{os.getpid()}.tmp.dylib"
             try:
-                tmp_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            return None
+                subprocess.run(
+                    [clang, *flags, str(_CPP_PATH), "-o", str(tmp_path)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return None
+        return path
+
+    so_path = _compile_cached(pyext_flags)
+    built_pyext = has_py_h and so_path is not None
+    if so_path is None and has_py_h:
+        so_path = _compile_cached(base_flags)
+    if so_path is None:
+        return None
     try:
         lib = ctypes.CDLL(str(so_path))
         lib.rollout_forward_amx.argtypes = [
@@ -209,6 +233,24 @@ def _load_amx_lib():
         lib.cpp_gae_f32.restype = None
         lib.amx_fast_tanh_test.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
         lib.amx_fast_tanh_test.restype = None
+        lib.predict_values_amx.argtypes = [
+            ctypes.POINTER(_ActorWeightsC), ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_int, ctypes.c_void_p,
+        ]
+        lib.predict_values_amx.restype = ctypes.c_int
+        lib._py_ext = None
+        if built_pyext:
+            try:
+                loader = importlib.machinery.ExtensionFileLoader("v3_amx_ext", str(so_path))
+                spec = importlib.util.spec_from_loader("v3_amx_ext", loader)
+                if spec is not None:
+                    mod = importlib.util.module_from_spec(spec)
+                    loader.exec_module(mod)
+                    lib._py_ext = mod
+            except Exception:
+                lib._py_ext = None
         return lib
     except OSError:
         return None
@@ -398,6 +440,7 @@ class AMXRolloutActor:
         self.d_pi_act = len(self.act_idx)
         sp = pol.observation_space.spaces
         self.d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in self.flat_vf_keys)
+        self._obs_shapes = {k: tuple(int(d) for d in sp[k].shape) for k in sp}
         self.shop_item_shape = tuple(sp["shop_item"].shape)
         self.consumable_shape = tuple(sp["consumable"].shape)
         self.consumable_dim = int(np.prod(self.consumable_shape))
@@ -448,11 +491,21 @@ class AMXRolloutActor:
         self._cap = 0
         self._ensure_cap(16)
         self._keepalive: list[th.Tensor] = []
+        self._w_cache: dict[str, th.Tensor] | None = None
         self.W = _ActorWeightsC()
-        self._bound_slabs: _BufferSlabsC | None = None
-        self._bound_meta: tuple | None = None
-        self._bound_keepalive: list[Any] = []
+        self._W_ptr = ctypes.addressof(self.W)
+        self._W_ref = ctypes.byref(self.W)
+        self._clear_binding()
+        self._py_ext = getattr(lib, "_py_ext", None)
         self.refresh_weights()
+
+    def _clear_binding(self) -> None:
+        self._bound_slabs: _BufferSlabsC | None = None
+        self._S_ptr = 0
+        self._S_ref = None
+        self._bound_meta: tuple | None = None
+        self._bound_dims: tuple[int, int] | None = None
+        self._bound_keepalive: list[Any] = []
 
     def _ensure_cap(self, B: int) -> None:
         if B <= self._cap:
@@ -466,6 +519,10 @@ class AMXRolloutActor:
         self.out_logits = np.empty((cap, 2304), dtype=np.float32)
         self.out_actions = np.empty(cap, dtype=np.int64)
         self.out_lp = np.empty(cap, dtype=np.float32)
+        self._x_pi_ptr = int(self.x_pi_buf.ctypes.data)
+        self._vf_flat_ptr = int(self.vf_flat_buf.ctypes.data)
+        self._out_lat_ptr = int(self.out_latent.ctypes.data)
+        self._out_lg_ptr = int(self.out_logits.ctypes.data)
 
     @th.no_grad()
     def refresh_weights(self) -> None:
@@ -476,55 +533,99 @@ class AMXRolloutActor:
         vln0, vlin1, vlin2 = vnet[0], vnet[1], vnet[3]
         vf_ext = pol.vf_features_extractor
 
-        ln_w_act = ln0.weight[self.act_idx].contiguous()
-        ln_b_act = ln0.bias[self.act_idx].contiguous()
-        lin_w_act_T = lin1.weight[:, self.act_idx].t().contiguous()
+        c = self._w_cache
+        if c is None:
+            d_vf = int(vln0.normalized_shape[0])
+            c = {
+                "ln_w_act": th.empty(self.d_pi_act, dtype=th.float32),
+                "ln_b_act": th.empty(self.d_pi_act, dtype=th.float32),
+                "lin_w_act_T": th.empty((self.d_pi_act, 128), dtype=th.float32),
+                "lin_w_act_T0": th.empty((self.d_pi_act, 64), dtype=th.float32),
+                "lin_w_act_T1": th.empty((self.d_pi_act, 64), dtype=th.float32),
+                "wz_gamma": th.empty(128, dtype=th.float32),
+                "lin_b_eff": th.empty(128, dtype=th.float32),
+                "pi_lin2_w_T": th.empty((128, 128), dtype=th.float32),
+                "vf_lin1_w_T": th.empty((d_vf, 128), dtype=th.float32),
+                "vf_lin1_w_T0": th.empty((d_vf, 64), dtype=th.float32),
+                "vf_lin1_w_T1": th.empty((d_vf, 64), dtype=th.float32),
+                "vf_lin2_w_T": th.empty((128, 128), dtype=th.float32),
+                "act_w_T": th.empty((128, 2304), dtype=th.float32),
+                "act_w_436_T": th.empty((128, 436), dtype=th.float32),
+                "s_w_sum": th.empty((64, 15), dtype=th.float32),
+                "s_w_pm_menu_T": th.empty((20, 64), dtype=th.float32),
+                "s_w_smk": th.empty((64, 17), dtype=th.float32),
+                "s_w_kept": th.empty((64, 17), dtype=th.float32),
+                "s_w_lat": th.empty((64, 128), dtype=th.float32),
+                "s_lay_proj": th.empty((36, 436, 64), dtype=th.float32),
+                "s_lay_bias": th.empty((10, 64), dtype=th.float32),
+                "vf_shop_row_w_T": th.empty((115, 64), dtype=th.float32),
+                "shop_row_w_T": th.empty((115, 64), dtype=th.float32),
+                "shop_mid_w_T": th.empty((64, 64), dtype=th.float32),
+            }
+            self._w_cache = c
+
+        # In-place buffer reuse eliminates ~30 PyTorch tensor allocations every rollout (A-PY1).
+        th.index_select(ln0.weight, 0, self.act_idx, out=c["ln_w_act"])
+        th.index_select(ln0.bias, 0, self.act_idx, out=c["ln_b_act"])
+        lin_w_act = lin1.weight[:, self.act_idx]
+        c["lin_w_act_T"].copy_(lin_w_act.t())
+        c["lin_w_act_T0"].copy_(c["lin_w_act_T"][:, :64])
+        c["lin_w_act_T1"].copy_(c["lin_w_act_T"][:, 64:])
         lin_w_zero = lin1.weight[:, self.zero_idx]
-        wz_gamma = (lin_w_zero @ ln0.weight[self.zero_idx]).contiguous()
-        lin_b_eff = (lin1.bias + lin_w_zero @ ln0.bias[self.zero_idx]).contiguous()
+        th.mv(lin_w_zero, ln0.weight[self.zero_idx], out=c["wz_gamma"])
+        th.mv(lin_w_zero, ln0.bias[self.zero_idx], out=c["lin_b_eff"])
+        c["lin_b_eff"].add_(lin1.bias)
 
         w1, b1 = pol.slot_head[0].weight, pol.slot_head[0].bias
-        s_w_sum = w1[:, 0:15].contiguous()
-        s_w_pm_menu_T = th.cat([w1[:, 15:30].t(), w1[:, 67:72].t()], dim=0).contiguous()
-        s_w_smk = (w1[:, 30:47] - w1[:, 47:64]).contiguous()
-        s_w_kept = w1[:, 47:64].contiguous()
-        s_w_lay = w1[:, 64:67].contiguous()
-        s_w_lat = w1[:, 72:].contiguous()
-        s_lay_proj = F.linear(self.lay_static, s_w_lay, b1).contiguous()
-        s_lay_bias = s_lay_proj[35, self._lay_bias_slots].contiguous()
+        c["s_w_sum"].copy_(w1[:, 0:15])
+        c["s_w_pm_menu_T"][:15].copy_(w1[:, 15:30].t())
+        c["s_w_pm_menu_T"][15:].copy_(w1[:, 67:72].t())
+        th.sub(w1[:, 30:47], w1[:, 47:64], out=c["s_w_smk"])
+        c["s_w_kept"].copy_(w1[:, 47:64])
+        c["s_w_lat"].copy_(w1[:, 72:])
+        s_w_lay = w1[:, 64:67]
+        c["s_lay_proj"].copy_(F.linear(self.lay_static, s_w_lay, b1))
+        c["s_lay_bias"].copy_(c["s_lay_proj"][35, self._lay_bias_slots])
         s_w2 = pol.slot_head[2].weight.reshape(-1).contiguous()
 
-        pi_lin2_w_T = lin2.weight.t().contiguous()
+        c["pi_lin2_w_T"].copy_(lin2.weight.t())
         pi_lin2_b = lin2.bias.contiguous()
         vf_key_emb = vf_ext.vf_key_emb.weight.contiguous()
         vf_ln_w = vln0.weight.contiguous()
         vf_ln_b = vln0.bias.contiguous()
-        vf_lin1_w_T = vlin1.weight.t().contiguous()
+        c["vf_lin1_w_T"].copy_(vlin1.weight.t())
+        c["vf_lin1_w_T0"].copy_(c["vf_lin1_w_T"][:, :64])
+        c["vf_lin1_w_T1"].copy_(c["vf_lin1_w_T"][:, 64:])
         vf_lin1_b = vlin1.bias.contiguous()
-        vf_lin2_w_T = vlin2.weight.t().contiguous()
+        c["vf_lin2_w_T"].copy_(vlin2.weight.t())
         vf_lin2_b = vlin2.bias.contiguous()
         val_w = pol.value_net.weight.reshape(-1).contiguous()
-        act_w_T = pol.action_net.weight.t().contiguous()
+        act_w_row = pol.action_net.weight.contiguous()
+        c["act_w_T"].copy_(act_w_row.t())
+        c["act_w_436_T"].copy_(act_w_row[:436].t())
         act_b = pol.action_net.bias.contiguous()
         menu_w = pol.menu_weights.contiguous()
 
         vf_shop_row_w = vf_ext.vf_shop_row.weight.contiguous()
+        c["vf_shop_row_w_T"].copy_(vf_shop_row_w.t())
         vf_shop_row_b = vf_ext.vf_shop_row.bias.contiguous()
         pi_key_emb = pol.key_emb.weight.contiguous()
         shop_offer_w = pol.shop_offer.weight.contiguous()
         shop_offer_b = pol.shop_offer.bias.contiguous()
         shop_ctx_w = pol.shop_ctx.weight.contiguous()
         shop_row_w = pol.shop_row.weight.contiguous()
+        c["shop_row_w_T"].copy_(shop_row_w.t())
         shop_row_b = pol.shop_row.bias.contiguous()
         shop_mid_w = pol.shop_mid.weight.contiguous()
+        c["shop_mid_w_T"].copy_(shop_mid_w.t())
         shop_mid_b = pol.shop_mid.bias.contiguous()
         shop_out_w = pol.shop_out.weight.reshape(-1).contiguous()
 
         self._keepalive = [
-            ln_w_act, ln_b_act, lin_w_act_T, lin_b_eff, wz_gamma, pi_lin2_w_T, pi_lin2_b,
-            vf_key_emb, vf_ln_w, vf_ln_b, vf_lin1_w_T, vf_lin1_b, vf_lin2_w_T, vf_lin2_b, val_w,
-            act_w_T, act_b, menu_w, s_w_sum, s_w_pm_menu_T, s_w_smk, s_w_kept, s_w_lat,
-            s_lay_proj, s_lay_bias, s_w2, self.card_idx_u8, self.card_cnt_u8, self.slot_bias_idx_u8, self.lay_nslots,
+            *c.values(),
+            pi_lin2_b, vf_key_emb, vf_ln_w, vf_ln_b, vf_lin1_b, vf_lin2_b, val_w,
+            act_w_row, act_b, menu_w, s_w2,
+            self.card_idx_u8, self.card_cnt_u8, self.slot_bias_idx_u8, self.lay_nslots,
             self.combo_parent_i16, self.combo_added_u8,
             vf_shop_row_w, vf_shop_row_b, pi_key_emb, shop_offer_w, shop_offer_b,
             shop_ctx_w, shop_row_w, shop_row_b, shop_mid_w, shop_mid_b, shop_out_w,
@@ -538,32 +639,38 @@ class AMXRolloutActor:
         W.n_keys = self.n_keys
         W.pi_ln_eps = float(ln0.eps)
         W.vf_ln_eps = float(vln0.eps)
-        W.pi_ln_w_act = ln_w_act.data_ptr()
-        W.pi_ln_b_act = ln_b_act.data_ptr()
-        W.pi_lin1_w_act_T = lin_w_act_T.data_ptr()
-        W.pi_lin1_b_eff = lin_b_eff.data_ptr()
-        W.pi_wz_gamma = wz_gamma.data_ptr()
-        W.pi_lin2_w_T = pi_lin2_w_T.data_ptr()
+        W.pi_ln_w_act = c["ln_w_act"].data_ptr()
+        W.pi_ln_b_act = c["ln_b_act"].data_ptr()
+        W.pi_lin1_w_act_T = c["lin_w_act_T"].data_ptr()
+        W.pi_lin1_w_act_T0 = c["lin_w_act_T0"].data_ptr()
+        W.pi_lin1_w_act_T1 = c["lin_w_act_T1"].data_ptr()
+        W.pi_lin1_b_eff = c["lin_b_eff"].data_ptr()
+        W.pi_wz_gamma = c["wz_gamma"].data_ptr()
+        W.pi_lin2_w_T = c["pi_lin2_w_T"].data_ptr()
         W.pi_lin2_b = pi_lin2_b.data_ptr()
         W.vf_key_emb = vf_key_emb.data_ptr()
         W.vf_ln_w = vf_ln_w.data_ptr()
         W.vf_ln_b = vf_ln_b.data_ptr()
-        W.vf_lin1_w_T = vf_lin1_w_T.data_ptr()
+        W.vf_lin1_w_T = c["vf_lin1_w_T"].data_ptr()
+        W.vf_lin1_w_T0 = c["vf_lin1_w_T0"].data_ptr()
+        W.vf_lin1_w_T1 = c["vf_lin1_w_T1"].data_ptr()
         W.vf_lin1_b = vf_lin1_b.data_ptr()
-        W.vf_lin2_w_T = vf_lin2_w_T.data_ptr()
+        W.vf_lin2_w_T = c["vf_lin2_w_T"].data_ptr()
         W.vf_lin2_b = vf_lin2_b.data_ptr()
         W.val_w = val_w.data_ptr()
         W.val_b = float(pol.value_net.bias.item())
-        W.act_w_T = act_w_T.data_ptr()
+        W.act_w_T = c["act_w_T"].data_ptr()
+        W.act_w_436_T = c["act_w_436_T"].data_ptr()
+        W.act_w_row = act_w_row.data_ptr()
         W.act_b = act_b.data_ptr()
         W.menu_w = menu_w.data_ptr()
-        W.s_w_sum = s_w_sum.data_ptr()
-        W.s_w_pm_menu_T = s_w_pm_menu_T.data_ptr()
-        W.s_w_smk = s_w_smk.data_ptr()
-        W.s_w_kept = s_w_kept.data_ptr()
-        W.s_w_lat = s_w_lat.data_ptr()
-        W.s_lay_proj = s_lay_proj.data_ptr()
-        W.s_lay_bias = s_lay_bias.data_ptr()
+        W.s_w_sum = c["s_w_sum"].data_ptr()
+        W.s_w_pm_menu_T = c["s_w_pm_menu_T"].data_ptr()
+        W.s_w_smk = c["s_w_smk"].data_ptr()
+        W.s_w_kept = c["s_w_kept"].data_ptr()
+        W.s_w_lat = c["s_w_lat"].data_ptr()
+        W.s_lay_proj = c["s_lay_proj"].data_ptr()
+        W.s_lay_bias = c["s_lay_bias"].data_ptr()
         W.s_w2 = s_w2.data_ptr()
         W.s_b2 = float(pol.slot_head[2].bias.item())
         W.card_idx = self.card_idx_u8.data_ptr()
@@ -586,40 +693,70 @@ class AMXRolloutActor:
         W.consumable_dim = self.consumable_dim
         W.shop_ctx_dim = int(pol.shop_ctx.in_features)
         W.vf_shop_row_w = vf_shop_row_w.data_ptr()
+        W.vf_shop_row_w_T = c["vf_shop_row_w_T"].data_ptr()
         W.vf_shop_row_b = vf_shop_row_b.data_ptr()
         W.pi_key_emb = pi_key_emb.data_ptr()
         W.shop_offer_w = shop_offer_w.data_ptr()
         W.shop_offer_b = shop_offer_b.data_ptr()
         W.shop_ctx_w = shop_ctx_w.data_ptr()
         W.shop_row_w = shop_row_w.data_ptr()
+        W.shop_row_w_T = c["shop_row_w_T"].data_ptr()
         W.shop_row_b = shop_row_b.data_ptr()
         W.shop_mid_w = shop_mid_w.data_ptr()
+        W.shop_mid_w_T = c["shop_mid_w_T"].data_ptr()
         W.shop_mid_b = shop_mid_b.data_ptr()
         W.shop_out_w = shop_out_w.data_ptr()
         W.shop_out_b = float(pol.shop_out.bias.item())
 
+    def _validate_critic_obs(
+        self, obs_np: dict[str, np.ndarray]
+    ) -> tuple[int, np.ndarray, np.ndarray | None, np.ndarray | None, np.ndarray | None, np.ndarray | None, np.ndarray | None]:
+        """Validate batch and trailing shapes for all critic inputs (shared by predict_values and forward_rollout_np)."""
+        g_arr = self._ensure_f32_c(obs_np["global"])
+        if g_arr.ndim != 2 or g_arr.shape[1] != 235:
+            raise ValueError(f"AMXRolloutActor expected obs['global'] shape (B, 235), got {g_arr.shape}")
+        B = int(g_arr.shape[0])
+        if B == 0:
+            return 0, g_arr, None, None, None, None, None
+        jk_arr = self._ensure_f32_c(obs_np["joker"])
+        ec_arr = self._ensure_f32_c(obs_np["entity_counts"])
+        sb_arr = self._ensure_f32_c(obs_np["shop_base"])
+        sc_arr = self._ensure_f32_c(obs_np["shop_cards"])
+        sr_arr = self._ensure_f32_c(obs_np["shop_refs"])
+        if jk_arr.shape != (B, 8, 15):
+            raise ValueError(f"AMXRolloutActor expected obs['joker'] shape {(B, 8, 15)}, got {jk_arr.shape}")
+        if ec_arr.shape != (B, 5):
+            raise ValueError(f"AMXRolloutActor expected obs['entity_counts'] shape {(B, 5)}, got {ec_arr.shape}")
+        if sb_arr.shape != (B, 64, 63) or sc_arr.shape != (B, 32, 15) or sr_arr.shape != (B, 2304, 4):
+            raise ValueError(
+                f"AMXRolloutActor invalid shop_base/shop_cards/shop_refs shape: "
+                f"{sb_arr.shape}, {sc_arr.shape}, {sr_arr.shape}"
+            )
+        for k, _s, _e in self.vf_slices:
+            arr = obs_np[k]
+            exp = (B, *self._obs_shapes[k])
+            if arr.shape != exp:
+                raise ValueError(f"AMXRolloutActor expected obs[{k!r}] shape {exp}, got {arr.shape}")
+        return B, g_arr, jk_arr, ec_arr, sb_arr, sc_arr, sr_arr
+
     @th.no_grad()
     def predict_values(self, obs_np: dict[str, np.ndarray]) -> th.Tensor:
-        pol = self.pol
-        obs = {k: th.from_numpy(np.ascontiguousarray(v)) for k, v in obs_np.items()}
-        B = obs["global"].shape[0]
-        shop = v3_policy.shop_phase(obs)
-        any_shop = bool(shop.any().item())
-        vf_ext = pol.vf_features_extractor
-        vf_flat = th.cat([obs[k].reshape(B, -1) for k in self.flat_vf_keys], dim=1)
-        if any_shop:
-            b_sh, _, rows_sh = v3_policy.shop_rows(obs)
-            h_sh = F.silu(vf_ext.vf_shop_row(v3_policy.key_inputs(rows_sh, vf_ext.vf_key_emb)))
-            zero = h_sh.new_zeros(B, v3_policy.VF_ROW)
-            sh_tot = zero.index_add(0, b_sh, h_sh)
-            sh_top = zero.scatter_reduce(0, b_sh.unsqueeze(1).expand_as(h_sh), h_sh, "amax", include_self=False)
-        else:
-            sh_tot = vf_flat.new_zeros(B, v3_policy.VF_ROW)
-            sh_top = sh_tot
-        jk = th.round(obs["joker"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
-        held = (self.arange8 < th.round(obs["entity_counts"][:, 1]).unsqueeze(1)).unsqueeze(-1)
-        vf_feat = th.cat([vf_flat, sh_tot, sh_top, (vf_ext.vf_key_emb(jk) * held).sum(1)], dim=1)
-        return pol.value_net(pol.mlp_extractor.forward_critic(vf_feat))
+        """C++ AMX critic-only value prediction (replaces PyTorch CPU fallback at end of rollout, A-PY1)."""
+        B, g_arr, jk_arr, ec_arr, sb_arr, sc_arr, sr_arr = self._validate_critic_obs(obs_np)
+        if B == 0:
+            return th.empty((0, 1), dtype=th.float32)
+        self._ensure_cap(B)
+        vf_flat = self.vf_flat_buf[:B]
+        for k, s, e in self.vf_slices:
+            vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
+        rc = self.lib.predict_values_amx(
+            self._W_ref, B,
+            self._vf_flat_ptr, jk_arr.ctypes.data, ec_arr.ctypes.data, g_arr.ctypes.data,
+            sb_arr.ctypes.data, sc_arr.ctypes.data, sr_arr.ctypes.data,
+            self.use_gcd, self.out_values.ctypes.data,
+        )
+        _check_status(rc, "predict_values")
+        return th.from_numpy(self.out_values[:B].copy()).unsqueeze(1)
 
     @staticmethod
     def _ensure_f32_c(arr: np.ndarray) -> np.ndarray:
@@ -632,26 +769,17 @@ class AMXRolloutActor:
         self, obs_np: dict[str, np.ndarray], masks_np: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Fast numpy-returning rollout forward (avoids unnecessary tensor/copy overhead inside collect_rollouts)."""
-        g_arr = self._ensure_f32_c(obs_np["global"])
-        if g_arr.ndim != 2 or g_arr.shape[1] != 235:
-            raise ValueError(f"AMXRolloutActor expected obs['global'] shape (B, 235), got {g_arr.shape}")
-        B = g_arr.shape[0]
+        B, g_arr, jk_arr, ec_arr, sb_arr, sc_arr, sr_arr = self._validate_critic_obs(obs_np)
         if B == 0:
             return np.empty(0, dtype=np.int64), np.empty(0, dtype=np.float32), np.empty(0, dtype=np.float32)
         self._ensure_cap(B)
 
-        jk_arr = self._ensure_f32_c(obs_np["joker"])
-        ec_arr = self._ensure_f32_c(obs_np["entity_counts"])
         hc_arr = self._ensure_f32_c(obs_np["hand_card"])
         v3_arr = self._ensure_f32_c(obs_np["v3"])
         m_arrs = [self._ensure_f32_c(obs_np[k]) for k in self.menu_keys]
         mk_u8 = masks_np.view(np.uint8) if (masks_np.dtype == np.bool_ and masks_np.flags.c_contiguous) else (
             masks_np if (masks_np.dtype == np.uint8 and masks_np.flags.c_contiguous) else np.ascontiguousarray(masks_np, dtype=np.uint8)
         )
-        if jk_arr.shape != (B, 8, 15):
-            raise ValueError(f"AMXRolloutActor expected obs['joker'] shape {(B, 8, 15)}, got {jk_arr.shape}")
-        if ec_arr.shape != (B, 5):
-            raise ValueError(f"AMXRolloutActor expected obs['entity_counts'] shape {(B, 5)}, got {ec_arr.shape}")
         if hc_arr.shape != (B, 8, 15):
             raise ValueError(f"AMXRolloutActor expected obs['hand_card'] shape {(B, 8, 15)}, got {hc_arr.shape}")
         if v3_arr.shape != (B, 185):
@@ -664,6 +792,16 @@ class AMXRolloutActor:
         for mk_name, m_arr in zip(self.menu_keys[1:], m_arrs[1:]):
             if m_arr.shape != (B, menu_stride):
                 raise ValueError(f"AMXRolloutActor expected obs[{mk_name!r}] shape {(B, menu_stride)}, got {m_arr.shape}")
+        si_arr = self._ensure_f32_c(obs_np["shop_item"])
+        co_arr = self._ensure_f32_c(obs_np["consumable"])
+        if si_arr.shape != (B, *self.shop_item_shape) or co_arr.shape != (B, *self.consumable_shape):
+            raise ValueError("AMXRolloutActor invalid shop_item/consumable shape")
+        for k, _s, _e, is_m in self.pi_slices:
+            if not is_m:
+                arr = obs_np[k]
+                exp = (B, *self._obs_shapes[k])
+                if arr.shape != exp:
+                    raise ValueError(f"AMXRolloutActor expected obs[{k!r}] shape {exp}, got {arr.shape}")
 
         x_pi = self.x_pi_buf[:B]
         for k, s, e, is_m in self.pi_slices:
@@ -672,16 +810,6 @@ class AMXRolloutActor:
         vf_flat = self.vf_flat_buf[:B]
         for k, s, e in self.vf_slices:
             vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
-
-        sb_arr = self._ensure_f32_c(obs_np["shop_base"])
-        sc_arr = self._ensure_f32_c(obs_np["shop_cards"])
-        sr_arr = self._ensure_f32_c(obs_np["shop_refs"])
-        si_arr = self._ensure_f32_c(obs_np["shop_item"])
-        co_arr = self._ensure_f32_c(obs_np["consumable"])
-        if sb_arr.shape != (B, 64, 63) or sc_arr.shape != (B, 32, 15) or sr_arr.shape != (B, 2304, 4):
-            raise ValueError("AMXRolloutActor invalid shop_base/shop_cards/shop_refs shape")
-        if si_arr.shape != (B, *self.shop_item_shape) or co_arr.shape != (B, *self.consumable_shape):
-            raise ValueError("AMXRolloutActor invalid shop_item/consumable shape")
 
         # Always draw from PyTorch CPU RNG once per call so resume bundles replay bit-for-bit.
         u_rand_t = th.rand(B, dtype=th.float32)
@@ -706,35 +834,35 @@ class AMXRolloutActor:
         """Bind a `V3RolloutBuffer` once per rollout for zero-Python-overhead `forward_rollout_buf_row`."""
         obs = buf.observations
         mk = buf.action_masks
+        T = int(buf.buffer_size)
+        B = int(buf.n_envs)
         if not (
-            isinstance(mk, np.ndarray) and mk.dtype == np.bool_ and mk.flags.c_contiguous
+            T > 0 and B > 0
+            and isinstance(mk, np.ndarray) and mk.dtype == np.bool_ and mk.flags.c_contiguous
+            and mk.shape == (T, B, 2304)
             and len(buf._menu_prefix) == len(self.menu_keys)
             and "shop_refs" in buf._uint8_keys
         ):
-            self._bound_slabs = None
-            self._bound_meta = None
+            self._clear_binding()
             return False
-        T = int(buf.buffer_size)
-        B = int(buf.n_envs)
         self._ensure_cap(B)
         # Validate every array's contiguity, dtype, and shape once
         sr = obs["shop_refs"]
         if not (isinstance(sr, np.ndarray) and sr.dtype == np.uint8 and sr.flags.c_contiguous and sr.shape == (T, B, 2304, 4)):
-            self._bound_slabs = None
-            self._bound_meta = None
+            self._clear_binding()
             return False
-        m_stride = int(obs[self.menu_keys[0]].shape[2])
-        if m_stride < slot_head.N_SLOTS:
-            self._bound_slabs = None
-            self._bound_meta = None
+        m0 = obs[self.menu_keys[0]]
+        if not (isinstance(m0, np.ndarray) and m0.ndim == 3 and m0.shape[:2] == (T, B) and int(m0.shape[2]) >= slot_head.N_SLOTS):
+            self._clear_binding()
             return False
+        m_stride = int(m0.shape[2])
         # Fast cache hit if exact buffer arrays unchanged
         key_arrays = [obs[k] for k in self.pi_keys] + [obs[k] for k in self.flat_vf_keys] + [
             obs["joker"], obs["entity_counts"], obs["hand_card"], obs["global"], obs["v3"],
             obs["shop_base"], obs["shop_cards"], sr, obs["shop_item"], obs["consumable"], mk,
         ]
         sig = (T, B, m_stride, tuple((a.ctypes.data, a.shape, a.dtype) for a in key_arrays))
-        if self._bound_meta == sig and self._bound_slabs is not None:
+        if self._bound_meta == sig and self._bound_slabs is not None and self._S_ptr != 0 and self._bound_dims == (T, B):
             return True
 
         for k in set(self.pi_keys) | set(self.flat_vf_keys) | {
@@ -742,9 +870,9 @@ class AMXRolloutActor:
             "shop_base", "shop_cards", "shop_item", "consumable",
         }:
             a = obs[k]
-            if not (isinstance(a, np.ndarray) and a.dtype == np.float32 and a.flags.c_contiguous and a.shape[:2] == (T, B)):
-                self._bound_slabs = None
-                self._bound_meta = None
+            exp_shape = (T, B, m_stride) if k in self.menu_set else (T, B, *self._obs_shapes[k])
+            if not (isinstance(a, np.ndarray) and a.dtype == np.float32 and a.flags.c_contiguous and a.shape == exp_shape):
+                self._clear_binding()
                 return False
 
         pi_ptrs = np.empty(len(self.pi_slices), dtype=np.uint64)
@@ -765,6 +893,7 @@ class AMXRolloutActor:
         vf_strides = np.empty(len(self.vf_slices), dtype=np.int32)
         vf_offs = np.empty(len(self.vf_slices), dtype=np.int32)
         vf_ws = np.empty(len(self.vf_slices), dtype=np.int32)
+        vf_to_pi = np.full(len(self.vf_slices), -1, dtype=np.int32)
         for i, (k, s, e) in enumerate(self.vf_slices):
             a = obs[k]
             vf_ptrs[i] = a.ctypes.data
@@ -772,6 +901,15 @@ class AMXRolloutActor:
             vf_strides[i] = int(a.strides[1] // 4)
             vf_offs[i] = int(s)
             vf_ws[i] = int(e - s)
+            for p in range(len(self.pi_slices)):
+                if (
+                    pi_ptrs[p] == vf_ptrs[i]
+                    and pi_steps[p] == vf_steps[i]
+                    and pi_strides[p] == vf_strides[i]
+                    and pi_ws[p] == vf_ws[i]
+                ):
+                    vf_to_pi[i] = p
+                    break
 
         S = _BufferSlabsC()
         S.n_pi_slices = len(self.pi_slices)
@@ -786,6 +924,7 @@ class AMXRolloutActor:
         S.vf_src_strides = vf_strides.ctypes.data
         S.vf_dst_offs = vf_offs.ctypes.data
         S.vf_copy_ws = vf_ws.ctypes.data
+        S.vf_to_pi_idx = vf_to_pi.ctypes.data
 
         def _set(name_b: str, name_s: str, arr: np.ndarray) -> None:
             setattr(S, name_b, int(arr.ctypes.data))
@@ -807,10 +946,13 @@ class AMXRolloutActor:
         _set("masks_base", "masks_step", mk)
 
         self._bound_slabs = S
+        self._S_ptr = ctypes.addressof(S)
+        self._S_ref = ctypes.byref(S)
         self._bound_meta = sig
+        self._bound_dims = (T, B)
         self._bound_keepalive = [
             pi_ptrs, pi_steps, pi_strides, pi_offs, pi_ws,
-            vf_ptrs, vf_steps, vf_strides, vf_offs, vf_ws,
+            vf_ptrs, vf_steps, vf_strides, vf_offs, vf_ws, vf_to_pi,
             *key_arrays,
         ]
         return True
@@ -821,14 +963,29 @@ class AMXRolloutActor:
     ) -> None:
         """Single-call forward reading directly from bound `V3RolloutBuffer` row `pos` and writing
         `(values, actions, log_probs)` directly into caller-provided row buffers."""
-        rc = self.lib.rollout_forward_amx_from_slabs(
-            ctypes.byref(self.W), ctypes.byref(self._bound_slabs),
-            B, pos,
-            self.x_pi_buf.ctypes.data, self.vf_flat_buf.ctypes.data, u_rand_ptr,
-            self.use_gcd,
-            out_values_ptr, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
-            out_actions_ptr, out_lp_ptr,
-        )
+        if self._bound_slabs is None or self._S_ptr == 0 or self._S_ref is None or self._bound_dims is None:
+            raise TypeError("AMXRolloutActor.forward_rollout_buf_row requires an active bind_buffer() binding")
+        T, n_envs = self._bound_dims
+        if pos < 0 or pos >= T or B < 0 or B > n_envs:
+            raise ValueError(
+                f"AMXRolloutActor.forward_rollout_buf_row out of bounds: B={B}, pos={pos}, bound=(T={T}, n_envs={n_envs})"
+            )
+        ext = getattr(self.lib, "_py_ext", None)
+        if ext is not None:
+            rc = ext.forward_row(
+                self._W_ptr, self._S_ptr, B, pos,
+                self._x_pi_ptr, self._vf_flat_ptr, u_rand_ptr, self.use_gcd,
+                out_values_ptr, self._out_lat_ptr, self._out_lg_ptr, out_actions_ptr, out_lp_ptr,
+            )
+        else:
+            rc = self.lib.rollout_forward_amx_from_slabs(
+                self._W_ref, self._S_ref,
+                B, pos,
+                self._x_pi_ptr, self._vf_flat_ptr, u_rand_ptr,
+                self.use_gcd,
+                out_values_ptr, self._out_lat_ptr, self._out_lg_ptr,
+                out_actions_ptr, out_lp_ptr,
+            )
         _check_status(rc, "forward_rollout_buf_row")
 
     def forward_rollout_buf_range(
@@ -837,14 +994,30 @@ class AMXRolloutActor:
     ) -> None:
         """Forward pass over envs `[env_start, env_start + env_count)` from bound `V3RolloutBuffer` row `pos`,
         writing contiguous `(env_count,)` outputs into caller-provided row pointers (used by half-batch ping-pong)."""
-        rc = self.lib.rollout_forward_amx_from_slabs_range(
-            ctypes.byref(self.W), ctypes.byref(self._bound_slabs),
-            env_start, env_count, pos,
-            self.x_pi_buf.ctypes.data, self.vf_flat_buf.ctypes.data, u_rand_ptr,
-            self.use_gcd,
-            out_values_ptr, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
-            out_actions_ptr, out_lp_ptr,
-        )
+        if self._bound_slabs is None or self._S_ptr == 0 or self._S_ref is None or self._bound_dims is None:
+            raise TypeError("AMXRolloutActor.forward_rollout_buf_range requires an active bind_buffer() binding")
+        T, n_envs = self._bound_dims
+        if pos < 0 or pos >= T or env_start < 0 or env_count < 0 or env_start + env_count > n_envs:
+            raise ValueError(
+                f"AMXRolloutActor.forward_rollout_buf_range out of bounds: "
+                f"env_start={env_start}, env_count={env_count}, pos={pos}, bound=(T={T}, n_envs={n_envs})"
+            )
+        ext = getattr(self.lib, "_py_ext", None)
+        if ext is not None:
+            rc = ext.forward_range(
+                self._W_ptr, self._S_ptr, env_start, env_count, pos,
+                self._x_pi_ptr, self._vf_flat_ptr, u_rand_ptr, self.use_gcd,
+                out_values_ptr, self._out_lat_ptr, self._out_lg_ptr, out_actions_ptr, out_lp_ptr,
+            )
+        else:
+            rc = self.lib.rollout_forward_amx_from_slabs_range(
+                self._W_ref, self._S_ref,
+                env_start, env_count, pos,
+                self._x_pi_ptr, self._vf_flat_ptr, u_rand_ptr,
+                self.use_gcd,
+                out_values_ptr, self._out_lat_ptr, self._out_lg_ptr,
+                out_actions_ptr, out_lp_ptr,
+            )
         _check_status(rc, "forward_rollout_buf_range")
 
     @th.no_grad()

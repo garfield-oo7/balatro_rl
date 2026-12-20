@@ -233,6 +233,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_nonfinite_grads.restype = ctypes.c_int
         lib.metal_trainer_stage_rollout.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RolloutObsPtrsC)]
         lib.metal_trainer_stage_rollout.restype = None
+        lib.metal_trainer_prep_minibatches.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        lib.metal_trainer_prep_minibatches.restype = None
         lib.metal_trainer_run_minibatches.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
@@ -778,6 +780,7 @@ class V3MetalTrainer:
                 all_bi[ep * n_mb_ep : (ep + 1) * n_mb_ep] = perm.reshape(n_mb_ep, batch_size)
             n_mb_tot = n_epochs * n_mb_ep
             res_arr = (_MinibatchResultC * n_mb_tot)()
+            self.lib.metal_trainer_prep_minibatches(self._handle, all_bi.ctypes.data, n_mb_tot, batch_size)
             ran = _run_minibatches(
                 self.lib.metal_trainer_run_minibatches,
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
@@ -807,6 +810,7 @@ class V3MetalTrainer:
                     n_mb_ep = total // batch_size
                     ep_bi = np.ascontiguousarray(perm.reshape(n_mb_ep, batch_size))
                     res_arr = (_MinibatchResultC * n_mb_ep)()
+                    self.lib.metal_trainer_prep_minibatches(self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size)
                     ran = _run_minibatches(
                         self.lib.metal_trainer_run_minibatches,
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
@@ -836,6 +840,7 @@ class V3MetalTrainer:
                         bi = np.ascontiguousarray(perm[start : start + batch_size])
                         B = len(bi)
                         res_one = (_MinibatchResultC * 1)()
+                        self.lib.metal_trainer_prep_minibatches(self._handle, bi.ctypes.data, 1, B)
                         ran_one = _run_minibatches(
                             self.lib.metal_trainer_run_minibatches,
                             self._handle, bi.ctypes.data, 1, B,
