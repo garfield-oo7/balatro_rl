@@ -19,7 +19,7 @@ spec = importlib.util.spec_from_file_location("smoke_check", ROOT / "notes/decis
 sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
 
-PIN_DIGEST = "64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06"
+PIN_DIGEST = "dc6b7cdfdbfbf6eabc2601b22d22b57468ec974ca9ca772a28ed478b2f200afd"
 PIN_JACKDAW = "8eb474efd23f21eb12bc4f68648512a808fdfdcd"
 
 
