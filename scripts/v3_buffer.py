@@ -645,6 +645,7 @@ class V3MaskablePPO(MaskablePPO):
         self._mps_trainer = None
         self._fast_rollout_actor = None
         self._rollout_binding_cache = None
+        self._total_env_steps = 0
         super().__init__(*args, **kwargs)
 
     def _setup_model(self) -> None:
@@ -737,11 +738,21 @@ class V3MaskablePPO(MaskablePPO):
                 c[1].mark_all_dirty()
 
         def _super_collect() -> bool:
+            if not hasattr(self, "_total_env_steps"):
+                self._total_env_steps = int(self.num_timesteps)
+            t_before = int(self.num_timesteps)
             ok = super(V3MaskablePPO, self).collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+            env_steps = int(self.num_timesteps) - t_before
+            self._total_env_steps += env_steps
             if ok and isinstance(rollout_buffer, V3RolloutBuffer) and "pending" in rollout_buffer.observations:
                 next_p = self._last_obs.get("pending") if isinstance(self._last_obs, dict) else None
                 rollout_buffer.infer_substeps_from_pending(next_p, self._last_episode_starts)
-                if rollout_buffer.substeps.any():
+                n_sub = int(rollout_buffer.substeps.sum())
+                if bool(getattr(self.policy, "joker_moves", False)):
+                    self.num_timesteps -= n_sub
+                    self.logger.record("time/total_env_steps", int(self._total_env_steps))
+                    self.logger.record("move/substep_share", float(n_sub) / float(max(env_steps, 1)))
+                if n_sub > 0:
                     with th.no_grad():
                         obs_t = obs_as_tensor(self._last_obs, self.device)
                         vals = self.policy.predict_values(obs_t)
@@ -768,6 +779,9 @@ class V3MaskablePPO(MaskablePPO):
         self.policy.set_training_mode(False)
         actor.refresh_weights()
         rollout_buffer.reset()
+        jm_on = bool(getattr(self.policy, "joker_moves", False))
+        if not hasattr(self, "_total_env_steps"):
+            self._total_env_steps = int(self.num_timesteps)
         callback.on_rollout_start()
 
         n_steps = 0
@@ -1146,7 +1160,11 @@ class V3MaskablePPO(MaskablePPO):
                                             rollout_buffer.rewards[t, ei] += self.gamma * terminal_value
                                     infos[ei] = info
 
-                            self.num_timesteps += n_envs
+                            self._total_env_steps += n_envs
+                            if jm_on:
+                                self.num_timesteps += int(n_envs - int(substeps_buf.sum()))
+                            else:
+                                self.num_timesteps += n_envs
                             if infos_only:
                                 callback.update_locals({"infos": infos})
                             else:
@@ -1226,7 +1244,12 @@ class V3MaskablePPO(MaskablePPO):
                         actions = actions_t.cpu().numpy()
 
                 new_obs, rewards, dones, infos = env.step(actions)
-                self.num_timesteps += env.num_envs
+                sub_mask = np.fromiter((bool(info.get("substep", False)) for info in infos), dtype=bool, count=len(infos))
+                self._total_env_steps += env.num_envs
+                if jm_on:
+                    self.num_timesteps += int(env.num_envs - int(sub_mask.sum()))
+                else:
+                    self.num_timesteps += env.num_envs
 
                 callback.update_locals(locals())
                 if not callback.on_step():
@@ -1249,7 +1272,6 @@ class V3MaskablePPO(MaskablePPO):
                             terminal_value = self.policy.predict_values(terminal_obs)[0]
                         rewards[idx] += self.gamma * terminal_value
 
-                sub_mask = np.fromiter((bool(info.get("substep", False)) for info in infos), dtype=bool, count=len(infos))
                 rollout_buffer.add(
                     self._last_obs,
                     actions,
@@ -1271,6 +1293,11 @@ class V3MaskablePPO(MaskablePPO):
                 th.set_num_threads(prev_threads)
 
         rollout_buffer.compute_returns_and_advantage(last_values=values, dones=dones)
+        if jm_on:
+            rollout_env_steps = int(rollout_buffer.buffer_size * rollout_buffer.n_envs)
+            rollout_substeps = int(rollout_buffer.substeps.sum())
+            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
         callback.on_rollout_end()
         return True
 

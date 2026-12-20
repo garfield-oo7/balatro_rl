@@ -330,12 +330,14 @@ class V3CheckpointPlan:
         aligned = getattr(args, "keep_ckpt", 0) and self.every > 0
         self.updates = getattr(args, "ckpt_updates", None if aligned else self.first)
 
-    def due(self, t: int, anchor: int) -> bool:
+    def due(self, t: int, anchor: int, prev_t: int | None = None) -> bool:
+        prev = (t - self.rollout) if prev_t is None else prev_t
         if self.updates is not None:
-            return (t // self.rollout) % self.updates == 0
+            return crosses_milestone(prev, t, self.updates * self.rollout, 0, ())
         # Keep the early recovery used by the No-AO smoke. Resume never moves the original anchor.
-        return (t == anchor + self.first * self.rollout
-                or crosses_milestone(t - self.rollout, t, self.every, anchor, self.at))
+        early = anchor + self.first * self.rollout
+        return (crosses_milestone(prev, t, 0, anchor, (early,))
+                or crosses_milestone(prev, t, self.every, anchor, self.at))
 
 
 def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
@@ -1126,6 +1128,8 @@ def main() -> None:
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
             manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
+        if joker_moves_on(args):
+            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):
@@ -1266,7 +1270,8 @@ def main() -> None:
     if is_v3(args):                                          # update-boundary saves only (build plan 2.7)
         from datetime import datetime
         deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
-        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, lambda t: checkpoints.due(t, anchor or 0),
+        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched,
+                                                   lambda t, prev_t=None: checkpoints.due(t, anchor or 0, prev_t),
                                                    deadline, ledger_bundle))
     else:
         callbacks.append(milestone_callback(out / "ckpt", anchor, ledger=ledger) if anchor is not None else

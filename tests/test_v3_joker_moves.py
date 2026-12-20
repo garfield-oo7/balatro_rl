@@ -1050,3 +1050,218 @@ def test_fast_vecnorm_cpp_substep_aliasing_parity():
     assert abs(float(rms_v) - float(ref_rms.var)) < 1e-6
     assert abs(float(rms_c) - float(ref_rms.count)) < 1e-6
 
+
+def test_real_action_entropy_excludes_move_and_substeps_zero_grad():
+    """Fix A: PPO entropy bonus covers legal real committing actions only — exact 0 entropy & 0 grad on
+    PickFrom/PickTo substeps, and exact 0 entropy grad into move_head on top-level MoveJoker states."""
+    env = _make_env(joker_moves=True)
+    _, pol = _make_nonzero_jm_policy(env, seed=404)
+    buf, samples_obs, samples_mask = _collect_diverse_rollout(n_steps=48, n_envs=2)
+
+    sub_idx = [i for i, o in enumerate(samples_obs) if o["pending"][0] <= 0.5]
+    top_mv_idx = [i for i, o in enumerate(samples_obs) if o["pending"][0] > 0.5 and (o["move_refs"][:, 0] > 0.5).any()]
+    assert len(sub_idx) >= 4 and len(top_mv_idx) >= 4
+
+    def _stack(idxs):
+        obs_t = {k: th.from_numpy(np.stack([samples_obs[i][k] for i in idxs])).float() for k in samples_obs[0]}
+        mk_t = th.from_numpy(np.stack([samples_mask[i] for i in idxs])).bool()
+        acts = th.tensor([int(np.flatnonzero(samples_mask[i])[0]) for i in idxs], dtype=th.long)
+        return obs_t, mk_t, acts
+
+    # 1. All-substep batch: entropy MUST be exact 0 with exact 0 finite gradients everywhere!
+    obs_sub, mk_sub, act_sub = _stack(sub_idx[:8])
+    pol.zero_grad(set_to_none=True)
+    _, _, ent_sub = pol.evaluate_actions(obs_sub, act_sub, action_masks=mk_sub)
+    assert th.all(ent_sub == 0.0), f"Expected 0 entropy on move substeps, got {ent_sub}"
+    (-ent_sub.mean()).backward()
+    for n, p in pol.named_parameters():
+        if p.grad is not None:
+            assert th.isfinite(p.grad).all(), f"Non-finite grad on {n}"
+            assert float(p.grad.abs().max().item()) == 0.0, f"Non-zero substep entropy grad on {n}"
+
+    # 2. Top-level MoveJoker batch: entropy > 0 for real actions, exact 0 entropy grad into move_* weights!
+    obs_top, mk_top, act_top = _stack(top_mv_idx[:8])
+    pol.zero_grad(set_to_none=True)
+    _, _, ent_top = pol.evaluate_actions(obs_top, act_top, action_masks=mk_top)
+    assert (ent_top > 0.0).any(), "Expected positive real-action entropy on top-level states"
+    (-ent_top.mean()).backward()
+    for n, p in pol.named_parameters():
+        if n.startswith("move_"):
+            if p.grad is not None:
+                assert float(p.grad.abs().max().item()) == 0.0, f"Entropy leaked gradient into {n}!"
+    # Non-move head still receives non-zero entropy gradients
+    assert pol.action_net.weight.grad is not None or pol.shop_out.weight.grad is not None
+
+    # 3. Flag-OFF policy keeps exact standard MaskableCategorical entropy
+    env_off = _make_env(joker_moves=False)
+    o_off, _ = env_off.reset()
+    mk_off = env_off.action_masks()
+    m_off = MaskablePPO(v3_policy.V3Policy, env_off, n_steps=8, batch_size=8, seed=11, device="cpu")
+    p_off = m_off.policy
+    obs_t = {k: th.from_numpy(v[None]).float() for k, v in o_off.items()}
+    mk_t = th.from_numpy(mk_off[None]).bool()
+    a0 = th.tensor([int(np.flatnonzero(mk_off)[0])], dtype=th.long)
+    _, _, e_eval = p_off.evaluate_actions(obs_t, a0, action_masks=mk_t)
+    dist = p_off.get_distribution(obs_t, action_masks=mk_t)
+    assert th.allclose(e_eval, dist.entropy(), atol=1e-6)
+
+
+def test_metal4_trainer_parity_unfused_target_kl_and_all_substep_batch():
+    """Fix A Metal 4 parity: verify unfused (target_kl != None), all-substep batch (zero NaNs, ent_loss == 0),
+    and fast_tanh=True all match PyTorch CPU V3Policy."""
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("Metal 4 trainer unavailable")
+    buf_mixed, _, _ = _collect_diverse_rollout(n_steps=48, n_envs=2)
+    for k in ("actions", "values", "log_probs", "advantages", "returns"):
+        arr = getattr(buf_mixed, k)
+        setattr(buf_mixed, k, np.ascontiguousarray(arr.swapaxes(0, 1).reshape(-1)))
+
+    # 1. Unfused path (target_kl=10.0 exercises fused_logits_cat_ppo_fwd + fused_logits_cat_ppo_bwd!)
+    env = _make_env(joker_moves=True)
+    _, pol_cpu = _make_nonzero_jm_policy(env, seed=606)
+    _, pol_mtl = _make_nonzero_jm_policy(env, seed=606)
+    pol_mtl.load_state_dict(copy.deepcopy(pol_cpu.state_dict()))
+    trainer = v3_metal_train.V3MetalTrainer(pol_mtl)
+    total = buf_mixed.buffer_size * buf_mixed.n_envs
+    np.random.seed(8888)
+    perms = [np.random.permutation(total).astype(np.int32) for _ in range(2)]
+    cpu_stats = _run_cpu_ppo_epochs(
+        pol_cpu, buf_mixed, perms, batch_size=32, clip_range=0.2, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5,
+    )
+    np.random.seed(8888)
+    mtl_res = trainer.train_epochs(
+        buf_mixed, batch_size=32, n_epochs=2, clip_range=0.2, clip_range_vf=None,
+        ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=10.0,
+    )
+    trainer.sync_weights_to_cpu()
+    import math
+    for i, cs in enumerate(cpu_stats):
+        assert math.isclose(mtl_res["pg_losses"][i], cs["pg_loss"], rel_tol=1e-5, abs_tol=1e-5)
+        assert math.isclose(mtl_res["entropy_losses"][i], cs["ent_loss"], rel_tol=1e-5, abs_tol=1e-5)
+        assert math.isclose(mtl_res["value_losses"][i], cs["vf_loss"], rel_tol=1e-5, abs_tol=1e-5)
+    for (n, pc), (_, pm) in zip(pol_cpu.named_parameters(), pol_mtl.named_parameters()):
+        d = float((pc.detach() - pm.detach()).abs().max().item())
+        assert d < 1e-5, f"unfused target_kl weight mismatch on {n}: {d}"
+
+    # 2. All-substep batch on BOTH fused (target_kl=None) and unfused (target_kl=10.0)
+    sub_buf = copy.deepcopy(buf_mixed)
+    sub_mask_flat = sub_buf.observations["pending"][..., 0] <= 0.5
+    sub_coords = np.argwhere(sub_mask_flat)
+    assert len(sub_coords) >= 1, "Need at least one substep row"
+    t0, e0 = int(sub_coords[0, 0]), int(sub_coords[0, 1])
+    for k, arr in sub_buf.observations.items():
+        arr[...] = arr[t0, e0]
+    sub_buf.action_masks[...] = sub_buf.action_masks[t0, e0]
+    sub_buf.substeps[...] = True
+    act0 = int(np.flatnonzero(sub_buf.action_masks[0, 0])[0])
+    sub_buf.actions[...] = act0
+    for tkl in (None, 10.0):
+        _, pc2 = _make_nonzero_jm_policy(env, seed=607)
+        _, pm2 = _make_nonzero_jm_policy(env, seed=607)
+        pm2.load_state_dict(copy.deepcopy(pc2.state_dict()))
+        tr2 = v3_metal_train.V3MetalTrainer(pm2)
+        np.random.seed(9999)
+        p2 = [np.random.permutation(total).astype(np.int32)]
+        cs2 = _run_cpu_ppo_epochs(pc2, sub_buf, p2, batch_size=32, clip_range=0.2, ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5)
+        np.random.seed(9999)
+        mr2 = tr2.train_epochs(
+            sub_buf, batch_size=32, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+            ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=tkl,
+        )
+        tr2.sync_weights_to_cpu()
+        assert all(x == 0.0 for x in mr2["entropy_losses"]), f"Expected exact 0 ent_loss on all-substep batch: {mr2['entropy_losses']}"
+        for i, cs in enumerate(cs2):
+            assert cs["ent_loss"] == 0.0
+            assert math.isclose(mr2["pg_losses"][i], cs["pg_loss"], rel_tol=1e-5, abs_tol=1e-5)
+        for (n, pc), (_, pm) in zip(pc2.named_parameters(), pm2.named_parameters()):
+            assert th.isfinite(pm).all()
+            d = float((pc.detach() - pm.detach()).abs().max().item())
+            assert d < 1e-5, f"all-substep tkl={tkl} weight mismatch on {n}: {d}"
+
+
+def test_real_step_budget_counting_checkpoints_and_resume(tmp_path):
+    """Fix B: with --joker-moves ON, num_timesteps counts real committing game steps only,
+    _total_env_steps tracks total env steps across capture/restore, and V3CheckpointPlan.due handles
+    variable real-step rollouts cleanly."""
+    import argparse
+    import train_ppo_baseline as tpb
+    import v3_train
+    from stable_baselines3.common.callbacks import CallbackList
+
+    # 1. Fast bound path (mps_hybrid=True) AND CPU fallback path (mps_hybrid=False)
+    for use_mps in (True, False):
+        base = v3_train.RecordingNativeVecEnv(
+            [f"TRAIN1x{i}" for i in range(2)],
+            **{**V3_BASE, "joker_moves": True, "threads": 1},
+        )
+        try:
+            model = v3_buffer.V3MaskablePPO(
+                v3_policy.V3Policy,
+                base,
+                n_steps=48,
+                batch_size=48,
+                n_epochs=1,
+                seed=13,
+                device="cpu",
+                rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+                microbatch_size=0,
+                mps_hybrid=use_mps,
+                amx_actor=use_mps,
+            )
+            with th.no_grad():
+                model.policy.move_out.bias.fill_(1.5)
+            model._setup_learn(total_timesteps=500, callback=None)
+            for i in range(2):
+                snap = json.loads(base._vec.snapshot(i))
+                snap["areas"]["jokers"] = [
+                    _make_joker_dict("j_ceremonial", 861 + i * 10),
+                    _make_joker_dict("j_joker", 862 + i * 10),
+                    _make_joker_dict("j_blueprint", 863 + i * 10),
+                ]
+                snap["sim"]["next_sort_id"] = max(int(snap["sim"]["next_sort_id"]), 870 + i * 10)
+                base._vec.inject_snapshot_one(i, json.dumps(snap))
+            model._last_obs = base._stacked(base._vec.current_obs())
+
+            cb = CallbackList([])
+            cb.init_callback(model)
+            buf = model.rollout_buffer
+            model.collect_rollouts(base, cb, buf, 48, use_masking=True)
+
+            n_sub = int(buf.substeps.sum())
+            assert n_sub > 0, f"mps={use_mps}: expected move substeps"
+            assert model._total_env_steps == 96
+            assert model.num_timesteps == 96 - n_sub
+
+            # Verify capture/restore preserves both num_timesteps (real) and total_env_steps
+            sched = v3_train.Schedules(3e-4, "linear", 3e-5, 0.03, "linear", 0.005, 1000)
+            bun = v3_train.capture(model, sched)
+            assert bun["num_timesteps"] == 96 - n_sub
+            assert bun["total_env_steps"] == 96
+            model._total_env_steps = 0
+            v3_train.restore(model, bun)
+            assert model._total_env_steps == 96
+        finally:
+            base.close()
+
+    # 2. V3CheckpointPlan.due with variable real-step rollouts (aligned retention + named milestones)
+    args = argparse.Namespace(keep_ckpt=2, keep_ckpt_every=1_000_000, keep_ckpt_at=(30_000_000, 60_000_000))
+    plan = tpb.V3CheckpointPlan(args, rollout=8192)
+    assert plan.updates is None
+    # Simulate rollouts advancing by 5,300 real steps each: early recovery + 1M crossing must fire once each
+    fired = []
+    prev = 0
+    for step in range(5300, 2_100_000, 5300):
+        if plan.due(step, 0, prev):
+            fired.append(step)
+        prev = step
+    # Early recovery (~50k = 6*8192=49152), 1M crossing, 2M crossing -> exactly 3 saves!
+    early_target = plan.first * plan.rollout
+    assert len(fired) == 3, f"Expected 3 milestone saves (early, 1M, 2M), got {fired}"
+    assert early_target <= fired[0] < early_target + 5300
+    assert fired[1] >= 1_000_000 and fired[1] < 1_000_000 + 5300
+    assert fired[2] >= 2_000_000 and fired[2] < 2_000_000 + 5300
+    # Named milestone crossing with variable step size
+    assert plan.due(30_002_100, 0, 29_996_800) is True
+    assert plan.due(30_007_400, 0, 30_002_100) is False
+
+

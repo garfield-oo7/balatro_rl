@@ -152,6 +152,23 @@ class V3ActorExtractor(CombinedExtractor):
         return super().forward(observations)
 
 
+def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
+    """Exact Shannon entropy over `ent_mask`, returning 0 with exact zero gradient on rows with no legal entries."""
+    any_legal = ent_mask.any(dim=-1, keepdim=True)
+    with th.no_grad():
+        max_v = logits.masked_fill(~ent_mask, -float("inf")).amax(dim=-1, keepdim=True)
+        max_v = th.where(any_legal, max_v, th.zeros_like(max_v))
+    shifted = th.where(ent_mask, logits - max_v, th.zeros_like(logits))
+    exp_s = th.where(ent_mask, th.exp(shifted), th.zeros_like(logits))
+    sum_e = exp_s.sum(dim=-1, keepdim=True)
+    safe_sum = th.where(any_legal, sum_e, th.ones_like(sum_e))
+    log_sum = th.log(safe_sum)
+    lsm = th.where(ent_mask, shifted - log_sum, th.zeros_like(logits))
+    p = th.where(ent_mask, exp_s / safe_sum, th.zeros_like(logits))
+    ent = -(p * lsm).sum(dim=-1)
+    return th.where(any_legal.squeeze(-1), ent, th.zeros_like(ent))
+
+
 class V3CriticExtractor(BaseFeaturesExtractor):
     """The critic's input (module docstring): flat keys, pooled shop rows (sum, max), pooled held-joker embeddings."""
 
@@ -246,6 +263,8 @@ class V3Policy(ShopHeadPolicy):
         self._mode_synced: bool | None = None
         self._cache_shop_rows: bool = False
         self._cached_shop_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
+        self._capture_raw_logits: bool = False
+        self._last_raw_logits: th.Tensor | None = None
 
     def train(self, mode: bool = True):
         self._mode_synced = mode
@@ -274,12 +293,33 @@ class V3Policy(ShopHeadPolicy):
     def evaluate_actions(self, obs, actions, action_masks=None):
         self._cache_shop_rows = True
         self._cached_shop_rows = None
+        self._capture_raw_logits = bool(self.joker_moves)
+        self._last_raw_logits = None
         self.vf_features_extractor._precomputed_rows = None
         try:
-            return super().evaluate_actions(obs, actions, action_masks=action_masks)
+            values, log_prob, entropy = super().evaluate_actions(obs, actions, action_masks=action_masks)
+            if self.joker_moves and self._last_raw_logits is not None:
+                raw_logits = self._last_raw_logits
+                if action_masks is not None:
+                    ent_mask = th.as_tensor(action_masks, device=raw_logits.device, dtype=th.bool).clone()
+                else:
+                    ent_mask = th.ones_like(raw_logits, dtype=th.bool)
+                substep = obs["pending"][:, 0] <= 0.5
+                if substep.any():
+                    ent_mask[substep] = False
+                mr_kind = obs["move_refs"][:, :, 0]
+                has_mv = mr_kind > 0.5
+                if has_mv.any():
+                    bm_e, rm_e = has_mv.nonzero(as_tuple=True)
+                    am_e = obs["move_refs"][bm_e, rm_e, 1].round().long()
+                    ent_mask[bm_e, am_e] = False
+                entropy = _masked_real_entropy(raw_logits, ent_mask)
+            return values, log_prob, entropy
         finally:
             self._cache_shop_rows = False
             self._cached_shop_rows = None
+            self._capture_raw_logits = False
+            self._last_raw_logits = None
             self.vf_features_extractor._precomputed_rows = None
 
     def _shop_row_shape(self) -> tuple[int, int]:
@@ -329,4 +369,6 @@ class V3Policy(ShopHeadPolicy):
                 hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                 zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
                 logits = logits.index_put((bm, am), zm)
+        if self._capture_raw_logits:
+            self._last_raw_logits = logits
         return logits

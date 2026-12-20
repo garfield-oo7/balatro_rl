@@ -1930,26 +1930,109 @@ kernel void adv_norm_stats(
 }
 
 // 34. Fused Logits Assembly (incl. act_b!) + MaskedCat + Exact PPO Loss & g_lp/g_ent!
+// When joker_moves offers MoveJoker or is on a move substep, entropy is computed ONLY over legal
+// non-move (real committing) actions, so PPO's entropy bonus never subsidizes zero-cost move fidgeting.
+inline void compute_real_ent_from_vals(
+    thread const float* vals, thread const uchar* mks,
+    threadgroup const int* tg_mva, int mv_cnt,
+    thread uchar* mke, thread float* q_v, thread float* lsme_v,
+    threadgroup float* tg_max, threadgroup float* tg_sum,
+    threadgroup float* tg_ent, threadgroup float* tg_mp,
+    thread float& out_max_e, thread float& out_log_sum_e,
+    thread float& out_H_e, thread float& out_sum_qe, thread bool& out_any_ent,
+    uint tid, uint lane, uint sid)
+{
+    float local_max = -INFINITY;
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        int a = i * 256 + (int)tid;
+        uchar me = mks[i];
+        if (me && mv_cnt > 0) {
+            for (int k = 0; k < mv_cnt; k++) {
+                if (tg_mva[k] == a) { me = 0; break; }
+            }
+        }
+        mke[i] = me;
+        if (me) local_max = max(local_max, vals[i]);
+    }
+    float smax = simd_max(local_max);
+    if (lane == 0) tg_max[sid] = smax;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = simd_max((lane < 8) ? tg_max[lane] : -INFINITY);
+        if (lane == 0) tg_max[0] = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float max_e = tg_max[0];
+    if (max_e == -INFINITY) {
+        out_any_ent = false;
+        out_max_e = 0.0f;
+        out_log_sum_e = 0.0f;
+        out_H_e = 0.0f;
+        out_sum_qe = 0.0f;
+        return;
+    }
+    float local_se = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        if (mke[i]) local_se += exp(vals[i] - max_e);
+    }
+    float sse = simd_sum(local_se);
+    if (lane == 0) tg_sum[sid] = sse;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float x = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
+        if (lane == 0) tg_sum[0] = x;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float log_sum_e = log(tg_sum[0]);
+    float local_ent = 0.0f;
+    float local_mp = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 9; i++) {
+        if (mke[i]) {
+            float lsm = (vals[i] - max_e) - log_sum_e;
+            float q = exp(lsm);
+            lsme_v[i] = lsm;
+            q_v[i] = q;
+            local_ent -= q * lsm;
+            local_mp += q;
+        }
+    }
+    float sent = simd_sum(local_ent);
+    float smp  = simd_sum(local_mp);
+    if (lane == 0) { tg_ent[sid] = sent; tg_mp[sid] = smp; }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float xe = simd_sum((lane < 8) ? tg_ent[lane] : 0.0f);
+        float xm = simd_sum((lane < 8) ? tg_mp[lane]  : 0.0f);
+        if (lane == 0) { tg_ent[0] = xe; tg_mp[0] = xm; }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    out_any_ent = true;
+    out_max_e = max_e;
+    out_log_sum_e = log_sum_e;
+    out_H_e = tg_ent[0];
+    out_sum_qe = tg_mp[0];
+}
+
 inline void write_logits_grad(
     thread const float* p_v, thread const float* lsm_v, thread const uchar* mks,
+    thread const float* q_v, thread const float* lsme_v, thread const uchar* mke,
     device const float* mn, device const float* elg, device const uchar* mk,
     device const int* sh_offs, device const int* sh_a,
     device const int* mv_offs, device const int* mv_a,
     device float* gblg, device float* gso,
     device float* g_z_shop, device float* g_z_move,
-    device float* part_gmw, threadgroup float (*tg_mw)[5], threadgroup int* tg_mva,
-    float max_v, float log_sum, float H, float sum_mp, float g_lp, float g_ent,
+    device float* part_gmw, threadgroup float (*tg_mw)[5], threadgroup const int* tg_mva, int mv_cnt,
+    float max_v, float log_sum, float max_e, float log_sum_e, float H_e, float sum_qe,
+    float g_lp, float g_ent_eff,
     int act, int hrow, uchar is_sub, uchar is_shop, uint b, uint tid, uint lane, uint sid)
 {
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
     float l_gmw[5] = {0,0,0,0,0};
 
     if (!is_sub && !is_shop) {
-        int mv_cnt = min(mv_e - mv_s, 32);
-        if (mv_cnt > 0) {
-            if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-        }
         #pragma unroll
         for (int i = 0; i < 9; i++) {
             int a = i * 256 + (int)tid;
@@ -1957,8 +2040,11 @@ inline void write_logits_grad(
             if (mks[i]) {
                 float p = p_v[i];
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm_v[i] + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
+                gl = g_lp * d_lp;
+                if (mke[i] && g_ent_eff != 0.0f) {
+                    float d_ent = -q_v[i] * ((lsme_v[i] + 1.0f) + H_e - sum_qe);
+                    gl += g_ent_eff * d_ent;
+                }
             }
             if (mv_cnt > 0) {
                 for (int k = 0; k < mv_cnt; k++) {
@@ -1986,6 +2072,7 @@ inline void write_logits_grad(
             for (int r = 0; r < 8; r++) s += tg_mw[r][lane];
             part_gmw[b * 5 + lane] = s;
         }
+        // Move Joker entry receives ONLY policy gradient (zero entropy bonus).
         for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
             int a = mv_a[r];
             float gl = 0.0f;
@@ -1993,8 +2080,7 @@ inline void write_logits_grad(
                 float lsm = (elg[a] - max_v) - log_sum;
                 float p = exp(lsm);
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
+                gl = g_lp * d_lp;
             }
             g_z_move[r] = gl;
         }
@@ -2015,12 +2101,24 @@ inline void write_logits_grad(
                     float lsm = (elg[a] - max_v) - log_sum;
                     float p = exp(lsm);
                     float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                    float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                    gl = g_lp * d_lp + g_ent * d_ent;
+                    gl = g_lp * d_lp;
+                    if (g_ent_eff != 0.0f) {
+                        bool is_mv_a = false;
+                        for (int k = 0; k < mv_cnt; k++) {
+                            if (tg_mva[k] == a) { is_mv_a = true; break; }
+                        }
+                        if (!is_mv_a) {
+                            float lsme = (elg[a] - max_e) - log_sum_e;
+                            float q = exp(lsme);
+                            float d_ent = -q * ((lsme + 1.0f) + H_e - sum_qe);
+                            gl += g_ent_eff * d_ent;
+                        }
+                    }
                 }
                 g_z_shop[r] = gl;
             }
         }
+        // Move rows (top-level MoveJoker in shop or PickFrom/PickTo substeps): zero entropy bonus.
         for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
             int a = mv_a[r];
             float gl = 0.0f;
@@ -2028,8 +2126,7 @@ inline void write_logits_grad(
                 float lsm = (elg[a] - max_v) - log_sum;
                 float p = exp(lsm);
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
+                gl = g_lp * d_lp;
             }
             g_z_move[r] = gl;
         }
@@ -2065,6 +2162,11 @@ inline void logits_ppo(
     uchar is_sub  = sub_all[b_orig];
     uchar is_shop = shop_all[b_orig];
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
+    int mv_cnt = min(mv_e - mv_s, 32);
+    if (mv_cnt > 0) {
+        if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
     int hrow = hand_row[b];
     float mw0 = menu_w[0], mw1 = menu_w[1], mw2 = menu_w[2], mw3 = menu_w[3], mw4 = menu_w[4];
     const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
@@ -2202,47 +2304,75 @@ inline void logits_ppo(
         if (lane == 0) {
             tg_ent[0] = x_ent;
             tg_mp[0]  = x_mp;
-            float lp = (tg_act_val - max_v) - log_sum;
-            if (!fused) {
-                out_ent[b] = x_ent;
-                out_lse[2 * b] = max_v;
-                out_lse[2 * b + 1] = log_sum;
-            }
-            float log_ratio = lp - olp_all[b_orig];
-            float ratio = exp(log_ratio);
-            float adv = (adv_all[b_orig] - adv_stat[0]) * adv_stat[1];
-            float lo = 1.0f - clip_rng;
-            float hi = 1.0f + clip_rng;
-            float s1 = adv * ratio;
-            float rc = clamp(ratio, lo, hi);
-            float s2 = adv * rc;
-            float dc = (ratio > lo && ratio < hi) ? 1.0f : 0.0f;
-            float w1 = (s1 < s2) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
-            float w2 = (s2 < s1) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
-            // The clipped branch has a zero subgradient, even if the ratio overflows.
-            // Keep NaN ratios visible so the gradient guard can skip the Adam step.
-            float g_mult = w1 + w2 * dc;
-            tg_glp = (g_mult == 0.0f && !isnan(ratio)) ? 0.0f : (-(1.0f / (float)B) * g_mult * adv * ratio);
-            if (!fused) out_glp[b] = tg_glp;
-            bool bad = isnan(ratio) || isnan(s1) || isnan(s2);
-            mb_rows[4 * b + 0] = bad ? NAN : -min(s1, s2);
-            mb_rows[4 * b + 1] = -x_ent;
-            mb_rows[4 * b + 2] = bad ? NAN : ((fabs(ratio - 1.0f) > clip_rng) ? 1.0f : 0.0f);
-            mb_rows[4 * b + 3] = (ratio - 1.0f) - log_ratio;
         }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    // Entropy distribution over legal real committing actions (excludes MoveJoker & move substeps)
+    uchar mke[9];
+    float q_v[9];
+    float lsme_v[9];
+    float max_e = max_v, log_sum_e = log_sum, H_e = tg_ent[0], sum_qe = tg_mp[0];
+    bool any_ent = any_legal;
+    if (is_sub) {
+        any_ent = false;
+        H_e = 0.0f;
+        sum_qe = 0.0f;
+        #pragma unroll
+        for (int i = 0; i < 9; i++) mke[i] = 0;
+    } else if (mv_cnt > 0) {
+        compute_real_ent_from_vals(vals, mks, tg_mva, mv_cnt, mke, q_v, lsme_v,
+                                   tg_max, tg_sum, tg_ent, tg_mp,
+                                   max_e, log_sum_e, H_e, sum_qe, any_ent,
+                                   tid, lane, sid);
+    } else {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            mke[i] = mks[i];
+            q_v[i] = p_v[i];
+            lsme_v[i] = lsm_v[i];
+        }
+    }
+
+    if (tid == 0) {
+        float lp = (tg_act_val - max_v) - log_sum;
+        if (!fused) {
+            out_ent[b] = H_e;
+            out_lse[2 * b] = max_v;
+            out_lse[2 * b + 1] = log_sum;
+        }
+        float log_ratio = lp - olp_all[b_orig];
+        float ratio = exp(log_ratio);
+        float adv = (adv_all[b_orig] - adv_stat[0]) * adv_stat[1];
+        float lo = 1.0f - clip_rng;
+        float hi = 1.0f + clip_rng;
+        float s1 = adv * ratio;
+        float rc = clamp(ratio, lo, hi);
+        float s2 = adv * rc;
+        float dc = (ratio > lo && ratio < hi) ? 1.0f : 0.0f;
+        float w1 = (s1 < s2) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
+        float w2 = (s2 < s1) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
+        // The clipped branch has a zero subgradient, even if the ratio overflows.
+        // Keep NaN ratios visible so the gradient guard can skip the Adam step.
+        float g_mult = w1 + w2 * dc;
+        tg_glp = (g_mult == 0.0f && !isnan(ratio)) ? 0.0f : (-(1.0f / (float)B) * g_mult * adv * ratio);
+        if (!fused) out_glp[b] = tg_glp;
+        bool bad = isnan(ratio) || isnan(s1) || isnan(s2);
+        mb_rows[4 * b + 0] = bad ? NAN : -min(s1, s2);
+        mb_rows[4 * b + 1] = -H_e;
+        mb_rows[4 * b + 2] = bad ? NAN : ((fabs(ratio - 1.0f) > clip_rng) ? 1.0f : 0.0f);
+        mb_rows[4 * b + 3] = (ratio - 1.0f) - log_ratio;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     if (!fused) return;
     device float* gblg = g_base_lg + (size_t)b * A_DIM;
     device float* gso = hrow >= 0 ? g_slot_out + (size_t)hrow * N_SLOTS : nullptr;
-    float H = tg_ent[0];
-    float sum_mp = tg_mp[0];
     float g_lp = tg_glp;
-    float g_ent = g_ent_val;
-    write_logits_grad(p_v, lsm_v, mks, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
-                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva,
-                      max_v, log_sum, H, sum_mp, g_lp, g_ent, act, hrow,
+    float g_ent_eff = any_ent ? g_ent_val : 0.0f;
+    write_logits_grad(p_v, lsm_v, mks, q_v, lsme_v, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
+                      max_v, log_sum, max_e, log_sum_e, H_e, sum_qe, g_lp, g_ent_eff, act, hrow,
                       is_sub, is_shop, b, tid, lane, sid);
 }
 
@@ -2413,9 +2543,19 @@ kernel void fused_logits_cat_ppo_bwd(
     float log_sum = lse_in[2 * b + 1];
     float H = ent_in[b];
     float g_lp = g_lp_in[b];
-    float g_ent = g_ent_val;
     int act = act_all[b_orig];
 
+    uchar is_sub  = sub_all[b_orig];
+    uchar is_shop = shop_all[b_orig];
+    int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
+    int mv_cnt = min(mv_e - mv_s, 32);
+    threadgroup int tg_mva[32];
+    if (mv_cnt > 0) {
+        if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+    }
+
+    float vals[9];
     float lsm_v[9];
     float p_v[9];
     uchar mks[9];
@@ -2426,8 +2566,10 @@ kernel void fused_logits_cat_ppo_bwd(
         int a = i * 256 + (int)tid;
         uchar m = mk[a];
         mks[i] = m;
+        float v = elg[a];
+        vals[i] = m ? v : -1e8f;
         if (m) {
-            float lsm = (elg[a] - max_v) - log_sum;
+            float lsm = (v - max_v) - log_sum;
             float p = exp(lsm);
             lsm_v[i] = lsm;
             p_v[i] = p;
@@ -2435,27 +2577,50 @@ kernel void fused_logits_cat_ppo_bwd(
         }
     }
 
-    threadgroup float tg_red[8];
+    threadgroup float tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8];
     float smp = simd_sum(local_mp);
-    if (lane == 0) tg_red[sid] = smp;
+    if (lane == 0) tg_mp[sid] = smp;
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
-        float x = simd_sum((lane < 8) ? tg_red[lane] : 0.0f);
-        if (lane == 0) tg_red[0] = x;
+        float x = simd_sum((lane < 8) ? tg_mp[lane] : 0.0f);
+        if (lane == 0) tg_mp[0] = x;
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float sum_mp = tg_red[0];
+    float sum_mp = tg_mp[0];
 
-    uchar is_sub  = sub_all[b_orig];
-    uchar is_shop = shop_all[b_orig];
+    uchar mke[9];
+    float q_v[9];
+    float lsme_v[9];
+    float max_e = max_v, log_sum_e = log_sum, H_e = H, sum_qe = sum_mp;
+    bool any_ent = (sum_mp > 0.0f);
+    if (is_sub) {
+        any_ent = false;
+        H_e = 0.0f;
+        sum_qe = 0.0f;
+        #pragma unroll
+        for (int i = 0; i < 9; i++) mke[i] = 0;
+    } else if (mv_cnt > 0) {
+        compute_real_ent_from_vals(vals, mks, tg_mva, mv_cnt, mke, q_v, lsme_v,
+                                   tg_max, tg_sum, tg_ent, tg_mp,
+                                   max_e, log_sum_e, H_e, sum_qe, any_ent,
+                                   tid, lane, sid);
+    } else {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            mke[i] = mks[i];
+            q_v[i] = p_v[i];
+            lsme_v[i] = lsm_v[i];
+        }
+    }
+
     int hrow = hand_row[b];
     const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
     device float* gso = (hrow >= 0) ? (g_slot_out + (size_t)hrow * N_SLOTS) : nullptr;
     threadgroup float tg_mw[8][5];
-    threadgroup int tg_mva[32];
-    write_logits_grad(p_v, lsm_v, mks, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
-                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva,
-                      max_v, log_sum, H, sum_mp, g_lp, g_ent, act, hrow,
+    float g_ent_eff = any_ent ? g_ent_val : 0.0f;
+    write_logits_grad(p_v, lsm_v, mks, q_v, lsme_v, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
+                      max_v, log_sum, max_e, log_sum_e, H_e, sum_qe, g_lp, g_ent_eff, act, hrow,
                       is_sub, is_shop, b, tid, lane, sid);
 }
 
