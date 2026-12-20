@@ -7,7 +7,8 @@ training logs through `launchers/curves.py`.
 ## Verdict
 
 Both arms are at **parity** with the FP32 baseline under the pre-registered rule, and with each other.
-Neither the Neural Accelerator trainer nor the B1+B2 fast tanh costs measurable playing strength at 100M steps. Both
+On these copies, neither the Neural Accelerator trainer nor the B1+B2 fast tanh costs measurable playing strength at
+100M steps (see the rule's reach below). Both
 roughly halve the wall time.
 
 | Comparison (deal-paired, 3,000 V3_DEV games) | Win-rate difference | 95% CI (clustered by deal) | Only-this-arm wins | Sign test p | Verdict |
@@ -16,9 +17,19 @@ roughly halve the wall time.
 | Run B − baseline | −0.37 pts | −2.03 to +1.30 | 316 vs 327 | 0.69 | PARITY |
 | Run B − Run A (fast tanh alone) | −0.57 pts | −2.23 to +1.10 | 303 vs 320 | 0.52 | PARITY |
 
-The rule's reach: a parity verdict excludes a loss larger than about 2 points on these deals. It does not show that
-the arms are identical. With three copies, the copy-to-copy spread (sd 0.4-2.4 points) is as large as any difference
-here.
+The rule's reach. The deal-clustered interval treats the three trained copies as fixed, so parity holds **for these
+copies**: on these 1,000 deals they win as often as the baseline's copies, within about 2 points. It does not bound
+the recipe. Treating each copy pair as one sample (s1-s1, s2-s2, s3-s3; t interval, df 2, as in
+`noao_100m/readout.json` `seed_differences`) gives much wider intervals:
+
+| Comparison | Copy differences s1 / s2 / s3 (pts) | Mean ± sd | 95% t interval (df 2) |
+| --- | --- | --- | --- |
+| Run A − baseline | +3.7 / −0.6 / −2.5 | +0.20 ± 3.18 | −7.7 to +8.1 |
+| Run B − baseline | +0.6 / +0.4 / −2.1 | −0.37 ± 1.50 | −4.1 to +3.4 |
+| Run B − Run A | −3.1 / +1.0 / +0.4 | −0.57 ± 2.21 | −6.1 to +4.9 |
+
+So a recipe-level loss of 3 points is not excluded. The copy differences show no direction: each comparison has copies
+on both sides of zero.
 
 ## Results per arm
 
@@ -39,9 +50,10 @@ here.
 | Steps/s, 3 copies together, whole run | ~46.8k | ~86.3k | ~89.7k |
 | Speed-up over baseline | 1.00× | 1.84× | 1.92× |
 
-The perf work's "100,000+ steps/s" was a short benchmark figure. Over a full 100M run with three copies, the
-aggregate averaged 86k (A) and 90k (B). Late in each run the copies held 30-33k each, about 92-99k together. Start-up
-and the first million steps are slower.
+The perf plan projected 89-100k steps/s across three copies for a 100M run (`perf_detour/blueprint.md`); the
+`3453cff3` commit measured 79k (exact) and 81k (B1+B2) for three 100M copies before NA. Tonight the whole-run
+aggregate was 86k (A) and 90k (B). Late in each run the copies held 30-33k each, about 92-99k together; start-up
+and the first 10M steps are slower (A averaged 76.5k and B 85.6k over the first 10M).
 
 ## Learning curves (training logs, one rollout window per point: noisy)
 
@@ -73,7 +85,11 @@ guard never fired: peak memory 0.97 GB per copy, swap flat at 432-440 MB.
 - Run A against the baseline is not a pure NA test: it also changes Tier A's float reduction order and the scheduling
   switches (see `prereg.md`). Run B against Run A is the clean one-variable test, of fast tanh alone.
 - All three arms were evaluated with exact tanh, so Run B's models played with slightly different numerics than they
-  trained with. They still matched.
+  trained with. They still matched. Checked: no `BALATRO_*` switch was set in the eval, and the eval actor
+  (`scripts/v3_eval_amx.py`) has no fast-tanh path; it uses Accelerate `vvtanhf`.
+- Runs A and B were scored on the `902c860f` eval code, the baseline on `da53f784`. The perf work re-scored the
+  baseline's models on the fast-scorer code with 0 of 3,000 V3_DEV game diffs (`perf_jackdaw/results.md`), and Tier A
+  reports V3_SMOKE 221/1000 unchanged (`3453cff3` commit message), so the scoring route is not a confound.
 - The evaluation covers V3_DEV only (1,000 deals per copy). The 30M and 60M checkpoints were kept, not evaluated.
 - Training-log win rates at 60M (B .105-.125 against A and baseline .06-.075) come from one rollout window each and
   are noise-sized. The 100M V3_DEV evaluation is the result.
