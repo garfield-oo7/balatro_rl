@@ -136,3 +136,12 @@ How it was applied without touching the running batch:
   If the old chain finishes everything, the amended chain finds nothing to do.
 - Expected end: about 13:30-13:45 SGT for the last 100M batch and its evaluation, plus about 20 min of milestone
   evaluations (JM batches about 77 min each at 21.8k timesteps/s per copy; No-AO about 56 min).
+
+## Amendment 2 (owner, 21 Dec 2026 03:39 SGT)
+
+Batch 1 (`jm_tanh`) fidgeted with its jokers (at 03:38 SGT: 70-86% of env steps were move sub-steps, 73-148 moves per
+episode against 4-11 in the pre-fix run, real steps 35.1M/17.9M/21.5M of 100M). The owner chose to stop it, run the four
+No-AO activation batches, and hold the four JM batches until the fidgeting is diagnosed. `jm_tanh` is stopped with its
+files kept; `jm_softsign`, `jm_leaky_relu`, `jm_hardtanh` and `jm_silu` carry "held by owner" status markers and are
+not run tonight. Questions 2 and 3 of this pre-registration get no 100M answer from this sweep; the fidgeting is
+written up as a finding.
