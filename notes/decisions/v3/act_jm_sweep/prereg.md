@@ -117,3 +117,22 @@ copy carries `--stop-at` = 13:20 SGT; a copy stopped by it writes no `final.zip`
   `git status` empty); pushing is left to the owner.
 - The chain runs unattended; this thread checks it during the night and writes one readout for all batches at the end.
 - Missing control: no `noao_tanh` batch at `d05902b1` (see "What each comparison isolates").
+
+## Amendment 1 (owner, 21 Dec 2026 about 03:04 SGT, after batch 1 started)
+
+Owner, in the parent thread: "till it not stop until all 9 finish tonight". The parent relayed: no 12:45, 13:20 or 13:30
+SGT cutoff; run all nine batches, their V3_DEV evaluations and the 30M/60M milestone evaluations to the end. Safety
+gates stay: AC power before every batch, the guard (a failed batch is logged and the chain moves on), and `ao_check`,
+`panel_valid`, the joker-order readout and `finalize_panel` after every batch.
+
+How it was applied without touching the running batch:
+- `train_batch.sh` no longer passes `--stop-at`, from batch 2 onward. Batch 1 (`jm_tanh`) keeps its `--stop-at` of
+  13:20 SGT, about 10 hours after it finishes.
+- `chain.sh` no longer has the 12:45 SGT start cutoff or the 13:25 SGT milestone cutoff. Both files were replaced
+  with `mv`, so the running processes keep reading their old, open copies.
+- The first chain process still holds the old cutoffs in memory. A second launchd job (`balatro.v3actjm.chain2`,
+  `chain_next.sh`) waits for that process to exit, then runs the amended `chain.sh`. The amended chain skips every
+  batch with a `status/` marker and runs what is left: unstarted batches and missing milestone evaluations.
+  If the old chain finishes everything, the amended chain finds nothing to do.
+- Expected end: about 13:30-13:45 SGT for the last 100M batch and its evaluation, plus about 20 min of milestone
+  evaluations (JM batches about 77 min each at 21.8k timesteps/s per copy; No-AO about 56 min).

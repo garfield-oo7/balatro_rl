@@ -2,7 +2,7 @@
 # Train one batch of the v3-act-jm-sweep (owner-approved Option B, night of 20-21 Dec 2026, through 13:30 SGT).
 # usage: train_batch.sh BATCH [smoke]   BATCH = a name in batches.tsv (e.g. jm_tanh)
 #   full: s1-s3, 100M steps each, run names v3_actjm_<BATCH>_s<K>; smoke: s1 only, 16,384 steps, smoke_actjm_<BATCH>
-# Exit: 0 = all copies wrote final.zip; 3 = stopped by --stop-at (no final.zip); 1 = crash or guard stop.
+# Exit: 0 = all copies wrote final.zip; 3 = a copy exited 0 without final.zip; 1 = crash or guard stop.
 set -u
 B=$1; MODE=${2:-full}
 J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep
@@ -15,11 +15,9 @@ export BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PI
   BALATRO_GPU_FLOCK=1 BALATRO_METAL_NA=1 BALATRO_METAL_FAST_TANH=1 BALATRO_AMX_FAST_TANH=1
 if [ "$MODE" = smoke ]; then RUN="smoke_actjm_$B"; STEPS=16384; SEEDS="1"; else RUN="v3_actjm_$B"; STEPS=100000000; SEEDS="1 2 3"; fi
 L="logs/$B"; mkdir -p "$L"; rm -f "$L/guard.STOPPED"
-# hard cutoff: 13:20 SGT on 21 Dec 2026, given to --stop-at in the machine's local HH:MM
-STOP_EPOCH=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H:%M" "2026-12-21 13:20" +%s)
-STOP_LOCAL=$(date -r "$STOP_EPOCH" +%H:%M)
+# owner amendment 21 Dec 03:04 SGT: no wall-clock cutoff; --stop-at removed (batch 1 alone kept its 13:20 SGT stop-at)
 BATT=$(pmset -g batt | tr '\n' ' ')
-echo "$(date -u +%FT%TZ) LAUNCH $RUN seeds=[$SEEDS] steps=$STEPS extra=[$EXTRA] stop_at_local=$STOP_LOCAL (13:20 SGT) head=$(git rev-parse --short HEAD) PYTHONPATH=$PYTHONPATH env=$(env | grep '^BALATRO_' | sort | tr '\n' ' ') pmset: $BATT" | tee -a logs/supervisor.log
+echo "$(date -u +%FT%TZ) LAUNCH $RUN seeds=[$SEEDS] steps=$STEPS extra=[$EXTRA] head=$(git rev-parse --short HEAD) PYTHONPATH=$PYTHONPATH env=$(env | grep '^BALATRO_' | sort | tr '\n' ' ') pmset: $BATT" | tee -a logs/supervisor.log
 recipe_args() {
   local K=$1
   printf '%s\n' --policy v3 --obs-version v3 --reward v3 --native \
@@ -31,7 +29,7 @@ recipe_args() {
     --schedule-steps 100000000 --gamma 0.99 --gae-lambda 0.95 --norm-reward \
     --seed-in-prefix --torch-threads 2 --native-threads 3 --log-interval 10 \
     --keep-ckpt 2 --keep-ckpt-at 30000000 60000000 \
-    $EXTRA --stop-at "$STOP_LOCAL" \
+    $EXTRA \
     --seed "$K" --run-name "${RUN}_s$K"
 }
 pids=""

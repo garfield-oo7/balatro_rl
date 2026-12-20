@@ -1,8 +1,8 @@
 #!/bin/bash
 # v3-act-jm-sweep chain (owner-approved Option B, 20-21 Dec 2026, through 13:30 SGT). Launched by launchd
 # (balatro.v3actjm.chain) under caffeinate -i. For each batch in batches.tsv, in order:
-#   gate: on AC power (else ABORT the chain), SGT clock before 12:45 (else start no more batches);
-#   train_batch.sh (3 x 100M, --stop-at 13:20 SGT) -> eval_batch.sh if all three finals exist.
+#   gate: on AC power (else ABORT the chain); no wall-clock cutoff (owner amendment, 21 Dec 2026 03:04 SGT:
+#   "not stop until all 9 finish"); train_batch.sh (3 x 100M) -> eval_batch.sh if all three finals exist.
 # A failed batch (guard stop: nonfinite / stall / memory; crash) is logged and the chain moves to the next batch.
 # After the last batch: 30M and 60M milestone evals while SGT is before 13:25. Marker files in status/ let a
 # relaunch skip finished batches. One row per event in the worktree's launch_log.tsv.
@@ -21,22 +21,14 @@ row() {  # step command result
 sgt_min() { local h m; h=$(TZ=Asia/Singapore date +%H); m=$(TZ=Asia/Singapore date +%M); echo $((10#$h * 60 + 10#$m)); }
 # minutes since 23:00 SGT on 20 Dec (wraps past midnight), so 12:45 SGT = 825
 since23() { local x; x=$(sgt_min); [ "$x" -ge 1380 ] && echo $((x - 1380)) || echo $((x + 60)); }
-LAST_START=825   # 12:45 SGT
-MILESTONE_END=865  # 13:25 SGT
 state START
 while IFS=$'\t' read -r idx B EXTRA; do
   [ -z "$B" ] && continue
   if [ -f "status/$B" ]; then log "SKIP $B (status: $(cat status/$B))"; continue; fi
   b=$(batt)
   echo "$b" | grep -q "AC Power" || { state "ABORT not on AC before $B: $b"; row "ABORT before batch $idx $B" "-" "not on AC power: chain aborted"; exit 1; }
-  t=$(since23)
-  if [ "$t" -ge "$LAST_START" ]; then
-    state "CUTOFF no batch starts after 12:45 SGT; $B and later not started"
-    row "CUTOFF before batch $idx $B" "-" "SGT $(TZ=Asia/Singapore date +%H:%M) >= 12:45: no further batch started"
-    break
-  fi
   state "TRAIN $idx $B"
-  row "L$idx launch batch $idx $B" "train_batch.sh $B ($EXTRA; 3 x 100M s1-s3; --stop-at 13:20 SGT)" "LAUNCHED (SGT $(TZ=Asia/Singapore date +%H:%M))"
+  row "L$idx launch batch $idx $B" "train_batch.sh $B ($EXTRA; 3 x 100M s1-s3; no cutoff)" "LAUNCHED (SGT $(TZ=Asia/Singapore date +%H:%M))"
   t0=$(date +%s)
   bash train_batch.sh "$B" < /dev/null; rc=$?
   mins=$(( ($(date +%s) - t0) / 60 ))
@@ -48,7 +40,7 @@ while IFS=$'\t' read -r idx B EXTRA; do
     row "E$idx batch $idx $B finished + V3_DEV eval" "train_batch.sh $B; eval_batch.sh $B" "train ${mins} min, exits 0 0 0; eval rc=$erc ($res); summary in run/logs/$B/eval_v3_actjm_${B}_full_summary.txt"
   elif [ "$rc" -eq 3 ]; then
     echo "stopped-at ${mins}m" > "status/$B"
-    row "S$idx batch $idx $B stopped by --stop-at 13:20 SGT" "train_batch.sh $B" "no final.zip after ${mins} min; bundle in ckpt/; not evaluated at 100M"
+    row "S$idx batch $idx $B exited without final.zip" "train_batch.sh $B" "no final.zip after ${mins} min (batch 1 only: --stop-at 13:20 SGT); not evaluated at 100M"
   else
     why=$(cat "run/logs/$B/guard.STOPPED" 2>/dev/null || echo "no guard stop; a copy exited non-zero")
     ex=$(grep "EXITS v3_actjm_${B}:" run/logs/supervisor.log | tail -1 | cut -d' ' -f3-)
@@ -61,7 +53,6 @@ done < batches.tsv
 # milestone evals (30M, 60M) for every batch with all six milestone checkpoints, while time remains
 for B in $(cut -f2 batches.tsv); do
   for M in 30M 60M; do
-    [ "$(since23)" -ge "$MILESTONE_END" ] && { state "MILESTONES cut at 13:25 SGT"; row "M cutoff" "-" "13:25 SGT reached; remaining milestone evals not run"; state DONE; exit 0; }
     n=$(ls run/runs/jackdaw_1.3.0/v3_actjm_${B}_s?/ckpt/ppo_$( [ $M = 30M ] && echo 30007296 || echo 60006400 )_steps.zip 2>/dev/null | wc -l | tr -d ' ')
     [ "$n" -eq 3 ] || continue
     [ -d "run/eval/v3_actjm_${B}_${M}_dev" ] && continue
