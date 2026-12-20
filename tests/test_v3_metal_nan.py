@@ -500,3 +500,118 @@ def test_metal_stage_rollout_clamps_out_of_range_shop_refs():
     assert res_ref["loss_val"] == res_oob["loss_val"]
     for (k, a), (_, b) in zip(pol_ref.state_dict().items(), pol_oob.state_dict().items()):
         assert th.equal(a, b), f"out-of-range shop_refs changed {k}"
+
+
+# --- 6. Batch B1: opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) -----------------------------
+
+@needs_mps
+def test_metal_fast_tanh_saturation_nan_and_determinism():
+    """B1 clamped fast::tanh preserves +-50/44.0 saturation, NaN->NaN fail-fast, bounded diff, and 0.0 ULP determinism."""
+    v3_metal_train = _metal_train()
+    pol_cpu = _policy(73)
+    for lin in (pol_cpu.shop_row, pol_cpu.shop_mid, pol_cpu.shop_offer, pol_cpu.slot_head[0]):
+        _saturate(lin)
+    with th.no_grad():
+        pol_cpu.shop_ctx.weight[2].zero_()
+    buf = _flatten(_make_buf(pol_cpu, seed=7, n_steps=8))
+    total = buf.buffer_size * buf.n_envs
+
+    pol_exact = copy.deepcopy(pol_cpu)
+    pol_fast1 = copy.deepcopy(pol_cpu)
+    pol_fast2 = copy.deepcopy(pol_cpu)
+
+    np.random.seed(19)
+    ref = _cpu_ppo_step(pol_cpu, buf, np.random.permutation(total))
+    tr_ex = v3_metal_train.V3MetalTrainer(pol_exact, fast_tanh=False)
+    np.random.seed(19)
+    res_ex = tr_ex.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+
+    tr_f1 = v3_metal_train.V3MetalTrainer(pol_fast1, fast_tanh=True)
+    np.random.seed(19)
+    res_f1 = tr_f1.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+
+    tr_f2 = v3_metal_train.V3MetalTrainer(pol_fast2, fast_tanh=True)
+    np.random.seed(19)
+    res_f2 = tr_f2.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+
+    assert _all_finite(pol_fast1) == []
+    assert abs(res_f1["loss_val"] - ref["loss"]) < 1e-5
+    assert abs(res_f1["loss_val"] - res_ex["loss_val"]) < 1e-5
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_exact.parameters(), pol_fast1.parameters()))
+    assert max_w < 1e-5, f"B1 saturated-tanh max weight diff {max_w}"
+    # 0.0 ULP intra-branch determinism
+    assert res_f1["loss_val"] == res_f2["loss_val"]
+    for (k, a), (_, b) in zip(pol_fast1.state_dict().items(), pol_fast2.state_dict().items()):
+        assert th.equal(a, b), f"B1 fast_tanh nondeterministic on {k}"
+
+    # NaN injected into slot_head pre-activation MUST propagate NaN -> FloatingPointError without mutating CPU weights
+    pol_nan = _policy(79)
+    with th.no_grad():
+        pol_nan.slot_head[0].bias[3] = float("nan")
+    snap = {k: v.detach().clone() for k, v in pol_nan.state_dict().items()}
+    tr_nan = v3_metal_train.V3MetalTrainer(pol_nan, fast_tanh=True)
+    with pytest.raises(FloatingPointError):
+        tr_nan.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+    assert tr_nan._poisoned
+    for k, v in snap.items():
+        assert np.array_equal(v.numpy(), pol_nan.state_dict()[k].numpy(), equal_nan=True)
+
+
+@needs_mps
+def test_metal_fast_tanh_manifest_and_resume_enforcement(monkeypatch, tmp_path, capsys):
+    """manifest['v3']['metal_fast_tanh'] is recorded and enforced strictly in both directions on --resume."""
+    import json
+    import test_v3_trainer as tvt
+
+    v3_metal_train = _metal_train()
+    pytest.importorskip("balatro_native")
+    base_argv = [
+        "--policy", "v3", "--native", "--discard-menu", "--shop-actions",
+        "--obs-version", "v3", "--actions", "2304", "--max-steps", "200",
+        "--shop-visit-cap", "30", "--reward", "v3", "--n-envs", "2", "--n-steps", "32",
+        "--batch-size", "32", "--n-epochs", "1", "--seed", "13", "--seed-in-prefix",
+        "--native-threads", "1", "--torch-threads", "1", "--ckpt-updates", "1",
+    ]
+    monkeypatch.setenv("BALATRO_MPS_HYBRID", "1")
+    monkeypatch.setenv("BALATRO_AMX_ACTOR", "1")
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+
+    # 1. Straight vs split resume with BALATRO_METAL_FAST_TANH=1 matches bit-for-bit
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "1")
+    d_str = tmp_path / "b1_str"
+    d_str.mkdir()
+    tvt.run_main(monkeypatch, d_str, [*base_argv, "--timesteps", "128", "--run-name", "S"])
+    d_res = tmp_path / "b1_res"
+    d_res.mkdir()
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "64", "--run-name", "R"])
+    root_r = d_res / "runs" / "jackdaw_1.3.0" / "R"
+    man_r = json.loads((root_r / "manifest.json").read_text())
+    assert man_r["v3"]["metal_fast_tanh"] is True
+    ckpt_r = root_r / "ckpt" / "ppo_64_steps.zip"
+
+    # Refuses resume when BALATRO_METAL_FAST_TANH=0
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "0")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    assert "v3.metal_fast_tanh=True" in capsys.readouterr().err
+
+    # Resumes cleanly with BALATRO_METAL_FAST_TANH=1 and matches straight run 0.0 ULP
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "1")
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    s_pol = v3_buffer.V3MaskablePPO.load(d_str / "runs" / "jackdaw_1.3.0" / "S" / "final.zip", device="cpu").policy
+    r_pol = v3_buffer.V3MaskablePPO.load(root_r / "final.zip", device="cpu").policy
+    for k, vs in s_pol.state_dict().items():
+        assert th.equal(vs, r_pol.state_dict()[k]), f"B1 resume drifted on {k}"
+
+    # 2. Default exact run records metal_fast_tanh=False and refuses resume when BALATRO_METAL_FAST_TANH=1
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "0")
+    d_ex = tmp_path / "b1_ex"
+    d_ex.mkdir()
+    tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "64", "--run-name", "E"])
+    root_e = d_ex / "runs" / "jackdaw_1.3.0" / "E"
+    man_e = json.loads((root_e / "manifest.json").read_text())
+    assert man_e["v3"]["metal_fast_tanh"] is False
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "1")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "128", "--resume", str(root_e / "ckpt" / "ppo_64_steps.zip"), "--run-name", "E"])
+    assert "v3.metal_fast_tanh=False" in capsys.readouterr().err

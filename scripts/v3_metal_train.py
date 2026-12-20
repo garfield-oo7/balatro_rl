@@ -6,6 +6,9 @@ Compiles `scripts/v3_metal_train.mm` on demand via Apple clang++ (`-O3 -ObjC++ -
 
 All 34 V3Policy parameters, gradients, and Adam moments live in a flat 16-byte-aligned `MTLResourceStorageModeShared`
 buffer with exact per-parameter Adam step counters and gradient-presence parity against canonical CPU PyTorch Adam.
+
+Training copies share a per-user lock only during native minibatch execution. Set BALATRO_GPU_FLOCK=0 to disable
+it, or set BALATRO_GPU_LOCK_PATH to the same private file for every copy that shares the GPU.
 """
 from __future__ import annotations
 
@@ -16,7 +19,9 @@ import math
 import os
 import platform
 import shutil
+import stat
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -210,6 +215,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_adam.restype = None
         lib.metal_trainer_set_lr.argtypes = [ctypes.c_void_p, ctypes.c_double]
         lib.metal_trainer_set_lr.restype = None
+        lib.metal_trainer_set_fast_tanh.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_fast_tanh.restype = None
         lib.metal_trainer_get_layout.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
@@ -248,6 +255,11 @@ def metal_train_available(*, check_env: bool = True) -> bool:
     if check_env and os.environ.get("BALATRO_METAL_TRAIN", "1") in ("", "0", "false", "False"):
         return False
     return _load_metal_train_lib() is not None
+
+
+def metal_fast_tanh_enabled() -> bool:
+    """True when opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) is requested (default OFF)."""
+    return os.environ.get("BALATRO_METAL_FAST_TANH", "0") not in ("", "0", "false", "False")
 
 
 @functools.lru_cache(maxsize=1)
@@ -417,15 +429,42 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
     return True
 
 
+def _run_minibatches(run, *args) -> int:
+    """Queue the Metal work across copies. Staging and CPU weight sync stay concurrent."""
+    if os.environ.get("BALATRO_GPU_FLOCK", "1") in ("", "0", "false", "False"):
+        return run(*args)
+
+    import fcntl
+    path = os.environ.get("BALATRO_GPU_LOCK_PATH") or (
+        Path(tempfile.gettempdir()) / f"balatro-metal-{os.getuid()}.lock"
+    )
+    fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_nlink != 1:
+            raise OSError(f"Expected a private Metal lock file owned by this user at {path}")
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return run(*args)
+    finally:
+        os.close(fd)  # Releases the lock. Unlinking the path could split waiters across two inodes.
+
+
 class V3MetalTrainer:
     """Direct Objective-C++ / Metal 4 exact-float32 PPO trainer for canonical V3Policy."""
 
-    def __init__(self, cpu_policy: v3_policy.V3Policy) -> None:
+    def __init__(self, cpu_policy: v3_policy.V3Policy, *, fast_tanh: bool | None = None) -> None:
         lib = _load_metal_train_lib()
         if lib is None:
             raise RuntimeError("v3_metal_train native library is unavailable on this host")
         self.lib = lib
         self.cpu_policy = cpu_policy
+        forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
+        if forced_fast is not None:
+            self.fast_tanh = bool(forced_fast)
+        elif fast_tanh is not None:
+            self.fast_tanh = bool(fast_tanh)
+        else:
+            self.fast_tanh = metal_fast_tanh_enabled()
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
         self.d_vf_flat = 919
@@ -447,6 +486,7 @@ class V3MetalTrainer:
         )
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
+        lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
 
         # Retrieve zero-copy pointers to unified-memory parameter, grad, and Adam moment buffers
         self._off = np.zeros(P_NUM_SLICES, dtype=np.uint32)
@@ -738,7 +778,8 @@ class V3MetalTrainer:
                 all_bi[ep * n_mb_ep : (ep + 1) * n_mb_ep] = perm.reshape(n_mb_ep, batch_size)
             n_mb_tot = n_epochs * n_mb_ep
             res_arr = (_MinibatchResultC * n_mb_tot)()
-            ran = self.lib.metal_trainer_run_minibatches(
+            ran = _run_minibatches(
+                self.lib.metal_trainer_run_minibatches,
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
                 float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
                 float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
@@ -766,7 +807,8 @@ class V3MetalTrainer:
                     n_mb_ep = total // batch_size
                     ep_bi = np.ascontiguousarray(perm.reshape(n_mb_ep, batch_size))
                     res_arr = (_MinibatchResultC * n_mb_ep)()
-                    ran = self.lib.metal_trainer_run_minibatches(
+                    ran = _run_minibatches(
+                        self.lib.metal_trainer_run_minibatches,
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
                         float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
                         float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
@@ -794,7 +836,8 @@ class V3MetalTrainer:
                         bi = np.ascontiguousarray(perm[start : start + batch_size])
                         B = len(bi)
                         res_one = (_MinibatchResultC * 1)()
-                        ran_one = self.lib.metal_trainer_run_minibatches(
+                        ran_one = _run_minibatches(
+                            self.lib.metal_trainer_run_minibatches,
                             self._handle, bi.ctypes.data, 1, B,
                             float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
                             float(max_grad_norm), norm_adv, check_kl, t_kl, res_one,

@@ -24,7 +24,7 @@ pub struct VecStepMeta {
     pub terminated: bool,
     pub truncated: bool,
     pub info: Info,
-    pub terminal_obs: Option<Obs>,
+    pub terminal_obs: Option<Box<Obs>>,
     pub reset_info: Option<Info>,
 }
 
@@ -144,7 +144,7 @@ impl NativeVecEnv {
         self.map(&|i, env| {
             let (obs_ref, meta) = env.step_ref(actions[i])?;
             let (terminal_obs, reset_info) = if meta.terminated || meta.truncated {
-                let term_obs = obs_ref.clone();
+                let term_obs = Box::new(obs_ref.clone());
                 let (_, ri) = env.reset_ref(None)?;
                 (Some(term_obs), Some(ri))
             } else {

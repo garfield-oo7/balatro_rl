@@ -1134,12 +1134,19 @@ def test_native_metal_trainer_full_parity_and_grad_cos():
                 cpu_clips.append(float((th.abs(ratio - 1) > 0.2).float().mean().item()))
                 cpu_kls.append(float(((ratio - 1) - lr_t).mean().item()))
 
+        settings = dict(batch_size=bs, n_epochs=n_ep, clip_range=0.2, clip_range_vf=clip_vf,
+                        ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=norm_adv)
         np.random.seed(91)
-        res = tr.train_epochs(
-            buf, batch_size=bs, n_epochs=n_ep, clip_range=0.2, clip_range_vf=clip_vf,
-            ent_coef=0.03, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=norm_adv, target_kl=None,
-        )
+        res = tr.train_epochs(buf, target_kl=None, **settings)
         tr.sync_optimizer_to_cpu()
+
+        if cfg_name == "20mb_clip_vf":
+            # A nonbinding KL limit exercises the separate forward/backward shaders on the same batches.
+            separate = v3_metal_train.V3MetalTrainer(copy.deepcopy(model.policy))
+            np.random.seed(91)
+            separate.train_epochs(buf, target_kl=1e6, **settings)
+            for attr in ("_param_buf", "_grad_buf", "_exp_a_buf", "_exp_s_buf"):
+                np.testing.assert_array_equal(getattr(tr, attr), getattr(separate, attr))
 
         assert max(abs(a - b) for a, b in zip(cpu_pgs, res["pg_losses"])) < 2e-5, cfg_name
         assert max(abs(a - b) for a, b in zip(cpu_vfs, res["value_losses"])) < 5e-5, cfg_name
@@ -1620,7 +1627,7 @@ def test_critic_csr_seg_bwd_zero_max_matches_cpu_pytorch():
     th.mps.synchronize()
     assert (h_ref.grad - h_mps.grad.cpu()).abs().max().item() < 1e-6
 
-    # 2. Verify v3_metal_train.mm critic_csr_seg_bwd matches CPU at zero max
+    # 2. Verify v3_metal_train.mm critic_csr_seg_bwd_fast matches CPU at zero max
     mm_text = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "v3_metal_train.mm").read_text()
     msl_start = mm_text.index('kMetalTrainMSL = @R"(') + len('kMetalTrainMSL = @R"(')
     msl_src = mm_text[msl_start : mm_text.index(')";', msl_start)]
@@ -1628,8 +1635,13 @@ def test_critic_csr_seg_bwd_zero_max_matches_cpu_pytorch():
     g_tail = th.zeros((B, 136), dtype=th.float32, device="mps")
     g_tail[:, 64:128] = 1.0
     g_h_out = th.empty_like(h_mps)
-    lib.critic_csr_seg_bwd(
-        h_real.to("mps"), offs.to("mps"), m_ref.to("mps"), g_tail, g_h_out,
+    # Leave a gap before every decision to exercise the compact decision-to-batch map.
+    decisions = th.arange(1, B * 2, 2, dtype=th.int32)
+    maxima = th.full((B * 2, D), float("nan"))
+    maxima[decisions] = m_ref.detach()
+    lib.critic_csr_seg_bwd_fast(
+        h_real.to("mps"), decisions.to("mps"), offs.to("mps"), maxima.to("mps"),
+        g_tail.repeat_interleave(2, dim=0), g_h_out,
         threads=(D, B, 1), group_size=(64, 1, 1),
     )
     th.mps.synchronize()
@@ -1695,5 +1707,29 @@ def test_slot_bwd_initializes_padded_tg_gcard_row8():
     assert "for (int c = 0; c < 9; c++) tg_gcard[c * 32 + lane] = float2(0.0f);" in msl_src
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS Metal scheduler")
+def test_metal_minibatch_lock_releases_on_failure(monkeypatch, tmp_path):
+    import fcntl
+    import v3_metal_train
 
+    path = tmp_path / "gpu.lock"
+    monkeypatch.setenv("BALATRO_GPU_LOCK_PATH", str(path))
+    monkeypatch.delenv("BALATRO_GPU_FLOCK", raising=False)
+    with path.open("a") as other:
+        def fail(*args):
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            raise FloatingPointError
 
+        with pytest.raises(FloatingPointError):
+            v3_metal_train._run_minibatches(fail)
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        monkeypatch.setenv("BALATRO_GPU_FLOCK", "0")
+        assert v3_metal_train._run_minibatches(lambda x: x, 3) == 3
+
+    link = tmp_path / "symlink"
+    link.symlink_to(path)
+    monkeypatch.setenv("BALATRO_GPU_LOCK_PATH", str(link))
+    monkeypatch.setenv("BALATRO_GPU_FLOCK", "1")
+    with pytest.raises(OSError):
+        v3_metal_train._run_minibatches(lambda: 1)

@@ -25,8 +25,13 @@ from gymnasium import spaces
 from sb3_contrib import MaskablePPO
 from sb3_contrib.common.maskable.buffers import MaskableDictRolloutBuffer, MaskableDictRolloutBufferSamples
 from sb3_contrib.common.maskable.utils import get_action_masks, is_masking_supported
+from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.utils import explained_variance, obs_as_tensor
 from stable_baselines3.common.vec_env import VecEnvWrapper, VecNormalize
+
+import v3_callbacks
+
+v3_callbacks.rollout_callback(CallbackList)
 
 MENU_PREFIX_KEYS = frozenset({"menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"})
 MENU_PREFIX_LEN = 436
@@ -75,6 +80,13 @@ class FastVecNormalize(VecNormalize):
 
 
 _ORIG_FAST_VEC_NORM_NORM_OBS = FastVecNormalize.normalize_obs
+
+
+def _infos_only(callback) -> bool:
+    """Only the trainer's own callbacks can defer rewards and omit the rest of the step locals."""
+    return (type(callback) is CallbackList and bool(callback.callbacks)
+            and v3_callbacks.unchanged(callback)
+            and all(type(cb) is not CallbackList and v3_callbacks.unchanged(cb) for cb in callback.callbacks))
 
 
 def _fast_native_rollout_stack(env):
@@ -768,7 +780,14 @@ class V3MaskablePPO(MaskablePPO):
                     raw_rew_ptr = int(raw_rewards_buf.ctypes.data)
                     dones_u8_ptr = int(dones_buf.ctypes.data)
 
+                    infos_only = _infos_only(callback)
                     use_cpp_vn = vn is not None and n_envs in (1, 2, 8)
+                    batch_vn = infos_only and use_cpp_vn
+                    vn_steps = 0
+                    if batch_vn:
+                        raw_slab = np.empty((n_rollout_steps, n_envs), dtype=np.float32)
+                        dones_slab = np.empty(raw_slab.shape, dtype=np.bool_)
+                        bootstraps = []
                     if use_cpp_vn:
                         vn_returns = np.ascontiguousarray(vn.returns, dtype=np.float64)
                         vn.returns = vn_returns
@@ -792,11 +811,21 @@ class V3MaskablePPO(MaskablePPO):
                     ep_starts = np.asarray(self._last_episode_starts, dtype=np.float32)
 
                     def _flush_deals_and_vn(sync_obs=None) -> None:
-                        if pending_deals and is_rec and base.deal_log is not None:
-                            if base._deal_fh is None or base._deal_fh.closed:
-                                base._deal_fh = open(base.deal_log, "a", buffering=1)
-                            base._deal_fh.write("".join(pending_deals))
-                            pending_deals.clear()
+                        nonlocal vn_steps
+                        if rec_has_deal_log:
+                            if pending_deals:
+                                base._write_deal_text("".join(pending_deals))
+                                pending_deals.clear()
+                            base._flush_deal_log()
+                        if vn_steps:
+                            amx_lib.vecnorm_rollout_reward(
+                                vn_steps, n_envs, raw_slab.ctypes.data, dones_slab.ctypes.data,
+                                vn_ret_ptr, rms_m_ptr, rms_v_ptr, rms_c_ptr, vn_gamma, vn_clip,
+                                vn_eps, vn_train, vn_norm_rew, rew_base,
+                            )
+                            vn_steps = 0  # A fallback flush can be followed by the finally block.
+                            for step, ei, bonus in bootstraps:
+                                rollout_buffer.rewards[step, ei] += bonus
                         if vn is not None:
                             if use_cpp_vn:
                                 vn.ret_rms.mean = rms_m.copy()
@@ -966,7 +995,11 @@ class V3MaskablePPO(MaskablePPO):
                                         if i_e not in done_set:
                                             rec_moves[i_e].append(acts_list[i_e])
 
-                            if use_cpp_vn:
+                            if batch_vn:
+                                raw_slab[t] = raw_rewards_buf
+                                dones_slab[t] = dones_buf
+                                vn_steps = t + 1
+                            elif use_cpp_vn:
                                 amx_lib.vecnorm_step_reward(
                                     n_envs,
                                     raw_rew_ptr,
@@ -992,8 +1025,8 @@ class V3MaskablePPO(MaskablePPO):
                                 rollout_buffer.rewards[t] = raw_rewards_buf
 
                             rollout_buffer.episode_starts[t] = ep_starts
-                            dones = dones_buf.copy()
-                            ep_starts = dones.astype(np.float32)
+                            dones = dones_slab[t] if batch_vn else dones_buf.copy()
+                            ep_starts = dones if batch_vn else dones.astype(np.float32)
                             self._last_episode_starts = dones
 
                             if not done_events:
@@ -1009,15 +1042,22 @@ class V3MaskablePPO(MaskablePPO):
                                         terminal_obs = self.policy.obs_to_tensor(info["terminal_observation"])[0]
                                         with th.no_grad():
                                             terminal_value = self.policy.predict_values(terminal_obs)[0]
-                                        rollout_buffer.rewards[t, ei] += self.gamma * terminal_value
+                                        if batch_vn:
+                                            # SB3 adds the terminal value after normalizing the raw reward.
+                                            bootstraps.append((t, ei, self.gamma * terminal_value))
+                                        else:
+                                            rollout_buffer.rewards[t, ei] += self.gamma * terminal_value
                                     infos[ei] = info
 
                             self.num_timesteps += n_envs
-                            actions = rollout_buffer.actions[t]
-                            rewards = rollout_buffer.rewards[t]
-                            values = rollout_buffer.values[t]
-                            log_probs = rollout_buffer.log_probs[t]
-                            callback.update_locals(locals())
+                            if infos_only:
+                                callback.update_locals({"infos": infos})
+                            else:
+                                actions = rollout_buffer.actions[t]
+                                rewards = rollout_buffer.rewards[t]
+                                values = rollout_buffer.values[t]
+                                log_probs = rollout_buffer.log_probs[t]
+                                callback.update_locals(locals())
                             if not callback.on_step():
                                 _flush_deals_and_vn()
                                 _restore_rng_to_step(t + 1)
@@ -1057,7 +1097,10 @@ class V3MaskablePPO(MaskablePPO):
                     if not fast_fell_back:
                         with th.no_grad():
                             values = actor.predict_values(self._last_obs)
-                        rollout_buffer.compute_returns_and_advantage(last_values=values, dones=self._last_episode_starts)
+                        if infos_only and type(rollout_buffer) is V3RolloutBuffer:
+                            _v3_amx.compute_gae(amx_lib, rollout_buffer, values, self._last_episode_starts)
+                        else:
+                            rollout_buffer.compute_returns_and_advantage(last_values=values, dones=self._last_episode_starts)
                         callback.on_rollout_end()
                         return True
 

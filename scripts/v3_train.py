@@ -16,6 +16,7 @@ v3 reseed the table RNG with a constant at every reset (shop09 S9).
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import math
 import os
@@ -110,17 +111,21 @@ class RecordingNativeVecEnv(NativeVecEnv):
         self._deal_fh = None
 
     def _write_deal_row(self, row: dict) -> None:
+        self._write_deal_text(json.dumps(row) + "\n")
+
+    def _write_deal_text(self, text: str) -> None:
         if self.deal_log is None:
             return
         if self._deal_fh is None or self._deal_fh.closed:
-            self._deal_fh = open(self.deal_log, "a", buffering=1)
-        self._deal_fh.write(json.dumps(row) + "\n")
+            self._deal_fh = open(self.deal_log, "a", buffering=65536)
+        self._deal_fh.write(text)
 
     def _flush_deal_log(self) -> None:
         if self._deal_fh is not None and not self._deal_fh.closed:
             self._deal_fh.flush()
 
     def close(self) -> None:
+        self._flush_deal_log()
         if self._deal_fh is not None and not self._deal_fh.closed:
             self._deal_fh.close()
             self._deal_fh = None
@@ -236,6 +241,7 @@ def capture(model, sched: Schedules) -> dict:
     from stable_baselines3.common.vec_env import VecNormalize
     env = model.get_env()
     rec = base_of(env)
+    rec._flush_deal_log()
     vn = layer_of(env, VecNormalize)
     return {
         "version": BUNDLE_VERSION,
@@ -254,14 +260,55 @@ def capture(model, sched: Schedules) -> dict:
     }
 
 
-def save_bundle(model, zip_stem: Path, sched: Schedules) -> Path:
-    """The bundle (atomically), then the zip: a complete zip always has its bundle beside it."""
-    b = bundle_path(zip_stem.with_name(zip_stem.name + ".zip"))
-    tmp = b.with_name(b.name + ".tmp")
-    tmp.write_bytes(pickle.dumps(capture(model, sched)))
-    os.replace(tmp, b)
-    model.save(str(zip_stem))
-    return b
+class _HashingWriter(io.BufferedWriter):
+    """Force ZIP to append sizes and CRCs so no header changes after we hash it."""
+
+    def __init__(self, path: Path):
+        super().__init__(io.FileIO(path, "w"))
+        self.sha = hashlib.sha256()
+
+    def seekable(self):
+        return False
+
+    def seek(self, *args):
+        raise io.UnsupportedOperation("streaming ZIP")
+
+    def write(self, data):
+        n = super().write(data)
+        self.sha.update(data)
+        return n
+
+
+def save_zip(model, path: Path, resume: bytes | None = None) -> str:
+    """Finish both files before publishing either. The supervisor admits a pair only after both ledger entries."""
+    tmp = path.with_suffix(".zip.tmp")
+    pending = bundle_path(path).with_suffix(".pkl.tmp") if resume is not None else None
+    try:
+        with _HashingWriter(tmp) as f:
+            model.save(f)
+            f.flush()
+            os.fsync(f.fileno())
+        if resume is not None and pending is not None:
+            bundle = bundle_path(path)
+            with pending.open("wb") as sidecar:
+                sidecar.write(resume)
+                sidecar.flush()
+                os.fsync(sidecar.fileno())
+            os.replace(pending, bundle)
+        os.replace(tmp, path)
+        return f.sha.hexdigest()
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        if pending is not None:
+            pending.unlink(missing_ok=True)
+        raise
+
+
+def save_bundle(model, zip_stem: Path, sched: Schedules) -> tuple[str, str]:
+    """Return the SHA-256 of the resume bundle and model in ledger order."""
+    resume = pickle.dumps(capture(model, sched))
+    zip_sha = save_zip(model, zip_stem.with_name(zip_stem.name + ".zip"), resume)
+    return hashlib.sha256(resume).hexdigest(), zip_sha
 
 
 def load_bundle(zip_path: str | Path) -> dict:
@@ -321,13 +368,13 @@ class StopAtBoundary(Exception):
     """Raised from the rollout-start hook after the bundle is written: --stop-at's clean exit."""
 
 
-def boundary_callback(save_dir: Path, sched: Schedules, every_updates: int, rollout: int, deadline: float | None,
-                      on_save=None):
-    """Applies the schedules before every train() (`_on_rollout_end`); at every rollout start after `every_updates`
-    updates writes ckpt/ppo_<T>_steps.{resume.pkl,zip}; when the deadline has passed, writes the bundle (if this
-    boundary has none yet) and raises StopAtBoundary. The launch's own starting boundary is never rewritten."""
+def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: float | None, on_save=None):
+    """Apply schedules before each train(). Save at due boundaries and at the deadline, never at the launch step."""
     from stable_baselines3.common.callbacks import BaseCallback
 
+    from v3_callbacks import rollout_callback
+
+    @rollout_callback
     class Boundary(BaseCallback):
         def _on_training_start(self) -> None:
             save_dir.mkdir(parents=True, exist_ok=True)
@@ -335,14 +382,14 @@ def boundary_callback(save_dir: Path, sched: Schedules, every_updates: int, roll
             apply_schedules(self.model, sched)
 
         def save(self) -> None:
-            save_bundle(self.model, save_dir / f"ppo_{self.num_timesteps}_steps", sched)
+            digests = save_bundle(self.model, save_dir / f"ppo_{self.num_timesteps}_steps", sched)
             if on_save is not None:
-                on_save(self.num_timesteps)
+                on_save(self.num_timesteps, digests)
 
         def _on_rollout_start(self) -> None:
             t = int(self.num_timesteps)
             saved = t == self.start
-            if not saved and (t // rollout) % every_updates == 0:
+            if not saved and save_due(t):
                 self.save()
                 saved = True
             if deadline is not None and deadline_passed(deadline):
