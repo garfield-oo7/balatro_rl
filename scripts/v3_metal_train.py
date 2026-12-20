@@ -71,7 +71,14 @@ P_SHOP_OUT_W = 31
 P_SHOP_OUT_B = 32
 P_SHOP_OFFER_W = 33
 P_SHOP_OFFER_B = 34
-P_NUM_SLICES = 35
+P_MOVE_ROW_W = 35
+P_MOVE_ROW_B = 36
+P_MOVE_CTX_W = 37
+P_MOVE_MID_W = 38
+P_MOVE_MID_B = 39
+P_MOVE_OUT_W = 40
+P_MOVE_OUT_B = 41
+P_NUM_SLICES = 42
 
 # Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
 _SLICE_PARAM_NAMES: tuple[str, ...] = (
@@ -110,6 +117,13 @@ _SLICE_PARAM_NAMES: tuple[str, ...] = (
     "shop_out.bias",
     "shop_offer.weight",
     "shop_offer.bias",
+    "move_row.weight",
+    "move_row.bias",
+    "move_ctx.weight",
+    "move_mid.weight",
+    "move_mid.bias",
+    "move_out.weight",
+    "move_out.bias",
 )
 
 
@@ -139,6 +153,10 @@ class _RolloutObsPtrsC(ctypes.Structure):
         ("shop_cards_w", ctypes.c_int),
         ("has_v3", ctypes.c_int),
         ("v3_hand_col", ctypes.c_int),
+        ("pending", ctypes.c_void_p),
+        ("move_jokers", ctypes.c_void_p),
+        ("move_refs", ctypes.c_void_p),
+        ("has_move_head", ctypes.c_int),
     ]
 
 
@@ -203,7 +221,7 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
@@ -297,17 +315,18 @@ def _paired_combo_tables() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Tensor, int]:
-    """Column permutation mapping canonical `V3ActorExtractor` flat order -> `[vf_flat(919) | menu_stack(436x5) | zero(9340)]`.
+    """Column permutation mapping canonical `V3ActorExtractor` flat order -> `[vf_flat(919 or 935) | menu_stack(436x5) | zero(9340)]`.
 
-    Because LayerNorm(12439) and Linear(12439, 128) are algebraically invariant to simultaneous input+weight column
-    permutation, this lets the Metal kernel read `vf_flat_all` (919) and `menu_all` (436x5) directly with zero
-    separate `x_pi_act` staging buffer (saving 101.5 MiB and ~12 ms/rollout).
+    When `--joker-moves` is on, `"pending"` (16 floats) is placed at the end of `vf_flat` (offset 919..935) so every
+    existing flat offset (`consumable=0`, `global=33`, `hand_card=268`, `joker=449`, `shop_item=644`, `v3=734`) stays
+    identical in the Metal shaders.
     """
     obs_sp = policy.observation_space.spaces
     pi_keys = policy.pi_features_extractor._keys
     menu_keys = tuple(policy.menu_keys)
     menu_set = set(menu_keys)
     flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
+    metal_vf_keys = [k for k in flat_vf_keys if k != "pending"] + (["pending"] if "pending" in flat_vf_keys else [])
 
     # Offset of each key in canonical pi_features_extractor
     key_off: dict[str, int] = {}
@@ -320,8 +339,8 @@ def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Ten
         off += sz
 
     active: list[int] = []
-    # 1. Exact flat_vf_keys order (919 cols)
-    for k in flat_vf_keys:
+    # 1. Exact Metal vf_flat order (919 cols, or 935 with pending appended)
+    for k in metal_vf_keys:
         active.extend(range(key_off[k], key_off[k] + key_sz[k]))
     # 2. Interleaved menu_stack order: for s in 0..435, for ch in menu_keys (2180 cols)
     for s in range(slot_head.N_SLOTS):
@@ -339,6 +358,34 @@ def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Ten
     inv_perm = th.empty_like(perm)
     inv_perm[perm] = th.arange(len(perm), dtype=th.long)
     return perm, inv_perm, len(active)
+
+
+def _metal_vf_permutation(policy: v3_policy.V3Policy) -> tuple[np.ndarray, np.ndarray, bool]:
+    """Column permutation mapping canonical `V3CriticExtractor` order -> Metal critic order (pending appended at 919..935)."""
+    obs_sp = policy.observation_space.spaces
+    flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
+    d_vf = policy.vf_features_extractor.features_dim
+    if "pending" not in flat_vf_keys:
+        ident = np.arange(d_vf, dtype=np.int64)
+        return ident, ident, True
+    metal_vf_keys = [k for k in flat_vf_keys if k != "pending"] + ["pending"]
+    key_off: dict[str, int] = {}
+    key_sz: dict[str, int] = {}
+    off = 0
+    for k in flat_vf_keys:
+        sz = int(np.prod(obs_sp[k].shape))
+        key_off[k] = off
+        key_sz[k] = sz
+        off += sz
+    perm_list: list[int] = []
+    for k in metal_vf_keys:
+        perm_list.extend(range(key_off[k], key_off[k] + key_sz[k]))
+    # Tail (136 pooled floats) stays at off..d_vf
+    perm_list.extend(range(off, d_vf))
+    perm = np.array(perm_list, dtype=np.int64)
+    inv_perm = np.empty_like(perm)
+    inv_perm[perm] = np.arange(d_vf, dtype=np.int64)
+    return perm, inv_perm, False
 
 
 def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True) -> bool:
@@ -404,7 +451,9 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         return False
 
     sp = policy.observation_space.spaces
-    expected_vf_keys = ["consumable", "entity_counts", "global", "hand_card", "hand_summary", "joker", "pack_card", "shop_item", "v3"]
+    joker_moves = bool(getattr(policy, "joker_moves", False))
+    base_vf_keys = ["consumable", "entity_counts", "global", "hand_card", "hand_summary", "joker", "pack_card", "shop_item", "v3"]
+    expected_vf_keys = sorted(base_vf_keys + (["pending"] if joker_moves else []))
     vf_ext = policy.vf_features_extractor
     if list(vf_ext.flat_keys) != expected_vf_keys:
         return False
@@ -423,6 +472,17 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         or tuple(sp["shop_refs"].shape) != (2304, 4)
     ):
         return False
+    if joker_moves:
+        if (
+            "pending" not in sp or tuple(sp["pending"].shape) != (16,)
+            or "move_jokers" not in sp or tuple(sp["move_jokers"].shape) != (16, 15)
+            or "move_refs" not in sp or tuple(sp["move_refs"].shape) != (32, 5)
+            or not (isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == 64)
+            or not (isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == 128 and policy.move_ctx.out_features == 64 and policy.move_ctx.bias is None)
+            or not (isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == 64 and policy.move_mid.out_features == 64)
+            or not (isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == 64 and policy.move_out.out_features == 1)
+        ):
+            return False
     for mk in policy.menu_keys:
         if tuple(sp[mk].shape) != (2304,):
             return False
@@ -440,7 +500,8 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == 64 and policy.shop_out.out_features == 1)
     ):
         return False
-    if vnet[0].normalized_shape != (1055,):
+    expected_d_vf = 1071 if joker_moves else 1055
+    if vnet[0].normalized_shape != (expected_d_vf,):
         return False
     return True
 
@@ -480,6 +541,7 @@ class V3MetalTrainer:
             raise RuntimeError("v3_metal_train native library is unavailable on this host")
         self.lib = lib
         self.cpu_policy = cpu_policy
+        self.has_move_head = bool(getattr(cpu_policy, "joker_moves", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
             self.fast_tanh = bool(forced_fast)
@@ -495,11 +557,12 @@ class V3MetalTrainer:
         else:
             self.metal_na = metal_na_enabled()
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
+        self._vf_perm_np, self._vf_inv_perm_np, self._vf_is_ident = _metal_vf_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
-        self.d_vf_flat = 919
-        self.d_vf = 1055
+        self.d_vf_flat = 935 if self.has_move_head else 919
+        self.d_vf = 1071 if self.has_move_head else 1055
         self.n_keys = cpu_policy.n_keys
-        self.vf_keys = tuple(cpu_policy.vf_features_extractor.flat_keys)
+        self.vf_keys = tuple(k for k in cpu_policy.vf_features_extractor.flat_keys if k != "pending")
         self.menu_keys = tuple(cpu_policy.menu_keys)
         sp = cpu_policy.observation_space.spaces
         self.vf_widths = tuple(int(np.prod(sp[k].shape)) for k in self.vf_keys)
@@ -510,7 +573,7 @@ class V3MetalTrainer:
         vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
-            268, pi_eps, vf_eps,
+            268, 1 if self.has_move_head else 0, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
         if not self._handle:
@@ -606,6 +669,10 @@ class V3MetalTrainer:
             self._slice_view(flat, P_PI_LIN1_W_ZERO)[:] = np.ascontiguousarray(perm_w[:, self.d_pi_act :]).ravel()
         elif sl == P_PI_LIN1_W_ZERO:
             return
+        elif not self._vf_is_ident and sl in (P_VF_LN0_W, P_VF_LN0_B):
+            self._slice_view(flat, sl)[:] = arr[self._vf_perm_np]
+        elif not self._vf_is_ident and sl == P_VF_LIN1_W:
+            self._slice_view(flat, sl)[:] = np.ascontiguousarray(arr[:, self._vf_perm_np]).ravel()
         else:
             self._slice_view(flat, sl)[:] = arr.ravel()
 
@@ -622,6 +689,10 @@ class V3MetalTrainer:
             )
         elif sl == P_PI_LIN1_W_ZERO:
             return
+        elif not self._vf_is_ident and sl in (P_VF_LN0_W, P_VF_LN0_B):
+            dst_np[:] = self._slice_view(flat, sl)[self._vf_inv_perm_np]
+        elif not self._vf_is_ident and sl == P_VF_LIN1_W:
+            dst_np[:] = self._slice_view(flat, sl).reshape(dst_np.shape)[:, self._vf_inv_perm_np]
         else:
             dst_np[:] = self._slice_view(flat, sl).reshape(dst_np.shape)
 
@@ -643,7 +714,7 @@ class V3MetalTrainer:
         self._exp_a_buf.fill(0.0)
         self._exp_s_buf.fill(0.0)
         for sl in range(P_NUM_SLICES):
-            if sl == P_PI_LIN1_W_ZERO:
+            if sl == P_PI_LIN1_W_ZERO or int(self._cnt[sl]) == 0:
                 continue
             p = self._named_params[_SLICE_PARAM_NAMES[sl]]
             self._write_param_tensor(self._param_buf, sl, p)
@@ -664,7 +735,7 @@ class V3MetalTrainer:
         """Copy updated weights from shared Metal buffer directly back to canonical CPU V3Policy (~0.3 ms!)."""
         self._check_healthy()
         for sl in range(P_NUM_SLICES):
-            if sl == P_PI_LIN1_W_ZERO:
+            if sl == P_PI_LIN1_W_ZERO or int(self._cnt[sl]) == 0:
                 continue
             p = self._named_params[_SLICE_PARAM_NAMES[sl]]
             self._read_param_tensor(self._param_buf, sl, p)
@@ -679,7 +750,7 @@ class V3MetalTrainer:
         cpu_state = self.cpu_policy.optimizer.state
         cpu_state.clear()
         for sl in range(P_NUM_SLICES):
-            if sl == P_PI_LIN1_W_ZERO:
+            if sl == P_PI_LIN1_W_ZERO or int(self._cnt[sl]) == 0:
                 continue
             s_val = int(steps[sl])
             if s_val == 0:
@@ -703,7 +774,7 @@ class V3MetalTrainer:
         self.lib.metal_trainer_get_steps(self._handle, steps.ctypes.data, has_grad.ctypes.data)
         out: dict[str, bool] = {}
         for sl in range(P_NUM_SLICES):
-            if sl == P_PI_LIN1_W_ZERO:
+            if sl == P_PI_LIN1_W_ZERO or int(self._cnt[sl]) == 0:
                 continue
             out[_SLICE_PARAM_NAMES[sl]] = bool(has_grad[sl])
         return out
@@ -770,6 +841,20 @@ class V3MetalTrainer:
         c_obs.shop_cards_w = int(sc.shape[3])
         c_obs.has_v3 = 1 if "v3" in obs else 0
         c_obs.v3_hand_col = int(slot_head.V3_HAND)
+        if self.has_move_head:
+            pend = np.ascontiguousarray(obs["pending"], dtype=np.float32)
+            mj = np.ascontiguousarray(obs["move_jokers"], dtype=np.float32)
+            mr = np.ascontiguousarray(obs["move_refs"], dtype=np.float32)
+            keep.extend([pend, mj, mr])
+            c_obs.pending = pend.ctypes.data
+            c_obs.move_jokers = mj.ctypes.data
+            c_obs.move_refs = mr.ctypes.data
+            c_obs.has_move_head = 1
+        else:
+            c_obs.pending = 0
+            c_obs.move_jokers = 0
+            c_obs.move_refs = 0
+            c_obs.has_move_head = 0
 
         self.lib.metal_trainer_stage_rollout(self._handle, ctypes.byref(c_obs))
         return total

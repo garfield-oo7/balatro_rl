@@ -8,6 +8,7 @@ use crate::bounds;
 use crate::discard;
 use crate::env::{BaseEnv, BaseObs, prefix_mask};
 use crate::honest;
+use crate::joker_moves::{self, JokerMoveState, PendingMove};
 use crate::menus;
 use crate::nprng::NpRng;
 use crate::obscompat::{self, hide_in_base_obs};
@@ -15,7 +16,10 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
-use crate::types::{ACTIONS_V3, Bounds, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, N_HONEST, ObsError, TableEntry, info_set};
+use crate::types::{
+    ACTIONS_V3, Bounds, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH,
+    N_HONEST, ObsError, PENDING_DIM, TableEntry, info_set,
+};
 use jackdaw_core::state::Phase;
 
 /// SwapJokersLeft, the one action type `step_scripted` plays (shop26 Stage C, AO1's moves).
@@ -87,6 +91,9 @@ pub struct EnvConfig {
     /// v3.1 (`notes/decisions/v3/v31/build_plan.md` section 2): hand rows kept, 8 (v3.0, the default) or 32 (obs v3
     /// only), which also adds the `hand_refs` key.
     pub hand_cap: usize,
+    /// arm J (`--joker-moves`): 3-step network-learned joker reordering (`Move -> From -> To`) with Rule (d) guard,
+    /// `pending` (16), `move_jokers` (16x15), and `move_refs` (32x5). Off by default (obs v3 only).
+    pub joker_moves: bool,
 }
 
 impl EnvConfig {
@@ -105,6 +112,7 @@ impl EnvConfig {
             reward_mode: RewardMode::Legacy,
             shop_visit_cap: None,
             hand_cap: 8,
+            joker_moves: false,
         }
     }
 
@@ -162,6 +170,9 @@ impl EnvConfig {
         if self.shop_visit_cap == Some(0) {
             return Err("shop_visit_cap must be None or at least 1".into());
         }
+        if self.joker_moves && self.obs_version != ObsVersion::V3 {
+            return Err("joker_moves needs obs v3".into());
+        }
         Ok(())
     }
 }
@@ -185,6 +196,10 @@ pub struct Obs {
     pub v3: Option<Vec<f32>>,
     /// v3.1 `hand_cap=32`: `hand_refs` (436 x 6, `table::hand_refs_v31`).
     pub hand_refs: Option<Vec<f32>>,
+    /// `--joker-moves`: `pending` (16 floats), `move_jokers` (16 x 15), `move_refs` (32 x 5).
+    pub pending: Option<[f32; PENDING_DIM]>,
+    pub move_jokers: Option<Vec<f32>>,
+    pub move_refs: Option<Vec<f32>>,
 }
 
 impl Obs {
@@ -205,6 +220,9 @@ impl Obs {
             shop_refs,
             v3,
             hand_refs: None,
+            pending: cfg.joker_moves.then_some([0.0f32; PENDING_DIM]),
+            move_jokers: cfg.joker_moves.then(|| vec![0.0f32; MOVE_JOKER_ROWS * 15]),
+            move_refs: cfg.joker_moves.then(|| vec![0.0f32; MOVE_REF_ROWS * MOVE_REF_WIDTH]),
         }
     }
 }
@@ -224,6 +242,7 @@ pub struct StepMeta {
     pub terminated: bool,
     pub truncated: bool,
     pub info: Info,
+    pub substep: bool,
 }
 
 pub struct NativeEnv {
@@ -261,6 +280,8 @@ pub struct NativeEnv {
     /// v3.1 `hand_cap=32`: observations with a play/discard card past the 32 hand rows (the sentinel 33) this episode
     /// (`HandSummaryWrapper.hand_ref_overflow`).
     pub hand_ref_overflow: i64,
+    /// `--joker-moves`: observations with a joker past the 16 `move_jokers` rows (or 32 `move_refs`) this episode.
+    pub move_ref_overflow: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
     cap: u64,
 }
@@ -298,6 +319,7 @@ impl NativeEnv {
             subsampled: 0,
             ref_overflow: 0,
             hand_ref_overflow: 0,
+            move_ref_overflow: 0,
         }
     }
 
@@ -357,9 +379,49 @@ impl NativeEnv {
         true
     }
 
+    #[inline]
+    fn is_visit_capped(&self, phase: Phase) -> bool {
+        obscompat::in_visit(phase) && self.cfg.rules().capped(self.ws.run.visit_actions)
+    }
+
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
         if done {
             table::recycle_table(&mut self.table, &mut self.table_pool);
+        } else if self.cfg.joker_moves {
+            let phase = self.base.game()?.gs.phase;
+            let visit_capped = self.is_visit_capped(phase);
+            let pending = self.ws.joker_moves.as_ref().map_or(PendingMove::None, |jm| jm.pending);
+            if pending != PendingMove::None {
+                let game = self.base.game()?;
+                let jm = self.ws.joker_moves.as_ref().expect("joker_moves state");
+                jm.fill_substep_table(game, &mut self.table);
+            } else {
+                let can_begin = {
+                    let game = self.base.game()?;
+                    let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                    jm.sync_with_game(game);
+                    jm.can_begin(game, visit_capped)
+                };
+                let actions = if can_begin { self.cfg.actions - 1 } else { self.cfg.actions };
+                let v3 = self.cfg.obs_version == ObsVersion::V3;
+                let (game, mask, rng) = self.base.table_inputs()?;
+                let subsampled = table::enumerate_into(
+                    game,
+                    mask,
+                    game.gs.phase,
+                    rng,
+                    actions,
+                    v3,
+                    &mut self.table,
+                    &mut self.table_pool,
+                )?;
+                if v3 {
+                    self.subsampled += i64::from(subsampled);
+                }
+                if can_begin {
+                    self.table.push(joker_moves::move_begin_entry());
+                }
+            }
         } else {
             let actions = self.cfg.actions;
             let v3 = self.cfg.obs_version == ObsVersion::V3;
@@ -381,6 +443,177 @@ impl NativeEnv {
         Ok(())
     }
 
+    /// Best scored-menu ratio in `SelectingHand` (`min(3.0, best_low / need)` when allowed, else `0.0`).
+    #[inline]
+    fn cur_menu_best(&self) -> f32 {
+        let phase = self.base.phase().ok();
+        if phase == Some(Phase::SelectingHand) {
+            let v = self.obs_buf.hand_summary[0];
+            if v.is_finite() && v > 0.0 { v } else { 0.0 }
+        } else {
+            0.0
+        }
+    }
+
+    /// Update `pending` and `move_refs` in `self.obs_buf` when `self.cfg.joker_moves` is on.
+    fn fill_joker_move_obs(&mut self, observe_best: bool) -> Result<(), ObsError> {
+        if !self.cfg.joker_moves {
+            return Ok(());
+        }
+        let cur_best = self.cur_menu_best();
+        let phase = self.base.game()?.gs.phase;
+        let visit_capped = self.is_visit_capped(phase);
+        let game = self.base.game()?;
+        let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+        if observe_best {
+            jm.observe_menu_best(cur_best);
+        }
+        let pending_out = self.obs_buf.pending.as_mut().expect("pending allocated");
+        let refs_out = self.obs_buf.move_refs.as_mut().expect("move_refs allocated");
+        let overflow = jm.fill_obs(game, &self.table, visit_capped, cur_best, pending_out, refs_out);
+        if overflow {
+            self.move_ref_overflow += 1;
+        }
+        Ok(())
+    }
+
+    /// Zero out `menu*` and `shop_refs` dirty spans when entering a pending move sub-step.
+    fn clear_substep_menus_and_shop(&mut self) {
+        let a = self.cfg.actions;
+        if self.menu_dirty > 0 {
+            let n = self.menu_dirty.min(a);
+            self.obs_buf.menu[..n].fill(0.0);
+            self.obs_buf.menu_high[..n].fill(0.0);
+            self.obs_buf.menu_hidden[..n].fill(0.0);
+            self.menu_dirty = 0;
+        }
+        if self.discard_dirty > 0 {
+            let n = self.discard_dirty.min(a);
+            if let Some(p) = self.obs_buf.menu_discard.as_mut() {
+                p[..n].fill(0.0);
+            }
+            if let Some(r) = self.obs_buf.menu_discard_ratio.as_mut() {
+                r[..n].fill(0.0);
+            }
+            self.discard_dirty = 0;
+        }
+        if let Some(sr) = self.obs_buf.shop_refs.as_mut() {
+            if self.shop_dirty_base > 0 {
+                sr.base[..self.shop_dirty_base * crate::types::SHOP_BASE_WIDTH_V3].fill(0.0);
+                self.shop_dirty_base = 0;
+            }
+            if self.shop_dirty_cards > 0 {
+                sr.cards[..self.shop_dirty_cards * 15].fill(0.0);
+                self.shop_dirty_cards = 0;
+            }
+            if self.shop_dirty_refs > 0 {
+                sr.refs[..self.shop_dirty_refs * crate::types::SHOP_REF_WIDTH_V3].fill(0.0);
+                self.shop_dirty_refs = 0;
+            }
+            sr.overflow = false;
+        }
+    }
+
+    /// Execute one `--joker-moves` sub-step (`Move`, `From`, or `To`). Shared by `step_ref_with` and `step_ref_fast`.
+    fn step_joker_move_in_place(&mut self, a: usize, fast: bool) -> Result<StepMeta, ObsError> {
+        let rules = self.cfg.rules();
+        let pending = self.ws.joker_moves.as_ref().map_or(PendingMove::None, |jm| jm.pending);
+        match pending {
+            PendingMove::None => {
+                let phase = self.base.game()?.gs.phase;
+                let visit_capped = self.is_visit_capped(phase);
+                let game = self.base.game()?;
+                let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                if !jm.can_begin(game, visit_capped) {
+                    return Err(ObsError::Illegal("joker_moves: Move Joker is not legal in this state".into()));
+                }
+                jm.pending = PendingMove::PickFrom;
+                jm.fill_substep_table(game, &mut self.table);
+                self.clear_substep_menus_and_shop();
+                self.fill_joker_move_obs(false)?;
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+            }
+            PendingMove::PickFrom => {
+                if a >= self.table.len() {
+                    let table_len = self.table.len();
+                    let (reward, terminated, truncated, mut info) =
+                        self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
+                    self.append_move_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep: false });
+                }
+                let game = self.base.game()?;
+                let jm = self.ws.joker_moves.as_mut().expect("joker_moves state");
+                if !jm.has_legal_to(game, a) {
+                    return Err(ObsError::Illegal(format!("joker_moves: PickFrom slot {a} has no legal target")));
+                }
+                jm.pending = PendingMove::PickTo { from: a };
+                jm.fill_substep_table(game, &mut self.table);
+                self.clear_substep_menus_and_shop();
+                self.fill_joker_move_obs(false)?;
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+            }
+            PendingMove::PickTo { from } => {
+                if a >= self.table.len() {
+                    let table_len = self.table.len();
+                    let (reward, terminated, truncated, mut info) =
+                        self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
+                    self.append_move_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep: false });
+                }
+                let to = a;
+                let cur_best_before = self.cur_menu_best();
+                {
+                    let game = self.base.game()?;
+                    let jm = self.ws.joker_moves.as_ref().expect("joker_moves state");
+                    if jm.check_move(game, from, to).is_none() {
+                        return Err(ObsError::Illegal(format!("joker_moves: move ({from} -> {to}) is illegal")));
+                    }
+                }
+                self.base.swap_jokers(from, to, fast)?;
+                {
+                    let game = self.base.game()?;
+                    let jm = self.ws.joker_moves.as_mut().expect("joker_moves state");
+                    jm.record_commit(game, from, to, cur_best_before);
+                }
+                self.ws.run.record_joker_move();
+                self.enumerate(false)?;
+                self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
+                self.ws.obs_compat.reapply_readonly(&mut self.last_base.global, self.base.game()?)?;
+                self.augment_in_place()?;
+                self.fill_joker_move_obs(true)?;
+                self.augment_shop_in_place()?;
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+            }
+        }
+    }
+
+    fn append_move_episode_info(&self, info: &mut Info) {
+        if !self.cfg.joker_moves {
+            return;
+        }
+        info_set(info, "move/ref_overflow", InfoValue::int(self.move_ref_overflow));
+        if let Some(jm) = &self.ws.joker_moves {
+            info_set(info, "move/moves", InfoValue::int(jm.ep_moves));
+            info_set(info, "move/undos", InfoValue::int(jm.ep_undos));
+            info_set(info, "move/cap_hits", InfoValue::int(jm.ep_cap_hits));
+        }
+    }
+
     /// `env.reset(seed=...)` updating `self.obs_buf` in place (zero per-step `Obs` heap allocations).
     pub fn reset_ref(&mut self, seed: Option<u128>) -> Result<(&Obs, Info), ObsError> {
         // CompatGymEnv.reset: RNG (inside BaseEnv::reset), obs_compat.new_episode, base reset, table, obs, apply.
@@ -393,17 +626,25 @@ impl NativeEnv {
             // autoreset included), never the deal; the game seed logic is unchanged.
             self.base.np_rng = NpRng::default_rng(public::S9_SEED);
         }
-        self.enumerate(false)?;
-        self.base.encode(&mut self.last_base)?;
-        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
-        let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
         // RunWrapper.reset
         self.ws.run.reset(self.base.game()?)?;
+        self.move_ref_overflow = 0;
+        if self.cfg.joker_moves {
+            let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+            jm.new_episode(self.base.game()?);
+        } else {
+            self.ws.joker_moves = None;
+        }
+        self.enumerate(false)?;
+        self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
+        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
+        let info: Info = vec![("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions)))];
         // HandSummaryWrapper.reset
         self.ws.score_check = obscompat::ScoreCheck::default();
         self.ws.memo.reset();
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
+        self.fill_joker_move_obs(true)?;
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
@@ -420,14 +661,22 @@ impl NativeEnv {
         if self.cfg.obs_version.is_public() {
             self.base.np_rng = NpRng::default_rng(public::S9_SEED);
         }
-        self.enumerate(false)?;
-        self.base.encode(&mut self.last_base)?;
-        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         self.ws.run.reset(self.base.game()?)?;
+        self.move_ref_overflow = 0;
+        if self.cfg.joker_moves {
+            let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+            jm.new_episode(self.base.game()?);
+        } else {
+            self.ws.joker_moves = None;
+        }
+        self.enumerate(false)?;
+        self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
+        self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         self.ws.score_check = obscompat::ScoreCheck::default();
         self.ws.memo.reset();
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
+        self.fill_joker_move_obs(true)?;
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
         self.augment_shop_in_place()?;
@@ -450,6 +699,14 @@ impl NativeEnv {
     /// while updating all internal wrapper state (`score_check`, `run`, `memo`, `obs_compat`) identically
     /// and emitting every episode-end info key on terminal/truncated/not_ported steps.
     pub fn step_ref_fast(&mut self, a: usize) -> Result<(&Obs, StepMeta), ObsError> {
+        if self.cfg.joker_moves {
+            let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
+            let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
+            if in_pending || is_begin {
+                let meta = self.step_joker_move_in_place(a, true)?;
+                return Ok((&self.obs_buf, meta));
+            }
+        }
         let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
         if a < self.table.len() {
             self.ws.memo.before_step(self.base.game()?, &self.table[a])?;
@@ -462,8 +719,13 @@ impl NativeEnv {
             let action_type = self.table[a].action_type;
             self.ws.run.before_step(&self.table[a], self.base.game()?.gs.phase, rules);
             let st = self.base.step_in_place(&self.table[a])?;
+            if self.cfg.joker_moves {
+                let game = self.base.game()?;
+                let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                jm.reset_decision(game);
+            }
             self.enumerate(st.terminated || st.truncated)?;
-            self.base.encode(&mut self.last_base)?;
+            self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
             let prev = self.base.prev_state;
             self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, prev.as_ref(), Some(action_type))?;
             let mut info = self.base.step_info_fast(&st);
@@ -481,8 +743,12 @@ impl NativeEnv {
             obscompat::score_counters_info(&self.ws.score_check, &mut info);
         }
         self.augment_in_place()?;
+        self.fill_joker_move_obs(true)?;
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
+        }
+        if terminated || truncated {
+            self.append_move_episode_info(&mut info);
         }
         if self.augment_shop_in_place()? && (terminated || truncated) {
             if self.cfg.obs_version == ObsVersion::V3 {
@@ -493,7 +759,7 @@ impl NativeEnv {
                 info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
-        Ok((&self.obs_buf, StepMeta { reward, terminated, truncated, info }))
+        Ok((&self.obs_buf, StepMeta { reward, terminated, truncated, info, substep: false }))
     }
 
     /// `env.step(a)` through the whole stack.
@@ -566,6 +832,13 @@ impl NativeEnv {
     }
 
     fn step_ref_with(&mut self, a: usize, scripted: bool) -> Result<StepMeta, ObsError> {
+        if self.cfg.joker_moves && !scripted {
+            let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
+            let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
+            if in_pending || is_begin {
+                return self.step_joker_move_in_place(a, false);
+            }
+        }
         // HandSummaryWrapper.step: the pending check and the memo, before the step.
         let pending = obscompat::pending_check(&self.ws.scored, &self.table, a, self.base.game()?);
         if a < self.table.len() {
@@ -583,8 +856,13 @@ impl NativeEnv {
             }
             // CompatGymEnv.step
             let st = self.base.step(&self.table[a])?;
+            if self.cfg.joker_moves {
+                let game = self.base.game()?;
+                let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                jm.reset_decision(game);
+            }
             self.enumerate(st.terminated || st.truncated)?;
-            self.base.encode(&mut self.last_base)?;
+            self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
             let prev = self.base.prev_state;
             self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, prev.as_ref(), Some(action_type))?;
             let mut info = self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions));
@@ -603,8 +881,12 @@ impl NativeEnv {
             obscompat::score_counters_info(&self.ws.score_check, &mut info);
         }
         self.augment_in_place()?;
+        self.fill_joker_move_obs(true)?;
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
+        }
+        if terminated || truncated {
+            self.append_move_episode_info(&mut info);
         }
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
         if self.augment_shop_in_place()? && (terminated || truncated) {
@@ -616,7 +898,7 @@ impl NativeEnv {
                 info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
-        Ok(StepMeta { reward, terminated, truncated, info })
+        Ok(StepMeta { reward, terminated, truncated, info, substep: false })
     }
 
     /// G9 injection (W3, `build/inject_steps.py`, additive): replace the live game's state with `snapshot_text` the
@@ -634,10 +916,16 @@ impl NativeEnv {
         let mut g = self.base.game()?.clone();
         crate::engine::replace_state(&mut g, &v)?;
         self.base.set_game(g);
+        if self.cfg.joker_moves {
+            let game = self.base.game()?;
+            let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+            jm.reset_decision(game);
+        }
         self.enumerate(false)?;
-        self.base.encode(&mut self.last_base)?;
+        self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
         self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         self.augment_in_place()?;
+        self.fill_joker_move_obs(true)?;
         self.augment_shop_in_place()?;
         Ok(self.obs_buf.clone())
     }
@@ -857,6 +1145,11 @@ impl NativeEnv {
     /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit, if it is legal. The base (prefix) mask that
     /// `step_scripted` checks is not touched.
     pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
+        if self.cfg.joker_moves {
+            let mut u8_mask = vec![0u8; self.cfg.actions];
+            self.action_masks_u8_into(&mut u8_mask)?;
+            return Ok(u8_mask.into_iter().map(|b| b != 0).collect());
+        }
         let mut mask = self.agent_mask()?;
         if self.cfg.rules().capped(self.ws.run.visit_actions) {
             table::visit_cap_mask(&mut mask, &self.table, self.base.game()?.gs.phase);
@@ -874,6 +1167,16 @@ impl NativeEnv {
                 dst.len()
             )));
         }
+        if self.cfg.joker_moves
+            && let Some(jm) = &self.ws.joker_moves
+            && jm.pending != PendingMove::None
+        {
+            let game = self.base.game()?;
+            if !jm.fill_substep_mask_u8(game, dst) {
+                return Err(ObsError::State("joker_moves substep produced an all-false action mask".into()));
+            }
+            return Ok(());
+        }
         if self.cfg.shop_swaps {
             let mask = self.action_masks()?;
             for (d, &b) in dst.iter_mut().zip(&mask) {
@@ -887,8 +1190,16 @@ impl NativeEnv {
             None => Vec::new(),
         };
         table::wrapper_mask_u8_into(&self.table, forced, self.cfg.actions, &cons_max, dst);
-        if self.cfg.rules().capped(self.ws.run.visit_actions) {
+        let visit_capped = self.cfg.rules().capped(self.ws.run.visit_actions);
+        if visit_capped {
             table::visit_cap_mask_u8(dst, &self.table, self.base.game()?.gs.phase);
+        }
+        if self.cfg.joker_moves
+            && !visit_capped
+            && let Some(idx) = self.table.iter().position(joker_moves::is_move_begin_entry)
+            && idx < dst.len()
+        {
+            dst[idx] = 1;
         }
         Ok(())
     }

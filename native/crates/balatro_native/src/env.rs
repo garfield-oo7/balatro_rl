@@ -87,6 +87,16 @@ impl BaseObs {
 /// `global` as is, each entity array's first `out.caps[k]` rows (rows past the cap dropped, zeros after
 /// the area's cards), `entity_counts[k] = min(rows, cap)`.
 pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
+    encode_base_with_move_jokers(encoder, game, out, None);
+}
+
+/// Same as [`encode_base`], optionally copying up to `MOVE_JOKER_ROWS` joker rows into `move_jokers`.
+pub fn encode_base_with_move_jokers(
+    encoder: &mut Encoder,
+    game: &Game,
+    out: &mut BaseObs,
+    move_jokers: Option<&mut [f32]>,
+) {
     let obs = encoder.encode(&game.gs);
     out.global.copy_from_slice(obs.global());
     let rows = obs.rows();
@@ -98,6 +108,13 @@ pub fn encode_base(encoder: &mut Encoder, game: &Game, out: &mut BaseObs) {
         dst[..n * w].copy_from_slice(src);
         dst[n * w..].fill(0.0);
         out.entity_counts[k] = n as f32;
+    }
+    if let Some(mj) = move_jokers {
+        let w = ENTITY_WIDTHS[1];
+        let cap = mj.len() / w;
+        let n = rows[1].min(cap);
+        mj[..n * w].copy_from_slice(&obs.entity(1)[..n * w]);
+        mj[n * w..].fill(0.0);
     }
 }
 
@@ -295,6 +312,42 @@ impl BaseEnv {
     pub fn encode(&mut self, out: &mut BaseObs) -> Result<(), ObsError> {
         let game = self.game.as_ref().ok_or_else(|| ObsError::State("call reset() first".into()))?;
         encode_base(&mut self.encoder, game, out);
+        Ok(())
+    }
+
+    /// Encode base observation plus optional `move_jokers` (up to `MOVE_JOKER_ROWS` joker rows).
+    pub fn encode_with_move_jokers(&mut self, out: &mut BaseObs, move_jokers: Option<&mut [f32]>) -> Result<(), ObsError> {
+        let game = self.game.as_ref().ok_or_else(|| ObsError::State("call reset() first".into()))?;
+        encode_base_with_move_jokers(&mut self.encoder, game, out, move_jokers);
+        Ok(())
+    }
+
+    /// Execute `|to - from|` adjacent `SwapJokersLeft/Right` swaps through `Game::step` without incrementing
+    /// `step_count` (sub-steps do not consume `max_steps`, owner 17 Dec 2026). Recomputes `mask` and `state`.
+    pub fn swap_jokers(&mut self, from: usize, to: usize, in_place: bool) -> Result<(), ObsError> {
+        use jackdaw_core::action::Action;
+        let game = self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
+        if to > from {
+            for i in from..to {
+                let act = Action::SwapJokersRight(i);
+                if in_place {
+                    engine::step_live_in_place(game, &act)?;
+                } else {
+                    engine::step_live(game, &act)?;
+                }
+            }
+        } else if to < from {
+            for i in (to + 1..=from).rev() {
+                let act = Action::SwapJokersLeft(i);
+                if in_place {
+                    engine::step_live_in_place(game, &act)?;
+                } else {
+                    engine::step_live(game, &act)?;
+                }
+            }
+        }
+        self.mask.compute(game, Legality::Vanilla);
+        self.state = Some(StateSummary::of(game));
         Ok(())
     }
 

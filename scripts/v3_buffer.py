@@ -71,15 +71,40 @@ except ImportError:
 
 
 class FastVecNormalize(VecNormalize):
-    """VecNormalize that avoids deepcopying every observation dict when norm_obs=False."""
+    """VecNormalize that avoids deepcopying every observation dict when norm_obs=False,
+    and keeps returns undiscounted (`gamma = 1.0`) on `--joker-moves` sub-steps."""
 
     def normalize_obs(self, obs):
         if not self.norm_obs:
             return obs
         return super().normalize_obs(obs)
 
+    def step_wait(self):
+        obs, rewards, dones, infos = self.venv.step_wait()
+        self.old_obs = obs
+        self.old_reward = rewards
+        if self.training and self.norm_obs:
+            if isinstance(obs, dict) and isinstance(self.obs_rms, dict):
+                for key in self.obs_rms.keys():
+                    self.obs_rms[key].update(obs[key])
+            else:
+                self.obs_rms.update(obs)
+        obs = self.normalize_obs(obs)
+        if self.training:
+            sub = np.fromiter((bool(i.get("substep", False)) for i in infos), dtype=bool, count=len(infos))
+            if sub.any():
+                g = np.where(sub, 1.0, self.gamma)
+                self.returns = self.returns * g + rewards
+                self.ret_rms.update(self.returns)
+            else:
+                self._update_reward(rewards)
+        rewards = self.normalize_reward(rewards)
+        self.returns[dones] = 0.0
+        return obs, rewards, dones, infos
+
 
 _ORIG_FAST_VEC_NORM_NORM_OBS = FastVecNormalize.normalize_obs
+_ORIG_FAST_VEC_NORM_STEP_WAIT = FastVecNormalize.step_wait
 
 
 def _infos_only(callback) -> bool:
@@ -123,6 +148,7 @@ def _fast_native_rollout_stack(env):
     vn_type = type(vn) if vn is not None else None
     vn_dict = vn.__dict__ if vn is not None else None
     exp_no = (_ORIG_FAST_VEC_NORM_NORM_OBS if vn_type is FastVecNormalize else _ORIG_VEC_NORM_NORM_OBS) if vn is not None else None
+    exp_sw = (_ORIG_FAST_VEC_NORM_STEP_WAIT if vn_type is FastVecNormalize else _ORIG_VEC_NORM_STEP_WAIT) if vn is not None else None
     base_type = type(base)
     base_dict = base.__dict__
     g_ns = globals()
@@ -138,7 +164,7 @@ def _fast_native_rollout_stack(env):
                 or vn.norm_obs
                 or not vn_blocked.isdisjoint(vn_dict)
                 or vn_type.env_method is not _ORIG_VEC_ENV_WRAPPER_ENV_METHOD
-                or vn_type.step_wait is not _ORIG_VEC_NORM_STEP_WAIT
+                or vn_type.step_wait is not exp_sw
                 or vn_type.step_async is not _ORIG_VEC_NORM_STEP_ASYNC
                 or vn_type.step is not _ORIG_VEC_NORM_STEP
                 or vn_type.normalize_obs is not exp_no
@@ -322,9 +348,43 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         self.values = np.zeros((self.buffer_size, self.n_envs), dtype=np.float32)
         self.log_probs = np.zeros((self.buffer_size, self.n_envs), dtype=np.float32)
         self.advantages = np.zeros((self.buffer_size, self.n_envs), dtype=np.float32)
+        self.substeps = np.zeros((self.buffer_size, self.n_envs), dtype=bool)
         self.generator_ready = False
         self.pos = 0
         self.full = False
+
+    def infer_substeps_from_pending(self, next_pending: np.ndarray | None, dones: np.ndarray) -> None:
+        """Populate `self.substeps` from `obs['pending']` when the buffer was filled by SB3's base collect_rollouts."""
+        if "pending" not in self.observations:
+            return
+        p = self.observations["pending"][:, :, 0]
+        T = self.buffer_size
+        sub = p <= 0.5
+        if T > 1:
+            sub[:-1] |= (self.episode_starts[1:] < 0.5) & (p[1:] <= 0.5)
+        if next_pending is not None:
+            sub[T - 1] |= (~np.asarray(dones, dtype=bool)) & (np.asarray(next_pending)[:, 0] <= 0.5)
+        self.substeps[:] = sub
+
+    def compute_returns_and_advantage(self, last_values: th.Tensor, dones: np.ndarray) -> None:
+        if not self.substeps.any():
+            return super().compute_returns_and_advantage(last_values, dones)
+        last_vals = last_values.clone().cpu().numpy().flatten()
+        last_gae_lam = 0
+        for step in reversed(range(self.buffer_size)):
+            if step == self.buffer_size - 1:
+                next_non_terminal = 1.0 - dones.astype(np.float32)
+                next_values = last_vals
+            else:
+                next_non_terminal = 1.0 - self.episode_starts[step + 1]
+                next_values = self.values[step + 1]
+            is_sub = self.substeps[step]
+            g = np.where(is_sub, 1.0, self.gamma)
+            lam = np.where(is_sub, 1.0, self.gae_lambda)
+            delta = self.rewards[step] + g * next_values * next_non_terminal - self.values[step]
+            last_gae_lam = delta + g * lam * next_non_terminal * last_gae_lam
+            self.advantages[step] = last_gae_lam
+        self.returns = self.advantages + self.values
 
     def _widen_menu_key(self, key: str) -> None:
         prefix, full_w = self._menu_prefix.pop(key)
@@ -464,6 +524,7 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         log_prob: th.Tensor | np.ndarray,
         action_masks: np.ndarray | None = None,
         _menu_tail_zero: bool = False,
+        _substep: np.ndarray | None = None,
     ) -> None:
         if len(log_prob.shape) == 0:
             log_prob = log_prob.reshape(-1, 1)
@@ -504,6 +565,10 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             self.log_probs[pos] = log_prob.reshape(-1)
         else:
             self.log_probs[pos] = log_prob.detach().cpu().numpy()
+        if _substep is not None:
+            self.substeps[pos] = np.asarray(_substep, dtype=bool)
+        else:
+            self.substeps[pos] = False
         self.pos = pos + 1
         if self.pos == self.buffer_size:
             self.full = True
@@ -583,6 +648,7 @@ class V3MaskablePPO(MaskablePPO):
         self._mps_trainer = None
         self._fast_rollout_actor = None
         self._rollout_binding_cache = None
+        self._total_env_steps = 0
         super().__init__(*args, **kwargs)
 
     def _setup_model(self) -> None:
@@ -674,18 +740,113 @@ class V3MaskablePPO(MaskablePPO):
             if c is not None:
                 c[1].mark_all_dirty()
 
+        def _super_collect() -> bool:
+            if not hasattr(self, "_total_env_steps"):
+                self._total_env_steps = int(self.num_timesteps)
+            jm_flag = bool(getattr(self.policy, "joker_moves", False))
+            if not jm_flag:
+                t_before = int(self.num_timesteps)
+                ok = super(V3MaskablePPO, self).collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+                self._total_env_steps += int(self.num_timesteps) - t_before
+                return ok
+
+            # CPU fallback with --joker-moves ON: account for move substeps BEFORE callback.on_step()
+            # and callback.on_rollout_end() so schedules and checkpoint boundaries see real committing steps.
+            assert self._last_obs is not None, "No previous observation was provided"
+            self.policy.set_training_mode(False)
+            n_steps = 0
+            action_masks = None
+            rollout_buffer.reset()
+            if use_masking and not is_masking_supported(env):
+                raise ValueError("Environment does not support action masking. Consider using ActionMasker wrapper")
+
+            callback.on_rollout_start()
+            is_discrete = isinstance(self.action_space, spaces.Discrete)
+            is_v3_buf = isinstance(rollout_buffer, V3RolloutBuffer)
+            rollout_substeps = 0
+            rollout_env_steps = 0
+            while n_steps < n_rollout_steps:
+                with th.no_grad():
+                    obs_tensor = obs_as_tensor(self._last_obs, self.device)
+                    if use_masking:
+                        action_masks = get_action_masks(env)
+                    actions, values, log_probs = self.policy(obs_tensor, action_masks=action_masks)
+
+                actions = actions.cpu().numpy()
+                new_obs, rewards, dones, infos = env.step(actions)
+
+                sub_mask = np.fromiter((bool(info.get("substep", False)) for info in infos), dtype=bool, count=len(infos))
+                n_sub_step = int(sub_mask.sum())
+                rollout_substeps += n_sub_step
+                rollout_env_steps += env.num_envs
+                self._total_env_steps += env.num_envs
+                self.num_timesteps += int(env.num_envs - n_sub_step)
+
+                callback.update_locals(locals())
+                if not callback.on_step():
+                    return False
+
+                self._update_info_buffer(infos, dones)
+                n_steps += 1
+
+                if is_discrete:
+                    actions = actions.reshape(-1, 1)
+
+                for idx, done in enumerate(dones):
+                    if (
+                        done
+                        and infos[idx].get("terminal_observation") is not None
+                        and infos[idx].get("TimeLimit.truncated", False)
+                    ):
+                        terminal_obs = self.policy.obs_to_tensor(infos[idx]["terminal_observation"])[0]
+                        with th.no_grad():
+                            terminal_value = self.policy.predict_values(terminal_obs)[0]
+                        rewards[idx] += self.gamma * terminal_value
+
+                if is_v3_buf:
+                    rollout_buffer.add(
+                        self._last_obs,
+                        actions,
+                        rewards,
+                        self._last_episode_starts,
+                        values,
+                        log_probs,
+                        action_masks=action_masks,
+                        _substep=sub_mask,
+                    )
+                else:
+                    rollout_buffer.add(
+                        self._last_obs,
+                        actions,
+                        rewards,
+                        self._last_episode_starts,
+                        values,
+                        log_probs,
+                        action_masks=action_masks,
+                    )
+                self._last_obs = new_obs
+                self._last_episode_starts = dones
+
+            with th.no_grad():
+                values = self.policy.predict_values(obs_as_tensor(new_obs, self.device))
+            rollout_buffer.compute_returns_and_advantage(last_values=values, dones=dones)
+            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
+            callback.on_rollout_end()
+            return True
+
         if not (self.mps_hybrid and use_masking and isinstance(rollout_buffer, V3RolloutBuffer)):
             _invalidate_binding_shop_dirty()
-            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+            return _super_collect()
         if len(rollout_buffer._menu_prefix) != len(self.policy.menu_keys):
             _invalidate_binding_shop_dirty()
             self._retire_mps_hybrid()
-            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+            return _super_collect()
         tr = self._ensure_mps_hybrid()
         actor = self._fast_rollout_actor
         if tr is None or actor is None:
             _invalidate_binding_shop_dirty()
-            return super().collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+            return _super_collect()
 
         assert self._last_obs is not None, "No previous observation was provided"
         if not is_masking_supported(env):
@@ -694,6 +855,9 @@ class V3MaskablePPO(MaskablePPO):
         self.policy.set_training_mode(False)
         actor.refresh_weights()
         rollout_buffer.reset()
+        jm_on = bool(getattr(self.policy, "joker_moves", False))
+        if not hasattr(self, "_total_env_steps"):
+            self._total_env_steps = int(self.num_timesteps)
         callback.on_rollout_start()
 
         n_steps = 0
@@ -738,10 +902,11 @@ class V3MaskablePPO(MaskablePPO):
                 )
                 cache = getattr(self, "_rollout_binding_cache", None)
                 if cache is not None and cache[0] == obs_sig:
-                    _, binding, raw_rewards_buf, dones_buf = cache
+                    _, binding, raw_rewards_buf, dones_buf, substeps_buf = cache
                 else:
                     raw_rewards_buf = np.empty(n_envs, dtype=np.float32)
                     dones_buf = np.empty(n_envs, dtype=np.bool_)
+                    substeps_buf = np.zeros(n_envs, dtype=np.bool_)
                     binding = vec.bind_rollout_buffer(
                         rollout_buffer.observations,
                         rollout_buffer.action_masks,
@@ -749,8 +914,9 @@ class V3MaskablePPO(MaskablePPO):
                         dones_buf,
                         int(rollout_buffer.buffer_size),
                         MENU_PREFIX_LEN,
+                        substeps_buf,
                     )
-                    self._rollout_binding_cache = (obs_sig, binding, raw_rewards_buf, dones_buf)
+                    self._rollout_binding_cache = (obs_sig, binding, raw_rewards_buf, dones_buf, substeps_buf)
 
                 if check_tails_fn is not None:
                     row0_tail_zero = check_tails_fn(self._last_obs, menu_keys, MENU_PREFIX_LEN)
@@ -796,7 +962,7 @@ class V3MaskablePPO(MaskablePPO):
                         noop_empty_cbs = tuple(_ne)
                         active_empty_cbs = tuple(_ae)
                     use_cpp_vn = vn is not None and n_envs in (1, 2, 8, 16)
-                    batch_vn = infos_only and use_cpp_vn
+                    batch_vn = infos_only and use_cpp_vn and not bool(getattr(self.policy, "joker_moves", False))
                     vn_steps = 0
                     if batch_vn:
                         raw_slab = np.empty((n_rollout_steps, n_envs), dtype=np.float32)
@@ -1027,11 +1193,12 @@ class V3MaskablePPO(MaskablePPO):
                                         if i_e not in done_set:
                                             rec_appends[i_e](acts_full[i_e])
 
+                            rollout_buffer.substeps[t] = substeps_buf
                             if batch_vn:
                                 raw_slab[t] = raw_rewards_buf
                                 dones_slab[t] = dones_buf
                                 vn_steps = t + 1
-                            elif use_cpp_vn:
+                            elif use_cpp_vn and not substeps_buf.any():
                                 amx_lib.vecnorm_step_reward(
                                     n_envs,
                                     raw_rew_ptr,
@@ -1047,9 +1214,26 @@ class V3MaskablePPO(MaskablePPO):
                                     vn_norm_rew,
                                     rew_base + t * rew_step,
                                 )
+                            elif use_cpp_vn:
+                                # Sync C++ RMS scalars, update vn_returns IN PLACE (keeping vn.returns is vn_returns
+                                # so C++ vn_ret_ptr stays aliased across subsequent non-substep calls!).
+                                vn.ret_rms.mean = rms_m.copy()
+                                vn.ret_rms.var = rms_v.copy()
+                                vn.ret_rms.count = float(rms_c)
+                                if vn.training:
+                                    g_sub = np.where(substeps_buf, 1.0, vn.gamma)
+                                    vn_returns *= g_sub
+                                    vn_returns += raw_rewards_buf
+                                    vn.ret_rms.update(vn_returns)
+                                rollout_buffer.rewards[t] = vn.normalize_reward(raw_rewards_buf) if vn.norm_reward else raw_rewards_buf
+                                vn_returns[dones_buf] = 0.0
+                                rms_m[...] = vn.ret_rms.mean
+                                rms_v[...] = vn.ret_rms.var
+                                rms_c[...] = vn.ret_rms.count
                             elif vn is not None:
                                 if vn.training:
-                                    vn.returns = vn.returns * vn.gamma + raw_rewards_buf
+                                    g_sub = np.where(substeps_buf, 1.0, vn.gamma) if substeps_buf.any() else vn.gamma
+                                    vn.returns[:] = vn.returns * g_sub + raw_rewards_buf
                                     vn.ret_rms.update(vn.returns)
                                 rollout_buffer.rewards[t] = vn.normalize_reward(raw_rewards_buf) if vn.norm_reward else raw_rewards_buf
                                 vn.returns[dones_buf] = 0.0
@@ -1061,7 +1245,11 @@ class V3MaskablePPO(MaskablePPO):
                             ep_starts = dones if batch_vn else dones.astype(np.float32)
                             self._last_episode_starts = dones
 
-                            self.num_timesteps += n_envs
+                            self._total_env_steps += n_envs
+                            if jm_on:
+                                self.num_timesteps += int(n_envs - int(substeps_buf.sum()))
+                            else:
+                                self.num_timesteps += n_envs
                             if not done_events and infos_only:
                                 ts_now = self.num_timesteps
                                 callback.n_calls += 1
@@ -1142,10 +1330,19 @@ class V3MaskablePPO(MaskablePPO):
                     if not fast_fell_back:
                         with th.no_grad():
                             values = actor.predict_values(self._last_obs)
-                        if infos_only and type(rollout_buffer) is V3RolloutBuffer:
+                        has_substeps = (
+                            rollout_buffer.substeps is not None
+                            and bool(rollout_buffer.substeps.any())
+                        )
+                        if infos_only and type(rollout_buffer) is V3RolloutBuffer and not has_substeps:
                             _v3_amx.compute_gae(amx_lib, rollout_buffer, values, self._last_episode_starts)
                         else:
                             rollout_buffer.compute_returns_and_advantage(last_values=values, dones=self._last_episode_starts)
+                        if jm_on:
+                            rollout_env_steps = int(rollout_buffer.buffer_size * rollout_buffer.n_envs)
+                            rollout_substeps = int(rollout_buffer.substeps.sum())
+                            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+                            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
                         callback.on_rollout_end()
                         return True
 
@@ -1174,7 +1371,12 @@ class V3MaskablePPO(MaskablePPO):
                         actions = actions_t.cpu().numpy()
 
                 new_obs, rewards, dones, infos = env.step(actions)
-                self.num_timesteps += env.num_envs
+                sub_mask = np.fromiter((bool(info.get("substep", False)) for info in infos), dtype=bool, count=len(infos))
+                self._total_env_steps += env.num_envs
+                if jm_on:
+                    self.num_timesteps += int(env.num_envs - int(sub_mask.sum()))
+                else:
+                    self.num_timesteps += env.num_envs
 
                 callback.update_locals(locals())
                 if not callback.on_step():
@@ -1206,6 +1408,7 @@ class V3MaskablePPO(MaskablePPO):
                     log_probs,
                     action_masks=action_masks,
                     _menu_tail_zero=menu_tail_zero,
+                    _substep=sub_mask,
                 )
                 self._last_obs = new_obs
                 self._last_episode_starts = dones
@@ -1217,6 +1420,11 @@ class V3MaskablePPO(MaskablePPO):
                 th.set_num_threads(prev_threads)
 
         rollout_buffer.compute_returns_and_advantage(last_values=values, dones=dones)
+        if jm_on:
+            rollout_env_steps = int(rollout_buffer.buffer_size * rollout_buffer.n_envs)
+            rollout_substeps = int(rollout_buffer.substeps.sum())
+            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
         callback.on_rollout_end()
         return True
 

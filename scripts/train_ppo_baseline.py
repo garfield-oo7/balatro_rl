@@ -65,7 +65,9 @@ SHOP_KEYS += ("run/agent_swaps", "run/agent_steps_noswap", "swap/agent_swaps", "
 SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
 # ... and the two that must stay 0 as per-process totals (Astra r2 B3; a 200-episode mean can hide one event)
 GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/subsampled": "balatro/subsampled_total",
-                   "hand/ref_overflow": "balatro/hand_ref_overflow_total"}   # v3.1: a selected card past hand row 32
+                   "hand/ref_overflow": "balatro/hand_ref_overflow_total",
+                   "move/ref_overflow": "balatro/move_ref_overflow_total"}   # arm J: a joker past move_jokers row 16
+SHOP_KEYS += ("move/moves", "move/undos", "move/cap_hits")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -328,12 +330,17 @@ class V3CheckpointPlan:
         aligned = getattr(args, "keep_ckpt", 0) and self.every > 0
         self.updates = getattr(args, "ckpt_updates", None if aligned else self.first)
 
-    def due(self, t: int, anchor: int) -> bool:
+    def due(self, t: int, anchor: int, prev_t: int | None = None,
+            env_t: int | None = None, prev_env_t: int | None = None) -> bool:
+        prev = (t - self.rollout) if prev_t is None else prev_t
         if self.updates is not None:
-            return (t // self.rollout) % self.updates == 0
+            cur_e = t if env_t is None else env_t
+            prev_e = (cur_e - self.rollout) if prev_env_t is None else prev_env_t
+            return crosses_milestone(prev_e, cur_e, self.updates * self.rollout, 0, ())
         # Keep the early recovery used by the No-AO smoke. Resume never moves the original anchor.
-        return (t == anchor + self.first * self.rollout
-                or crosses_milestone(t - self.rollout, t, self.every, anchor, self.at))
+        early = anchor + self.first * self.rollout
+        return (crosses_milestone(prev, t, 0, anchor, (early,))
+                or crosses_milestone(prev, t, self.every, anchor, self.at))
 
 
 def ckpt_to_prune(saves: list[int], complete: set[int], keep_latest: int, keep_every: int, anchor: int,
@@ -545,6 +552,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hand-cap", type=int, choices=(8, 32), default=argparse.SUPPRESS, help="v3.1: hand rows of obs v3 "
                    "(32 adds hand_refs; --policy v31 needs 32, --policy v3 takes 8). Absent = 8, and the manifest "
                    "stays as before")
+    p.add_argument("--joker-moves", action="store_true", default=argparse.SUPPRESS, help="arm J: 3-step network-learned "
+                   "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
@@ -572,7 +581,7 @@ def build_parser() -> argparse.ArgumentParser:
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap")
+           "hand_cap", "joker_moves")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -590,6 +599,10 @@ def is_v3(args) -> bool:
 
 def hand_cap(args) -> int:
     return getattr(args, "hand_cap", 8)
+
+
+def joker_moves_on(args) -> bool:
+    return bool(getattr(args, "joker_moves", False))
 
 
 def v3_policy_class(args):
@@ -620,6 +633,8 @@ def check_v3_args(p, args) -> None:
     if hand_cap(args) != want_cap or (hasattr(args, "hand_cap") and obs_version(args) != "v3"):
         p.error(f"--policy {args.policy} reads obs v3 with --hand-cap {want_cap} (8 is the default); this command has "
                 f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
+    if joker_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
+        p.error("--joker-moves needs --obs-version v3 and --policy v3")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
@@ -679,6 +694,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "norm_reward": None if vn is None else [vn.norm_obs, vn.norm_reward, vn.clip_reward, vn.gamma],
             "reward_mode": [vec.reward_mode(i) for i in range(n)], "shop_visit_cap": [vec.shop_visit_cap(i) for i in range(n)],
             "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
+    if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
+        have["joker_moves"] = [bool(vec.joker_moves(i)) for i in range(n)]
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
@@ -686,6 +703,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "norm_reward": [False, True, V3_CLIP_REWARD, args.gamma] if getattr(args, "norm_reward", False) else None,
             "reward_mode": [getattr(args, "reward", "legacy")] * n, "shop_visit_cap": [getattr(args, "shop_visit_cap", None)] * n,
             "max_steps": [args.max_steps] * n}
+    if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
+        want["joker_moves"] = [joker_moves_on(args)] * n
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
@@ -879,6 +898,10 @@ def native_vec_env(args, prefix: str, cls=None, **extra):
             raise SystemExit("--hand-cap: this NativeVecEnv has no hand_cap argument (v3.1 Track N not in this "
                              "checkout); refusing rather than ignoring it")
         kw["hand_cap"] = hand_cap(args)
+    if joker_moves_on(args):
+        if "joker_moves" not in params:
+            raise SystemExit("--joker-moves: this NativeVecEnv has no joker_moves argument; rebuild native module")
+        kw["joker_moves"] = True
     return (cls or NativeVecEnv)([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
@@ -1123,6 +1146,8 @@ def main() -> None:
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
             manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
+        if joker_moves_on(args):
+            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):
@@ -1276,8 +1301,10 @@ def main() -> None:
     if is_v3(args):                                          # update-boundary saves only (build plan 2.7)
         from datetime import datetime
         deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
-        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched, lambda t: checkpoints.due(t, anchor or 0),
-                                                   deadline, ledger_bundle))
+        callbacks.insert(0, v3t.boundary_callback(
+            out / "ckpt", sched,
+            lambda t, prev_t=None, env_t=None, prev_env_t=None: checkpoints.due(t, anchor or 0, prev_t, env_t, prev_env_t),
+            deadline, ledger_bundle))
     else:
         callbacks.append(milestone_callback(out / "ckpt", anchor, ledger=ledger) if anchor is not None else
                          CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))

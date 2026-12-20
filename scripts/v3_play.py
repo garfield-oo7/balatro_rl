@@ -214,7 +214,8 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
         else:
             a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
         masked_taken += int(not mask[a])
-        if phase == "selecting_hand":
+        is_substep = ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+        if phase == "selecting_hand" and not is_substep:
             size = round(float(obs["global"][15]) * 15)
             hand_decisions += 1
             hand_over_8 += int(size > 8)
@@ -227,8 +228,9 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
         fa = table[a] if a < len(table) else None
         if fa is not None:
             if d is not None:
-                events.append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
-                _count_action_from_dict(d, phase, fa, visits, interest, centers)
+                if not ("pending" in obs and int(fa.action_type) == 15):
+                    events.append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+                    _count_action_from_dict(d, phase, fa, visits, interest, centers)
             elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
                 d = rs3.snapshot_of(rw.cache).d
                 _count_action_from_dict(d, phase, fa, visits, interest, centers)
@@ -288,7 +290,8 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                                         "dollars_in": int(d["game"].get("dollars", 0))})
                 s["last_phase"] = phase
                 s["masked_taken"] += int(not mask[a])
-                if phase == "selecting_hand":
+                is_substep = ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+                if phase == "selecting_hand" and not is_substep:
                     size = round(float(obs["global"][15]) * 15)
                     s["hand_decisions"] += 1
                     s["hand_over_8"] += int(size > 8)
@@ -301,8 +304,9 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                 fa = table[a] if a < len(table) else None
                 if fa is not None:
                     if d is not None:
-                        s["events"].append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
-                        _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)
+                        if not ("pending" in obs and int(fa.action_type) == 15):
+                            s["events"].append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+                            _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)
                     elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
                         d = rs3.snapshot_of(rw.cache).d
                         _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)

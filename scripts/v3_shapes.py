@@ -35,6 +35,14 @@ HAND_REFS_V3 = (436, 6)
 #: a selected card past the 32 hand rows (no visible row) is written as 33 in `hand_refs`, so a row's card count and
 #: order stay right; each observation holding one counts in `hand/ref_overflow`
 HAND_REF_SENTINEL = 33
+#: `--joker-moves` (arm J) observation shapes: `pending` (16 floats), `move_jokers` (16 x 15 joker rows),
+#: `move_refs` (32 x 5 packed `[kind, action_idx, from_1based, to_1based, is_undo]`, kind 0 terminates)
+PENDING_DIM = 16
+MOVE_JOKERS_V3 = (16, 15)
+MOVE_REFS_V3 = (32, 5)
+MOVE_SLOT_SENTINEL = 17
+MOVE_ROW_BASE_W = 67
+MOVE_ROW_IN_W = 83
 
 
 def check_hand_cap(hand_cap: int, obs_version: str) -> int:
@@ -65,3 +73,12 @@ def shop_spaces_v3(actions: int) -> dict:
             "shop_cards": box(-np.inf, np.inf, shape=SHOP_CARDS_V3, dtype=np.float32),
             "shop_refs": box(0.0, float(max(SHOP_BASE_V3[0], SHOP_CARDS_V3[0])), shape=(actions, SHOP_REF_WIDTH_V3),
                              dtype=np.float32)}
+
+
+def move_spaces_v3(actions: int = ACTIONS_V3) -> dict:
+    """The three `--joker-moves` keys' spaces, all float32."""
+    import gymnasium as gym
+    box = gym.spaces.Box
+    return {"pending": box(-np.inf, np.inf, shape=(PENDING_DIM,), dtype=np.float32),
+            "move_jokers": box(-np.inf, np.inf, shape=MOVE_JOKERS_V3, dtype=np.float32),
+            "move_refs": box(0.0, float(actions), shape=MOVE_REFS_V3, dtype=np.float32)}

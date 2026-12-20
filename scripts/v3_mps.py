@@ -1407,6 +1407,9 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
         return False
     if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
         return False
+    if getattr(policy, "joker_moves", False):
+        import v3_metal_train
+        return v3_metal_train.can_use_metal_train(policy, buf)
     return True
 
 
@@ -2076,8 +2079,10 @@ class FastCPURolloutActor:
 
         # 3. Check if any legal action >= 436 exists; if not (and every row has >=1 legal action < 436) and !any_shop,
         #    only score & sample [:436] (0-ULP identical because exp(-1e8 - max_l) == 0.0 in float32).
+        any_substep = bool(getattr(pol, "joker_moves", False) and (obs["pending"][:, 0] <= 0.5).any().item())
         head_only = (
             (not any_shop)
+            and (not any_substep)
             and (not bool(masks_np[:, slot_head.N_SLOTS :].any()))
             and bool(masks_np[:, : slot_head.N_SLOTS].any(axis=1).all())
         )
@@ -2132,6 +2137,18 @@ class FastCPURolloutActor:
             ctx = pol.shop_context(obs, latent_pi)
             z = pol.score_rows(rows_sh, ctx[b_sh])
             logits = th.where(shop.unsqueeze(1), -1e8, logits).index_put((b_sh, a_sh), z)
+
+        # 5b. Move head (--joker-moves)
+        if getattr(pol, "joker_moves", False):
+            substep = obs["pending"][:, 0] <= 0.5
+            if substep.any():
+                logits = th.where(substep.unsqueeze(1), -1e8, logits)
+            bm, am, base67, fk, tk = v3_policy.move_rows(obs, pol.n_keys)
+            if len(bm) > 0:
+                xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
+                hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
+                zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
+                logits = logits.index_put((bm, am), zm)
 
         # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
         #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits

@@ -390,6 +390,21 @@ impl ObsCompat {
         }
     }
 
+    /// Reapply ObsCompat's stored overlays onto a freshly re-encoded `glob` without mutating history
+    /// (used after a `--joker-moves` swap sub-step, which changes only joker order).
+    pub fn reapply_readonly(&self, glob: &mut [f32; D_GLOBAL], game: &Game) -> Result<(), ObsError> {
+        let phase = game.gs.phase;
+        if let Some(v) = self.rr
+            && matches!(phase, Phase::SelectingHand | Phase::GameOver)
+        {
+            glob[REROLL_COL] = v as f32;
+        }
+        if out_of_round(phase) && self.active {
+            self.rebuild(glob, phase, game)?;
+        }
+        Ok(())
+    }
+
     /// `_rebuild` (`obs_compat.py:256-277`).
     pub fn rebuild(&self, v: &mut [f32; D_GLOBAL], phase: Phase, game: &Game) -> Result<(), ObsError> {
         let r = &self.rec;
@@ -557,6 +572,18 @@ impl RunWrapperState {
         }
         self.agent_steps += 1;
         let name = entry.type_name();
+        if let Some(slot) = self.action_counts.iter_mut().find(|(k, _)| k == name) {
+            slot.1 += 1;
+        } else {
+            self.action_counts.push((name.to_owned(), 1));
+        }
+    }
+
+    /// Record a completed `--joker-moves` reorder (`To` step) in `agent_steps` and `action_counts` without
+    /// consuming the shop visit cap (the joker-move cap bounds moves per decision independently).
+    pub fn record_joker_move(&mut self) {
+        self.agent_steps += 1;
+        let name = "SwapJokersRight";
         if let Some(slot) = self.action_counts.iter_mut().find(|(k, _)| k == name) {
             slot.1 += 1;
         } else {

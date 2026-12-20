@@ -74,6 +74,11 @@ class _ActorWeightsC(ctypes.Structure):
         ("shop_row_w", ctypes.c_void_p), ("shop_row_w_T", ctypes.c_void_p), ("shop_row_b", ctypes.c_void_p),
         ("shop_mid_w", ctypes.c_void_p), ("shop_mid_w_T", ctypes.c_void_p), ("shop_mid_b", ctypes.c_void_p),
         ("shop_out_w", ctypes.c_void_p), ("shop_out_b", ctypes.c_float),
+        ("has_move_head", ctypes.c_int),
+        ("move_row_w", ctypes.c_void_p), ("move_row_b", ctypes.c_void_p),
+        ("move_ctx_w", ctypes.c_void_p),
+        ("move_mid_w", ctypes.c_void_p), ("move_mid_b", ctypes.c_void_p),
+        ("move_out_w", ctypes.c_void_p), ("move_out_b", ctypes.c_float),
     ]
 
 
@@ -102,6 +107,9 @@ class _BufferSlabsC(ctypes.Structure):
         ("shop_item_base", ctypes.c_uint64), ("shop_item_step", ctypes.c_int64),
         ("consumable_base", ctypes.c_uint64), ("consumable_step", ctypes.c_int64),
         ("masks_base", ctypes.c_uint64), ("masks_step", ctypes.c_int64),
+        ("pending_base", ctypes.c_uint64), ("pending_step", ctypes.c_int64),
+        ("move_jokers_base", ctypes.c_uint64), ("move_jokers_step", ctypes.c_int64),
+        ("move_refs_base", ctypes.c_uint64), ("move_refs_step", ctypes.c_int64),
     ]
 
 
@@ -172,6 +180,7 @@ def _load_amx_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -264,6 +273,9 @@ def compute_gae(lib, buf, last_values: th.Tensor, dones: np.ndarray) -> None:
         raise ValueError("Expected contiguous float32 rollout fields of shape (steps, n_envs)")
     if not buf.advantages.flags.writeable or not buf.returns.flags.writeable:
         raise ValueError("Read-only GAE output buffer")
+    substeps = getattr(buf, "substeps", None)
+    if substeps is not None and bool(np.any(substeps)):
+        raise ValueError("cpp_gae_f32 does not support joker-move substeps; use Python GAE")
     last = last_values.detach().cpu().contiguous().view(-1)
     done = np.ascontiguousarray(dones, dtype=np.bool_)
     if last.dtype != th.float32 or last.numel() != buf.n_envs or done.shape != (buf.n_envs,):
@@ -391,6 +403,19 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
         and isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == 64 and policy.shop_out.out_features == 1
     ):
         return False
+    if getattr(policy, "joker_moves", False):
+        if (
+            sp.get("pending") is None or tuple(sp["pending"].shape) != (16,)
+            or sp.get("move_jokers") is None or tuple(sp["move_jokers"].shape) != (16, 15)
+            or sp.get("move_refs") is None or tuple(sp["move_refs"].shape) != (32, 5)
+            or not (
+                isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == 64
+                and isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == 128 and policy.move_ctx.out_features == 64 and policy.move_ctx.bias is None
+                and isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == 64 and policy.move_mid.out_features == 64
+                and isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == 64 and policy.move_out.out_features == 1
+            )
+        ):
+            return False
     d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in vf_ext.flat_keys)
     if vnet[0].normalized_shape != (d_vf_flat + 128 + 8,):
         return False
@@ -620,6 +645,16 @@ class AMXRolloutActor:
         c["shop_mid_w_T"].copy_(shop_mid_w.t())
         shop_mid_b = pol.shop_mid.bias.contiguous()
         shop_out_w = pol.shop_out.weight.reshape(-1).contiguous()
+        has_mv = bool(getattr(pol, "joker_moves", False))
+        move_tensors: list[th.Tensor] = []
+        if has_mv:
+            move_row_w = pol.move_row.weight.contiguous()
+            move_row_b = pol.move_row.bias.contiguous()
+            move_ctx_w = pol.move_ctx.weight.contiguous()
+            move_mid_w = pol.move_mid.weight.contiguous()
+            move_mid_b = pol.move_mid.bias.contiguous()
+            move_out_w = pol.move_out.weight.reshape(-1).contiguous()
+            move_tensors = [move_row_w, move_row_b, move_ctx_w, move_mid_w, move_mid_b, move_out_w]
 
         self._keepalive = [
             *c.values(),
@@ -629,6 +664,7 @@ class AMXRolloutActor:
             self.combo_parent_i16, self.combo_added_u8,
             vf_shop_row_w, vf_shop_row_b, pi_key_emb, shop_offer_w, shop_offer_b,
             shop_ctx_w, shop_row_w, shop_row_b, shop_mid_w, shop_mid_b, shop_out_w,
+            *move_tensors,
         ]
         W = self.W
         W.d_pi = self.d_pi
@@ -707,6 +743,18 @@ class AMXRolloutActor:
         W.shop_mid_b = shop_mid_b.data_ptr()
         W.shop_out_w = shop_out_w.data_ptr()
         W.shop_out_b = float(pol.shop_out.bias.item())
+        W.has_move_head = 1 if has_mv else 0
+        if has_mv:
+            W.move_row_w = move_row_w.data_ptr()
+            W.move_row_b = move_row_b.data_ptr()
+            W.move_ctx_w = move_ctx_w.data_ptr()
+            W.move_mid_w = move_mid_w.data_ptr()
+            W.move_mid_b = move_mid_b.data_ptr()
+            W.move_out_w = move_out_w.data_ptr()
+            W.move_out_b = float(pol.move_out.bias.item())
+        else:
+            W.move_row_w = W.move_row_b = W.move_ctx_w = W.move_mid_w = W.move_mid_b = W.move_out_w = 0
+            W.move_out_b = 0.0
 
     def _validate_critic_obs(
         self, obs_np: dict[str, np.ndarray]
@@ -811,6 +859,16 @@ class AMXRolloutActor:
         for k, s, e in self.vf_slices:
             vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
 
+        pe_ptr = mj_ptr = mr_ptr = 0
+        if self.W.has_move_head:
+            pe_arr = self._ensure_f32_c(obs_np["pending"])
+            mj_arr = self._ensure_f32_c(obs_np["move_jokers"])
+            mr_arr = self._ensure_f32_c(obs_np["move_refs"])
+            if pe_arr.shape != (B, 16) or mj_arr.shape != (B, 16, 15) or mr_arr.shape != (B, 32, 5):
+                raise ValueError("AMXRolloutActor invalid pending/move_jokers/move_refs shape")
+            pe_ptr = pe_arr.ctypes.data
+            mj_ptr = mj_arr.ctypes.data
+            mr_ptr = mr_arr.ctypes.data
         # Always draw from PyTorch CPU RNG once per call so resume bundles replay bit-for-bit.
         u_rand_t = th.rand(B, dtype=th.float32)
 
@@ -822,6 +880,7 @@ class AMXRolloutActor:
             m_arrs[3].ctypes.data, m_arrs[4].ctypes.data, menu_stride,
             g_arr.ctypes.data, v3_arr.ctypes.data,
             sb_arr.ctypes.data, sc_arr.ctypes.data, sr_arr.ctypes.data, si_arr.ctypes.data, co_arr.ctypes.data,
+            pe_ptr, mj_ptr, mr_ptr,
             mk_u8.ctypes.data, u_rand_t.data_ptr(),
             self.use_gcd,
             self.out_values.ctypes.data, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
@@ -856,19 +915,24 @@ class AMXRolloutActor:
             self._clear_binding()
             return False
         m_stride = int(m0.shape[2])
+        has_mv = bool(self.W.has_move_head)
+        mv_arrays = [obs["pending"], obs["move_jokers"], obs["move_refs"]] if has_mv else []
         # Fast cache hit if exact buffer arrays unchanged
         key_arrays = [obs[k] for k in self.pi_keys] + [obs[k] for k in self.flat_vf_keys] + [
             obs["joker"], obs["entity_counts"], obs["hand_card"], obs["global"], obs["v3"],
-            obs["shop_base"], obs["shop_cards"], sr, obs["shop_item"], obs["consumable"], mk,
+            obs["shop_base"], obs["shop_cards"], sr, obs["shop_item"], obs["consumable"], *mv_arrays, mk,
         ]
         sig = (T, B, m_stride, tuple((a.ctypes.data, a.shape, a.dtype) for a in key_arrays))
         if self._bound_meta == sig and self._bound_slabs is not None and self._S_ptr != 0 and self._bound_dims == (T, B):
             return True
 
-        for k in set(self.pi_keys) | set(self.flat_vf_keys) | {
+        check_keys = set(self.pi_keys) | set(self.flat_vf_keys) | {
             "joker", "entity_counts", "hand_card", "global", "v3",
             "shop_base", "shop_cards", "shop_item", "consumable",
-        }:
+        }
+        if has_mv:
+            check_keys |= {"pending", "move_jokers", "move_refs"}
+        for k in check_keys:
             a = obs[k]
             exp_shape = (T, B, m_stride) if k in self.menu_set else (T, B, *self._obs_shapes[k])
             if not (isinstance(a, np.ndarray) and a.dtype == np.float32 and a.flags.c_contiguous and a.shape == exp_shape):
@@ -944,6 +1008,13 @@ class AMXRolloutActor:
         _set("shop_item_base", "shop_item_step", obs["shop_item"])
         _set("consumable_base", "consumable_step", obs["consumable"])
         _set("masks_base", "masks_step", mk)
+        if has_mv:
+            _set("pending_base", "pending_step", obs["pending"])
+            _set("move_jokers_base", "move_jokers_step", obs["move_jokers"])
+            _set("move_refs_base", "move_refs_step", obs["move_refs"])
+        else:
+            S.pending_base = S.move_jokers_base = S.move_refs_base = 0
+            S.pending_step = S.move_jokers_step = S.move_refs_step = 0
 
         self._bound_slabs = S
         self._S_ptr = ctypes.addressof(S)

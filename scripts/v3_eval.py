@@ -164,6 +164,11 @@ class MechanicsWrapper(gym.Wrapper):
         if term or trunc:
             self.end = {"forced_exits": info.get("run/forced_exits"), "truncated": int(bool(trunc and not term)),
                         "agent_steps": info.get("run/agent_steps"), "hand_ref_overflow": info.get("hand/ref_overflow")}
+            if "move/moves" in info:
+                self.end["move_moves"] = int(info.get("move/moves", 0))
+                self.end["move_undos"] = int(info.get("move/undos", 0))
+                self.end["move_cap_hits"] = int(info.get("move/cap_hits", 0))
+                self.end["move_ref_overflow"] = int(info.get("move/ref_overflow", 0))
         return obs, r, term, trunc, info
 
     def _dagger_watch(self, rw, a: int) -> dict:
@@ -204,6 +209,8 @@ class MechanicsWrapper(gym.Wrapper):
         o = self._obs
         if o is None or "v3" not in o:
             return
+        if "pending" in o and float(o["pending"][0]) <= 0.5:
+            return
         h = self.hand
         if h["max_hand_len"] is None:
             h.update(max_hand_len=0, hand_over_8=0, hand_over_32=0)
@@ -231,6 +238,10 @@ class MechanicsWrapper(gym.Wrapper):
             return
         fa = table[a]
         t = int(fa.action_type)
+        # Under --joker-moves, action type 15 is the Move/PickFrom sub-step entry (not a committed game action);
+        # type 16 (PickTo -> SwapJokersRight) commits one completed joker move, matching run/action_counts.
+        if t == 15 and self._obs is not None and "pending" in self._obs:
+            return
         self.actions[action_type(t).name] += 1
         if t == SKIP_BLIND:
             rs3 = self._rs3
@@ -290,7 +301,7 @@ def copy_name(model: Path, obs_version: str) -> str:
 # ARM_ARG: chooses the arm. TRAIN_ARGS: training-only (optimiser, schedules, seeds and deal streams, compute,
 # checkpoints, run name, network shape, which the model zip carries); ignored on purpose.
 ENV_ARGS = ("obs_version", "reward", "shop_visit_cap", "max_steps", "actions", "discard_menu", "shop_actions",
-            "shop_swaps", "discard_draws", "native", "hand_cap")
+            "shop_swaps", "discard_draws", "native", "hand_cap", "joker_moves")
 FIXED_ARGS = {"honest_menu": True, "scored_menu": False, "hand_features": False, "legacy_encoding": False, "raw": False,
               "shop": "none", "pack_rules": False, "am_rule": False, "spectral_nudge": 0.0}
 ARM_ARG = "joker_layer"
@@ -335,6 +346,8 @@ def env_flags(args: dict) -> dict:
         flags["shop_visit_cap"] = int(args["shop_visit_cap"])
     if int(args.get("hand_cap", 8)) != 8:              # v3.1 (--hand-cap 32); 8 stays absent, so v3.0 flags are unchanged
         flags["hand_cap"] = int(args["hand_cap"])
+    if args.get("joker_moves"):
+        flags["joker_moves"] = True
     if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
         raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
     return flags
@@ -612,6 +625,12 @@ def readout(games: list[dict]) -> dict:
         "ao1_changed": sum(int(r.get("ao_changing_firings", 0)) for r in rows),
         "dagger_destroyed": (dict(sorted(dagger.items())) if mech and all("dagger_destroyed" in m for m in mech)
                              else None),
+        **({"joker_moves": {
+            "moves_per_game": sum(int(m.get("move_moves", 0)) for m in mech) / nm,
+            "undos_per_game": sum(int(m.get("move_undos", 0)) for m in mech) / nm,
+            "cap_hits_total": sum(int(m.get("move_cap_hits", 0)) for m in mech),
+            "ref_overflow_total": sum(int(m.get("move_ref_overflow", 0)) for m in mech),
+        }} if mech and any("move_moves" in m for m in mech) else {}),
     }
 
 
