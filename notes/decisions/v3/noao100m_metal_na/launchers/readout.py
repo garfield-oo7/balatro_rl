@@ -1,13 +1,14 @@
 """Deal-paired V3_DEV readout for the NA validation (prereg: notes/decisions/v3/noao100m_metal_na/prereg.md).
-usage: python3 readout.py OUT.json   (compares every pair among baseline, A, B whose eval output exists)
+usage: python3 readout.py OUT.json [30M|60M|100M]   (compares every pair among baseline, A, B whose eval output exists)
 Games are read from each eval output's ckpt/*.jsonl[.gz] `row` lines (seed, won, blinds); copies pair s1-s1, s2-s2, s3-s3."""
 import gzip, json, math, re, sys
 from pathlib import Path
 from statistics import mean, stdev
 H = Path("/Users/garfield007/personal_projects/balatro_rl/jobs")
-EVALS = {"base": (H / "v3noao100m/run/eval/v3_noao100m_100M_dev", "v3_noao100m"),
-         "A": (H / "v3noao100m_na_exact/run/eval/v3_noao100m_na_exact_100M_dev", "v3_noao100m_na_exact"),
-         "B": (H / "v3noao100m_na_b1b2/run/eval/v3_noao100m_na_b1b2_100M_dev", "v3_noao100m_na_b1b2")}
+M = sys.argv[2] if len(sys.argv) > 2 else "100M"   # milestone: 30M, 60M or 100M
+EVALS = {"base": (H / f"v3noao100m/run/eval/v3_noao100m_{M}_dev", "v3_noao100m"),
+         "A": (H / f"v3noao100m_na_exact/run/eval/v3_noao100m_na_exact_{M}_dev", "v3_noao100m_na_exact"),
+         "B": (H / f"v3noao100m_na_b1b2/run/eval/v3_noao100m_na_b1b2_{M}_dev", "v3_noao100m_na_b1b2")}
 COLLAPSE = 0.16; MARGIN = -0.03
 
 def load(out, run):

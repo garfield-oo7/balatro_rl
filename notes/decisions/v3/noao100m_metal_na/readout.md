@@ -55,6 +55,25 @@ The perf plan projected 89-100k steps/s across three copies for a 100M run (`per
 aggregate was 86k (A) and 90k (B). Late in each run the copies held 30-33k each, about 92-99k together; start-up
 and the first 10M steps are slower (A averaged 76.5k and B 85.6k over the first 10M).
 
+## V3_DEV at 30M, 60M and 100M (owner-approved milestone evals, 21 Dec 02:04-02:08 SGT, AC power)
+
+The 30M and 60M checkpoints (`ckpt/ppo_30007296_steps.zip`, `ppo_60006400_steps.zip`) played the same 3,000 V3_DEV
+games as the finals, with the same `eval_milestones.sh` settings (`--fast-amx`, joker-order check on, no `BALATRO_*`
+switch). `ao_check` passed on all four. The pre-registered verdict applies to 100M only, so the milestone comparisons
+are descriptive. The CSV export accepts final models only (`panel_valid`), so the milestones live in
+`data/jackdaw_1.3.0/v3_noao100m_na_{exact,b1b2}_{30M,60M}_V3_DEV_summary.json`, as the baseline's do.
+
+| Milestone | Baseline wins s1/s2/s3 → pooled | Run A | Run B | A − base (paired, 95% CI) | B − base | B − A |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30M | 41/47/47 → 4.50% | 57/61/38 → 5.20% | 61/58/71 → 6.33% | +0.70 [−0.23, +1.63] | +1.83 [+0.82, +2.85] | +1.13 [+0.13, +2.14] |
+| 60M | 114/118/120 → 11.73% | 123/106/109 → 11.27% | 122/131/136 → 12.97% | −0.47 [−1.88, +0.95] | +1.23 [−0.15, +2.62] | +1.70 [+0.35, +3.05] |
+| 100M | 214/215/234 → 22.10% | 251/209/209 → 22.30% | 220/219/213 → 21.73% | +0.20 [−1.45, +1.85] | −0.37 [−2.03, +1.30] | −0.57 [−2.23, +1.10] |
+
+Mean blinds at 30M / 60M / 100M: baseline 11.51 / 12.88 / 13.86, Run A 11.78 / 12.74 / 14.07, Run B 12.24 / 13.08 /
+14.02. Run B's copies led slightly at 30M and 60M (all three copies above the baseline's at 30M) and the lead was gone
+by 100M. With three copies this is not evidence that fast tanh speeds learning; it is a reason to keep the milestone
+evals in the next comparison. All three arms roughly doubled their win rate from 60M to 100M, so none has plateaued.
+
 ## Learning curves (training logs, one rollout window per point: noisy)
 
 | Step | Arm | Mean ante reached s1/s2/s3 | Training win rate s1/s2/s3 | Entropy loss s1/s2/s3 | Approx KL (range) | Explained variance (range) |

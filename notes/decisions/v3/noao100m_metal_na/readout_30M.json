@@ -1,0 +1,129 @@
+{
+ "arms": {
+  "base": {
+   "win_rate_per_copy": [
+    0.041,
+    0.047,
+    0.047
+   ],
+   "win_rate_mean": 0.045,
+   "win_rate_sd": 0.0034641016151377535,
+   "blinds_per_copy": [
+    11.657,
+    12.242,
+    10.637
+   ],
+   "blinds_mean": 11.512,
+   "blinds_sd": 0.8122653507321362,
+   "wins_pooled": 135,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "A": {
+   "win_rate_per_copy": [
+    0.057,
+    0.061,
+    0.038
+   ],
+   "win_rate_mean": 0.052,
+   "win_rate_sd": 0.012288205727444507,
+   "blinds_per_copy": [
+    12.316,
+    12.146,
+    10.877
+   ],
+   "blinds_mean": 11.779666666666667,
+   "blinds_sd": 0.7863398332358176,
+   "wins_pooled": 156,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "B": {
+   "win_rate_per_copy": [
+    0.061,
+    0.058,
+    0.071
+   ],
+   "win_rate_mean": 0.06333333333333332,
+   "win_rate_sd": 0.0068068592855540415,
+   "blinds_per_copy": [
+    12.454,
+    12.589,
+    11.677
+   ],
+   "blinds_mean": 12.24,
+   "blinds_sd": 0.49222251065955985,
+   "wins_pooled": 190,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "comparisons": {
+  "A_vs_base": {
+   "win_rate_diff": 0.006999999999999999,
+   "diff_95ci_deal_clustered": [
+    -0.0023031033292002095,
+    0.016303103329200208
+   ],
+   "only": [
+    111,
+    90
+   ],
+   "sign_test_p": 0.15816534520094094,
+   "blinds_diff": 0.26766666666666666,
+   "blinds_diff_95ci": [
+    0.059119143073396024,
+    0.4762141902599373
+   ],
+   "copy_mean_diff_points": 0.7,
+   "verdict": "INCONCLUSIVE"
+  },
+  "B_vs_base": {
+   "win_rate_diff": 0.018333333333333333,
+   "diff_95ci_deal_clustered": [
+    0.008165291559325794,
+    0.028501375107340875
+   ],
+   "only": [
+    148,
+    93
+   ],
+   "sign_test_p": 0.0004793410532571643,
+   "blinds_diff": 0.728,
+   "blinds_diff_95ci": [
+    0.5123098042883587,
+    0.9436901957116413
+   ],
+   "copy_mean_diff_points": 1.8333333333333326,
+   "verdict": "INCONCLUSIVE"
+  },
+  "B_vs_A": {
+   "win_rate_diff": 0.011333333333333332,
+   "diff_95ci_deal_clustered": [
+    0.0012736741769631566,
+    0.021392992489703506
+   ],
+   "only": [
+    133,
+    99
+   ],
+   "sign_test_p": 0.030048610673596914,
+   "blinds_diff": 0.46033333333333337,
+   "blinds_diff_95ci": [
+    0.25080505351231286,
+    0.6698616131543539
+   ],
+   "copy_mean_diff_points": 1.1333333333333326,
+   "verdict": "INCONCLUSIVE"
+  }
+ }
+}
