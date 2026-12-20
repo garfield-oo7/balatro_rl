@@ -251,7 +251,9 @@ All Batch B changes are gated behind opt-in environment flags (default `0`), rec
 - **Numerical accuracy & safety (`test_v3_amx.py`, `b2v2_verify`):**
   - 4.4M-point float32 sweep: `max_abs = 3.42e-7`, `max_ulp <= 6`, exact `±0.0f`, exact `±1.0f` for `|x| >= 9.011f` / `±44.0` / `±50.0` / `±Inf`, exact `NaN → NaN`.
   - All 12 diverse hand layouts + shop/pack frames: exact critic values, `< 2e-6` max legal logit & log-prob diff, injected `NaN` raises `ValueError`.
-  - Intra-branch determinism (`b2v2_verify` vs `b2v2_repeat`) and `--stop-at`/`--resume`: **0.0 ULP** (`changed = 0`).
+  - **Repeatability vs archive trajectory divergence (`b2v2_verify` vs `b2v2_repeat` and `reference`):**
+    - Intra-branch repeatability (`b2v2_verify` vs `b2v2_repeat`) and `--stop-at`/`--resume`: **0.0 ULP** (`changed = 0`).
+    - Compared against archive `77565a0b` (`exact vvtanhf`, B1+B2 OFF), bounded-ULP `tanh` produces expected stochastic sampling boundary flips on late/stressed policies: Step-0 (`0_1c`) had 0 action-hash diffs across all 4 rollouts (32,768 steps, first-update max param diff `1.19e-7`); shop stress (`stress_1c`) matched rollouts 1–3 (`5.96e-8` first-update max param diff) and first diverged on rollout 4 (`0c95a8e2` vs `f2ce8b9f`); 100M (`100m_1c`) first diverged on rollout 1 (`ace4db8b` vs `8d2b8da1`, first-update max param diff `3.08e-4`). Archive 0.0 ULP trajectory identity holds for Batch A (default OFF), not for opt-in B1+B2 ON.
 - **Isolated AMX replay (8,192 steps, 5 reps):** Step-0 `176.2 → 141.2 ms` (`-35.0 ms` / `-19.9%`); 100M `130.4 → 118.1 ms` (`-12.3 ms` / `-9.4%`, 0.4 ms spread).
 - **Interleaved A/B over B1 (`b2_ab_v2`, 3 alternating pairs):** Step-0 1c `+4.85%` (3/3 wins); Step-0 3c **`+12.9%`** (`58,838 → 67,873 st/s`, 3/3 wins, `collect 271.2 → 208.1 ms`, `p95 539.8 → 440.7 ms`); 100M 3c `+0.5%` median (`63,224 → 63,514 st/s`) because 100M collection is now Rust-bound (`118.4 ms` AMX vs `175.5 ms` Rust `nt=3`). Net 3-copy over B1: **+5.84%** (5/6 wins).
 
@@ -289,7 +291,7 @@ Two alternating repetitions per workload and copy count comparing all four tiers
 - **Step-0 3-copy:** `50,506 → 68,355 st/s` (**`+35.3%`**), p95 `559.4 → 389.2 ms` (`-170.2 ms`), footprint `1,360 → 1,300 MiB` (`-60 MiB`).
 - **100M 3-copy:** `46,884 → 65,268 st/s` (**`+39.2%`**), p95 `626.1 → 428.6 ms` (`-197.5 ms`), footprint `1,393 → 1,336 MiB` (`-57 MiB`).
 - **Batch B (`B1 + B2`) incremental 3-copy gain over Batch A:** **`+10.1%` pooled** (`+16.0%` Step-0, `+4.5%` 100M) with zero extra memory and zero `v2_digest` / `.venvs` changes.
-- **Final `V3_SMOKE` + `ao_check.py`:** `v3_noao100m_s1/final.zip`, 1,000 games (`1400000..+1000`), default (`BALATRO_AMX_FAST_TANH=0`) and `--fast-amx` (`BALATRO_AMX_FAST_TANH=1`) both scored `221/1000` wins (`0.221`, `mean_blinds = 13.684`, `0` forced exits / truncations / dead ends / masked actions / `ao1_firings`), with 0 per-game differences across all 1,000 games (only `seconds` differs in `results.json`) and `ao_check.py` PASS on both.
+- **Final `V3_SMOKE` + `ao_check.py` (evaluation-actor parity only — not B2 rollout parity):** `v3_eval.py` routes through `v3_play.py` / `v3_eval_amx.cpp` (which uses exact `vvtanhf`, independent of `BALATRO_AMX_FAST_TANH`). On `v3_noao100m_s1/final.zip` (1,000 games, `1400000..+1000`), regular CPU eval and `--fast-amx` eval both scored `221/1000` wins (`0.221`, `mean_blinds = 13.684`, `0` forced exits / truncations / dead ends / masked actions / `ao1_firings`), with 0 per-game differences across all 1,000 games (only `seconds` differs in `results.json`) and `ao_check.py` PASS on both.
 
 ## Checks against the archived code
 

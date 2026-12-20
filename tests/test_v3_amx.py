@@ -1198,6 +1198,83 @@ def test_amx_fast_tanh_actor_parity_all_layouts_shop_and_nan():
 
 
 @pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_cpp17_over_aligned_and_b2_sparse_menu_nonfinite():
+    """Regression for Astra Blockers 1 & 2: C++17 aligned HandPrep allocation + B2 sparse menu non-finite weight guard."""
+    import copy
+    import shutil
+    import subprocess
+    import slot_head
+
+    # Blocker 1: C++17 build emits zero -Wover-aligned warnings and imports aligned array new (__ZnamSt11align_val_t)
+    clang = shutil.which("clang++")
+    assert clang is not None
+    chk = subprocess.run(
+        [
+            clang, "-std=c++17", "-Wover-aligned", "-Werror=over-aligned",
+            "-fsyntax-only", "-DACCELERATE_NEW_LAPACK", str(v3_amx._CPP_PATH),
+        ],
+        capture_output=True, text=True, check=False,
+    )
+    assert chk.returncode == 0, f"-Wover-aligned failed: {chk.stderr}"
+    lib = v3_amx._load_amx_lib()
+    assert lib is not None
+    nm = subprocess.run(["nm", "-u", lib._name], capture_output=True, text=True, check=True)
+    assert "__ZnamSt11align_val_t" in nm.stdout, "compiled dylib must use C++17 aligned new[] for HandPrep"
+    assert "\n                 U __Znam\n" not in ("\n" + nm.stdout + "\n"), "unaligned __Znam must not be imported"
+
+    # Blocker 2: exact reproduction of Astra's case (all-zero menus AND partly sparse menus, use_gcd=0 and 1)
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(123)
+    pol_base = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol_base.slot_head[2].weight.normal_(0.0, 0.15)
+
+    def _make_hand_frame(partly_sparse: bool):
+        obs = {k: np.zeros((1, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        obs["global"][0, slot_head.G_PHASE_HAND] = 1.0
+        obs["global"][0, slot_head.G_HANDS] = 0.25
+        obs["global"][0, slot_head.G_DISCARDS] = 0.0
+        obs["global"][0, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+        obs["entity_counts"][0, 0] = 8.0
+        obs["v3"][0, slot_head.V3_HAND] = 8.0 / 16.0
+        rng = np.random.default_rng(7)
+        obs["hand_card"][0] = rng.uniform(0.0, 1.0, size=(8, 15)).astype(np.float32)
+        if partly_sparse:
+            # Menu channel 0 nonzero, channels 1..4 strictly zero
+            obs[pol_base.menu_keys[0]][0, :218] = 0.25
+        mk = np.zeros((1, 2304), dtype=bool)
+        mk[0, :218] = True
+        return obs, mk
+
+    for bad_col, bad_val in [(67, float("nan")), (68, float("nan")), (67, float("inf")), (71, float("-inf"))]:
+        pol_bad = copy.deepcopy(pol_base)
+        with th.no_grad():
+            pol_bad.slot_head[0].weight[7, bad_col] = bad_val
+        act_ex = v3_amx.AMXRolloutActor(pol_bad, fast_tanh=False)
+        act_b2 = v3_amx.AMXRolloutActor(pol_bad, fast_tanh=True)
+        for partly_sparse in (False, True):
+            obs, mk = _make_hand_frame(partly_sparse=partly_sparse)
+            # 0.25 * +Inf = +Inf -> tanh(+Inf) = +1.0 (finite); all NaN and 0 * +-Inf cases produce NaN -> ValueError
+            expect_raise = np.isnan(bad_val) or not (partly_sparse and bad_col == 67)
+            for use_gcd in (0, 1):
+                act_ex.use_gcd = use_gcd
+                act_b2.use_gcd = use_gcd
+                if expect_raise:
+                    with pytest.raises(ValueError, match="non-finite"):
+                        act_ex.forward_rollout_np(obs, mk)
+                    with pytest.raises(ValueError, match="non-finite"):
+                        act_b2.forward_rollout_np(obs, mk)
+                else:
+                    th.manual_seed(5)
+                    a_ex, v_ex, lp_ex = (x.copy() for x in act_ex.forward_rollout_np(obs, mk))
+                    th.manual_seed(5)
+                    a_b2, v_b2, lp_b2 = (x.copy() for x in act_b2.forward_rollout_np(obs, mk))
+                    assert np.all(np.isfinite(lp_ex)) and np.all(np.isfinite(lp_b2))
+                    assert np.array_equal(a_ex, a_b2) and np.array_equal(v_ex, v_b2)
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
 def test_amx_fast_tanh_manifest_and_resume_enforcement(monkeypatch, tmp_path, capsys):
     """manifest['v3']['amx_fast_tanh'] is recorded and enforced strictly in both directions on --resume."""
     import json

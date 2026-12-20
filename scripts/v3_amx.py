@@ -54,7 +54,8 @@ class _ActorWeightsC(ctypes.Structure):
         ("s_w_lat", ctypes.c_void_p), ("s_lay_proj", ctypes.c_void_p), ("s_lay_bias", ctypes.c_void_p),
         ("s_w2", ctypes.c_void_p), ("s_b2", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("slot_bias_idx", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
-        ("combo_parent", ctypes.c_void_p), ("combo_added", ctypes.c_void_p), ("fast_tanh", ctypes.c_int),
+        ("combo_parent", ctypes.c_void_p), ("combo_added", ctypes.c_void_p),
+        ("fast_tanh", ctypes.c_int), ("w_menu_nonfinite", ctypes.c_int),
         ("shop_key_col", ctypes.c_int), ("shop_ncards_col", ctypes.c_int),
         ("shop_base_n", ctypes.c_int), ("shop_base_w", ctypes.c_int),
         ("shop_cards_n", ctypes.c_int), ("shop_cards_w", ctypes.c_int),
@@ -113,7 +114,12 @@ def _load_amx_lib():
     if clang is None:
         return None
     src_bytes = _CPP_PATH.read_bytes()
-    tag = hashlib.sha256(src_bytes).hexdigest()[:12]
+    build_flags = [
+        "-std=c++17", "-O3", "-mcpu=native", "-ffp-contract=fast",
+        "-shared", "-fPIC", "-DACCELERATE_NEW_LAPACK",
+        "-framework", "Accelerate",
+    ]
+    tag = hashlib.sha256(src_bytes + ("\n" + " ".join(build_flags)).encode("utf-8")).hexdigest()[:12]
     cdir = _cache_dir()
     cdir.mkdir(parents=True, exist_ok=True)
     so_path = cdir / f"v3_amx_{tag}.dylib"
@@ -121,12 +127,7 @@ def _load_amx_lib():
         tmp_path = cdir / f"v3_amx_{tag}.{os.getpid()}.tmp.dylib"
         try:
             subprocess.run(
-                [
-                    clang, "-O3", "-mcpu=native", "-ffp-contract=fast",
-                    "-shared", "-fPIC", "-DACCELERATE_NEW_LAPACK",
-                    "-framework", "Accelerate",
-                    str(_CPP_PATH), "-o", str(tmp_path),
-                ],
+                [clang, *build_flags, str(_CPP_PATH), "-o", str(tmp_path)],
                 check=True,
                 capture_output=True,
                 text=True,
@@ -572,6 +573,7 @@ class AMXRolloutActor:
         W.combo_parent = self.combo_parent_i16.data_ptr()
         W.combo_added = self.combo_added_u8.data_ptr()
         W.fast_tanh = 1 if self.fast_tanh else 0
+        W.w_menu_nonfinite = 0 if bool(th.isfinite(w1[:, 67:72]).all().item()) else 1
 
         W.shop_key_col = int(shop_view.KEY)
         W.shop_ncards_col = int(shop_view.NCARDS)

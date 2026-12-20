@@ -1,7 +1,7 @@
 // Apple Silicon (M5 Pro) exact-float32 AMX + NEON + Accelerate + GCD rollout actor & buffer helpers for V3Policy.
 //
 // Compiled on demand by scripts/v3_amx.py into ~/.cache/balatro_rl/v3_amx_<sha256>.dylib with:
-//   clang++ -O3 -mcpu=native -ffp-contract=fast -shared -fPIC -DACCELERATE_NEW_LAPACK -framework Accelerate
+//   clang++ -std=c++17 -O3 -mcpu=native -ffp-contract=fast -shared -fPIC -DACCELERATE_NEW_LAPACK -framework Accelerate
 //
 // Exact float32 contract:
 // - Actor trunk: NEON fp64-accum sparse LayerNorm(d_pi) -> AMX Linear(d_pi_act, 128) -> SiLU -> Linear(128, 128) -> SiLU.
@@ -294,6 +294,7 @@ struct ActorWeights {
     const int16_t* combo_parent;  // (9, 218) tree-DP parent index (-1 for cnt==1)
     const uint8_t* combo_added;   // (9, 218) added card index 0..7 for tree-DP
     int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
+    int            w_menu_nonfinite; // 1 if any element of slot_head[0].weight[:, 67:72] is non-finite (disables 0-skip)
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -1210,45 +1211,51 @@ static int rollout_forward_amx_chunk(
                 float* lg = out_logits + (size_t)b * A_DIM;
                 alignas(64) float tmp_h[64];
 
+                const bool w_menu_nf = (W->w_menu_nonfinite != 0);
                 auto eval_with_menu = [&](const float* src, int slot_idx) -> float {
                     const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
-                    if (mv0 == 0.0f && mv1 == 0.0f && mv2 == 0.0f && mv3 == 0.0f && mv4 == 0.0f) {
+                    if (!w_menu_nf && mv0 == 0.0f && mv1 == 0.0f && mv2 == 0.0f && mv3 == 0.0f && mv4 == 0.0f) {
                         return fast_tanh_dot64(src, w2) + sb2;
                     }
                     float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
                     float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
                     const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
                                       vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                    const bool do0 = w_menu_nf || (mv0 != 0.0f);
+                    const bool do1 = w_menu_nf || (mv1 != 0.0f);
+                    const bool do2 = w_menu_nf || (mv2 != 0.0f);
+                    const bool do3 = w_menu_nf || (mv3 != 0.0f);
+                    const bool do4 = w_menu_nf || (mv4 != 0.0f);
                     for (int j = 0; j < 64; j += 16) {
                         float32x4_t r0 = vld1q_f32(src + j +  0);
                         float32x4_t r1 = vld1q_f32(src + j +  4);
                         float32x4_t r2 = vld1q_f32(src + j +  8);
                         float32x4_t r3 = vld1q_f32(src + j + 12);
-                        if (mv0 != 0.0f) {
+                        if (do0) {
                             r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
                             r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
                             r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
                             r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
                         }
-                        if (mv1 != 0.0f) {
+                        if (do1) {
                             r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
                             r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
                             r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
                             r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
                         }
-                        if (mv2 != 0.0f) {
+                        if (do2) {
                             r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
                             r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
                             r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
                             r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
                         }
-                        if (mv3 != 0.0f) {
+                        if (do3) {
                             r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
                             r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
                             r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
                             r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
                         }
-                        if (mv4 != 0.0f) {
+                        if (do4) {
                             r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
                             r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
                             r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
