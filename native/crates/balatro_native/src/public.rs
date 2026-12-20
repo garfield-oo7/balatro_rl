@@ -12,9 +12,11 @@
 
 use std::cmp::Ordering;
 use std::fmt::Write as _;
+use std::sync::LazyLock;
 
-use jackdaw_core::card::{Card, Facing};
+use jackdaw_core::card::{Card, EditionKind, Facing, Seal, Suit};
 use jackdaw_core::game::Game;
+use jackdaw_data::centers;
 
 use crate::env::BaseObs;
 use crate::pyint::PyInt;
@@ -280,19 +282,172 @@ pub fn public_pool<'a>(deck: impl IntoIterator<Item = &'a Card>) -> Result<Vec<&
     Ok(keyed.into_iter().map(|(_, c)| c).collect())
 }
 
-/// Zero-allocation [`public_pool`] writing sorted `sort_id`s into reusable buffers.
+/// Precomputed exact ASCII lexicographic rank for every `CenterId` key in `jackdaw_data::CENTERS`,
+/// allowing [`public_pool_sort_ids_into`] to compare packed `u64` keys with zero `memcmp`.
+static CENTER_LEX_RANK: LazyLock<Vec<u16>> = LazyLock::new(|| {
+    let n = jackdaw_data::CENTERS.len();
+    let mut order: Vec<(usize, &'static str)> = jackdaw_data::CENTERS
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (i, c.key))
+        .collect();
+    order.sort_by(|a, b| a.1.cmp(b.1));
+    let mut ranks = vec![0u16; n];
+    for (rank, &(idx, _)) in order.iter().enumerate() {
+        ranks[idx] = rank as u16;
+    }
+    ranks
+});
+
+#[inline]
+fn pack_public_key(c: &Card) -> Result<(u64, f64), ObsError> {
+    let (rank_u8, suit_u8): (u8, u8) = if is_stone(c) {
+        (0, 0) // rank -1 -> 0, suit "" -> 0
+    } else {
+        let b = c.base.as_ref().ok_or_else(|| {
+            ObsError::Value(format!("card {} has no base (public_key: RANK_ID[None])", c.sort_id))
+        })?;
+        // Lexicographic suit order: ""(0) < "Clubs"(1) < "Diamonds"(2) < "Hearts"(3) < "Spades"(4).
+        let s = match b.suit {
+            Suit::Clubs => 1,
+            Suit::Diamonds => 2,
+            Suit::Hearts => 3,
+            Suit::Spades => 4,
+        };
+        (b.id() + 1, s)
+    };
+    let center_lex = CENTER_LEX_RANK[usize::from(c.center.0)];
+    // Lexicographic edition order: ""(0) < "foil"(1) < "holo"(2) < "negative"(3) < "polychrome"(4).
+    let ed_u8: u8 = match c.edition.map(|e| e.kind) {
+        None => 0,
+        Some(EditionKind::Foil) => 1,
+        Some(EditionKind::Holo) => 2,
+        Some(EditionKind::Negative) => 3,
+        Some(EditionKind::Polychrome) => 4,
+    };
+    // Lexicographic seal order: ""(0) < "Blue"(1) < "Gold"(2) < "Purple"(3) < "Red"(4).
+    let seal_u8: u8 = match c.seal {
+        None => 0,
+        Some(Seal::Blue) => 1,
+        Some(Seal::Gold) => 2,
+        Some(Seal::Purple) => 3,
+        Some(Seal::Red) => 4,
+    };
+    let packed = (u64::from(rank_u8) << 40)
+        | (u64::from(suit_u8) << 32)
+        | (u64::from(center_lex) << 16)
+        | (u64::from(ed_u8) << 8)
+        | (u64::from(seal_u8) << 4)
+        | u64::from(c.debuff);
+    let bonus = snap_num(c.ability.bonus) + snap_num(c.ability.perma_bonus);
+    Ok((packed, bonus))
+}
+
+#[inline]
+fn push_u64_ascii(out: &mut String, mut v: u64) {
+    let mut tmp = [0u8; 20];
+    let mut len = 0usize;
+    if v == 0 {
+        out.push('0');
+        return;
+    }
+    while v > 0 {
+        tmp[len] = b'0' + (v % 10) as u8;
+        v /= 10;
+        len += 1;
+    }
+    for i in (0..len).rev() {
+        out.push(tmp[i] as char);
+    }
+}
+
+#[inline]
+fn fast_public_key_repr_into(c: &Card, out: &mut String) -> Result<(), ObsError> {
+    out.push('(');
+    if is_stone(c) {
+        out.push_str("-1, '', ");
+    } else {
+        let b = c.base.as_ref().ok_or_else(|| {
+            ObsError::Value(format!("card {} has no base (public_key: RANK_ID[None])", c.sort_id))
+        })?;
+        const RANK_STR: [&str; 15] = [
+            "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14",
+        ];
+        let rid = usize::from(b.id());
+        if rid < RANK_STR.len() {
+            out.push_str(RANK_STR[rid]);
+        } else {
+            push_u64_ascii(out, rid as u64);
+        }
+        out.push_str(match b.suit {
+            Suit::Spades => ", 'Spades', ",
+            Suit::Hearts => ", 'Hearts', ",
+            Suit::Clubs => ", 'Clubs', ",
+            Suit::Diamonds => ", 'Diamonds', ",
+        });
+    }
+    match c.center {
+        centers::C_BASE => out.push_str("'c_base', "),
+        centers::M_BONUS => out.push_str("'m_bonus', "),
+        centers::M_MULT => out.push_str("'m_mult', "),
+        centers::M_WILD => out.push_str("'m_wild', "),
+        centers::M_GLASS => out.push_str("'m_glass', "),
+        centers::M_STEEL => out.push_str("'m_steel', "),
+        centers::M_STONE => out.push_str("'m_stone', "),
+        centers::M_GOLD => out.push_str("'m_gold', "),
+        centers::M_LUCKY => out.push_str("'m_lucky', "),
+        _ => {
+            py_repr_str(out, c.center.key())?;
+            out.push_str(", ");
+        }
+    }
+    out.push_str(match c.edition.map(|e| e.kind) {
+        None => "'', ",
+        Some(EditionKind::Foil) => "'foil', ",
+        Some(EditionKind::Holo) => "'holo', ",
+        Some(EditionKind::Polychrome) => "'polychrome', ",
+        Some(EditionKind::Negative) => "'negative', ",
+    });
+    out.push_str(match c.seal {
+        None => "''",
+        Some(Seal::Red) => "'Red'",
+        Some(Seal::Blue) => "'Blue'",
+        Some(Seal::Gold) => "'Gold'",
+        Some(Seal::Purple) => "'Purple'",
+    });
+    out.push_str(if c.debuff { ", True, " } else { ", False, " });
+    let bonus = snap_num(c.ability.bonus) + snap_num(c.ability.perma_bonus);
+    if bonus == 0.0 && !bonus.is_sign_negative() {
+        out.push_str("0.0)");
+    } else if bonus == 30.0 {
+        out.push_str("30.0)");
+    } else if bonus == 50.0 {
+        out.push_str("50.0)");
+    } else if bonus.is_finite() && bonus == bonus.trunc() && bonus > 0.0 && bonus < 1_000_000.0 {
+        push_u64_ascii(out, bonus as u64);
+        out.push_str(".0)");
+    } else {
+        py_float_repr_into(bonus, out);
+        out.push(')');
+    }
+    Ok(())
+}
+
+/// Zero-allocation [`public_pool`] writing sorted `sort_id`s into reusable buffers using a packed
+/// `u64` integer sort key (exact match with [`PublicKey::py_cmp`], zero `memcmp`).
 pub(crate) fn public_pool_sort_ids_into(
     deck: jackdaw_core::area::Cards<'_>,
-    keyed: &mut Vec<(PublicKey, u32)>,
+    keyed: &mut Vec<(u64, f64, u32)>,
     out: &mut Vec<u32>,
 ) -> Result<(), ObsError> {
     keyed.clear();
     out.clear();
     for c in deck.iter() {
-        keyed.push((PublicKey::of(c)?, c.sort_id));
+        let (pk, bonus) = pack_public_key(c)?;
+        keyed.push((pk, bonus, c.sort_id));
     }
-    keyed.sort_by(|a, b| a.0.py_cmp(&b.0)); // slice::sort_by is stable
-    out.extend(keyed.iter().map(|&(_, id)| id));
+    keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.partial_cmp(&b.1).unwrap_or(Ordering::Equal)));
+    out.extend(keyed.iter().map(|&(_, _, id)| id));
     Ok(())
 }
 
@@ -328,7 +483,8 @@ pub fn state_seed_v2(
     Ok(crate::nprng::crc32(state_seed_v2_key(hand, deck_len, need, hands_left, discards_left)?.as_bytes()))
 }
 
-/// Zero-allocation [`state_seed_v2`] directly over `jackdaw_core::area::Cards` and a reusable `String` buffer.
+/// Zero-allocation [`state_seed_v2`] directly over `jackdaw_core::area::Cards` and a reusable `String`
+/// buffer using direct static string slices (P3-E).
 pub(crate) fn state_seed_v2_area(
     hand: jackdaw_core::area::Cards<'_>,
     deck_len: usize,
@@ -343,9 +499,11 @@ pub(crate) fn state_seed_v2_area(
         if i > 0 {
             buf.push_str(", ");
         }
-        PublicKey::of(c)?.repr_into(buf)?;
+        fast_public_key_repr_into(c, buf)?;
     }
-    let _ = write!(buf, "], {deck_len}, {need}, {hands_left}, {discards_left})");
+    buf.push_str("], ");
+    push_u64_ascii(buf, deck_len as u64);
+    let _ = write!(buf, ", {need}, {hands_left}, {discards_left})");
     Ok(crate::nprng::crc32(buf.as_bytes()))
 }
 

@@ -43,7 +43,7 @@ impl SmallCombo {
     }
 
     #[inline]
-    fn pack_sorted_u8(s: &[u8]) -> Self {
+    pub(crate) fn pack_sorted_u8(s: &[u8]) -> Self {
         let mut v = s.len() as u64;
         for (i, &x) in s.iter().enumerate() {
             v |= u64::from(x + 1) << (56 - 8 * i);
@@ -52,7 +52,7 @@ impl SmallCombo {
     }
 
     #[inline]
-    fn pack_unsorted_u8(s: &[u8]) -> Self {
+    pub(crate) fn pack_unsorted_u8(s: &[u8]) -> Self {
         let mut buf = [0u8; 5];
         let n = s.len();
         buf[..n].copy_from_slice(s);
@@ -69,7 +69,7 @@ impl SmallCombo {
     }
 
     #[inline]
-    fn from_sorted_usize(s: &[usize]) -> Self {
+    pub(crate) fn from_sorted_usize(s: &[usize]) -> Self {
         let mut v = s.len() as u64;
         for (i, &x) in s.iter().enumerate() {
             v |= ((x as u64) + 1) << (56 - 8 * i);
