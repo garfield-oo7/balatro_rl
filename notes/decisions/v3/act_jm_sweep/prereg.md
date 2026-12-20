@@ -145,3 +145,15 @@ No-AO activation batches, and hold the four JM batches until the fidgeting is di
 files kept; `jm_softsign`, `jm_leaky_relu`, `jm_hardtanh` and `jm_silu` carry "held by owner" status markers and are
 not run tonight. Questions 2 and 3 of this pre-registration get no 100M answer from this sweep; the fidgeting is
 written up as a finding.
+
+## Amendment 3 (owner, 21 Dec 2026 about 04:05 SGT)
+
+Owner: "once the ao runs finish overnight then go ahead and do the jm runs till the deadline proposed above". So after
+the four No-AO batches and their milestone evaluations, the four held JM batches (`jm_softsign`, `jm_leaky_relu`,
+`jm_hardtanh`, `jm_silu`, in that order) run until the 13:30 SGT deadline. `jm_tanh` stays stopped.
+- The amended `chain.sh` (run by `chain_next.sh` after the first chain exits) releases the hold markers, starts no JM
+  batch after 12:45 SGT, and `train_batch.sh` gives every JM copy `--stop-at` = 13:20 SGT.
+- Expectation, stated before the runs: with the batch-1 fidgeting rates (4-9k real steps/s per copy), one JM batch
+  starting about 08:00 SGT reaches roughly 70-100M real steps by 13:20, so it may stop short of 100M; a second JM batch
+  is unlikely to start. A copy stopped by `--stop-at` writes no `final.zip` and is not scored at 100M; it is reported
+  from its training curves (moves, sub-step share, mean ante) against `jm_tanh` and the pre-fix run.
