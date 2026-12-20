@@ -138,12 +138,22 @@ Because Pillar 3 cut Rust time by `2.99×`, freeing one native simulator thread 
 | `nt=3, amx=3` | **151.9** | 147.4 | 9.6 | 309.0 | 326.9 | 79,546 | **+0.91%** (2/2; `[+0.6, +1.2]%`) | 1,359 |
 | **`nt=2, amx=2`** | 162.1 | **137.2** | 9.1 | **308.4** | **325.8** | **79,686** | **+1.09%** (2/2; `[+0.7, +1.4]%`) | 1,359 |
 
-### 3.4 `V3_SMOKE` 1,000-Game Evaluation Parity (`v3_noao100m_s1/final.zip`, `--workers 10 --chunks 10`, `--fast-amx`)
+### 3.4 Complete `V3_SMOKE` (1,000 Games) & `V3_DEV` (3,000 Games) Evaluation Parity (`v3_noao100m_s1/final.zip` & `s1–s3`, `--workers 10 --chunks 10`, AC Power)
 
-- `r0_exact`: `25.86s` (`38.67 games/s`), `221/1000` wins (`0.221`), `mean_blinds = 13.684`, `ao_check.py = PASS`.
-- `p3_exact`: `25.87s` (`38.65 games/s`), `221/1000` wins (`0.221`), `mean_blinds = 13.684`, `ao_check.py = PASS`.
-- **Parity:** **0 gameplay diffs across all 12 output files** (`results.json`, `summary.json`, `10` chunk `ckpt/*.jsonl`; `0` forced exits, truncations, dead ends, masked actions, or `ao1_firings`).
-- **Honest timing & battery note:** Wall time in default `v3_eval.py` mode (with `joker_order` audit ON) is dominated by Python's `joker_order_check` evaluating `32,644` hands through `jackdaw._core`, masking the Rust env speedup. Right as the `default` (CPU PyTorch) `r0_exact` lane completed, the MacBook switched to `Battery Power` (`90%; discharging`), so the mandatory AC Power guard cleanly halted `--no-joker-order` timing, `p3_exact_default`, and `V3_DEV` timing. No battery-powered numbers are reported.
+All four remaining evaluation suites plus a final-binary (`21509e3db1e4`) pure Rust 100M 3t sanity check completed cleanly on **46/46 AC Power** (`0` thermal warnings, `scripts/machine.py`: 15 cores, 24.0 GB):
+
+- **Final Astra-approved binary (`21509e3db1e4`) 100M 3t pure Rust sanity check (2 alternating blocks × 3 reps):** `r0_exact` `89.03 ms` (`92,017 st/s`) → `p3_exact` **`29.50 ms` (`277,730 st/s`, `+201.80%` / `3.02×`, 2/2 wins, 18/18 slabs + `raw_100m.sha256` bit-exact)** — zero regression from the final Astra blocker fixes.
+
+| Block | Games (Copies) | Mode | Arm | Wall s | Worker Sum s | Games/s | Wins | Mean Blinds | `ao_check` | Parity (`r0` vs `p3`) |
+| --- | ---: | --- | --- | ---: | ---: | ---: | --- | ---: | --- | --- |
+| `V3_SMOKE` | 1,000 (s1) | `--fast-amx` (JO on) | `r0_exact` / `p3_exact` | 25.86 / 25.87 | — | 38.67 / 38.65 | 221/1000 (0.221) | 13.684 | PASS | **0 / 1,000 diffs** (12/12 files) |
+| `V3_SMOKE` | 1,000 (s1) | `default` (CPU, JO on) | `r0_exact` / `p3_exact` | 26.75 / 28.87 | 171.06 / 185.87 | 37.38 / 34.64 | 221/1000 (0.221) | 13.684 | PASS | **0 / 1,000 diffs** (12/12 files) |
+| `V3_SMOKE` | 1,000 (s1) | `--fast-amx --no-joker-order` | `r0_exact` / `p3_exact` | 9.48 / 10.58 | 64.74 / 69.61 | 105.53 / 94.51 | 221/1000 (0.221) | 13.684 | PASS | **0 / 1,000 diffs** (12/12 files) |
+| **`V3_DEV`** | **3,000 (s1–s3)** | `--fast-amx` (JO on) | `r0_exact` / `p3_exact` | 57.78 / **53.38** | 471.25 / **432.80** | 51.92 / **56.20** | **663/3000 (0.221)** | **13.858** | PASS | **0 / 3,000 diffs** (32/32 files) |
+| **`V3_DEV`** | **3,000 (s1–s3)** | `--fast-amx --no-joker-order` | `r0_exact` / `p3_exact` | 24.05 / 24.70 | 197.99 / 200.68 | 124.73 / 121.43 | **663/3000 (0.221)** | **13.858** | PASS | **0 / 3,000 diffs** (32/32 files) |
+
+- **Total evaluation parity:** **0 / 9,000 gameplay diffs** across all five suites (`0` forced exits, truncations, dead ends, masked actions, or `ao1_firings`), matching committed Entry 79 `V3_DEV` bit-for-bit (`s1: 214/1000 [13.425]`, `s2: 215/1000 [14.090]`, `s3: 234/1000 [14.059]`, pooled `663/3000 = 22.10% ± 1.13% sd`, `13.858 ± 0.375 sd`).
+- **Honest eval timing takeaway:** Turning off `joker_order_check` (`--no-joker-order`) speeds `v3_eval.py` up **2.2–2.7×** (`53.4s → 24.7s` on 3,000 `V3_DEV` games). Even without `joker_order_check`, single-env `v3_eval.py` is dominated by Python wrapper overhead (`RunFace`, `MechanicsWrapper`, `BlindRecorder`, per-step Python dict/NumPy obs allocation, and batch-1 inference), so Rust scoring is only ~5–10% of `v3_eval.py` wall time (single-rep deltas of `-7.6%` to `+11.6%` sit within macOS background variance), whereas vectorized `NativeVecEnv` training gets the full **3.02× Rust speedup → +48–56% end-to-end training throughput**.
 
 ---
 
@@ -157,7 +167,7 @@ Because Pillar 3 cut Rust time by `2.99×`, freeing one native simulator thread 
 | **Oracle B — Pillar 3 Memo, Bounds & Dirty-Span Traps** | 10 memo traps (`Blue Joker` short-deck, `RF`/`Baron`/`STM`/`Blackboard`/`Steel`/`Mime`/`ReservedParking`/`Tooth`/`Hook`), 10 discard boards, 2,000-step / 227-reset dirty-span & NaN-poisoned `PyRolloutBinding` check | **PASS (0 diffs)** |
 | **Oracle A — Real 24,576-Step Replay (Rust & Python)** | `8 × 1,024 × {0, 100m, stress}` (`scripts/fast_scorer_replay_parity.py`) | **24,576 / 24,576 transitions, 18/18 slabs + `raw_*.sha256` bit-exact** |
 | **Training Loss Parity (5-Arm Matrix)** | All 4 workloads × 2 reps (`main == r0_exact`: `336/336`, `r0_exact == p3_exact`: `336/336`, `r0_b1b2 == p3_b1b2`: `336/336`; note opt-in B1+B2 intentionally differs from FP32 `main`: `8/336` matches) | **1,008 / 1,008 bit-identical same-mode `train/loss` floats** |
-| **`V3_SMOKE` 1,000-Game Evaluation Parity** | `v3_noao100m_s1/final.zip`, `--fast-amx`, 10 chunks | **0 / 1,000 game diffs**, `ao_check.py` **PASS** |
+| **`V3_SMOKE` & `V3_DEV` Evaluation Parity (9,000 Games)** | `V3_SMOKE` (`default`, `--fast-amx`, `--fast-amx --no-joker-order`) + full `V3_DEV` 3,000 games (`s1–s3`, `--fast-amx` & `--no-joker-order`) | **0 / 9,000 game diffs**, **100% `ao_check.py` PASS**, exact Entry 79 match (`663/3000 = 22.10%`, `13.858` blinds) |
 | **Full Rust Suites & Mixed Import** | `balatro_native` (43 lib + 17 integration) + `jackdaw-core` (74 lib) + forward/reverse `import jackdaw, balatro_native` (`mimalloc_v2`, `JACKDAW_TURBO=True`) | **PASS** (`.venvs/py-j130` stock wheel untouched) |
 
 ### Reproducing the Isolated Wheel & `jackdaw-core` Patch
