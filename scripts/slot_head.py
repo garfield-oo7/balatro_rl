@@ -39,6 +39,56 @@ N_SLOTS = 436                   # the 218 plays and 218 discards of an 8-card ha
 G_PHASE_HAND, G_HANDS, G_DISCARDS, G_HAND_SIZE = 1, 13, 14, 15     # obs["global"] (jackdaw observation.py)
 N_CARD_FEATURES = 65            # sum 15, max 15, selected rank/suit 17, kept rank/suit 17, count 1
 HIDDEN = 64
+SLOT_ACTS = ("tanh", "softsign", "leaky_relu", "hardtanh", "silu")
+SLOT_ACT_IDS = {name: i for i, name in enumerate(SLOT_ACTS)}
+LEAKY_RELU_SLOPE = 0.1
+
+
+def make_slot_act(name: str) -> th.nn.Module:
+    """Build the validated slot_head activation module for `name`."""
+    if name == "tanh":
+        return th.nn.Tanh()
+    if name == "softsign":
+        return th.nn.Softsign()
+    if name == "leaky_relu":
+        return th.nn.LeakyReLU(LEAKY_RELU_SLOPE)
+    if name == "hardtanh":
+        return th.nn.Hardtanh(-1.0, 1.0)
+    if name == "silu":
+        return th.nn.SiLU()
+    raise ValueError(f"slot_act {name!r} not in {SLOT_ACTS}")
+
+
+def slot_act_name(policy: Any) -> str:
+    """Return the validated slot_head activation name for a SlotHeadPolicy."""
+    act = policy.slot_head[1]
+    if isinstance(act, th.nn.Tanh):
+        return "tanh"
+    if isinstance(act, th.nn.Softsign):
+        return "softsign"
+    if isinstance(act, th.nn.LeakyReLU) and abs(float(act.negative_slope) - LEAKY_RELU_SLOPE) < 1e-7:
+        return "leaky_relu"
+    if isinstance(act, th.nn.Hardtanh) and float(act.min_val) == -1.0 and float(act.max_val) == 1.0:
+        return "hardtanh"
+    if isinstance(act, th.nn.SiLU):
+        return "silu"
+    raise ValueError(f"Unsupported slot_head activation {act!r}; expected one of {SLOT_ACTS}")
+
+
+def slot_act_id(policy: Any) -> int:
+    """Return integer activation ID (0..4) for C++/Metal backends."""
+    return SLOT_ACT_IDS[slot_act_name(policy)]
+
+
+def is_supported_slot_act(module: th.nn.Module) -> bool:
+    """True when `module` is one of the 5 supported slot_head activation modules."""
+    if isinstance(module, (th.nn.Tanh, th.nn.Softsign, th.nn.SiLU)):
+        return True
+    if isinstance(module, th.nn.LeakyReLU):
+        return abs(float(module.negative_slope) - LEAKY_RELU_SLOPE) < 1e-7
+    if isinstance(module, th.nn.Hardtanh):
+        return float(module.min_val) == -1.0 and float(module.max_val) == 1.0
+    return False
 
 
 @functools.lru_cache(maxsize=1)
@@ -95,7 +145,7 @@ class _DensePreProjSlotHead(th.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2):
+    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2, act_id: int = 0):
         dtype, device = w1.dtype, w1.device
         n = hc.shape[0]
         sel_t, _ = layout_tables()
@@ -133,28 +183,63 @@ class _DensePreProjSlotHead(th.autograd.Function):
         h.add_(lay_proj[lay_i])
         h.add_(F.linear(pm, w_max))
         h.add_(F.linear(menu, w_menu))
-        h.tanh_()
+        if act_id == 0:
+            h.tanh_()
+            saved_h = h
+        elif act_id == 1:
+            h.div_(h.abs().add_(1.0))
+            saved_h = h
+        elif act_id == 2:
+            h = F.leaky_relu(h, negative_slope=LEAKY_RELU_SLOPE)
+            saved_h = h
+        elif act_id == 3:
+            h = F.hardtanh(h, -1.0, 1.0)
+            saved_h = h
+        elif act_id == 4:
+            # SiLU is not invertible from h alone; save pre-activation x for exact backward.
+            saved_h = h
+            h = F.silu(saved_h)
+        else:
+            raise ValueError(f"Unsupported act_id {act_id}")
         out = F.linear(h, w2, b2).squeeze(-1) * m_valid
-        ctx.save_for_backward(hc, oh, oh_sum, pm, menu, lay_i, latent, h, w1, w2)
+        ctx.save_for_backward(hc, oh, oh_sum, pm, menu, lay_i, latent, saved_h, w1, w2)
+        ctx.act_id = int(act_id)
         return out
 
     @staticmethod
     def backward(ctx, grad_out):
-        hc, oh, oh_sum, pm, menu, lay_i, latent, h, w1, w2 = ctx.saved_tensors
+        hc, oh, oh_sum, pm, menu, lay_i, latent, saved_h, w1, w2 = ctx.saved_tensors
         dtype, device = w1.dtype, w1.device
         n = hc.shape[0]
-        hidden = h.shape[-1]
+        hidden = saved_h.shape[-1]
         sel_t, _ = layout_tables()
         lay_static_t, valid_mask_t = _dense_preproj_tables()
 
         s_c = sel_t[lay_i].to(device=device, dtype=dtype)
         m_valid = valid_mask_t[lay_i].to(device=device, dtype=dtype)
         go = (grad_out * m_valid).reshape(-1, 1)
-        h_flat = h.reshape(-1, hidden)
+        sh_flat = saved_h.reshape(-1, hidden)
+        act_id = ctx.act_id
+        if act_id == 4:
+            sig = th.sigmoid(sh_flat)
+            h_flat = sh_flat * sig
+            dact = sig * (1.0 + sh_flat * (1.0 - sig))
+        else:
+            h_flat = sh_flat
+            if act_id == 0:
+                dact = h_flat.mul(h_flat).neg_().add_(1.0)
+            elif act_id == 1:
+                sp = h_flat.abs().neg_().add_(1.0)
+                dact = sp.mul_(sp)
+            elif act_id == 2:
+                dact = th.where(th.isnan(h_flat), h_flat, th.where(h_flat > 0.0, 1.0, LEAKY_RELU_SLOPE))
+            elif act_id == 3:
+                dact = th.where(th.isnan(h_flat), h_flat, th.where(h_flat.abs() < 1.0, 1.0, 0.0))
+            else:
+                raise ValueError(f"Unsupported act_id {act_id}")
         gw2 = go.t() @ h_flat
         gb2 = go.sum(0)
-        dh = go @ w2
-        dh.mul_(h_flat.mul(h_flat).neg_().add_(1.0))
+        dh = (go @ w2).mul_(dact)
         dh3 = dh.view(n, N_SLOTS, hidden)
 
         g_dec = dh3.sum(1)
@@ -173,7 +258,7 @@ class _DensePreProjSlotHead(th.autograd.Function):
         gw_lay = dh.t() @ lay_static_t[lay_i].to(device=device, dtype=dtype).reshape(-1, 3)
         gb1 = dh.sum(0)
         gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
-        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2
+        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None
 
 
 def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
@@ -230,13 +315,19 @@ def slot_features(hc: th.Tensor, sel: th.Tensor, in_hand: th.Tensor) -> th.Tenso
 
 
 class SlotHeadPolicy(ScoredMenuPolicy):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, slot_act: str = "tanh", **kwargs: Any) -> None:
+        if slot_act not in SLOT_ACTS:
+            raise ValueError(f"slot_act {slot_act!r} not in {SLOT_ACTS}")
         super().__init__(*args, **kwargs)
         if not self.discard:
             raise ValueError("SlotHeadPolicy needs the run10 encoding (honest and discard menus: five menu channels)")
+        self.slot_act = slot_act
         latent = self.mlp_extractor.latent_dim_pi
-        self.slot_head = th.nn.Sequential(th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys) + latent, HIDDEN), th.nn.Tanh(),
-                                          th.nn.Linear(HIDDEN, 1))
+        self.slot_head = th.nn.Sequential(
+            th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys) + latent, HIDDEN),
+            make_slot_act(slot_act),
+            th.nn.Linear(HIDDEN, 1),
+        )
         th.nn.init.zeros_(self.slot_head[-1].weight)
         th.nn.init.zeros_(self.slot_head[-1].bias)
         self._slot_obs: dict | None = None
@@ -282,6 +373,7 @@ class SlotHeadPolicy(ScoredMenuPolicy):
                 lin1.bias,
                 lin2.weight,
                 lin2.bias,
+                slot_act_id(self),
             )
             return out.index_copy(0, idx, F.pad(term, (0, out.shape[1] - N_SLOTS)))
         sel_t, kind_t = layout_tables()

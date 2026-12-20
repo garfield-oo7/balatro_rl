@@ -235,6 +235,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_lr.restype = None
         lib.metal_trainer_set_fast_tanh.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_fast_tanh.restype = None
+        lib.metal_trainer_set_slot_act.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_slot_act.restype = None
         lib.metal_trainer_set_na_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_na_mode.restype = None
         lib.metal_trainer_get_na_active.argtypes = [ctypes.c_void_p]
@@ -443,7 +445,7 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         return False
     if not (
         isinstance(policy.slot_head[0], nn.Linear) and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
-        and isinstance(policy.slot_head[1], nn.Tanh)
+        and slot_head.is_supported_slot_act(policy.slot_head[1])
         and isinstance(policy.slot_head[2], nn.Linear) and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
     ):
         return False
@@ -579,6 +581,8 @@ class V3MetalTrainer:
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
         lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
+        self.slot_act_id = slot_head.slot_act_id(cpu_policy)
+        lib.metal_trainer_set_slot_act(self._handle, self.slot_act_id)
         if self.metal_na:
             lib.metal_trainer_set_na_mode(self._handle, 1)
             if int(lib.metal_trainer_get_na_active(self._handle)) != 1:

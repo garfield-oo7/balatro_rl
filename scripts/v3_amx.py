@@ -61,7 +61,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("s_w2", ctypes.c_void_p), ("s_b2", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("slot_bias_idx", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
         ("combo_parent", ctypes.c_void_p), ("combo_added", ctypes.c_void_p),
-        ("fast_tanh", ctypes.c_int), ("w_menu_nonfinite", ctypes.c_int),
+        ("fast_tanh", ctypes.c_int), ("w_menu_nonfinite", ctypes.c_int), ("slot_act", ctypes.c_int),
         ("shop_key_col", ctypes.c_int), ("shop_ncards_col", ctypes.c_int),
         ("shop_base_n", ctypes.c_int), ("shop_base_w", ctypes.c_int),
         ("shop_cards_n", ctypes.c_int), ("shop_cards_w", ctypes.c_int),
@@ -445,6 +445,7 @@ class AMXRolloutActor:
             raise RuntimeError("v3_amx native library is unavailable on this host")
         self.pol = pol
         self.lib = lib
+        self.slot_act_id = slot_head.slot_act_id(pol)
         if use_gcd is None:
             use_gcd = 0 if os.environ.get("BALATRO_AMX_GCD", "1") in ("", "0", "false", "False") else 1
         self.use_gcd = int(use_gcd)
@@ -717,6 +718,7 @@ class AMXRolloutActor:
         W.combo_added = self.combo_added_u8.data_ptr()
         W.fast_tanh = 1 if self.fast_tanh else 0
         W.w_menu_nonfinite = 0 if bool(th.isfinite(w1[:, 67:72]).all().item()) else 1
+        W.slot_act = self.slot_act_id
 
         W.shop_key_col = int(shop_view.KEY)
         W.shop_ncards_col = int(shop_view.NCARDS)

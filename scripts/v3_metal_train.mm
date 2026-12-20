@@ -644,7 +644,19 @@ static inline float2 clamped_fast_tanh_f2(float2 x) {
     return select(t, x, isnan(x));
 }
 
-template <bool FAST_TANH>
+template <int ACT_MODE>
+static inline float2 slot_act_f2(float2 x) {
+    if (ACT_MODE == 2) return x / (float2(1.0f) + fabs(x));
+    if (ACT_MODE == 3) return select(x * 0.1f, x, x > float2(0.0f));
+    if (ACT_MODE == 4) {
+        float2 c = clamp(x, float2(-1.0f), float2(1.0f));
+        return select(c, x, isnan(x));
+    }
+    if (ACT_MODE == 5) return x / (float2(1.0f) + exp(-x));
+    return (ACT_MODE == 1) ? clamped_fast_tanh_f2(x) : tanh(x);
+}
+
+template <int ACT_MODE>
 static inline void slot_fwd_paired_f2_impl(
     device const float*  hc_h,
     device const float2* card_proj,
@@ -760,10 +772,11 @@ static inline void slot_fwd_paired_f2_impl(
                 p = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], p);
                 d = fma(simd_shuffle(my_val, (ushort)(20 + k)), wmn[k], d);
             }
-            float2 hpv = FAST_TANH ? clamped_fast_tanh_f2(p) : tanh(p);
-            float2 hdv = FAST_TANH ? clamped_fast_tanh_f2(d) : tanh(d);
-            h_out[b_base_h + s * 32 + lane] = hpv;
-            h_out[b_base_h + (s + nc) * 32 + lane] = hdv;
+            float2 hpv = slot_act_f2<ACT_MODE>(p);
+            float2 hdv = slot_act_f2<ACT_MODE>(d);
+            // SiLU (ACT_MODE==5) is non-invertible from h; save pre-activation x for exact backward!
+            h_out[b_base_h + s * 32 + lane] = (ACT_MODE == 5) ? p : hpv;
+            h_out[b_base_h + (s + nc) * 32 + lane] = (ACT_MODE == 5) ? d : hdv;
             float sp = simd_sum(fma(hpv.x, w2v.x, hpv.y * w2v.y));
             float sd = simd_sum(fma(hdv.x, w2v.x, hdv.y * w2v.y));
             if (lane == 0) {
@@ -774,8 +787,8 @@ static inline void slot_fwd_paired_f2_impl(
             float2 a = base + wk_single;
             #pragma unroll
             for (int k = 0; k < 5; k++) a = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], a);
-            float2 hv = FAST_TANH ? clamped_fast_tanh_f2(a) : tanh(a);
-            h_out[b_base_h + s * 32 + lane] = hv;
+            float2 hv = slot_act_f2<ACT_MODE>(a);
+            h_out[b_base_h + s * 32 + lane] = (ACT_MODE == 5) ? a : hv;
             float sp = simd_sum(fma(hv.x, w2v.x, hv.y * w2v.y));
             if (lane == 0) out[b_base_out + s] = sp + b2_val;
         }
@@ -812,59 +825,90 @@ kernel void slot_fwd_paired_f2(
 {
     threadgroup float tg_hc[9 * 15];
     threadgroup float2 tg_cp[9 * 32];
-    slot_fwd_paired_f2_impl<false>(
+    slot_fwd_paired_f2_impl<0>(
         hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
         bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
 }
 
-kernel void slot_fwd_paired_f2_fast(
-    device const float*  hc_h        [[buffer(0)]],
-    device const float2* card_proj   [[buffer(1)]],
-    device const float2* dec_proj    [[buffer(2)]],
-    device const float*  menu_all    [[buffer(3)]],
-    device const uchar*  card_idx    [[buffer(4)]],
-    device const uchar*  card_cnt    [[buffer(5)]],
-    device const int*    lay_all     [[buffer(6)]],
-    device const int*    h_ncombos   [[buffer(7)]],
-    device const int*    bi_hand     [[buffer(8)]],
-    device const float*  w_max       [[buffer(9)]],
-    device const float*  w_menu      [[buffer(10)]],
-    device const float*  w_lay       [[buffer(11)]],
-    device const float2* w2          [[buffer(12)]],
-    device const float*  b2          [[buffer(13)]],
-    device float2*       h_out       [[buffer(14)]],
-    device float*        out         [[buffer(15)]],
-    constant int&        chunks      [[buffer(16)]],
-    uint2 tgp [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_simdgroup]])
-{
-    threadgroup float tg_hc[9 * 15];
-    threadgroup float2 tg_cp[9 * 32];
-    slot_fwd_paired_f2_impl<true>(
-        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
-        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
+#define DEFINE_SLOT_FWD_KERNEL(NAME, MODE) \
+kernel void NAME( \
+    device const float*  hc_h        [[buffer(0)]], \
+    device const float2* card_proj   [[buffer(1)]], \
+    device const float2* dec_proj    [[buffer(2)]], \
+    device const float*  menu_all    [[buffer(3)]], \
+    device const uchar*  card_idx    [[buffer(4)]], \
+    device const uchar*  card_cnt    [[buffer(5)]], \
+    device const int*    lay_all     [[buffer(6)]], \
+    device const int*    h_ncombos   [[buffer(7)]], \
+    device const int*    bi_hand     [[buffer(8)]], \
+    device const float*  w_max       [[buffer(9)]], \
+    device const float*  w_menu      [[buffer(10)]], \
+    device const float*  w_lay       [[buffer(11)]], \
+    device const float2* w2          [[buffer(12)]], \
+    device const float*  b2          [[buffer(13)]], \
+    device float2*       h_out       [[buffer(14)]], \
+    device float*        out         [[buffer(15)]], \
+    constant int&        chunks      [[buffer(16)]], \
+    uint2 tgp [[threadgroup_position_in_grid]], \
+    uint lane [[thread_index_in_simdgroup]]) \
+{ \
+    threadgroup float tg_hc[9 * 15]; \
+    threadgroup float2 tg_cp[9 * 32]; \
+    slot_fwd_paired_f2_impl<MODE>( \
+        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos, \
+        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane); \
 }
+
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_fast, 1)
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_softsign, 2)
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_leaky_relu, 3)
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_hardtanh, 4)
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_silu, 5)
 
 // 11. Paired Play+Discard float2 SIMDgroup SlotHead Backward (1 TG per hand -> zero tail imbalance!)
-kernel void slot_bwd_paired_f2(
-    device const float*  grad_out    [[buffer(0)]],  // (n_h, 436)
-    device const float2* h_in        [[buffer(1)]],  // (n_h, 436, 32) float2
-    device const float*  hc_h        [[buffer(2)]],  // (n_h, 8, 15)
-    device const float*  menu_all    [[buffer(3)]],  // (Total, 436, 5)
-    device const uchar*  card_idx    [[buffer(4)]],  // (9, 218, 5)
-    device const uchar*  card_cnt    [[buffer(5)]],  // (9, 218)
-    device const int*    lay_all     [[buffer(6)]],  // (Total,)
-    device const int*    h_ncombos   [[buffer(7)]],  // (9,)
-    device const int*    bi_hand     [[buffer(8)]],  // (n_h,)
-    device const float2* w2          [[buffer(9)]],  // (32,) float2
-    device float2*       g_dec_out   [[buffer(10)]], // (n_h, 32) float2
-    device float2*       g_card_out  [[buffer(11)]], // (n_h, 8, 32) float2
-    device float*        part_gw     [[buffer(12)]], // (n_buckets, 64, 25)
-    device float*        part_gb2    [[buffer(13)]], // (n_buckets,)
-    constant int&        N_real      [[buffer(14)]],
-    constant int&        n_buckets   [[buffer(15)]],
-    uint tgp_x [[threadgroup_position_in_grid]],
-    uint lane  [[thread_index_in_simdgroup]])
+template <int BWD_MODE>
+static inline void slot_bwd_act_f2(float2 saved, thread float2& h_val, thread float2& d_val) {
+    if (BWD_MODE == 4) {
+        float2 sig = float2(1.0f) / (float2(1.0f) + exp(-saved));
+        h_val = saved * sig;
+        d_val = sig * (float2(1.0f) + saved * (float2(1.0f) - sig));
+        return;
+    }
+    h_val = saved;
+    if (BWD_MODE == 1) {
+        float2 sp = float2(1.0f) - fabs(saved);
+        d_val = sp * sp;
+    } else if (BWD_MODE == 2) {
+        d_val = select(select(float2(0.1f), float2(1.0f), saved > float2(0.0f)), saved, isnan(saved));
+    } else if (BWD_MODE == 3) {
+        d_val = select(select(float2(0.0f), float2(1.0f), fabs(saved) < float2(1.0f)), saved, isnan(saved));
+    } else {
+        d_val = float2(1.0f) - saved * saved;
+    }
+}
+
+template <int BWD_MODE>
+static inline void slot_bwd_paired_f2_impl(
+    device const float*  grad_out,
+    device const float2* h_in,
+    device const float*  hc_h,
+    device const float*  menu_all,
+    device const uchar*  card_idx,
+    device const uchar*  card_cnt,
+    device const int*    lay_all,
+    device const int*    h_ncombos,
+    device const int*    bi_hand,
+    device const float2* w2,
+    device float2*       g_dec_out,
+    device float2*       g_card_out,
+    device float*        part_gw,
+    device float*        part_gb2,
+    int                  N_real,
+    int                  n_buckets,
+    threadgroup float*   tg_hc,
+    threadgroup float2*  tg_gcard,
+    uint tgp_x,
+    uint lane)
 {
     int bucket = (int)tgp_x;
     int j0 = (int)lane * 2;
@@ -879,8 +923,6 @@ kernel void slot_bwd_paired_f2(
     float2 acc_b1 = float2(0.0f);
     float acc_b2 = 0.0f;
 
-    threadgroup float tg_hc[9 * 15];
-    threadgroup float2 tg_gcard[9 * 32]; // row 8 = dummy sink -> branchless 5-card scatter!
     if (lane < 15) tg_hc[120 + lane] = 0.0f;
 
     for (int n_idx = bucket; n_idx < N_real; n_idx += n_buckets) {
@@ -927,17 +969,19 @@ kernel void slot_bwd_paired_f2(
                 }
 
                 float go_p = grad_out[b_base_go + s];
-                float2 hpv = h_in[b_base_h + s * 32 + lane];
+                float2 hpv, dact_p;
+                slot_bwd_act_f2<BWD_MODE>(h_in[b_base_h + s * 32 + lane], hpv, dact_p);
                 acc_w2 = fma(go_p, hpv, acc_w2);
-                float2 dhp = (go_p * w2v) * (float2(1.0f) - hpv * hpv);
+                float2 dhp = (go_p * w2v) * dact_p;
 
                 float2 dh_sum = dhp;
                 if (both) {
                     float go_d = grad_out[b_base_go + s + nc];
                     if (lane == 0) acc_b2 += (go_p + go_d);
-                    float2 hdv = h_in[b_base_h + (s + nc) * 32 + lane];
+                    float2 hdv, dact_d;
+                    slot_bwd_act_f2<BWD_MODE>(h_in[b_base_h + (s + nc) * 32 + lane], hdv, dact_d);
                     acc_w2 = fma(go_d, hdv, acc_w2);
-                    float2 dhd = (go_d * w2v) * (float2(1.0f) - hdv * hdv);
+                    float2 dhd = (go_d * w2v) * dact_d;
                     dh_sum += dhd;
                     acc_wlay[1] += dhp;
                     acc_wlay[2] += dhd;
@@ -982,6 +1026,40 @@ kernel void slot_bwd_paired_f2(
     part_gw[bk_base + 24 * 64 + j0] = acc_b1.x; part_gw[bk_base + 24 * 64 + j1] = acc_b1.y;
     if (lane == 0) part_gb2[bucket] = acc_b2;
 }
+
+#define DEFINE_SLOT_BWD_KERNEL(NAME, MODE) \
+kernel void NAME( \
+    device const float*  grad_out    [[buffer(0)]], \
+    device const float2* h_in        [[buffer(1)]], \
+    device const float*  hc_h        [[buffer(2)]], \
+    device const float*  menu_all    [[buffer(3)]], \
+    device const uchar*  card_idx    [[buffer(4)]], \
+    device const uchar*  card_cnt    [[buffer(5)]], \
+    device const int*    lay_all     [[buffer(6)]], \
+    device const int*    h_ncombos   [[buffer(7)]], \
+    device const int*    bi_hand     [[buffer(8)]], \
+    device const float2* w2          [[buffer(9)]], \
+    device float2*       g_dec_out   [[buffer(10)]], \
+    device float2*       g_card_out  [[buffer(11)]], \
+    device float*        part_gw     [[buffer(12)]], \
+    device float*        part_gb2    [[buffer(13)]], \
+    constant int&        N_real      [[buffer(14)]], \
+    constant int&        n_buckets   [[buffer(15)]], \
+    uint tgp_x [[threadgroup_position_in_grid]], \
+    uint lane  [[thread_index_in_simdgroup]]) \
+{ \
+    threadgroup float tg_hc[9 * 15]; \
+    threadgroup float2 tg_gcard[9 * 32]; \
+    slot_bwd_paired_f2_impl<MODE>( \
+        grad_out, h_in, hc_h, menu_all, card_idx, card_cnt, lay_all, h_ncombos, bi_hand, \
+        w2, g_dec_out, g_card_out, part_gw, part_gb2, N_real, n_buckets, tg_hc, tg_gcard, tgp_x, lane); \
+}
+
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2, 0)
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_softsign, 1)
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_leaky_relu, 2)
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_hardtanh, 3)
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_silu, 4)
 
 // 12a. Stage-1 parallel split-bucket reduction of slot part_gw (n_buckets, 25, 64) -> part_red (8, 25, 64)
 //      25 x 8 = 200 TGs x 64 threads -> 100% coalesced, fills all 16 GPU cores!
@@ -4586,7 +4664,9 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_add_row_bias = nil;
     id<MTLComputePipelineState> p_slot_fwd = nil;
     id<MTLComputePipelineState> p_slot_fwd_fast = nil;
+    id<MTLComputePipelineState> p_slot_fwd_act[5] = {};
     id<MTLComputePipelineState> p_slot_bwd = nil;
+    id<MTLComputePipelineState> p_slot_bwd_act[5] = {};
     id<MTLComputePipelineState> p_slot_red_p1 = nil;
     id<MTLComputePipelineState> p_slot_red = nil;
     id<MTLComputePipelineState> p_gather_128 = nil;
@@ -4631,6 +4711,7 @@ struct MetalTrainerEngine {
     // Model dimensions
     int d_pi = 12439;
     bool fast_tanh = false;
+    int slot_act = 0; // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     // Opt-in Tier B Metal 4 Neural Accelerators (0=off, 1=hybrid FP16-fwd/BF16-bwd)
     int na_mode = 0;
     bool na_ready = false;
@@ -5090,9 +5171,19 @@ struct MetalTrainerEngine {
         p_prep_slot_w  = make_pso(@"prep_slot_weights");
         p_slot_oh      = make_pso(@"slot_oh_prep_split");
         p_add_row_bias = make_pso(@"add_row_bias_inplace");
-        p_slot_fwd     = make_pso(@"slot_fwd_paired_f2");
-        p_slot_fwd_fast= make_pso(@"slot_fwd_paired_f2_fast");
-        p_slot_bwd     = make_pso(@"slot_bwd_paired_f2");
+        p_slot_fwd        = make_pso(@"slot_fwd_paired_f2");
+        p_slot_fwd_fast   = make_pso(@"slot_fwd_paired_f2_fast");
+        p_slot_fwd_act[0] = p_slot_fwd;
+        p_slot_fwd_act[1] = make_pso(@"slot_fwd_paired_f2_softsign");
+        p_slot_fwd_act[2] = make_pso(@"slot_fwd_paired_f2_leaky_relu");
+        p_slot_fwd_act[3] = make_pso(@"slot_fwd_paired_f2_hardtanh");
+        p_slot_fwd_act[4] = make_pso(@"slot_fwd_paired_f2_silu");
+        p_slot_bwd        = make_pso(@"slot_bwd_paired_f2");
+        p_slot_bwd_act[0] = p_slot_bwd;
+        p_slot_bwd_act[1] = make_pso(@"slot_bwd_paired_f2_softsign");
+        p_slot_bwd_act[2] = make_pso(@"slot_bwd_paired_f2_leaky_relu");
+        p_slot_bwd_act[3] = make_pso(@"slot_bwd_paired_f2_hardtanh");
+        p_slot_bwd_act[4] = make_pso(@"slot_bwd_paired_f2_silu");
         p_slot_red_p1  = make_pso(@"slot_red_p1");
         p_slot_red     = make_pso(@"reduce_and_assemble_slot_grads");
         p_gather_128   = make_pso(@"gather_rows_128");
@@ -6276,7 +6367,10 @@ struct MetalTrainerEngine {
                             [enc dispatchThreads:MTLSizeMake(64, n_h, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 
                             int chunks = 8;
-                            [enc setComputePipelineState:(fast_tanh ? p_slot_fwd_fast : p_slot_fwd)];
+                            id<MTLComputePipelineState> slot_fwd_pso = (slot_act == 0)
+                                ? (fast_tanh ? p_slot_fwd_fast : p_slot_fwd)
+                                : p_slot_fwd_act[slot_act];
+                            [enc setComputePipelineState:slot_fwd_pso];
                             [enc setBuffer:b_hc_h offset:0 atIndex:0];
                             [enc setBuffer:b_card_proj offset:0 atIndex:1];
                             [enc setBuffer:b_dec_proj offset:0 atIndex:2];
@@ -6757,7 +6851,7 @@ struct MetalTrainerEngine {
                         int n_buckets = n_h; // 1 TG per hand -> zero tail-wave imbalance!
                         {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                            [enc setComputePipelineState:p_slot_bwd];
+                            [enc setComputePipelineState:p_slot_bwd_act[slot_act]];
                             [enc setBuffer:b_g_slot_out offset:0 atIndex:0];
                             [enc setBuffer:b_h_slot offset:0 atIndex:1];
                             [enc setBuffer:b_hc_h offset:0 atIndex:2];
@@ -7313,6 +7407,11 @@ void metal_trainer_set_lr(void* handle, double lr) {
 
 void metal_trainer_set_fast_tanh(void* handle, int enabled) {
     ((MetalTrainerEngine*)handle)->fast_tanh = (enabled != 0);
+}
+
+void metal_trainer_set_slot_act(void* handle, int mode) {
+    int m = (mode >= 0 && mode <= 4) ? mode : 0;
+    ((MetalTrainerEngine*)handle)->slot_act = m;
 }
 
 void metal_trainer_set_na_mode(void* handle, int mode) {

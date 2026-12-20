@@ -301,6 +301,7 @@ struct ActorWeights {
     const uint8_t* combo_added;   // (9, 218) added card index 0..7 for tree-DP
     int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
     int            w_menu_nonfinite; // 1 if any element of slot_head[0].weight[:, 67:72] is non-finite (disables 0-skip)
+    int            slot_act;      // 0 = tanh, 1 = softsign, 2 = leaky_relu(0.1), 3 = hardtanh, 4 = silu
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -349,6 +350,22 @@ static constexpr int MOVE_JOKERS_N = 16;
 static constexpr int MOVE_REFS_N = 32;
 static constexpr int MOVE_REFS_W = 5;
 static constexpr int MOVE_ROW_IN_W = 83;
+
+static inline float32x4_t softsign_vec(float32x4_t x) {
+    // Exact IEEE-754 float32 softsign: x / (1 + |x|). Propagates NaN -> NaN and +-Inf -> NaN.
+    return vdivq_f32(x, vaddq_f32(vdupq_n_f32(1.0f), vabsq_f32(x)));
+}
+
+static inline float32x4_t leaky_relu_vec(float32x4_t x) {
+    // Exact IEEE-754 LeakyReLU(0.1). NaN > 0 is false -> 0.1f * NaN = NaN.
+    return vbslq_f32(vcgtq_f32(x, vdupq_n_f32(0.0f)), x, vmulq_f32(x, vdupq_n_f32(0.1f)));
+}
+
+static inline float32x4_t hardtanh_vec(float32x4_t x) {
+    // Exact IEEE-754 Hardtanh(-1, 1) with explicit NaN preservation.
+    float32x4_t c = vminq_f32(vmaxq_f32(x, vdupq_n_f32(-1.0f)), vdupq_n_f32(1.0f));
+    return vbslq_f32(vceqq_f32(x, x), c, x);
+}
 
 static inline float32x4_t fast_tanhf_vec(float32x4_t x) {
     // Exact Gauss continued-fraction Pade [13/12] (all strictly positive coefficients -> zero cancellation),
@@ -1423,82 +1440,93 @@ static int rollout_forward_amx_chunk(
             float* lg = out_logits + (size_t)b * A_DIM;
             const bool w_menu_nf = (W->w_menu_nonfinite != 0);
 
-            if (W->fast_tanh) {
-                auto eval_b2 = [&](const float* br, const float* dp, int slot_idx) -> float {
-                    const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
-                    const bool any_m = w_menu_nf || (mv0 != 0.0f) || (mv1 != 0.0f) || (mv2 != 0.0f) || (mv3 != 0.0f) || (mv4 != 0.0f);
-                    float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
-                    float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
-                    if (!any_m) {
+            if (W->slot_act == 1 || W->slot_act == 2 || W->slot_act == 3 || (W->slot_act == 0 && W->fast_tanh)) {
+                auto run_fused = [&](auto act_fn) {
+                    auto eval_fused = [&](const float* br, const float* dp, int slot_idx) -> float {
+                        const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
+                        const bool any_m = w_menu_nf || (mv0 != 0.0f) || (mv1 != 0.0f) || (mv2 != 0.0f) || (mv3 != 0.0f) || (mv4 != 0.0f);
+                        float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+                        float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
+                        if (!any_m) {
+                            for (int j = 0; j < 64; j += 16) {
+                                float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
+                                float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
+                                float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
+                                float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
+                                acc0 = vfmaq_f32(acc0, act_fn(r0), vld1q_f32(w2 + j +  0));
+                                acc1 = vfmaq_f32(acc1, act_fn(r1), vld1q_f32(w2 + j +  4));
+                                acc2 = vfmaq_f32(acc2, act_fn(r2), vld1q_f32(w2 + j +  8));
+                                acc3 = vfmaq_f32(acc3, act_fn(r3), vld1q_f32(w2 + j + 12));
+                            }
+                            return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                        }
+                        const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
+                                          vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                        const bool do0 = w_menu_nf || (mv0 != 0.0f);
+                        const bool do1 = w_menu_nf || (mv1 != 0.0f);
+                        const bool do2 = w_menu_nf || (mv2 != 0.0f);
+                        const bool do3 = w_menu_nf || (mv3 != 0.0f);
+                        const bool do4 = w_menu_nf || (mv4 != 0.0f);
                         for (int j = 0; j < 64; j += 16) {
                             float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
                             float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
                             float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
                             float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
-                            acc0 = vfmaq_f32(acc0, fast_tanhf_vec(r0), vld1q_f32(w2 + j +  0));
-                            acc1 = vfmaq_f32(acc1, fast_tanhf_vec(r1), vld1q_f32(w2 + j +  4));
-                            acc2 = vfmaq_f32(acc2, fast_tanhf_vec(r2), vld1q_f32(w2 + j +  8));
-                            acc3 = vfmaq_f32(acc3, fast_tanhf_vec(r3), vld1q_f32(w2 + j + 12));
+                            if (do0) {
+                                r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                            }
+                            if (do1) {
+                                r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                            }
+                            if (do2) {
+                                r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                            }
+                            if (do3) {
+                                r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                            }
+                            if (do4) {
+                                r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                            }
+                            acc0 = vfmaq_f32(acc0, act_fn(r0), vld1q_f32(w2 + j +  0));
+                            acc1 = vfmaq_f32(acc1, act_fn(r1), vld1q_f32(w2 + j +  4));
+                            acc2 = vfmaq_f32(acc2, act_fn(r2), vld1q_f32(w2 + j +  8));
+                            acc3 = vfmaq_f32(acc3, act_fn(r3), vld1q_f32(w2 + j + 12));
                         }
                         return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                    };
+                    for (int k = 0; k < len; ++k) {
+                        const int s = s0 + k;
+                        const float* br = base_buf + (size_t)k * 64;
+                        lg[s] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * 64, s);
+                        if (both) {
+                            const int sd = s + half;
+                            lg[sd] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * 64, sd);
+                        }
                     }
-                    const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
-                                      vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
-                    const bool do0 = w_menu_nf || (mv0 != 0.0f);
-                    const bool do1 = w_menu_nf || (mv1 != 0.0f);
-                    const bool do2 = w_menu_nf || (mv2 != 0.0f);
-                    const bool do3 = w_menu_nf || (mv3 != 0.0f);
-                    const bool do4 = w_menu_nf || (mv4 != 0.0f);
-                    for (int j = 0; j < 64; j += 16) {
-                        float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
-                        float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
-                        float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
-                        float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
-                        if (do0) {
-                            r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
-                        }
-                        if (do1) {
-                            r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
-                        }
-                        if (do2) {
-                            r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
-                        }
-                        if (do3) {
-                            r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
-                        }
-                        if (do4) {
-                            r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
-                        }
-                        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(r0), vld1q_f32(w2 + j +  0));
-                        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(r1), vld1q_f32(w2 + j +  4));
-                        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(r2), vld1q_f32(w2 + j +  8));
-                        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(r3), vld1q_f32(w2 + j + 12));
-                    }
-                    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
                 };
-                for (int k = 0; k < len; ++k) {
-                    const int s = s0 + k;
-                    const float* br = base_buf + (size_t)k * 64;
-                    lg[s] += eval_b2(br, hp.dp_lp + (size_t)bidx_l[s] * 64, s);
-                    if (both) {
-                        const int sd = s + half;
-                        lg[sd] += eval_b2(br, hp.dp_lp + (size_t)bidx_l[sd] * 64, sd);
-                    }
+                if (W->slot_act == 1) {
+                    run_fused([](float32x4_t v) { return softsign_vec(v); });
+                } else if (W->slot_act == 2) {
+                    run_fused([](float32x4_t v) { return leaky_relu_vec(v); });
+                } else if (W->slot_act == 3) {
+                    run_fused([](float32x4_t v) { return hardtanh_vec(v); });
+                } else {
+                    run_fused([](float32x4_t v) { return fast_tanhf_vec(v); });
                 }
                 return;
             }
@@ -1575,7 +1603,8 @@ static int rollout_forward_amx_chunk(
                         }
                     }
                     int n_el = sl * 64;
-                    vvtanhf(h_strip, h_strip, &n_el);
+                    if (W->slot_act == 4) silu_inplace(h_strip, n_el);
+                    else vvtanhf(h_strip, h_strip, &n_el);
                     for (int i = 0; i < sl; ++i) {
                         const int slot_idx = s0 + st + i + slot_offset;
                         lg[slot_idx] += neon_dot64(h_strip + (size_t)i * 64, w2) + sb2;

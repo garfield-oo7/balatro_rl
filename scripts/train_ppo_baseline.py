@@ -554,6 +554,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "stays as before")
     p.add_argument("--joker-moves", action="store_true", default=argparse.SUPPRESS, help="arm J: 3-step network-learned "
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
+    p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
+                   help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
+    p.add_argument("--log-interval", type=int, default=argparse.SUPPRESS,
+                   help="rollouts between SB3 stdout/TensorBoard dumps (absent: 10 for --policy v3/v31, 1 for legacy)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
@@ -581,7 +585,7 @@ def build_parser() -> argparse.ArgumentParser:
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves")
+           "hand_cap", "joker_moves", "slot_act")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -589,7 +593,7 @@ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_sw
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "torch_threads", "native_threads", "keep_ckpt",
-                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates"})
+                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
 
 
 def is_v3(args) -> bool:
@@ -635,6 +639,8 @@ def check_v3_args(p, args) -> None:
                 f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
     if joker_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
+    if hasattr(args, "slot_act") and args.policy != "v3":
+        p.error(f"--slot-act is only supported with --policy v3 (not --policy {args.policy})")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
@@ -705,6 +711,10 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [args.max_steps] * n}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         want["joker_moves"] = [joker_moves_on(args)] * n
+    if args.policy == "v3":
+        import slot_head
+        have["slot_act"] = slot_head.slot_act_name(model.policy)
+        want["slot_act"] = getattr(args, "slot_act", "tanh")
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
@@ -752,6 +762,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--keep-ckpt-every and --keep-ckpt-at need --keep-ckpt")
     if getattr(args, "keep_ckpt", 1) < 1:
         p.error("--keep-ckpt needs N >= 1 (leave it out to keep every checkpoint)")
+    if getattr(args, "log_interval", 1) < 1:
+        p.error("--log-interval needs N >= 1")
     if hasattr(args, "deal_seed") and not args.seed_in_prefix:
         p.error("--deal-seed needs --seed-in-prefix (it sets the TRAIN<n>x prefix)")
     if reseeded(args) and not (args.resume or args.init_from):
@@ -857,6 +869,8 @@ def policy_kwargs_of(args) -> dict:
         if not (args.scored_menu or args.honest_menu):
             raise SystemExit("--menu-init needs a scored-menu recipe (--scored-menu or --honest-menu)")
         kw["menu_w_init"] = float(args.menu_init)
+    if hasattr(args, "slot_act"):
+        kw["slot_act"] = args.slot_act
     return kw
 
 
@@ -1323,10 +1337,12 @@ def main() -> None:
     if bundle is not None:                                   # last: building and loading drew from them
         v3t.restore_rng(model, bundle)
     stop_at_boundary = v3t.StopAtBoundary if is_v3(args) else ()   # () catches nothing
+    log_interval = getattr(args, "log_interval", 10 if is_v3(args) else 1)
     t0 = time.perf_counter()
     try:
         try:
-            model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
+            model.learn(total_timesteps=remaining, callback=callbacks, log_interval=log_interval, tb_log_name="ppo",
+                        reset_num_timesteps=not start)
         except stop_at_boundary as stop:       # --stop-at: the bundle of this boundary is written; no final.zip
             print(f"--stop-at {args.stop_at}: stopped at the update boundary {stop.args[0]}; resume from "
                   f"{out / 'ckpt' / f'ppo_{stop.args[0]}_steps.zip'}")
