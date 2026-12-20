@@ -369,42 +369,120 @@ kernel void silu_bwd_elem(
     g_z[i] = g_a[i] * ds;
 }
 
-// 5. Coalesced column sum reduction: 1 TG = (32 cols x 8 row-stripes) = 256 threads -> 100% coalesced reads!
-kernel void col_sum_opt_z(
+// 5. Reduce independent row ranges, then combine them in ascending order.
+kernel void col_sum_split_p1(
     device const float* X      [[buffer(0)]], // (B, H)
     device const float* zscale [[buffer(1)]], // (B,) or dummy
-    device float*       out_b  [[buffer(2)]], // (H,)
-    device float*       out_z  [[buffer(3)]], // (H,) or dummy
+    device float*       part_b [[buffer(2)]], // (8, H)
+    device float*       part_z [[buffer(3)]], // (8, H) or dummy
     constant int&       B      [[buffer(4)]],
     constant int&       H      [[buffer(5)]],
-    constant int&       do_z   [[buffer(6)]],
-    uint tgp  [[threadgroup_position_in_grid]], // 0..ceil(H/32)-1
-    uint lane [[thread_index_in_simdgroup]],    // 0..31 -> column offset!
-    uint sid  [[simdgroup_index_in_threadgroup]]) // 0..7 -> row stripe!
+    constant int&       S      [[buffer(6)]], // number of row splits
+    constant int&       do_z   [[buffer(7)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
 {
-    int h = (int)tgp * 32 + (int)lane;
+    // Preserve the eight original accumulation chains in both layouts. For
+    // narrow matrices four groups share a 32-column tile, each loading four
+    // successive rows of its stripe at a time.
+    int stripe = (int)tgp.y % 8;
+    int width = 256 / S;
+    int h = (int)tgp.x * 32 + (int)tgp.y / 8 * width + (int)lane % width;
+    bool valid_h = (h < H);
     float acc = 0.0f, accz = 0.0f;
-    if (h < H) {
-        for (int b = (int)sid; b < B; b += 8) {
+    if (S == 8) {
+        if (!valid_h) return;
+        for (int b = stripe; b < B; b += 8) {
             float v = X[(size_t)b * H + h];
             acc += v;
             if (do_z) accz = fma(v, zscale[b], accz);
         }
-    }
-    threadgroup float tg0[8][32];
-    threadgroup float tg1[8][32];
-    tg0[sid][lane] = acc;
-    if (do_z) tg1[sid][lane] = accz;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sid == 0 && h < H) {
-        float s0 = 0.0f, s1 = 0.0f;
-        for (int r = 0; r < 8; r++) {
-            s0 += tg0[r][lane];
-            if (do_z) s1 += tg1[r][lane];
+    } else {
+        for (int b = stripe; b < B; b += 32) {
+            int row = b + ((int)lane / 8) * 8;
+            float x = (valid_h && row < B) ? X[(size_t)row * H + h] : 0.0f;
+            float z = (do_z && row < B) ? zscale[row] : 0.0f;
+            #pragma unroll
+            for (int i = 0; i < 4; ++i) {
+                if (b + 8 * i >= B) break;
+                ushort src = (ushort)(lane % 8 + 8 * i);
+                float v = simd_shuffle(x, src);
+                acc += v;
+                if (do_z) accz = fma(v, simd_shuffle(z, src), accz);
+            }
         }
-        out_b[h] = s0;
-        if (do_z) out_z[h] = s1;
     }
+    if ((int)lane < width && valid_h) {
+        part_b[stripe * H + h] = acc;
+        if (do_z) part_z[stripe * H + h] = accz;
+    }
+}
+
+kernel void col_sum_split_p2(
+    device const float* part_b [[buffer(0)]],
+    device const float* part_z [[buffer(1)]],
+    device float*       out_b  [[buffer(2)]],
+    device float*       out_z  [[buffer(3)]],
+    constant int&       H      [[buffer(4)]],
+    constant int&       do_z   [[buffer(5)]],
+    uint gid [[thread_position_in_grid]])
+{
+    int h = (int)gid;
+    if (h >= H) return;
+    float s0 = 0.0f, s1 = 0.0f;
+    for (int sp = 0; sp < 8; sp++) {
+        s0 += part_b[(size_t)sp * H + h];
+        if (do_z) s1 += part_z[(size_t)sp * H + h];
+    }
+    out_b[h] = s0;
+    if (do_z) out_z[h] = s1;
+}
+
+// 5b. Opt-in Tier B / O-4 parallel column reduction (zero simd_shuffle serial chain, det_ulp=0).
+kernel void col_sum_split_p1_par(
+    device const float* X      [[buffer(0)]],
+    device const float* zscale [[buffer(1)]],
+    device float*       part_b [[buffer(2)]], // (S, H)
+    device float*       part_z [[buffer(3)]], // (S, H) or dummy
+    constant int&       B      [[buffer(4)]],
+    constant int&       H      [[buffer(5)]],
+    constant int&       S      [[buffer(6)]], // 8 (wide) or 32 (narrow)
+    constant int&       do_z   [[buffer(7)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    int sp = (int)tgp.y;
+    int h = (int)tgp.x * 32 + (int)lane;
+    if (h >= H) return;
+    float acc = 0.0f, accz = 0.0f;
+    for (int b = sp; b < B; b += S) {
+        float v = X[(size_t)b * H + h];
+        acc += v;
+        if (do_z) accz = fma(v, zscale[b], accz);
+    }
+    part_b[(size_t)sp * H + h] = acc;
+    if (do_z) part_z[(size_t)sp * H + h] = accz;
+}
+
+kernel void col_sum_split_p2_par(
+    device const float* part_b [[buffer(0)]],
+    device const float* part_z [[buffer(1)]],
+    device float*       out_b  [[buffer(2)]],
+    device float*       out_z  [[buffer(3)]],
+    constant int&       H      [[buffer(4)]],
+    constant int&       S      [[buffer(5)]],
+    constant int&       do_z   [[buffer(6)]],
+    uint gid [[thread_position_in_grid]])
+{
+    int h = (int)gid;
+    if (h >= H) return;
+    float s0 = 0.0f, s1 = 0.0f;
+    for (int sp = 0; sp < S; sp++) {
+        s0 += part_b[(size_t)sp * H + h];
+        if (do_z) s1 += part_z[(size_t)sp * H + h];
+    }
+    out_b[h] = s0;
+    if (do_z) out_z[h] = s1;
 }
 
 // 6. Sparse Linear + LayerNorm backward assembly (caches g_lin_b & g_go_z in threadgroup memory!)
@@ -559,27 +637,36 @@ kernel void add_row_bias_inplace(
     if (c < C && r < R) X[(size_t)r * C + c] += bias[c];
 }
 
-// 10. Paired Play+Discard float2 SIMDgroup SlotHead Forward (16.6 ms / 20 mb on M5 Pro!)
-kernel void slot_fwd_paired_f2(
-    device const float*  hc_h        [[buffer(0)]],  // (n_h, 8, 15)
-    device const float2* card_proj   [[buffer(1)]],  // (n_h, 8, 32) float2
-    device const float2* dec_proj    [[buffer(2)]],  // (n_h, 32) float2 (already includes b1!)
-    device const float*  menu_all    [[buffer(3)]],  // (Total, 436, 5)
-    device const uchar*  card_idx    [[buffer(4)]],  // (9, 218, 5)
-    device const uchar*  card_cnt    [[buffer(5)]],  // (9, 218)
-    device const int*    lay_all     [[buffer(6)]],  // (Total,)
-    device const int*    h_ncombos   [[buffer(7)]],  // (9,)
-    device const int*    bi_hand     [[buffer(8)]],  // (n_h,)
-    device const float*  w_max       [[buffer(9)]],  // (64, 15)
-    device const float*  w_menu      [[buffer(10)]], // (64, 5)
-    device const float*  w_lay       [[buffer(11)]], // (64, 3)
-    device const float2* w2          [[buffer(12)]], // (32,) float2
-    device const float*  b2          [[buffer(13)]], // (1,)
-    device float2*       h_out       [[buffer(14)]], // (n_h, 436, 32) float2
-    device float*        out         [[buffer(15)]], // (n_h, 436)
-    constant int&        chunks      [[buffer(16)]],
-    uint2 tgp [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_simdgroup]])
+// 10. Paired Play+Discard float2 SIMDgroup SlotHead Forward (exact or opt-in clamped fast::tanh)
+static inline float2 clamped_fast_tanh_f2(float2 x) {
+    float2 c = clamp(x, float2(-10.0f), float2(10.0f));
+    float2 t = metal::fast::tanh(c);
+    return select(t, x, isnan(x));
+}
+
+template <bool FAST_TANH>
+static inline void slot_fwd_paired_f2_impl(
+    device const float*  hc_h,
+    device const float2* card_proj,
+    device const float2* dec_proj,
+    device const float*  menu_all,
+    device const uchar*  card_idx,
+    device const uchar*  card_cnt,
+    device const int*    lay_all,
+    device const int*    h_ncombos,
+    device const int*    bi_hand,
+    device const float*  w_max,
+    device const float*  w_menu,
+    device const float*  w_lay,
+    device const float2* w2,
+    device const float*  b2,
+    device float2*       h_out,
+    device float*        out,
+    int                  chunks,
+    threadgroup float*   tg_hc,
+    threadgroup float2*  tg_cp,
+    uint2 tgp,
+    uint lane)
 {
     int n_idx = (int)tgp.y;
     int chunk = (int)tgp.x;
@@ -610,8 +697,6 @@ kernel void slot_fwd_paired_f2(
         return;
     }
 
-    threadgroup float tg_hc[9 * 15];
-    threadgroup float2 tg_cp[9 * 32]; // row 8 = zero pad -> branchless 5-card sum!
     for (int idx = (int)lane; idx < 120; idx += 32) tg_hc[idx] = hc_h[(size_t)n_idx * 120 + idx];
     if (lane < 15) tg_hc[120 + lane] = 0.0f;
     for (int idx = (int)lane; idx < 256; idx += 32) tg_cp[idx] = card_proj[(size_t)n_idx * 256 + idx];
@@ -675,8 +760,8 @@ kernel void slot_fwd_paired_f2(
                 p = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], p);
                 d = fma(simd_shuffle(my_val, (ushort)(20 + k)), wmn[k], d);
             }
-            float2 hpv = tanh(p);
-            float2 hdv = tanh(d);
+            float2 hpv = FAST_TANH ? clamped_fast_tanh_f2(p) : tanh(p);
+            float2 hdv = FAST_TANH ? clamped_fast_tanh_f2(d) : tanh(d);
             h_out[b_base_h + s * 32 + lane] = hpv;
             h_out[b_base_h + (s + nc) * 32 + lane] = hdv;
             float sp = simd_sum(fma(hpv.x, w2v.x, hpv.y * w2v.y));
@@ -689,7 +774,7 @@ kernel void slot_fwd_paired_f2(
             float2 a = base + wk_single;
             #pragma unroll
             for (int k = 0; k < 5; k++) a = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], a);
-            float2 hv = tanh(a);
+            float2 hv = FAST_TANH ? clamped_fast_tanh_f2(a) : tanh(a);
             h_out[b_base_h + s * 32 + lane] = hv;
             float sp = simd_sum(fma(hv.x, w2v.x, hv.y * w2v.y));
             if (lane == 0) out[b_base_out + s] = sp + b2_val;
@@ -702,6 +787,62 @@ kernel void slot_fwd_paired_f2(
             if (s2 >= n_valid && s2 < N_SLOTS) out[b_base_out + s2] = 0.0f;
         }
     }
+}
+
+kernel void slot_fwd_paired_f2(
+    device const float*  hc_h        [[buffer(0)]],
+    device const float2* card_proj   [[buffer(1)]],
+    device const float2* dec_proj    [[buffer(2)]],
+    device const float*  menu_all    [[buffer(3)]],
+    device const uchar*  card_idx    [[buffer(4)]],
+    device const uchar*  card_cnt    [[buffer(5)]],
+    device const int*    lay_all     [[buffer(6)]],
+    device const int*    h_ncombos   [[buffer(7)]],
+    device const int*    bi_hand     [[buffer(8)]],
+    device const float*  w_max       [[buffer(9)]],
+    device const float*  w_menu      [[buffer(10)]],
+    device const float*  w_lay       [[buffer(11)]],
+    device const float2* w2          [[buffer(12)]],
+    device const float*  b2          [[buffer(13)]],
+    device float2*       h_out       [[buffer(14)]],
+    device float*        out         [[buffer(15)]],
+    constant int&        chunks      [[buffer(16)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    threadgroup float tg_hc[9 * 15];
+    threadgroup float2 tg_cp[9 * 32];
+    slot_fwd_paired_f2_impl<false>(
+        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
+        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
+}
+
+kernel void slot_fwd_paired_f2_fast(
+    device const float*  hc_h        [[buffer(0)]],
+    device const float2* card_proj   [[buffer(1)]],
+    device const float2* dec_proj    [[buffer(2)]],
+    device const float*  menu_all    [[buffer(3)]],
+    device const uchar*  card_idx    [[buffer(4)]],
+    device const uchar*  card_cnt    [[buffer(5)]],
+    device const int*    lay_all     [[buffer(6)]],
+    device const int*    h_ncombos   [[buffer(7)]],
+    device const int*    bi_hand     [[buffer(8)]],
+    device const float*  w_max       [[buffer(9)]],
+    device const float*  w_menu      [[buffer(10)]],
+    device const float*  w_lay       [[buffer(11)]],
+    device const float2* w2          [[buffer(12)]],
+    device const float*  b2          [[buffer(13)]],
+    device float2*       h_out       [[buffer(14)]],
+    device float*        out         [[buffer(15)]],
+    constant int&        chunks      [[buffer(16)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    threadgroup float tg_hc[9 * 15];
+    threadgroup float2 tg_cp[9 * 32];
+    slot_fwd_paired_f2_impl<true>(
+        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
+        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
 }
 
 // 11. Paired Play+Discard float2 SIMDgroup SlotHead Backward (1 TG per hand -> zero tail imbalance!)
@@ -1143,18 +1284,28 @@ kernel void csr_seg_sum_fwd(
 }
 
 // 22. Compute g_emb_rows (n_s, 8) = g_h (n_s, 64) @ row_w[:, 107:115] (64, 8)
-kernel void row_w_emb_bwd(
+kernel void row_w_emb_bwd_fast(
     device const float* g_h   [[buffer(0)]], // (n_s, 64)
     device const float* row_w [[buffer(1)]], // (64, 115)
     device float*       g_emb [[buffer(2)]], // (n_s, 8)
     constant int&       n_s   [[buffer(3)]],
-    uint2 gid [[thread_position_in_grid]])
+    uint tgp [[threadgroup_position_in_grid]],   // 0..ceil(n_s/32)-1
+    uint tid [[thread_index_in_threadgroup]])    // 0..255 -> r_loc=tid/8 (0..31), e=tid%8
 {
-    int e = (int)gid.x, r = (int)gid.y;
-    if (e >= 8 || r >= n_s) return;
+    threadgroup float tg_w[64][8];
+    // Load 64*8 = 512 floats once per 32 rows.
+    for (int i = (int)tid; i < 512; i += 256) {
+        int h = i >> 3, e = i & 7;
+        tg_w[h][e] = row_w[(size_t)h * 115 + 107 + e];
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    int r = (int)tgp * 32 + (int)(tid >> 3);
+    int e = (int)(tid & 7);
+    if (r >= n_s) return;
     const device float* gh = g_h + (size_t)r * 64;
     float acc = 0.0f;
-    for (int h = 0; h < 64; h++) acc = fma(gh[h], row_w[(size_t)h * 115 + 107 + e], acc);
+    #pragma unroll
+    for (int h = 0; h < 64; h++) acc = fma(gh[h], tg_w[h][e], acc);
     g_emb[(size_t)r * 8 + e] = acc;
 }
 
@@ -1263,7 +1414,7 @@ kernel void shop_ctx_bwd_prep(
 }
 
 // 24. Compute g_shop_offer_w (16, 16) and g_shop_offer_b (16,) over n_sh_dec shop decisions
-kernel void shop_offer_grad_w(
+kernel void shop_offer_grad_w_fast(
     device const float* g_e_it_z    [[buffer(0)]], // (n_sh_dec, 10, 16)
     device const int*   it_key_all  [[buffer(1)]], // (Total, 10)
     device const float* key_emb     [[buffer(2)]], // (V, 8)
@@ -1273,29 +1424,80 @@ kernel void shop_offer_grad_w(
     device float*       g_offer_b   [[buffer(6)]], // (16,)
     constant int&       n_sh_dec    [[buffer(7)]],
     constant int&       D_vf_flat   [[buffer(8)]],
-    uint2 gid [[thread_position_in_grid]])         // (in_k=0..15, out_o=0..15)
+    uint2 tgp  [[threadgroup_position_in_grid]],   // x=k(0..15), y=o(0..15) -> 256 TGs x 32 lanes
+    uint  lane [[thread_index_in_simdgroup]])
 {
-    int k = (int)gid.x, o = (int)gid.y;
-    if (k >= 16 || o >= 16) return;
+    int k = (int)tgp.x, o = (int)tgp.y;
+    // Each SIMD group owns one output. Gather 32 offers in parallel, but
+    // accumulate their products in deal order so even the last bit matches.
     float aw = 0.0f, ab = 0.0f;
-    for (int d = 0; d < n_sh_dec; d++) {
-        int b_orig = sh_dec_bi[d];
-        const device float* vf = vf_flat_all + (size_t)b_orig * D_vf_flat + 644;
-        for (int i = 0; i < 10; i++) {
-            float gz = g_e_it_z[((size_t)d * 10 + i) * 16 + o];
-            if (k == 0) ab += gz;
-            float xv;
+    int count = n_sh_dec * 10;
+    for (int start = 0; start < count; start += 32) {
+        int di = start + (int)lane;
+        float gz = 0.0f, xv = 0.0f;
+        if (di < count) {
+            int d = di / 10, i = di % 10;
+            int b_orig = sh_dec_bi[d];
+            gz = g_e_it_z[(size_t)di * 16 + o];
             if (k < 8) {
                 int ik = it_key_all[(size_t)b_orig * 10 + i];
                 xv = key_emb[(size_t)ik * 8 + k];
             } else {
-                xv = vf[i * 9 + 1 + (k - 8)];
+                xv = vf_flat_all[(size_t)b_orig * D_vf_flat + 644 + i * 9 + 1 + (k - 8)];
             }
-            aw = fma(gz, xv, aw);
+        }
+        #pragma unroll
+        for (int i = 0; i < 32; ++i) {
+            if (start + i < count) {
+                float g = simd_shuffle(gz, (ushort)i);
+                aw = fma(g, simd_shuffle(xv, (ushort)i), aw);
+                if (k == 0) ab += g;
+            }
         }
     }
-    g_offer_w[o * 16 + k] = aw;
-    if (k == 0) g_offer_b[o] = ab;
+    if (lane == 0) {
+        g_offer_w[o * 16 + k] = aw;
+        if (k == 0) g_offer_b[o] = ab;
+    }
+}
+
+// 24b. Opt-in Tier B / O-4 parallel shop_offer grad (32-lane parallel FMA + simd_sum, det_ulp=0).
+kernel void shop_offer_grad_w_par(
+    device const float* g_e_it_z    [[buffer(0)]], // (n_sh_dec, 10, 16)
+    device const int*   it_key_all  [[buffer(1)]], // (Total, 10)
+    device const float* key_emb     [[buffer(2)]], // (V, 8)
+    device const float* vf_flat_all [[buffer(3)]], // (Total, 919)
+    device const int*   sh_dec_bi   [[buffer(4)]], // (n_sh_dec,)
+    device float*       g_offer_w   [[buffer(5)]], // (16, 16)
+    device float*       g_offer_b   [[buffer(6)]], // (16,)
+    constant int&       n_sh_dec    [[buffer(7)]],
+    constant int&       D_vf_flat   [[buffer(8)]],
+    uint2 tgp  [[threadgroup_position_in_grid]],
+    uint  lane [[thread_index_in_simdgroup]])
+{
+    int k = (int)tgp.x, o = (int)tgp.y;
+    float aw = 0.0f, ab = 0.0f;
+    int count = n_sh_dec * 10;
+    for (int di = (int)lane; di < count; di += 32) {
+        int d = di / 10, i = di % 10;
+        int b_orig = sh_dec_bi[d];
+        float gz = g_e_it_z[(size_t)di * 16 + o];
+        float xv;
+        if (k < 8) {
+            int ik = it_key_all[(size_t)b_orig * 10 + i];
+            xv = key_emb[(size_t)ik * 8 + k];
+        } else {
+            xv = vf_flat_all[(size_t)b_orig * D_vf_flat + 644 + i * 9 + 1 + (k - 8)];
+        }
+        aw = fma(gz, xv, aw);
+        if (k == 0) ab += gz;
+    }
+    aw = simd_sum(aw);
+    if (k == 0) ab = simd_sum(ab);
+    if (lane == 0) {
+        g_offer_w[o * 16 + k] = aw;
+        if (k == 0) g_offer_b[o] = ab;
+    }
 }
 
 // 25. Inverted-CSR deterministic actor key_emb backward (128 threads = 16 stripes x 8 dims -> 16x faster on hot keys!)
@@ -1619,23 +1821,24 @@ kernel void critic_ln_lin_bwd_assemble(
 }
 
 // 31. Critic CSRSegSumMax backward (reads g_sum = g_tail[:, 0:64], g_max = g_tail[:, 64:128], exact tie-splitting!)
-kernel void critic_csr_seg_bwd(
-    device const float* h       [[buffer(0)]], // (n_s, 64)
-    device const int*   offs    [[buffer(1)]], // (B + 1,)
-    device const float* out_max [[buffer(2)]], // (B, 64)
-    device const float* g_tail  [[buffer(3)]], // (B, 136)
-    device float*       g_h     [[buffer(4)]], // (n_s, 64)
-    uint2 gid [[thread_position_in_grid]])
+kernel void critic_csr_seg_bwd_fast(
+    device const float* h          [[buffer(0)]], // (n_s, 64)
+    device const int*   sh_dec_b   [[buffer(1)]], // (n_sh_dec,)
+    device const int*   sh_dec_off [[buffer(2)]], // (n_sh_dec + 1,)
+    device const float* out_max    [[buffer(3)]], // (B, 64)
+    device const float* g_tail     [[buffer(4)]], // (B, 136)
+    device float*       g_h        [[buffer(5)]], // (n_s, 64)
+    uint2 gid [[thread_position_in_grid]])        // x = j (0..63), y = d_idx (0..n_sh_dec-1)
 {
-    int j = (int)gid.x, b = (int)gid.y;
+    int j = (int)gid.x, d = (int)gid.y;
     if (j >= 64) return;
-    int s = offs[b], e = offs[b + 1];
+    int s = sh_dec_off[d], e = sh_dec_off[d + 1];
     if (s == e) return;
+    int b = sh_dec_b[d];
     float gs = g_tail[(size_t)b * 136 + j];
     float gm = g_tail[(size_t)b * 136 + 64 + j];
     float mx = out_max[(size_t)b * 64 + j];
-    // Match PyTorch zero.scatter_reduce(..., "amax", include_self=False): when mx == 0.0f, PyTorch's
-    // backward counts the zero-initialized destination in the tie divisor (+1).
+    // PyTorch counts the zero-initialized destination in the tie divisor at zero.
     int n_ties = (mx == 0.0f) ? 1 : 0;
     for (int r = s; r < e; r++) if (h[(size_t)r * 64 + j] == mx) n_ties++;
     float gm_each = (n_ties > 0) ? (gm / (float)n_ties) : 0.0f;
@@ -1727,38 +1930,132 @@ kernel void adv_norm_stats(
 }
 
 // 34. Fused Logits Assembly (incl. act_b!) + MaskedCat + Exact PPO Loss & g_lp/g_ent!
-kernel void fused_logits_cat_ppo_fwd(
-    device const float* base_lg   [[buffer(0)]],  // (B, 2304) without act_b!
-    device const float* act_b     [[buffer(1)]],  // (2304,)
-    device const float* menu_all  [[buffer(2)]],  // (Total, 436, 5)
-    device const float* menu_w    [[buffer(3)]],  // (5,)
-    device const float* slot_out  [[buffer(4)]],  // (n_h, 436) or dummy
-    device const int*   hand_row  [[buffer(5)]],  // (B,) -1 or 0..n_h-1
-    device const uchar* shop_all  [[buffer(6)]],  // (Total,)
-    device const int*   sh_offs   [[buffer(7)]],  // (B+1,)
-    device const int*   sh_a      [[buffer(8)]],  // (n_s,) or dummy
-    device const float* z_shop    [[buffer(9)]],  // (n_s,) or dummy
-    device const uchar* masks_all [[buffer(10)]], // (Total, 2304)
-    device const int*   bi        [[buffer(11)]], // (B,)
-    device const int*   act_all   [[buffer(12)]], // (Total,)
-    device const float* olp_all   [[buffer(13)]], // (Total,)
-    device const float* adv_all   [[buffer(14)]], // (Total,)
-    device const float* adv_stat  [[buffer(15)]], // [mean, inv_std]
-    device float*       eff_lg    [[buffer(16)]], // (B, 2304)
-    device float*       out_lse   [[buffer(17)]], // (B, 2)
-    device float*       out_ent   [[buffer(18)]], // (B,)
-    device float*       out_glp   [[buffer(19)]], // (B,)
-    device float*       mb_rows   [[buffer(20)]], // (B, 4): [pg_loss_i, ent_i, clip_i, kl_i]
-    constant int&       B         [[buffer(21)]],
-    constant float&     clip_rng  [[buffer(22)]],
-    device const uchar* sub_all   [[buffer(23)]], // (Total,)
-    device const int*   mv_offs   [[buffer(24)]], // (B+1,)
-    device const int*   mv_a      [[buffer(25)]], // (n_m,) or dummy
-    device const float* z_move    [[buffer(26)]], // (n_m,) or dummy
-    uint b    [[threadgroup_position_in_grid]],
-    uint tid  [[thread_index_in_threadgroup]],
-    uint lane [[thread_index_in_simdgroup]],
-    uint sid  [[simdgroup_index_in_threadgroup]])
+inline void write_logits_grad(
+    thread const float* p_v, thread const float* lsm_v, thread const uchar* mks,
+    device const float* mn, device const float* elg, device const uchar* mk,
+    device const int* sh_offs, device const int* sh_a,
+    device const int* mv_offs, device const int* mv_a,
+    device float* gblg, device float* gso,
+    device float* g_z_shop, device float* g_z_move,
+    device float* part_gmw, threadgroup float (*tg_mw)[5], threadgroup int* tg_mva,
+    float max_v, float log_sum, float H, float sum_mp, float g_lp, float g_ent,
+    int act, int hrow, uchar is_sub, uchar is_shop, uint b, uint tid, uint lane, uint sid)
+{
+    int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
+    float l_gmw[5] = {0,0,0,0,0};
+
+    if (!is_sub && !is_shop) {
+        int mv_cnt = min(mv_e - mv_s, 32);
+        if (mv_cnt > 0) {
+            if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+        }
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            float gl = 0.0f;
+            if (mks[i]) {
+                float p = p_v[i];
+                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                float d_ent = -p * ((lsm_v[i] + 1.0f) + H - sum_mp);
+                gl = g_lp * d_lp + g_ent * d_ent;
+            }
+            if (mv_cnt > 0) {
+                for (int k = 0; k < mv_cnt; k++) {
+                    if (tg_mva[k] == a) { gl = 0.0f; break; }
+                }
+            }
+            gblg[a] = gl;
+            if (a < N_SLOTS) {
+                if (hrow >= 0) gso[a] = gl;
+                const device float* mna = mn + a * 5;
+                l_gmw[0] = fma(gl, mna[0], l_gmw[0]);
+                l_gmw[1] = fma(gl, mna[1], l_gmw[1]);
+                l_gmw[2] = fma(gl, mna[2], l_gmw[2]);
+                l_gmw[3] = fma(gl, mna[3], l_gmw[3]);
+                l_gmw[4] = fma(gl, mna[4], l_gmw[4]);
+            }
+        }
+        for (int k = 0; k < 5; k++) {
+            float sk = simd_sum(l_gmw[k]);
+            if (lane == 0) tg_mw[sid][k] = sk;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sid == 0 && lane < 5) {
+            float s = 0.0f;
+            for (int r = 0; r < 8; r++) s += tg_mw[r][lane];
+            part_gmw[b * 5 + lane] = s;
+        }
+        for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
+            int a = mv_a[r];
+            float gl = 0.0f;
+            if (mk[a]) {
+                float lsm = (elg[a] - max_v) - log_sum;
+                float p = exp(lsm);
+                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
+                gl = g_lp * d_lp + g_ent * d_ent;
+            }
+            g_z_move[r] = gl;
+        }
+    } else {
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            int a = i * 256 + (int)tid;
+            gblg[a] = 0.0f;
+            if (hrow >= 0 && a < N_SLOTS) gso[a] = 0.0f;
+        }
+        if (tid < 5) part_gmw[b * 5 + tid] = 0.0f;
+        if (is_shop) {
+            int s = sh_offs[b], e = sh_offs[b + 1];
+            for (int r = s + (int)tid; r < e; r += 256) {
+                int a = sh_a[r];
+                float gl = 0.0f;
+                if (mk[a]) {
+                    float lsm = (elg[a] - max_v) - log_sum;
+                    float p = exp(lsm);
+                    float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                    float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
+                    gl = g_lp * d_lp + g_ent * d_ent;
+                }
+                g_z_shop[r] = gl;
+            }
+        }
+        for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
+            int a = mv_a[r];
+            float gl = 0.0f;
+            if (mk[a]) {
+                float lsm = (elg[a] - max_v) - log_sum;
+                float p = exp(lsm);
+                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
+                gl = g_lp * d_lp + g_ent * d_ent;
+            }
+            g_z_move[r] = gl;
+        }
+    }
+}
+
+// A KL limit needs the losses before deciding whether to compute any gradients.
+// Otherwise each lane keeps its nine probabilities for the backward pass.
+template <bool fused>
+inline void logits_ppo(
+    device const float* base_lg, device const float* act_b, device const float* menu_all,
+    device const float* menu_w, device const float* slot_out, device const int* hand_row,
+    device const uchar* shop_all, device const int* sh_offs, device const int* sh_a,
+    device const float* z_shop,
+    device const uchar* sub_all, device const int* mv_offs, device const int* mv_a,
+    device const float* z_move,
+    device const uchar* masks_all, device const int* bi,
+    device const int* act_all, device const float* olp_all, device const float* adv_all,
+    device const float* adv_stat, device float* eff_lg, device float* mb_rows,
+    device float* out_lse, device float* out_ent, device float* out_glp,
+    device float* g_base_lg, device float* g_slot_out, device float* g_z_shop,
+    device float* g_z_move, device float* part_gmw,
+    int B, float clip_rng, float g_ent_val, uint b, uint tid, uint lane, uint sid,
+    threadgroup float& tg_act_val, threadgroup float* tg_max, threadgroup float* tg_sum,
+    threadgroup float* tg_ent, threadgroup float* tg_mp, threadgroup float& tg_glp,
+    threadgroup float (*tg_mw)[5], threadgroup int* tg_mva)
 {
     int b_orig = bi[b];
     const device float* blg = base_lg + (size_t)b * A_DIM;
@@ -1793,6 +2090,7 @@ kernel void fused_logits_cat_ppo_fwd(
             vals[i] = m ? elg[a] : -1e8f;
         }
     } else if (!is_shop) {
+        bool need_elg = (!fused) || (mv_s < mv_e);
         #pragma unroll
         for (int i = 0; i < 9; i++) {
             int a = i * 256 + (int)tid;
@@ -1802,7 +2100,7 @@ kernel void fused_logits_cat_ppo_fwd(
                 v += mw0 * mna[0] + mw1 * mna[1] + mw2 * mna[2] + mw3 * mna[3] + mw4 * mna[4];
                 if (hrow >= 0) v += so[a];
             }
-            elg[a] = v;
+            if (need_elg) elg[a] = v;
             uchar m = mk[a];
             mks[i] = m;
             vals[i] = m ? v : -1e8f;
@@ -1842,7 +2140,6 @@ kernel void fused_logits_cat_ppo_fwd(
 
     int act = act_all[b_orig];
     float local_max = -INFINITY;
-    threadgroup float tg_act_val;
     if (tid == 0) tg_act_val = -1e8f;
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
@@ -1852,10 +2149,6 @@ kernel void fused_logits_cat_ppo_fwd(
         if (mks[i]) local_max = max(local_max, vals[i]);
         if (a == act) tg_act_val = vals[i];
     }
-
-    threadgroup float tg_max[8];
-    threadgroup float tg_sum[8];
-    threadgroup float tg_ent[8];
 
     float smax = simd_max(local_max);
     if (lane == 0) tg_max[sid] = smax;
@@ -1884,27 +2177,37 @@ kernel void fused_logits_cat_ppo_fwd(
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float log_sum = log(tg_sum[0]);
 
+    float lsm_v[9];
+    float p_v[9];
     float local_ent = 0.0f;
+    float local_mp = 0.0f;
     #pragma unroll
     for (int i = 0; i < 9; i++) {
         if (mks[i]) {
             float lsm = (vals[i] - max_v) - log_sum;
-            local_ent -= exp(lsm) * lsm;
+            float p = exp(lsm);
+            lsm_v[i] = lsm;
+            p_v[i] = p;
+            local_ent -= p * lsm;
+            local_mp += p;
         }
     }
     float sent = simd_sum(local_ent);
-    if (lane == 0) tg_ent[sid] = sent;
+    float smp  = simd_sum(local_mp);
+    if (lane == 0) { tg_ent[sid] = sent; tg_mp[sid] = smp; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
-        float x = simd_sum((lane < 8) ? tg_ent[lane] : 0.0f);
+        float x_ent = simd_sum((lane < 8) ? tg_ent[lane] : 0.0f);
+        float x_mp  = simd_sum((lane < 8) ? tg_mp[lane]  : 0.0f);
         if (lane == 0) {
-            float ent = x;
+            tg_ent[0] = x_ent;
+            tg_mp[0]  = x_mp;
             float lp = (tg_act_val - max_v) - log_sum;
-            out_ent[b] = ent;
-            out_lse[2 * b + 0] = max_v;
-            out_lse[2 * b + 1] = log_sum;
-
-            // Exact PPO surrogate + subgradient matching PyTorch th.min + th.clamp!
+            if (!fused) {
+                out_ent[b] = x_ent;
+                out_lse[2 * b] = max_v;
+                out_lse[2 * b + 1] = log_sum;
+            }
             float log_ratio = lp - olp_all[b_orig];
             float ratio = exp(log_ratio);
             float adv = (adv_all[b_orig] - adv_stat[0]) * adv_stat[1];
@@ -1916,20 +2219,124 @@ kernel void fused_logits_cat_ppo_fwd(
             float dc = (ratio > lo && ratio < hi) ? 1.0f : 0.0f;
             float w1 = (s1 < s2) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
             float w2 = (s2 < s1) ? 1.0f : ((s1 == s2) ? 0.5f : 0.0f);
-            // A zero multiplier is an exact zero subgradient (clipped branch selected): never 0 * (+inf ratio) = NaN.
-            // A NaN ratio keeps the product so the NaN reaches the grad norm and the Adam step is skipped.
+            // The clipped branch has a zero subgradient, even if the ratio overflows.
+            // Keep NaN ratios visible so the gradient guard can skip the Adam step.
             float g_mult = w1 + w2 * dc;
-            out_glp[b] = (g_mult == 0.0f && !isnan(ratio)) ? 0.0f : (-(1.0f / (float)B) * g_mult * adv * ratio);
-
-            // IEEE min/clamp drop a NaN operand (min(NaN, x) = x, clamp(NaN) = lo): report NaN explicitly so a
-            // non-finite ratio or advantage never shows up as a finite pg_loss / clip_fraction.
+            tg_glp = (g_mult == 0.0f && !isnan(ratio)) ? 0.0f : (-(1.0f / (float)B) * g_mult * adv * ratio);
+            if (!fused) out_glp[b] = tg_glp;
             bool bad = isnan(ratio) || isnan(s1) || isnan(s2);
             mb_rows[4 * b + 0] = bad ? NAN : -min(s1, s2);
-            mb_rows[4 * b + 1] = -ent;
+            mb_rows[4 * b + 1] = -x_ent;
             mb_rows[4 * b + 2] = bad ? NAN : ((fabs(ratio - 1.0f) > clip_rng) ? 1.0f : 0.0f);
             mb_rows[4 * b + 3] = (ratio - 1.0f) - log_ratio;
         }
     }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    if (!fused) return;
+    device float* gblg = g_base_lg + (size_t)b * A_DIM;
+    device float* gso = hrow >= 0 ? g_slot_out + (size_t)hrow * N_SLOTS : nullptr;
+    float H = tg_ent[0];
+    float sum_mp = tg_mp[0];
+    float g_lp = tg_glp;
+    float g_ent = g_ent_val;
+    write_logits_grad(p_v, lsm_v, mks, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva,
+                      max_v, log_sum, H, sum_mp, g_lp, g_ent, act, hrow,
+                      is_sub, is_shop, b, tid, lane, sid);
+}
+
+kernel void fused_logits_cat_ppo_fwd(
+    device const float* base_lg   [[buffer(0)]],  // (B, 2304) without act_b!
+    device const float* act_b     [[buffer(1)]],  // (2304,)
+    device const float* menu_all  [[buffer(2)]],  // (Total, 436, 5)
+    device const float* menu_w    [[buffer(3)]],  // (5,)
+    device const float* slot_out  [[buffer(4)]],  // (n_h, 436) or dummy
+    device const int*   hand_row  [[buffer(5)]],  // (B,) -1 or 0..n_h-1
+    device const uchar* shop_all  [[buffer(6)]],  // (Total,)
+    device const int*   sh_offs   [[buffer(7)]],  // (B+1,)
+    device const int*   sh_a      [[buffer(8)]],  // (n_s,) or dummy
+    device const float* z_shop    [[buffer(9)]],  // (n_s,) or dummy
+    device const uchar* masks_all [[buffer(10)]], // (Total, 2304)
+    device const int*   bi        [[buffer(11)]], // (B,)
+    device const int*   act_all   [[buffer(12)]], // (Total,)
+    device const float* olp_all   [[buffer(13)]], // (Total,)
+    device const float* adv_all   [[buffer(14)]], // (Total,)
+    device const float* adv_stat  [[buffer(15)]], // [mean, inv_std]
+    device float*       eff_lg    [[buffer(16)]], // (B, 2304)
+    device float*       out_lse   [[buffer(17)]], // (B, 2)
+    device float*       out_ent   [[buffer(18)]], // (B,)
+    device float*       out_glp   [[buffer(19)]], // (B,)
+    device float*       mb_rows   [[buffer(20)]], // (B, 4): [pg_loss_i, ent_i, clip_i, kl_i]
+    constant int&       B         [[buffer(21)]],
+    constant float&     clip_rng  [[buffer(22)]],
+    device const uchar* sub_all   [[buffer(23)]], // (Total,)
+    device const int*   mv_offs   [[buffer(24)]], // (B+1,)
+    device const int*   mv_a      [[buffer(25)]], // (n_m,) or dummy
+    device const float* z_move    [[buffer(26)]], // (n_m,) or dummy
+    uint b    [[threadgroup_position_in_grid]],
+    uint tid  [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid  [[simdgroup_index_in_threadgroup]])
+{
+    threadgroup float tg_act_val, tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8], tg_glp, tg_mw[8][5];
+    threadgroup int tg_mva[32];
+    logits_ppo<false>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
+                     shop_all, sh_offs, sh_a, z_shop,
+                     sub_all, mv_offs, mv_a, z_move,
+                     masks_all, bi, act_all,
+                     olp_all, adv_all, adv_stat, eff_lg, mb_rows,
+                     out_lse, out_ent, out_glp, nullptr, nullptr, nullptr, nullptr, nullptr,
+                     B, clip_rng, 0.0f, b, tid, lane, sid,
+                     tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
+}
+
+kernel void fused_logits_cat_ppo_fwd_bwd(
+    device const float* base_lg    [[buffer(0)]],
+    device const float* act_b      [[buffer(1)]],
+    device const float* menu_all   [[buffer(2)]],
+    device const float* menu_w     [[buffer(3)]],
+    device const float* slot_out   [[buffer(4)]],
+    device const int*   hand_row   [[buffer(5)]],
+    device const uchar* shop_all   [[buffer(6)]],
+    device const int*   sh_offs    [[buffer(7)]],
+    device const int*   sh_a       [[buffer(8)]],
+    device const float* z_shop     [[buffer(9)]],
+    device const uchar* masks_all  [[buffer(10)]],
+    device const int*   bi         [[buffer(11)]],
+    device const int*   act_all    [[buffer(12)]],
+    device const float* olp_all    [[buffer(13)]],
+    device const float* adv_all    [[buffer(14)]],
+    device const float* adv_stat   [[buffer(15)]],
+    device float*       eff_lg     [[buffer(16)]],
+    device float*       mb_rows    [[buffer(17)]],
+    device float*       g_base_lg  [[buffer(18)]],
+    device float*       g_slot_out [[buffer(19)]],
+    device float*       g_z_shop   [[buffer(20)]],
+    device float*       part_gmw   [[buffer(21)]],
+    constant int&       B          [[buffer(22)]],
+    constant float&     clip_rng   [[buffer(23)]],
+    constant float&     g_ent_val  [[buffer(24)]],
+    device const uchar* sub_all    [[buffer(25)]],
+    device const int*   mv_offs    [[buffer(26)]],
+    device const int*   mv_a       [[buffer(27)]],
+    device const float* z_move     [[buffer(28)]],
+    device float*       g_z_move   [[buffer(29)]],
+    uint b    [[threadgroup_position_in_grid]],
+    uint tid  [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid  [[simdgroup_index_in_threadgroup]])
+{
+    threadgroup float tg_act_val, tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8], tg_glp, tg_mw[8][5];
+    threadgroup int tg_mva[32];
+    logits_ppo<true>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
+                     shop_all, sh_offs, sh_a, z_shop,
+                     sub_all, mv_offs, mv_a, z_move,
+                     masks_all, bi, act_all,
+                     olp_all, adv_all, adv_stat, eff_lg, mb_rows,
+                     nullptr, nullptr, nullptr, g_base_lg, g_slot_out, g_z_shop, g_z_move, part_gmw,
+                     B, clip_rng, g_ent_val, b, tid, lane, sid,
+                     tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
 }
 
 // 35. Reduce mb_rows (B, 4) -> stats [pg_loss, ent_loss, (vf_loss), clip_frac, approx_kl, total_loss]
@@ -2041,104 +2448,15 @@ kernel void fused_logits_cat_ppo_bwd(
 
     uchar is_sub  = sub_all[b_orig];
     uchar is_shop = shop_all[b_orig];
-    int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
     int hrow = hand_row[b];
     const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
     device float* gso = (hrow >= 0) ? (g_slot_out + (size_t)hrow * N_SLOTS) : nullptr;
-    float l_gmw[5] = {0,0,0,0,0};
-
-    if (!is_sub && !is_shop) {
-        int mv_cnt = min(mv_e - mv_s, 32);
-        threadgroup int tg_mva[32];
-        if (mv_cnt > 0) {
-            if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
-            threadgroup_barrier(mem_flags::mem_threadgroup);
-        }
-        #pragma unroll
-        for (int i = 0; i < 9; i++) {
-            int a = i * 256 + (int)tid;
-            float gl = 0.0f;
-            if (mks[i]) {
-                float p = p_v[i];
-                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm_v[i] + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
-            }
-            if (mv_cnt > 0) {
-                for (int k = 0; k < mv_cnt; k++) {
-                    if (tg_mva[k] == a) { gl = 0.0f; break; }
-                }
-            }
-            gblg[a] = gl;
-            if (a < N_SLOTS) {
-                if (hrow >= 0) gso[a] = gl;
-                const device float* mna = mn + a * 5;
-                l_gmw[0] = fma(gl, mna[0], l_gmw[0]);
-                l_gmw[1] = fma(gl, mna[1], l_gmw[1]);
-                l_gmw[2] = fma(gl, mna[2], l_gmw[2]);
-                l_gmw[3] = fma(gl, mna[3], l_gmw[3]);
-                l_gmw[4] = fma(gl, mna[4], l_gmw[4]);
-            }
-        }
-        threadgroup float tg_mw[8][5];
-        for (int k = 0; k < 5; k++) {
-            float sk = simd_sum(l_gmw[k]);
-            if (lane == 0) tg_mw[sid][k] = sk;
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        if (sid == 0 && lane < 5) {
-            float s = 0.0f;
-            for (int r = 0; r < 8; r++) s += tg_mw[r][lane];
-            part_gmw[b * 5 + lane] = s;
-        }
-        for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
-            int a = mv_a[r];
-            float gl = 0.0f;
-            if (mk[a]) {
-                float lsm = (elg[a] - max_v) - log_sum;
-                float p = exp(lsm);
-                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
-            }
-            g_z_move[r] = gl;
-        }
-    } else {
-        #pragma unroll
-        for (int i = 0; i < 9; i++) {
-            int a = i * 256 + (int)tid;
-            gblg[a] = 0.0f;
-            if (hrow >= 0 && a < N_SLOTS) gso[a] = 0.0f;
-        }
-        if (tid < 5) part_gmw[b * 5 + tid] = 0.0f;
-        if (is_shop) {
-            int s = sh_offs[b], e = sh_offs[b + 1];
-            for (int r = s + (int)tid; r < e; r += 256) {
-                int a = sh_a[r];
-                float gl = 0.0f;
-                if (mk[a]) {
-                    float lsm = (elg[a] - max_v) - log_sum;
-                    float p = exp(lsm);
-                    float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                    float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                    gl = g_lp * d_lp + g_ent * d_ent;
-                }
-                g_z_shop[r] = gl;
-            }
-        }
-        for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
-            int a = mv_a[r];
-            float gl = 0.0f;
-            if (mk[a]) {
-                float lsm = (elg[a] - max_v) - log_sum;
-                float p = exp(lsm);
-                float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                float d_ent = -p * ((lsm + 1.0f) + H - sum_mp);
-                gl = g_lp * d_lp + g_ent * d_ent;
-            }
-            g_z_move[r] = gl;
-        }
-    }
+    threadgroup float tg_mw[8][5];
+    threadgroup int tg_mva[32];
+    write_logits_grad(p_v, lsm_v, mks, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+                      gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva,
+                      max_v, log_sum, H, sum_mp, g_lp, g_ent, act, hrow,
+                      is_sub, is_shop, b, tid, lane, sid);
 }
 
 // 37. Global L2 grad norm squared across all active parameter slices (256 TGs x 256 threads)
@@ -2278,12 +2596,16 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_sparse_ln = nil;
     id<MTLComputePipelineState> p_bias_wz_silu = nil;
     id<MTLComputePipelineState> p_silu_bwd = nil;
+    id<MTLComputePipelineState> p_col_part = nil;
     id<MTLComputePipelineState> p_col_sum = nil;
+    id<MTLComputePipelineState> p_col_part_par = nil;
+    id<MTLComputePipelineState> p_col_sum_par = nil;
     id<MTLComputePipelineState> p_sparse_bwd = nil;
     id<MTLComputePipelineState> p_prep_slot_w = nil;
     id<MTLComputePipelineState> p_slot_oh = nil;
     id<MTLComputePipelineState> p_add_row_bias = nil;
     id<MTLComputePipelineState> p_slot_fwd = nil;
+    id<MTLComputePipelineState> p_slot_fwd_fast = nil;
     id<MTLComputePipelineState> p_slot_bwd = nil;
     id<MTLComputePipelineState> p_slot_red = nil;
     id<MTLComputePipelineState> p_scatter_add = nil;
@@ -2300,6 +2622,7 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_mv_row_w_emb = nil;
     id<MTLComputePipelineState> p_sh_ctx_bwd = nil;
     id<MTLComputePipelineState> p_sh_off_gw = nil;
+    id<MTLComputePipelineState> p_sh_off_gw_par = nil;
     id<MTLComputePipelineState> p_emb_shop_bwd = nil;
     id<MTLComputePipelineState> p_vf_pool_ln = nil;
     id<MTLComputePipelineState> p_vf_val_loss = nil;
@@ -2309,6 +2632,7 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_vf_csr_bwd = nil;
     id<MTLComputePipelineState> p_emb_vf_bwd = nil;
     id<MTLComputePipelineState> p_adv_stats = nil;
+    id<MTLComputePipelineState> p_logits_fused = nil;
     id<MTLComputePipelineState> p_logits_fwd = nil;
     id<MTLComputePipelineState> p_ppo_stats = nil;
     id<MTLComputePipelineState> p_logits_bwd = nil;
@@ -2318,6 +2642,7 @@ struct MetalTrainerEngine {
 
     // Model dimensions
     int d_pi = 12439;
+    bool fast_tanh = false;
     int d_pi_act = 3099;
     int d_pi_zero = 9340;
     int d_vf_flat = 919;
@@ -2364,6 +2689,8 @@ struct MetalTrainerEngine {
     id<MTLBuffer> b_part_sq = nil;
     id<MTLBuffer> b_clip_scale = nil;
     id<MTLBuffer> b_dummy = nil;
+    id<MTLBuffer> b_col_part_b = nil;
+    id<MTLBuffer> b_col_part_z = nil;
 
     // Static SlotHead tables (9 x 218)
     id<MTLBuffer> b_card_idx = nil;
@@ -2396,6 +2723,9 @@ struct MetalTrainerEngine {
     id<MTLBuffer> b_mv_feat_all = nil;
     id<MTLBuffer> b_mv_fk_all = nil;
     id<MTLBuffer> b_mv_tk_all = nil;
+    struct ShopHit { int bi, a, r0, r1, r2, r3; };
+    static constexpr int max_chunks = 4;
+    std::vector<ShopHit> shop_hits[max_chunks];
     std::vector<int32_t> h_sh_off;
     std::vector<int32_t> h_sh_a;
     std::vector<int32_t> h_mv_off;
@@ -2564,12 +2894,20 @@ struct MetalTrainerEngine {
             fprintf(stderr, "[v3_metal_train] Metal compile error: %s\n", err.localizedDescription.UTF8String);
             return false;
         }
+        bool pipelines_ok = true;
         auto make_pso = [&](NSString *name) -> id<MTLComputePipelineState> {
             id<MTLFunction> fn = [lib newFunctionWithName:name];
-            if (!fn) { fprintf(stderr, "[v3_metal_train] Missing kernel: %s\n", name.UTF8String); return nil; }
+            if (!fn) {
+                pipelines_ok = false;
+                fprintf(stderr, "[v3_metal_train] Missing kernel: %s\n", name.UTF8String);
+                return nil;
+            }
             NSError *e = nil;
             id<MTLComputePipelineState> p = [dev newComputePipelineStateWithFunction:fn error:&e];
-            if (!p) { fprintf(stderr, "[v3_metal_train] PSO error %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String); return nil; }
+            if (!p) {
+                pipelines_ok = false;
+                fprintf(stderr, "[v3_metal_train] PSO error %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String);
+            }
             return p;
         };
 
@@ -2578,12 +2916,16 @@ struct MetalTrainerEngine {
         p_sparse_ln    = make_pso(@"sparse_ln_gather_fwd_split");
         p_bias_wz_silu = make_pso(@"add_bias_wz_silu_fwd");
         p_silu_bwd     = make_pso(@"silu_bwd_elem");
-        p_col_sum      = make_pso(@"col_sum_opt_z");
+        p_col_part     = make_pso(@"col_sum_split_p1");
+        p_col_sum      = make_pso(@"col_sum_split_p2");
+        p_col_part_par = make_pso(@"col_sum_split_p1_par");
+        p_col_sum_par  = make_pso(@"col_sum_split_p2_par");
         p_sparse_bwd   = make_pso(@"sparse_ln_lin_bwd_assemble");
         p_prep_slot_w  = make_pso(@"prep_slot_weights");
         p_slot_oh      = make_pso(@"slot_oh_prep_split");
         p_add_row_bias = make_pso(@"add_row_bias_inplace");
         p_slot_fwd     = make_pso(@"slot_fwd_paired_f2");
+        p_slot_fwd_fast= make_pso(@"slot_fwd_paired_f2_fast");
         p_slot_bwd     = make_pso(@"slot_bwd_paired_f2");
         p_slot_red     = make_pso(@"reduce_and_assemble_slot_grads");
         p_scatter_add  = make_pso(@"scatter_add_unique_rows");
@@ -2595,27 +2937,29 @@ struct MetalTrainerEngine {
         p_sh_out_red   = make_pso(@"shop_out_mid_grad_reduce");
         p_tanh_bwd     = make_pso(@"tanh_bwd_elem");
         p_csr_sum      = make_pso(@"csr_seg_sum_fwd");
-        p_row_w_emb    = make_pso(@"row_w_emb_bwd");
+        p_row_w_emb    = make_pso(@"row_w_emb_bwd_fast");
         p_mv_gather    = make_pso(@"move_row_gather_emb");
         p_mv_row_w_emb = make_pso(@"move_row_w_emb_bwd");
         p_sh_ctx_bwd   = make_pso(@"shop_ctx_bwd_prep");
-        p_sh_off_gw    = make_pso(@"shop_offer_grad_w");
+        p_sh_off_gw    = make_pso(@"shop_offer_grad_w_fast");
+        p_sh_off_gw_par= make_pso(@"shop_offer_grad_w_par");
         p_emb_shop_bwd = make_pso(@"det_emb8_bwd_shop_csr");
         p_vf_pool_ln   = make_pso(@"critic_pool_ln_fwd");
         p_vf_val_loss  = make_pso(@"critic_val_loss_fwd_bwd");
         p_vf_val_red   = make_pso(@"critic_val_grad_reduce");
         p_vf_ln_dx     = make_pso(@"critic_ln_bwd_dx_tail");
         p_vf_ln_bwd    = make_pso(@"critic_ln_lin_bwd_assemble");
-        p_vf_csr_bwd   = make_pso(@"critic_csr_seg_bwd");
+        p_vf_csr_bwd   = make_pso(@"critic_csr_seg_bwd_fast");
         p_emb_vf_bwd   = make_pso(@"det_emb8_bwd_vf_csr");
         p_adv_stats    = make_pso(@"adv_norm_stats");
+        p_logits_fused = make_pso(@"fused_logits_cat_ppo_fwd_bwd");
         p_logits_fwd   = make_pso(@"fused_logits_cat_ppo_fwd");
         p_ppo_stats    = make_pso(@"reduce_ppo_stats");
         p_logits_bwd   = make_pso(@"fused_logits_cat_ppo_bwd");
         p_grad_norm    = make_pso(@"flat_grad_norm_sq");
         p_clip_red     = make_pso(@"grad_clip_scale_reduce");
         p_adam         = make_pso(@"flat_adam_step");
-        if (!p_actor_wz || !p_adam || !p_logits_fwd || !p_logits_bwd || !p_slot_fwd || !p_slot_bwd || !p_mv_gather || !p_mv_row_w_emb) return false;
+        if (!pipelines_ok) return false;
 
         // Lay out 42 parameter slices (16-byte = 4-float aligned; move slices zero-sized when !has_move_head)
         int V = n_keys + 1;
@@ -2662,6 +3006,7 @@ struct MetalTrainerEngine {
         b_part_sq    = alloc_shared(256 * 4);
         b_clip_scale = alloc_shared(16);
         b_dummy      = alloc_shared(1024 * 4);
+        b_col_part_b = alloc_shared(8 * A_DIM * sizeof(float));
         memset(b_dummy.contents, 0, 1024 * 4);
 
         b_card_idx  = alloc_shared(9 * 218 * 5);
@@ -2681,6 +3026,7 @@ struct MetalTrainerEngine {
         b_g_go_z    = alloc_shared(128 * 4);
         b_M_pi      = alloc_shared((size_t)128 * d_pi_act * 4);
         b_adv_stat  = alloc_shared(16);
+        b_col_part_z = alloc_shared(32 * 128 * sizeof(float));
         b_sw_sum    = alloc_shared(64 * 15 * 4);
         b_sw_max    = alloc_shared(64 * 15 * 4);
         b_sw_smk    = alloc_shared(64 * 17 * 4);
@@ -2874,7 +3220,52 @@ struct MetalTrainerEngine {
         }
     }
 
-    // Zero-copy C++ rollout staging into MTLResourceStorageModeShared buffers (~2ms!)
+    void encode_col_sum(id<MTLComputeCommandEncoder> enc, id<MTLBuffer> X, int B_r, int H_c, ParamSlice bias) {
+        int do_z = bias == P_PI_LIN1_B;
+        int S = (H_c >= 1024) ? 8 : 32;
+        if (fast_tanh) {
+            [enc setComputePipelineState:p_col_part_par];
+            [enc setBuffer:X offset:0 atIndex:0];
+            [enc setBuffer:(do_z ? b_zscale : b_dummy) offset:0 atIndex:1];
+            [enc setBuffer:b_col_part_b offset:0 atIndex:2];
+            [enc setBuffer:b_col_part_z offset:0 atIndex:3];
+            [enc setBytes:&B_r length:4 atIndex:4];
+            [enc setBytes:&H_c length:4 atIndex:5];
+            [enc setBytes:&S length:4 atIndex:6];
+            [enc setBytes:&do_z length:4 atIndex:7];
+            [enc dispatchThreadgroups:MTLSizeMake((H_c + 31) / 32, S, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+            [enc setComputePipelineState:p_col_sum_par];
+            [enc setBuffer:b_col_part_b offset:0 atIndex:0];
+            [enc setBuffer:b_col_part_z offset:0 atIndex:1];
+            [enc setBuffer:b_grad offset:(size_t)param_off[bias] * 4 atIndex:2];
+            [enc setBuffer:(do_z ? b_g_go_z : b_dummy) offset:0 atIndex:3];
+            [enc setBytes:&H_c length:4 atIndex:4];
+            [enc setBytes:&S length:4 atIndex:5];
+            [enc setBytes:&do_z length:4 atIndex:6];
+            [enc dispatchThreads:MTLSizeMake(H_c, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(H_c, 256), 1, 1)];
+            return;
+        }
+        [enc setComputePipelineState:p_col_part];
+        [enc setBuffer:X offset:0 atIndex:0];
+        [enc setBuffer:(do_z ? b_zscale : b_dummy) offset:0 atIndex:1];
+        [enc setBuffer:b_col_part_b offset:0 atIndex:2];
+        [enc setBuffer:b_col_part_z offset:0 atIndex:3];
+        [enc setBytes:&B_r length:4 atIndex:4];
+        [enc setBytes:&H_c length:4 atIndex:5];
+        [enc setBytes:&S length:4 atIndex:6];
+        [enc setBytes:&do_z length:4 atIndex:7];
+        [enc dispatchThreadgroups:MTLSizeMake((H_c + 31) / 32, S, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+        [enc setComputePipelineState:p_col_sum];
+        [enc setBuffer:b_col_part_b offset:0 atIndex:0];
+        [enc setBuffer:b_col_part_z offset:0 atIndex:1];
+        [enc setBuffer:b_grad offset:(size_t)param_off[bias] * 4 atIndex:2];
+        [enc setBuffer:(do_z ? b_g_go_z : b_dummy) offset:0 atIndex:3];
+        [enc setBytes:&H_c length:4 atIndex:4];
+        [enc setBytes:&do_z length:4 atIndex:5];
+        [enc dispatchThreads:MTLSizeMake(H_c, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(H_c, 256), 1, 1)];
+    }
+
+    // Stage into shared Metal buffers.
     void stage_rollout(const RolloutObsPtrs& obs) {
         int bs = obs.bs_steps;
         int ne = obs.n_envs;
@@ -2912,8 +3303,9 @@ struct MetalTrainerEngine {
         const bool use_move = (has_move_head != 0 && obs.has_move_head != 0 && obs.pending != nullptr);
 
         // Parallelize staging across up to 4 GCD chunks over t (sequential fi reads -> L1/L2 friendly!)
-        int n_chunks = (bs >= 256) ? 4 : ((bs >= 64) ? 2 : 1);
-        dispatch_apply((size_t)n_chunks, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^(size_t ch) {
+        int n_chunks = (bs >= 256) ? max_chunks : ((bs >= 64) ? 2 : 1);
+        auto stage_queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+        dispatch_apply(n_chunks, stage_queue, ^(size_t ch) {
             int t_s = (int)((size_t)bs * ch / n_chunks);
             int t_e = (int)((size_t)bs * (ch + 1) / n_chunks);
             for (int t = t_s; t < t_e; t++) {
@@ -2994,35 +3386,40 @@ struct MetalTrainerEngine {
             }
         });
 
-        // Pass 2: Extract shop rows ONLY for shop_all[bi] == 1, directly in bi order (zero argsort!)
-        struct ShopHit { int bi; int a; int r0, r1, r2, r3; };
-        std::vector<ShopHit> hits;
-        hits.reserve(4096);
-        for (int bi = 0; bi < total; bi++) {
-            h_sh_off[bi] = (int32_t)hits.size();
-            if (!sh_dst[bi]) continue;
-            int t = bi % bs;
-            int env = bi / bs;
-            size_t fi = (size_t)t * ne + env;
-            if (obs.shop_refs_is_u8) {
-                const uint8_t* refs = (const uint8_t*)obs.shop_refs + fi * A_DIM * 4;
-                for (int a = 0; a < A_DIM; a++) {
-                    uint8_t r0 = refs[a * 4 + 0];
-                    if (r0 > 0) {
-                        hits.push_back({bi, a, (int)r0, (int)refs[a * 4 + 1], (int)refs[a * 4 + 2], (int)refs[a * 4 + 3]});
+        // Scan contiguous ranges in (env, step) order. Prefix sums give each chunk
+        // a disjoint slice of the packed shop rows, regardless of scheduling order.
+        dispatch_apply(n_chunks, stage_queue, ^(size_t ch) {
+            auto& hits = shop_hits[ch];
+            hits.clear();
+            for (int bi = total * ch / n_chunks; bi < total * (ch + 1) / n_chunks; ++bi) {
+                h_sh_off[bi] = (int32_t)hits.size();
+                if (!sh_dst[bi]) continue;
+                int t = bi % bs;
+                int env = bi / bs;
+                size_t fi = (size_t)t * ne + env;
+                if (obs.shop_refs_is_u8) {
+                    const uint8_t* refs = (const uint8_t*)obs.shop_refs + fi * A_DIM * 4;
+                    for (int a = 0; a < A_DIM; a++) {
+                        uint8_t r0 = refs[a * 4 + 0];
+                        if (r0 > 0) {
+                            hits.push_back({bi, a, (int)r0, (int)refs[a * 4 + 1], (int)refs[a * 4 + 2], (int)refs[a * 4 + 3]});
+                        }
                     }
-                }
-            } else {
-                const float* refs = (const float*)obs.shop_refs + fi * A_DIM * 4;
-                for (int a = 0; a < A_DIM; a++) {
-                    float r0f = refs[a * 4 + 0];
-                    if (r0f > 0.5f) {
-                        hits.push_back({bi, a, (int)lrintf(r0f), (int)lrintf(refs[a * 4 + 1]), (int)lrintf(refs[a * 4 + 2]), (int)lrintf(refs[a * 4 + 3])});
+                } else {
+                    const float* refs = (const float*)obs.shop_refs + fi * A_DIM * 4;
+                    for (int a = 0; a < A_DIM; a++) {
+                        float r0f = refs[a * 4 + 0];
+                        if (r0f > 0.5f) {
+                            hits.push_back({bi, a, (int)lrintf(r0f), (int)lrintf(refs[a * 4 + 1]), (int)lrintf(refs[a * 4 + 2]), (int)lrintf(refs[a * 4 + 3])});
+                        }
                     }
                 }
             }
-        }
-        int p_tot = (int)hits.size();
+        });
+        int offsets[max_chunks + 1] = {};
+        for (int ch = 0; ch < n_chunks; ++ch)
+            offsets[ch + 1] = offsets[ch] + (int)shop_hits[ch].size();
+        int p_tot = offsets[n_chunks];
         h_sh_off[total] = p_tot;
         cur_p_tot = p_tot;
 
@@ -3066,34 +3463,40 @@ struct MetalTrainerEngine {
         int bn = obs.shop_base_n;   // 64
         int cn = obs.shop_cards_n;  // 32
 
-        for (int idx = 0; idx < p_tot; idx++) {
-            const ShopHit& hit = hits[idx];
-            h_sh_a[idx] = hit.a;
-            int t = hit.bi % bs;
-            int env = hit.bi / bs;
-            size_t fi = (size_t)t * ne + env;
-            // Same bounds as v3_amx.cpp extract_shop_rows_env(_u8): base row clamped, card targets past cn zero-filled.
-            int bidx = std::min(std::max(hit.r0 - 1, 0), bn - 1);
-            const float* base_row = obs.shop_base + (fi * bn + bidx) * bw;
-            const float* cards_base = obs.shop_cards + fi * cn * cw;
+        const int* starts = offsets;
+        dispatch_apply(n_chunks, stage_queue, ^(size_t ch) {
+            int idx = starts[ch];
+            for (int bi = total * ch / n_chunks; bi < total * (ch + 1) / n_chunks; ++bi)
+                h_sh_off[bi] += idx;
+            for (const ShopHit& hit : shop_hits[ch]) {
+                h_sh_a[idx] = hit.a;
+                int t = hit.bi % bs;
+                int env = hit.bi / bs;
+                size_t fi = (size_t)t * ne + env;
+                // Same bounds as v3_amx.cpp extract_shop_rows_env(_u8): base row clamped, card targets past cn zero-filled.
+                int bidx = std::min(std::max(hit.r0 - 1, 0), bn - 1);
+                const float* base_row = obs.shop_base + (fi * bn + bidx) * bw;
+                const float* cards_base = obs.shop_cards + fi * cn * cw;
 
-            // Build full 108-float row on stack, extract KEY, store 107 nokey floats!
-            float full_row[108];
-            memcpy(full_row, base_row, (size_t)bw * 4);
-            int n_tgt = (hit.r1 > 0) + (hit.r2 > 0) + (hit.r3 > 0);
-            full_row[nc_col] = (float)n_tgt / 5.0f;
-            int tgts[3] = {hit.r1, hit.r2, hit.r3};
-            for (int q = 0; q < 3; q++) {
-                float* dst_c = full_row + bw + q * cw;
-                if (tgts[q] > 0 && tgts[q] <= cn) memcpy(dst_c, cards_base + (tgts[q] - 1) * cw, (size_t)cw * 4);
-                else memset(dst_c, 0, (size_t)cw * 4);
+                // Build full 108-float row on stack, extract KEY, store 107 nokey floats!
+                float full_row[108];
+                memcpy(full_row, base_row, (size_t)bw * 4);
+                int n_tgt = (hit.r1 > 0) + (hit.r2 > 0) + (hit.r3 > 0);
+                full_row[nc_col] = (float)n_tgt / 5.0f;
+                int tgts[3] = {hit.r1, hit.r2, hit.r3};
+                for (int q = 0; q < 3; q++) {
+                    float* dst_c = full_row + bw + q * cw;
+                    if (tgts[q] > 0 && tgts[q] <= cn) memcpy(dst_c, cards_base + (tgts[q] - 1) * cw, (size_t)cw * 4);
+                    else memset(dst_c, 0, (size_t)cw * 4);
+                }
+                int k_id = (int)lrintf(full_row[key_col]);
+                rk_dst[idx] = std::max(0, std::min(n_keys, k_id));
+                float* out = rn_dst + (size_t)idx * 107;
+                memcpy(out, full_row, (size_t)key_col * 4);
+                memcpy(out + key_col, full_row + key_col + 1, (size_t)(108 - key_col - 1) * 4);
+                ++idx;
             }
-            int k_id = (int)lrintf(full_row[key_col]);
-            rk_dst[idx] = std::max(0, std::min(n_keys, k_id));
-            float* out = rn_dst + (size_t)idx * 107;
-            memcpy(out, full_row, (size_t)key_col * 4);
-            memcpy(out + key_col, full_row + key_col + 1, (size_t)(108 - key_col - 1) * 4);
-        }
+        });
 
         h_mv_a.resize(m_tot);
         if (m_tot > 0) {
@@ -3518,7 +3921,7 @@ struct MetalTrainerEngine {
                             [enc dispatchThreads:MTLSizeMake(64, n_h, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 
                             int chunks = 8;
-                            [enc setComputePipelineState:p_slot_fwd];
+                            [enc setComputePipelineState:(fast_tanh ? p_slot_fwd_fast : p_slot_fwd)];
                             [enc setBuffer:b_hc_h offset:0 atIndex:0];
                             [enc setBuffer:b_card_proj offset:0 atIndex:1];
                             [enc setBuffer:b_dec_proj offset:0 atIndex:2];
@@ -3761,7 +4164,7 @@ struct MetalTrainerEngine {
                         [enc setBytes:&normalize_advantage length:4 atIndex:4];
                         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        [enc setComputePipelineState:p_logits_fwd];
+                        [enc setComputePipelineState:(check_kl ? p_logits_fwd : p_logits_fused)];
                         [enc setBuffer:b_base_lg offset:0 atIndex:0];
                         [enc setBuffer:b_param offset:(size_t)param_off[P_ACT_B]*4 atIndex:1];
                         [enc setBuffer:b_menu_all offset:0 atIndex:2];
@@ -3779,16 +4182,33 @@ struct MetalTrainerEngine {
                         [enc setBuffer:b_adv_all offset:0 atIndex:14];
                         [enc setBuffer:b_adv_stat offset:0 atIndex:15];
                         [enc setBuffer:b_eff_lg offset:0 atIndex:16];
-                        [enc setBuffer:b_lse offset:0 atIndex:17];
-                        [enc setBuffer:b_ent offset:0 atIndex:18];
-                        [enc setBuffer:b_glp offset:0 atIndex:19];
-                        [enc setBuffer:b_mb_rows offset:0 atIndex:20];
-                        [enc setBytes:&B length:4 atIndex:21];
-                        [enc setBytes:&clip_range length:4 atIndex:22];
-                        [enc setBuffer:b_sub_all offset:0 atIndex:23];
-                        [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:24];
-                        [enc setBuffer:(has_move_rows ? b_mb_mv_a[slot] : b_dummy) offset:0 atIndex:25];
-                        [enc setBuffer:(has_move_rows ? b_z_move : b_dummy) offset:0 atIndex:26];
+                        if (check_kl) {
+                            [enc setBuffer:b_lse offset:0 atIndex:17];
+                            [enc setBuffer:b_ent offset:0 atIndex:18];
+                            [enc setBuffer:b_glp offset:0 atIndex:19];
+                            [enc setBuffer:b_mb_rows offset:0 atIndex:20];
+                            [enc setBytes:&B length:4 atIndex:21];
+                            [enc setBytes:&clip_range length:4 atIndex:22];
+                            [enc setBuffer:b_sub_all offset:0 atIndex:23];
+                            [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:24];
+                            [enc setBuffer:(has_move_rows ? b_mb_mv_a[slot] : b_dummy) offset:0 atIndex:25];
+                            [enc setBuffer:(has_move_rows ? b_z_move : b_dummy) offset:0 atIndex:26];
+                        } else {
+                            float g_ent_val = -ent_coef / (float)B;
+                            [enc setBuffer:b_mb_rows offset:0 atIndex:17];
+                            [enc setBuffer:b_g_base_lg offset:0 atIndex:18];
+                            [enc setBuffer:(has_hand ? b_g_slot_out : b_dummy) offset:0 atIndex:19];
+                            [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:20];
+                            [enc setBuffer:b_part_gmw offset:0 atIndex:21];
+                            [enc setBytes:&B length:4 atIndex:22];
+                            [enc setBytes:&clip_range length:4 atIndex:23];
+                            [enc setBytes:&g_ent_val length:4 atIndex:24];
+                            [enc setBuffer:b_sub_all offset:0 atIndex:25];
+                            [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:26];
+                            [enc setBuffer:(has_move_rows ? b_mb_mv_a[slot] : b_dummy) offset:0 atIndex:27];
+                            [enc setBuffer:(has_move_rows ? b_z_move : b_dummy) offset:0 atIndex:28];
+                            [enc setBuffer:(has_move_rows ? b_g_z_move : b_dummy) offset:0 atIndex:29];
+                        }
                         [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
                         [enc setComputePipelineState:p_ppo_stats];
@@ -3807,51 +4227,36 @@ struct MetalTrainerEngine {
                     // 7. Fused Logits + MaskedCat backward
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                        float g_ent_val = -ent_coef / (float)B;
-                        [enc setComputePipelineState:p_logits_bwd];
-                        [enc setBuffer:b_eff_lg offset:0 atIndex:0];
-                        [enc setBuffer:b_menu_all offset:0 atIndex:1];
-                        [enc setBuffer:b_mb_hand_row[slot] offset:0 atIndex:2];
-                        [enc setBuffer:b_shop_all offset:0 atIndex:3];
-                        [enc setBuffer:b_mb_sh_offs[slot] offset:0 atIndex:4];
-                        [enc setBuffer:(has_shop_rows ? b_mb_sh_a[slot] : b_dummy) offset:0 atIndex:5];
-                        [enc setBuffer:b_masks_all offset:0 atIndex:6];
-                        [enc setBuffer:b_mb_bi[slot] offset:0 atIndex:7];
-                        [enc setBuffer:b_act_all offset:0 atIndex:8];
-                        [enc setBuffer:b_lse offset:0 atIndex:9];
-                        [enc setBuffer:b_ent offset:0 atIndex:10];
-                        [enc setBuffer:b_glp offset:0 atIndex:11];
-                        [enc setBuffer:b_g_base_lg offset:0 atIndex:12];
-                        [enc setBuffer:(has_hand ? b_g_slot_out : b_dummy) offset:0 atIndex:13];
-                        [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:14];
-                        [enc setBuffer:b_part_gmw offset:0 atIndex:15];
-                        [enc setBytes:&g_ent_val length:4 atIndex:16];
-                        [enc setBuffer:b_sub_all offset:0 atIndex:17];
-                        [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:18];
-                        [enc setBuffer:(has_move_rows ? b_mb_mv_a[slot] : b_dummy) offset:0 atIndex:19];
-                        [enc setBuffer:(has_move_rows ? b_g_z_move : b_dummy) offset:0 atIndex:20];
-                        [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        if (check_kl) {
+                            float g_ent_val = -ent_coef / (float)B;
+                            [enc setComputePipelineState:p_logits_bwd];
+                            [enc setBuffer:b_eff_lg offset:0 atIndex:0];
+                            [enc setBuffer:b_menu_all offset:0 atIndex:1];
+                            [enc setBuffer:b_mb_hand_row[slot] offset:0 atIndex:2];
+                            [enc setBuffer:b_shop_all offset:0 atIndex:3];
+                            [enc setBuffer:b_mb_sh_offs[slot] offset:0 atIndex:4];
+                            [enc setBuffer:(has_shop_rows ? b_mb_sh_a[slot] : b_dummy) offset:0 atIndex:5];
+                            [enc setBuffer:b_masks_all offset:0 atIndex:6];
+                            [enc setBuffer:b_mb_bi[slot] offset:0 atIndex:7];
+                            [enc setBuffer:b_act_all offset:0 atIndex:8];
+                            [enc setBuffer:b_lse offset:0 atIndex:9];
+                            [enc setBuffer:b_ent offset:0 atIndex:10];
+                            [enc setBuffer:b_glp offset:0 atIndex:11];
+                            [enc setBuffer:b_g_base_lg offset:0 atIndex:12];
+                            [enc setBuffer:(has_hand ? b_g_slot_out : b_dummy) offset:0 atIndex:13];
+                            [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:14];
+                            [enc setBuffer:b_part_gmw offset:0 atIndex:15];
+                            [enc setBytes:&g_ent_val length:4 atIndex:16];
+                            [enc setBuffer:b_sub_all offset:0 atIndex:17];
+                            [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:18];
+                            [enc setBuffer:(has_move_rows ? b_mb_mv_a[slot] : b_dummy) offset:0 atIndex:19];
+                            [enc setBuffer:(has_move_rows ? b_g_z_move : b_dummy) offset:0 atIndex:20];
+                            [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        }
 
                         // Reduce g_menu_w (5) and g_act_b (2304)
-                        int H5 = 5, H_A = A_DIM, do_z0 = 0;
-                        [enc setComputePipelineState:p_col_sum];
-                        [enc setBuffer:b_part_gmw offset:0 atIndex:0];
-                        [enc setBuffer:b_dummy offset:0 atIndex:1];
-                        [enc setBuffer:b_grad offset:(size_t)param_off[P_MENU_W]*4 atIndex:2];
-                        [enc setBuffer:b_dummy offset:0 atIndex:3];
-                        [enc setBytes:&B length:4 atIndex:4];
-                        [enc setBytes:&H5 length:4 atIndex:5];
-                        [enc setBytes:&do_z0 length:4 atIndex:6];
-                        [enc dispatchThreadgroups:MTLSizeMake((5 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
-
-                        [enc setBuffer:b_g_base_lg offset:0 atIndex:0];
-                        [enc setBuffer:b_dummy offset:0 atIndex:1];
-                        [enc setBuffer:b_grad offset:(size_t)param_off[P_ACT_B]*4 atIndex:2];
-                        [enc setBuffer:b_dummy offset:0 atIndex:3];
-                        [enc setBytes:&B length:4 atIndex:4];
-                        [enc setBytes:&H_A length:4 atIndex:5];
-                        [enc setBytes:&do_z0 length:4 atIndex:6];
-                        [enc dispatchThreadgroups:MTLSizeMake((A_DIM + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        encode_col_sum(enc, b_part_gmw, B, 5, P_MENU_W);
+                        encode_col_sum(enc, b_g_base_lg, B, A_DIM, P_ACT_B);
                         [enc endEncoding];
                     }
 
@@ -3954,16 +4359,8 @@ struct MetalTrainerEngine {
                             [enc setBytes:&N64 length:4 atIndex:3];
                             [enc dispatchThreads:MTLSizeMake(N64, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                            int H64 = 64, do_z0 = 0;
-                            [enc setComputePipelineState:p_col_sum];
-                            [enc setBuffer:b_g_sh_h1 offset:0 atIndex:0];
-                            [enc setBuffer:b_dummy offset:0 atIndex:1];
-                            [enc setBuffer:b_grad offset:(size_t)param_off[P_SHOP_ROW_B]*4 atIndex:2];
-                            [enc setBuffer:b_dummy offset:0 atIndex:3];
-                            [enc setBytes:&n_s length:4 atIndex:4];
-                            [enc setBytes:&H64 length:4 atIndex:5];
-                            [enc setBytes:&do_z0 length:4 atIndex:6];
-                            [enc dispatchThreadgroups:MTLSizeMake((64 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            int H64 = 64;
+                            encode_col_sum(enc, b_g_sh_h1, n_s, 64, P_SHOP_ROW_B);
 
                             [enc setComputePipelineState:p_csr_sum];
                             [enc setBuffer:b_g_sh_h1 offset:0 atIndex:0];
@@ -3977,7 +4374,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_param offset:(size_t)param_off[P_SHOP_ROW_W]*4 atIndex:1];
                             [enc setBuffer:b_g_sh_emb offset:0 atIndex:2];
                             [enc setBytes:&n_s length:4 atIndex:3];
-                            [enc dispatchThreads:MTLSizeMake(8, n_s, 1) threadsPerThreadgroup:MTLSizeMake(8, 16, 1)];
+                            [enc dispatchThreadgroups:MTLSizeMake((n_s + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
                             [enc endEncoding];
                         }
                         encode_gemm(cb, true, false, 64, 115, n_s, b_g_sh_h1, 0, b_sh_x, 0, b_grad, (size_t)param_off[P_SHOP_ROW_W]*4);
@@ -3998,7 +4395,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_g_it_emb offset:0 atIndex:9];
                             [enc dispatchThreadgroups:MTLSizeMake(n_sh_dec, 1, 1) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
 
-                            [enc setComputePipelineState:p_sh_off_gw];
+                            [enc setComputePipelineState:(fast_tanh ? p_sh_off_gw_par : p_sh_off_gw)];
                             [enc setBuffer:b_g_e_it_z offset:0 atIndex:0];
                             [enc setBuffer:b_it_key_all offset:0 atIndex:1];
                             [enc setBuffer:b_param offset:(size_t)param_off[P_KEY_EMB]*4 atIndex:2];
@@ -4008,7 +4405,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_grad offset:(size_t)param_off[P_SHOP_OFFER_B]*4 atIndex:6];
                             [enc setBytes:&n_sh_dec length:4 atIndex:7];
                             [enc setBytes:&d_vf_flat length:4 atIndex:8];
-                            [enc dispatchThreads:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(16, 16, 1)];
+                            [enc dispatchThreadgroups:MTLSizeMake(16, 16, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
                             [enc endEncoding];
                         }
                     }
@@ -4048,17 +4445,9 @@ struct MetalTrainerEngine {
                             [enc setBytes:&N64 length:4 atIndex:3];
                             [enc dispatchThreads:MTLSizeMake(N64, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                            int H64 = 64, do_z0 = 0;
-                            [enc setComputePipelineState:p_col_sum];
-                            [enc setBuffer:b_g_mv_h1 offset:0 atIndex:0];
-                            [enc setBuffer:b_dummy offset:0 atIndex:1];
-                            [enc setBuffer:b_grad offset:(size_t)param_off[P_MOVE_ROW_B]*4 atIndex:2];
-                            [enc setBuffer:b_dummy offset:0 atIndex:3];
-                            [enc setBytes:&n_m length:4 atIndex:4];
-                            [enc setBytes:&H64 length:4 atIndex:5];
-                            [enc setBytes:&do_z0 length:4 atIndex:6];
-                            [enc dispatchThreadgroups:MTLSizeMake((64 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            encode_col_sum(enc, b_g_mv_h1, n_m, 64, P_MOVE_ROW_B);
 
+                            int H64 = 64;
                             [enc setComputePipelineState:p_csr_sum];
                             [enc setBuffer:b_g_mv_h1 offset:0 atIndex:0];
                             [enc setBuffer:b_mb_mv_offs[slot] offset:0 atIndex:1];
@@ -4098,7 +4487,7 @@ struct MetalTrainerEngine {
                     // 11. Actor Trunk backward
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                        int N128 = B * 128, H128 = 128, do_z0 = 0;
+                        int N128 = B * 128;
                         [enc setComputePipelineState:p_silu_bwd];
                         [enc setBuffer:b_g_latent_pi offset:0 atIndex:0];
                         [enc setBuffer:b_pi_z2 offset:0 atIndex:1];
@@ -4106,22 +4495,14 @@ struct MetalTrainerEngine {
                         [enc setBytes:&N128 length:4 atIndex:3];
                         [enc dispatchThreads:MTLSizeMake(N128, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        [enc setComputePipelineState:p_col_sum];
-                        [enc setBuffer:b_g_pi_z2 offset:0 atIndex:0];
-                        [enc setBuffer:b_dummy offset:0 atIndex:1];
-                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LIN2_B]*4 atIndex:2];
-                        [enc setBuffer:b_dummy offset:0 atIndex:3];
-                        [enc setBytes:&B length:4 atIndex:4];
-                        [enc setBytes:&H128 length:4 atIndex:5];
-                        [enc setBytes:&do_z0 length:4 atIndex:6];
-                        [enc dispatchThreadgroups:MTLSizeMake((128 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        encode_col_sum(enc, b_g_pi_z2, B, 128, P_PI_LIN2_B);
                         [enc endEncoding];
                     }
                     encode_gemm(cb, false, false, B, 128, 128, b_g_pi_z2, 0, b_param, (size_t)param_off[P_PI_LIN2_W]*4, b_g_pi_a1, 0);
                     encode_gemm(cb, true, false, 128, 128, B, b_g_pi_z2, 0, b_pi_a1, 0, b_grad, (size_t)param_off[P_PI_LIN2_W]*4);
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                        int N128 = B * 128, H128 = 128, do_z1 = 1;
+                        int N128 = B * 128;
                         [enc setComputePipelineState:p_silu_bwd];
                         [enc setBuffer:b_g_pi_a1 offset:0 atIndex:0];
                         [enc setBuffer:b_pi_z1 offset:0 atIndex:1];
@@ -4129,15 +4510,7 @@ struct MetalTrainerEngine {
                         [enc setBytes:&N128 length:4 atIndex:3];
                         [enc dispatchThreads:MTLSizeMake(N128, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        [enc setComputePipelineState:p_col_sum];
-                        [enc setBuffer:b_g_pi_z1 offset:0 atIndex:0];
-                        [enc setBuffer:b_zscale offset:0 atIndex:1];
-                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:2];
-                        [enc setBuffer:b_g_go_z offset:0 atIndex:3];
-                        [enc setBytes:&B length:4 atIndex:4];
-                        [enc setBytes:&H128 length:4 atIndex:5];
-                        [enc setBytes:&do_z1 length:4 atIndex:6];
-                        [enc dispatchThreadgroups:MTLSizeMake((128 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        encode_col_sum(enc, b_g_pi_z1, B, 128, P_PI_LIN1_B);
                         [enc endEncoding];
                     }
                     encode_gemm(cb, true, false, 128, d_pi_act, B, b_g_pi_z1, 0, b_xhat, 0, b_M_pi, 0);
@@ -4166,7 +4539,7 @@ struct MetalTrainerEngine {
                     encode_gemm(cb, true, false, 128, 128, B, b_g_vf_z2, 0, b_vf_a1, 0, b_grad, (size_t)param_off[P_VF_LIN2_W]*4);
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                        int N128 = B * 128, H128 = 128, do_z0 = 0;
+                        int N128 = B * 128;
                         [enc setComputePipelineState:p_silu_bwd];
                         [enc setBuffer:b_g_vf_a1 offset:0 atIndex:0];
                         [enc setBuffer:b_vf_z1 offset:0 atIndex:1];
@@ -4174,15 +4547,7 @@ struct MetalTrainerEngine {
                         [enc setBytes:&N128 length:4 atIndex:3];
                         [enc dispatchThreads:MTLSizeMake(N128, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        [enc setComputePipelineState:p_col_sum];
-                        [enc setBuffer:b_g_vf_z1 offset:0 atIndex:0];
-                        [enc setBuffer:b_dummy offset:0 atIndex:1];
-                        [enc setBuffer:b_grad offset:(size_t)param_off[P_VF_LIN1_B]*4 atIndex:2];
-                        [enc setBuffer:b_dummy offset:0 atIndex:3];
-                        [enc setBytes:&B length:4 atIndex:4];
-                        [enc setBytes:&H128 length:4 atIndex:5];
-                        [enc setBytes:&do_z0 length:4 atIndex:6];
-                        [enc dispatchThreadgroups:MTLSizeMake((128 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        encode_col_sum(enc, b_g_vf_z1, B, 128, P_VF_LIN1_B);
                         [enc endEncoding];
                     }
                     // dhat = g_vf_z1 @ vf_w_eff; M_vf = g_vf_z1^T @ vf_xhat -> exact algebraic LN0+Lin1 grads!
@@ -4214,13 +4579,14 @@ struct MetalTrainerEngine {
                         if (has_shop_rows) {
                             [enc setComputePipelineState:p_vf_csr_bwd];
                             [enc setBuffer:b_vf_sh_h offset:0 atIndex:0];
-                            [enc setBuffer:b_mb_sh_offs[slot] offset:0 atIndex:1];
-                            [enc setBuffer:b_sh_top offset:0 atIndex:2];
-                            [enc setBuffer:b_g_vf_tail offset:0 atIndex:3];
-                            [enc setBuffer:b_g_vf_sh_h offset:0 atIndex:4];
-                            [enc dispatchThreads:MTLSizeMake(64, B, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
+                            [enc setBuffer:b_mb_sh_dec_b[slot] offset:0 atIndex:1];
+                            [enc setBuffer:b_mb_sh_dec_offs[slot] offset:0 atIndex:2];
+                            [enc setBuffer:b_sh_top offset:0 atIndex:3];
+                            [enc setBuffer:b_g_vf_tail offset:0 atIndex:4];
+                            [enc setBuffer:b_g_vf_sh_h offset:0 atIndex:5];
+                            [enc dispatchThreads:MTLSizeMake(64, n_sh_dec, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 
-                            int N64 = n_s * 64, H64 = 64, do_z0 = 0;
+                            int N64 = n_s * 64;
                             [enc setComputePipelineState:p_silu_bwd];
                             [enc setBuffer:b_g_vf_sh_h offset:0 atIndex:0];
                             [enc setBuffer:b_vf_sh_z offset:0 atIndex:1];
@@ -4228,22 +4594,14 @@ struct MetalTrainerEngine {
                             [enc setBytes:&N64 length:4 atIndex:3];
                             [enc dispatchThreads:MTLSizeMake(N64, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                            [enc setComputePipelineState:p_col_sum];
-                            [enc setBuffer:b_g_vf_sh_z offset:0 atIndex:0];
-                            [enc setBuffer:b_dummy offset:0 atIndex:1];
-                            [enc setBuffer:b_grad offset:(size_t)param_off[P_VF_SHOP_ROW_B]*4 atIndex:2];
-                            [enc setBuffer:b_dummy offset:0 atIndex:3];
-                            [enc setBytes:&n_s length:4 atIndex:4];
-                            [enc setBytes:&H64 length:4 atIndex:5];
-                            [enc setBytes:&do_z0 length:4 atIndex:6];
-                            [enc dispatchThreadgroups:MTLSizeMake((64 + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            encode_col_sum(enc, b_g_vf_sh_z, n_s, 64, P_VF_SHOP_ROW_B);
 
                             [enc setComputePipelineState:p_row_w_emb];
                             [enc setBuffer:b_g_vf_sh_z offset:0 atIndex:0];
                             [enc setBuffer:b_param offset:(size_t)param_off[P_VF_SHOP_ROW_W]*4 atIndex:1];
                             [enc setBuffer:b_g_vf_sh_emb offset:0 atIndex:2];
                             [enc setBytes:&n_s length:4 atIndex:3];
-                            [enc dispatchThreads:MTLSizeMake(8, n_s, 1) threadsPerThreadgroup:MTLSizeMake(8, 16, 1)];
+                            [enc dispatchThreadgroups:MTLSizeMake((n_s + 31) / 32, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
                         }
                         [enc endEncoding];
                     }
@@ -4402,6 +4760,10 @@ void metal_trainer_set_adam(void* handle, double lr, double beta1, double beta2,
 
 void metal_trainer_set_lr(void* handle, double lr) {
     ((MetalTrainerEngine*)handle)->lr = lr;
+}
+
+void metal_trainer_set_fast_tanh(void* handle, int enabled) {
+    ((MetalTrainerEngine*)handle)->fast_tanh = (enabled != 0);
 }
 
 void metal_trainer_get_layout(void* handle, uint32_t* out_off, uint32_t* out_cnt,

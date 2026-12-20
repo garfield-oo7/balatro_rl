@@ -5,7 +5,7 @@
 //! native-endian, env-major), the terminal observations and per-index results as `py.rs`'s fresh per-env
 //! bytearrays: nothing returned is ever written again (plan amendment 1).
 
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU16, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use pyo3::buffer::{PyBuffer, PyUntypedBuffer};
@@ -224,6 +224,12 @@ struct BindingInner {
     /// when a non-shop step writes to it; 0 means all three shop arrays (`shop_base`, `shop_cards`, `shop_refs`)
     /// are already identically zero in that slot.
     shop_slot_dirty: Vec<AtomicU8>,
+    /// Per `(pos * n_envs + i)` previous active dirty prefix (`0..=menu_len`, or `u16::MAX` for full `menu_len`)
+    /// for `menu`/`menu_high`/`menu_hidden` (P3-C).
+    menu_slot_dirty: Vec<AtomicU16>,
+    /// Per `(pos * n_envs + i)` previous active dirty prefix (`0..=menu_len`, or `u16::MAX` for full `menu_len`)
+    /// for `menu_discard`/`menu_discard_ratio` (P3-C).
+    discard_slot_dirty: Vec<AtomicU16>,
     /// Exclusive writer lock across `copy_current_into`, `step_compact_into`, and
     /// `start_step_compact_range`..`finish_step_compact_range` so two vectors cannot write concurrently.
     writer_active: AtomicBool,
@@ -274,10 +280,17 @@ pub struct PyRolloutBinding {
 
 #[pymethods]
 impl PyRolloutBinding {
-    /// Mark all `(pos, env)` shop slots dirty so the next non-shop write zeroes them unconditionally.
+    /// Mark all `(pos, env)` shop, menu, and discard slots dirty so the next write zeroes them unconditionally.
     fn mark_all_dirty(&self) {
+        let full_menu = self.inner.menu_len.min(usize::from(u16::MAX)) as u16;
         for flag in &self.inner.shop_slot_dirty {
             flag.store(1, Ordering::Relaxed);
+        }
+        for flag in &self.inner.menu_slot_dirty {
+            flag.store(full_menu, Ordering::Relaxed);
+        }
+        for flag in &self.inner.discard_slot_dirty {
+            flag.store(full_menu, Ordering::Relaxed);
         }
     }
 
@@ -327,7 +340,7 @@ struct LastStepPreEntry {
 }
 
 struct PendingRangeState {
-    results: Vec<Mutex<Option<(PreStepMeta, Result<Option<FastDoneEvent>, ObsError>)>>>,
+    results: Vec<Mutex<Option<(PreStepMeta, Result<Option<Box<FastDoneEvent>>, ObsError>)>>>,
     all_tail_zero: AtomicBool,
     all_refs_exact: AtomicBool,
 }
@@ -461,13 +474,76 @@ unsafe fn write_env_into_binding(
         s.entity_counts.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.base.entity_counts));
         s.hand_summary.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.hand_summary));
 
-        s.menu.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu[..menu_len]));
-        s.menu_high.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu_high[..menu_len]));
-        s.menu_hidden.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&obs.menu_hidden[..menu_len]));
-        let md = obs.menu_discard.as_deref().expect("v3 discard menu");
-        let mdr = obs.menu_discard_ratio.as_deref().expect("v3 discard menu");
-        s.menu_discard.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&md[..menu_len]));
-        s.menu_discard_ratio.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(&mdr[..menu_len]));
+        let slot_idx = pos * n_envs + env_i;
+        let (menu_dirty_src, discard_dirty_src) = env.menu_dirty_counts();
+
+        // Menu arrays (`menu`, `menu_high`, `menu_hidden`): skip copying/zeroing 5.2 KB/env when both
+        // source and destination slot are known zero, and copy only the active prefix `0..cur_menu` (P3-C).
+        let prev_menu = {
+            let raw = usize::from(binding.menu_slot_dirty[slot_idx].load(Ordering::Relaxed));
+            if raw == usize::from(u16::MAX) { menu_len } else { raw.min(menu_len) }
+        };
+        let cur_menu = menu_dirty_src.min(menu_len);
+        if cur_menu == 0 {
+            if prev_menu > 0 {
+                let clr = prev_menu * 4;
+                s.menu.env_slice_mut(pos, env_i, n_envs)[..clr].fill(0);
+                s.menu_high.env_slice_mut(pos, env_i, n_envs)[..clr].fill(0);
+                s.menu_hidden.env_slice_mut(pos, env_i, n_envs)[..clr].fill(0);
+                binding.menu_slot_dirty[slot_idx].store(0, Ordering::Relaxed);
+            }
+        } else {
+            let copy_bytes = cur_menu * 4;
+            let dst_m = s.menu.env_slice_mut(pos, env_i, n_envs);
+            dst_m[..copy_bytes].copy_from_slice(f32_as_ne_bytes(&obs.menu[..cur_menu]));
+            if prev_menu > cur_menu {
+                dst_m[copy_bytes..prev_menu * 4].fill(0);
+            }
+            let dst_mh = s.menu_high.env_slice_mut(pos, env_i, n_envs);
+            dst_mh[..copy_bytes].copy_from_slice(f32_as_ne_bytes(&obs.menu_high[..cur_menu]));
+            if prev_menu > cur_menu {
+                dst_mh[copy_bytes..prev_menu * 4].fill(0);
+            }
+            let dst_hd = s.menu_hidden.env_slice_mut(pos, env_i, n_envs);
+            dst_hd[..copy_bytes].copy_from_slice(f32_as_ne_bytes(&obs.menu_hidden[..cur_menu]));
+            if prev_menu > cur_menu {
+                dst_hd[copy_bytes..prev_menu * 4].fill(0);
+            }
+            let store_val = if cur_menu >= usize::from(u16::MAX) { u16::MAX } else { cur_menu as u16 };
+            binding.menu_slot_dirty[slot_idx].store(store_val, Ordering::Relaxed);
+        }
+
+        // Discard menu arrays (`menu_discard`, `menu_discard_ratio`): skip copying/zeroing 3.5 KB/env on
+        // the ~80% non-discard-drawn steps (P3-C).
+        let prev_disc = {
+            let raw = usize::from(binding.discard_slot_dirty[slot_idx].load(Ordering::Relaxed));
+            if raw == usize::from(u16::MAX) { menu_len } else { raw.min(menu_len) }
+        };
+        let cur_disc = discard_dirty_src.min(menu_len);
+        if cur_disc == 0 {
+            if prev_disc > 0 {
+                let clr = prev_disc * 4;
+                s.menu_discard.env_slice_mut(pos, env_i, n_envs)[..clr].fill(0);
+                s.menu_discard_ratio.env_slice_mut(pos, env_i, n_envs)[..clr].fill(0);
+                binding.discard_slot_dirty[slot_idx].store(0, Ordering::Relaxed);
+            }
+        } else {
+            let copy_bytes = cur_disc * 4;
+            let md = obs.menu_discard.as_deref().expect("v3 discard menu");
+            let mdr = obs.menu_discard_ratio.as_deref().expect("v3 discard menu");
+            let dst_md = s.menu_discard.env_slice_mut(pos, env_i, n_envs);
+            dst_md[..copy_bytes].copy_from_slice(f32_as_ne_bytes(&md[..cur_disc]));
+            if prev_disc > cur_disc {
+                dst_md[copy_bytes..prev_disc * 4].fill(0);
+            }
+            let dst_mdr = s.menu_discard_ratio.env_slice_mut(pos, env_i, n_envs);
+            dst_mdr[..copy_bytes].copy_from_slice(f32_as_ne_bytes(&mdr[..cur_disc]));
+            if prev_disc > cur_disc {
+                dst_mdr[copy_bytes..prev_disc * 4].fill(0);
+            }
+            let store_val = if cur_disc >= usize::from(u16::MAX) { u16::MAX } else { cur_disc as u16 };
+            binding.discard_slot_dirty[slot_idx].store(store_val, Ordering::Relaxed);
+        }
 
         let v3 = obs.v3.as_deref().expect("v3 key");
         s.v3.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(v3));
@@ -486,7 +562,6 @@ unsafe fn write_env_into_binding(
         }
 
         // Shop arrays: skip writing 27 KB/env when both source and destination slot are known zero.
-        let slot_idx = pos * n_envs + env_i;
         let (db, dc, dr) = env.shop_dirty_counts();
         let mut refs_exact = true;
         if db == 0 && dc == 0 && dr == 0 {
@@ -548,7 +623,7 @@ fn step_one_compact_into(
     dst_pos: Option<usize>,
     all_tail_zero: &AtomicBool,
     all_refs_exact: &AtomicBool,
-) -> (PreStepMeta, Result<Option<FastDoneEvent>, ObsError>) {
+) -> (PreStepMeta, Result<Option<Box<FastDoneEvent>>, ObsError>) {
     let mut pre = PreStepMeta {
         env_idx: env_i,
         action,
@@ -580,7 +655,7 @@ fn step_one_compact_into(
             pre.phase = env.base.phase().ok().map(|p| p.name());
             return (pre, Err(e));
         }
-        Some(FastDoneEvent {
+        Some(Box::new(FastDoneEvent {
             env_idx: env_i,
             terminated: meta.terminated,
             truncated: meta.truncated,
@@ -588,9 +663,9 @@ fn step_one_compact_into(
             terminal_obs: term_obs,
             new_game_seed: env.base.game_seed.clone(),
             new_episode_count: env.base.episode_count,
-        })
+        }))
     } else if !meta.info.is_empty() {
-        Some(FastDoneEvent {
+        Some(Box::new(FastDoneEvent {
             env_idx: env_i,
             terminated: false,
             truncated: false,
@@ -598,7 +673,7 @@ fn step_one_compact_into(
             terminal_obs: None,
             new_game_seed: String::new(),
             new_episode_count: 0,
-        })
+        }))
     } else {
         None
     };
@@ -641,7 +716,7 @@ fn snapshot_last_step_pre(v: &NativeVecEnv, metas: &[PreStepMeta]) -> Vec<LastSt
         .collect()
 }
 
-fn events_to_py_list<'py>(py: Python<'py>, events_raw: Vec<Option<FastDoneEvent>>) -> PyResult<Bound<'py, PyList>> {
+fn events_to_py_list<'py>(py: Python<'py>, events_raw: Vec<Option<Box<FastDoneEvent>>>) -> PyResult<Bound<'py, PyList>> {
     let mut py_events = Vec::new();
     for ev_opt in events_raw {
         if let Some(ev) = ev_opt {
@@ -1044,7 +1119,10 @@ impl PyNativeVecEnv {
             }
         }
 
+        let full_menu = menu_len.min(usize::from(u16::MAX)) as u16;
         let shop_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU8::new(1)).collect();
+        let menu_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU16::new(full_menu)).collect();
+        let discard_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU16::new(full_menu)).collect();
         Ok(PyRolloutBinding {
             _held_buffers: held,
             inner: Arc::new(BindingInner {
@@ -1079,6 +1157,8 @@ impl PyNativeVecEnv {
                     substeps_addr,
                 },
                 shop_slot_dirty,
+                menu_slot_dirty,
+                discard_slot_dirty,
                 writer_active: AtomicBool::new(false),
             }),
         })
@@ -1175,7 +1255,7 @@ impl PyNativeVecEnv {
         let all_refs_exact = AtomicBool::new(true);
 
         let pairs = py.detach(|| {
-            v.map(&|i, env| -> (PreStepMeta, Result<Option<FastDoneEvent>, ObsError>) {
+            v.map(&|i, env| -> (PreStepMeta, Result<Option<Box<FastDoneEvent>>, ObsError>) {
                 step_one_compact_into(env, i, actions[i], bi, dst_pos, &all_tail_zero, &all_refs_exact)
             })
         });

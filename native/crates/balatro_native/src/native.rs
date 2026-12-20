@@ -340,6 +340,12 @@ impl NativeEnv {
         (self.shop_dirty_base, self.shop_dirty_cards, self.shop_dirty_refs)
     }
 
+    /// `(menu_dirty, discard_dirty)` active prefix lengths written in `self.obs_buf` on the latest step.
+    #[inline]
+    pub fn menu_dirty_counts(&self) -> (usize, usize) {
+        (self.menu_dirty, self.discard_dirty)
+    }
+
     /// True iff all 5 `menu*` arrays in `self.obs_buf` are identically zero at indices `>= prefix`.
     /// O(1) on normal steps where `menu_dirty <= prefix && discard_dirty <= prefix`.
     #[inline]
@@ -952,7 +958,7 @@ impl NativeEnv {
         }
         let menu_span = self.table.len().min(a);
         self.menu_dirty = menu_span;
-        menus::compute_honest_menus(
+        self.menu_dirty = menus::compute_honest_menus_dirty(
             &self.table,
             bounds.as_ref(),
             game,
@@ -1008,6 +1014,7 @@ impl NativeEnv {
             phase,
             &mut self.honest_scorer,
             &mut self.honest_combos,
+            Some(&mut self.discard_scratch.step_cache),
         )?;
         let game = self.base.game()?;
         self.ws.scored.clear();
@@ -1032,7 +1039,7 @@ impl NativeEnv {
         }
         let menu_span = self.table.len().min(a);
         self.menu_dirty = menu_span;
-        menus::compute_honest_menus(
+        let written = menus::compute_honest_menus_dirty(
             &self.table,
             bounds.as_ref(),
             game,
@@ -1040,9 +1047,10 @@ impl NativeEnv {
             &mut self.obs_buf.menu_high,
             &mut self.obs_buf.menu_hidden,
         )?;
-        if !g.allowed {
-            self.obs_buf.menu[..menu_span].fill(0.0);
-            self.obs_buf.menu_high[..menu_span].fill(0.0);
+        self.menu_dirty = written;
+        if !g.allowed && written > 0 {
+            self.obs_buf.menu[..written].fill(0.0);
+            self.obs_buf.menu_high[..written].fill(0.0);
         }
         self.dseed = None;
         if self.cfg.discard_menu {
@@ -1067,7 +1075,7 @@ impl NativeEnv {
             };
             if g.allowed && open {
                 self.discard_dirty = menu_span;
-                let (dseed, dirty) = discard::compute_discard_menu_v2_cached(
+                let (dseed, dirty) = discard::compute_discard_menu_v2_paired(
                     game,
                     phase,
                     bounds.as_ref(),
@@ -1082,6 +1090,7 @@ impl NativeEnv {
                 self.discard_dirty = dirty;
             }
         }
+        self.discard_scratch.step_cache.invalidate();
         self.bounds = bounds;
         if let Some(s) = &mut self.honest_scorer {
             s.release_cards_arc();

@@ -1,7 +1,7 @@
 // Apple Silicon (M5 Pro) exact-float32 AMX + NEON + Accelerate + GCD rollout actor & buffer helpers for V3Policy.
 //
 // Compiled on demand by scripts/v3_amx.py into ~/.cache/balatro_rl/v3_amx_<sha256>.dylib with:
-//   clang++ -O3 -mcpu=native -ffp-contract=fast -shared -fPIC -DACCELERATE_NEW_LAPACK -framework Accelerate
+//   clang++ -std=c++17 -O3 -mcpu=native -ffp-contract=fast -shared -fPIC -DACCELERATE_NEW_LAPACK -framework Accelerate
 //
 // Exact float32 contract:
 // - Actor trunk: NEON fp64-accum sparse LayerNorm(d_pi) -> AMX Linear(d_pi_act, 128) -> SiLU -> Linear(128, 128) -> SiLU.
@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 // Persistent low-latency spinning pthread pool for AMX/NEON rollout tasks (zero GCD wakeup overhead,
@@ -290,6 +291,10 @@ struct ActorWeights {
     const uint8_t* card_cnt;      // (36, 436)
     const uint8_t* slot_bias_idx; // (36, 436) values 0..9 indexing s_lay_bias
     const int32_t* lay_nslots;    // (36,)
+    const int16_t* combo_parent;  // (9, 218) tree-DP parent index (-1 for cnt==1)
+    const uint8_t* combo_added;   // (9, 218) added card index 0..7 for tree-DP
+    int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
+    int            w_menu_nonfinite; // 1 if any element of slot_head[0].weight[:, 67:72] is non-finite (disables 0-skip)
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -335,6 +340,83 @@ static constexpr int MOVE_JOKERS_N = 16;
 static constexpr int MOVE_REFS_N = 32;
 static constexpr int MOVE_REFS_W = 5;
 static constexpr int MOVE_ROW_IN_W = 83;
+
+static inline float32x4_t fast_tanhf_vec(float32x4_t x) {
+    // Exact Gauss continued-fraction Pade [13/12] (all strictly positive coefficients -> zero cancellation),
+    // Estrin-evaluated in NEON FMA with vrecpeq_f32 + 2 Newton-Raphson refinement steps.
+    // Clamps |x| >= 9.011f (and +-Inf) to exact +-1.0f, preserves +-0.0f, and preserves NaN -> NaN via vceqq_f32.
+    const float32x4_t v_one = vdupq_n_f32(1.0f);
+    const float32x4_t v_sat = vdupq_n_f32(9.011f);
+    const float32x4_t p0 = vdupq_n_f32(1.000000000e+00f);
+    const float32x4_t p1 = vdupq_n_f32(1.466666667e-01f);
+    const float32x4_t p2 = vdupq_n_f32(5.217391304e-03f);
+    const float32x4_t p3 = vdupq_n_f32(6.625258799e-05f);
+    const float32x4_t p4 = vdupq_n_f32(3.228683625e-07f);
+    const float32x4_t p5 = vdupq_n_f32(5.179706351e-10f);
+    const float32x4_t p6 = vdupq_n_f32(1.264885556e-13f);
+    const float32x4_t q0 = vdupq_n_f32(1.000000000e+00f);
+    const float32x4_t q1 = vdupq_n_f32(4.800000000e-01f);
+    const float32x4_t q2 = vdupq_n_f32(3.188405797e-02f);
+    const float32x4_t q3 = vdupq_n_f32(6.625258799e-04f);
+    const float32x4_t q4 = vdupq_n_f32(5.230467473e-06f);
+    const float32x4_t q5 = vdupq_n_f32(1.519380530e-08f);
+    const float32x4_t q6 = vdupq_n_f32(1.151045856e-11f);
+
+    float32x4_t ax = vabsq_f32(x);
+    float32x4_t xc = vminnmq_f32(ax, v_sat);
+    float32x4_t u  = vmulq_f32(xc, xc);
+    float32x4_t u2 = vmulq_f32(u, u);
+    float32x4_t p01 = vfmaq_f32(p0, p1, u);
+    float32x4_t p23 = vfmaq_f32(p2, p3, u);
+    float32x4_t p45 = vfmaq_f32(p4, p5, u);
+    float32x4_t p = vfmaq_f32(p01, vfmaq_f32(p23, vfmaq_f32(p45, p6, u2), u2), u2);
+    float32x4_t q01 = vfmaq_f32(q0, q1, u);
+    float32x4_t q23 = vfmaq_f32(q2, q3, u);
+    float32x4_t q45 = vfmaq_f32(q4, q5, u);
+    float32x4_t q = vfmaq_f32(q01, vfmaq_f32(q23, vfmaq_f32(q45, q6, u2), u2), u2);
+    float32x4_t inv = vrecpeq_f32(q);
+    inv = vmulq_f32(inv, vrecpsq_f32(q, inv));
+    inv = vmulq_f32(inv, vrecpsq_f32(q, inv));
+    float32x4_t y = vbslq_f32(vcgeq_f32(ax, v_sat), v_one, vmulq_f32(vmulq_f32(xc, p), inv));
+    uint32x4_t sign_bit = vandq_u32(vreinterpretq_u32_f32(x), vdupq_n_u32(0x80000000u));
+    float32x4_t y_signed = vreinterpretq_f32_u32(vorrq_u32(vreinterpretq_u32_f32(y), sign_bit));
+    uint32x4_t not_nan = vceqq_f32(x, x);
+    return vbslq_f32(not_nan, y_signed, x);
+}
+
+static inline void fast_tanhf_inplace(float* x, int n) {
+    int i = 0;
+    for (; i + 16 <= n; i += 16) {
+        vst1q_f32(x + i +  0, fast_tanhf_vec(vld1q_f32(x + i +  0)));
+        vst1q_f32(x + i +  4, fast_tanhf_vec(vld1q_f32(x + i +  4)));
+        vst1q_f32(x + i +  8, fast_tanhf_vec(vld1q_f32(x + i +  8)));
+        vst1q_f32(x + i + 12, fast_tanhf_vec(vld1q_f32(x + i + 12)));
+    }
+    for (; i + 4 <= n; i += 4) {
+        vst1q_f32(x + i, fast_tanhf_vec(vld1q_f32(x + i)));
+    }
+    if (i < n) {
+        float tmp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        int rem = n - i;
+        for (int k = 0; k < rem; ++k) tmp[k] = x[i + k];
+        vst1q_f32(tmp, fast_tanhf_vec(vld1q_f32(tmp)));
+        for (int k = 0; k < rem; ++k) x[i + k] = tmp[k];
+    }
+}
+
+static inline float fast_tanh_dot64(const float* __restrict__ h, const float* __restrict__ w2) {
+    float32x4_t acc0 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  0)), vld1q_f32(w2 +  0));
+    float32x4_t acc1 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  4)), vld1q_f32(w2 +  4));
+    float32x4_t acc2 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  8)), vld1q_f32(w2 +  8));
+    float32x4_t acc3 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h + 12)), vld1q_f32(w2 + 12));
+    for (int j = 16; j < 64; j += 16) {
+        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(vld1q_f32(h + j +  0)), vld1q_f32(w2 + j +  0));
+        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(vld1q_f32(h + j +  4)), vld1q_f32(w2 + j +  4));
+        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(vld1q_f32(h + j +  8)), vld1q_f32(w2 + j +  8));
+        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(vld1q_f32(h + j + 12)), vld1q_f32(w2 + j + 12));
+    }
+    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3)));
+}
 
 static inline void silu_inplace(float* x, int n) {
     alignas(64) float neg[2048];
@@ -417,114 +499,94 @@ static inline void neon_sparse_ln_row(
     }
 }
 
+// Both passes use these rows in action order. The caller owns the storage across
+// pool calls, even when different workers process the same env on the two passes.
 struct ShopEnvRows {
-    std::vector<int> act_idx;
-    std::vector<float> base_107; // (n_rows, 107) = row without KEY col
-    std::vector<int> key_ids;    // (n_rows,)
+    int count;
+    int act_idx[A_DIM];
+    int key_ids[A_DIM];
+    alignas(16) float x[A_DIM * ROW_IN_W];
+    alignas(16) float h1[A_DIM * 64];
+    alignas(16) float h2[A_DIM * 64];
+    alignas(16) float z[A_DIM];
 };
 
 static void extract_shop_rows_env(
-    const ActorWeights* __restrict__ W,
-    const float* __restrict__ shop_refs_b,  // (2304, 4)
-    const float* __restrict__ shop_base_b,  // (64, 63)
-    const float* __restrict__ shop_cards_b, // (32, 15)
-    ShopEnvRows& out
+    const ActorWeights* W, const float* refs, const uint8_t* refs_u8,
+    const float* bases, const float* cards, ShopEnvRows& out
 ) {
-    out.act_idx.clear();
-    out.base_107.clear();
-    out.key_ids.clear();
-    const int bw = W->shop_base_w;   // 63
-    const int cw = W->shop_cards_w;  // 15
-    const int key_col = W->shop_key_col;       // 58
-    const int nc_col = W->shop_ncards_col;     // 60
-    const int max_base = W->shop_base_n;       // 64
-    const int max_cards = W->shop_cards_n;     // 32
+    const int bw = W->shop_base_w;
+    const int cw = W->shop_cards_w;
+    const int key = W->shop_key_col;
+    const int nc = W->shop_ncards_col - (key < W->shop_ncards_col);
+    out.count = 0;
 
-    alignas(64) float row[ROW_W];
-    for (int a = 0; a < A_DIM; ++a) {
-        const float* rf = shop_refs_b + a * 4;
-        if (rf[0] > 0.5f) {
-            int r0 = (int)std::lrintf(rf[0]);
-            int r1 = (int)std::lrintf(rf[1]);
-            int r2 = (int)std::lrintf(rf[2]);
-            int r3 = (int)std::lrintf(rf[3]);
-            int bidx = std::min(std::max(r0 - 1, 0), max_base - 1);
-            std::memcpy(row, shop_base_b + (size_t)bidx * bw, (size_t)bw * sizeof(float));
-            int n_tgt = (r1 > 0 ? 1 : 0) + (r2 > 0 ? 1 : 0) + (r3 > 0 ? 1 : 0);
-            row[nc_col] = (float)n_tgt * 0.2f;
-            int tgts[3] = {r1, r2, r3};
-            for (int t = 0; t < 3; ++t) {
-                float* dst_c = row + bw + t * cw;
-                int tidx = tgts[t];
-                if (tidx > 0 && tidx <= max_cards) {
-                    std::memcpy(dst_c, shop_cards_b + (size_t)(tidx - 1) * cw, (size_t)cw * sizeof(float));
-                } else {
-                    std::memset(dst_c, 0, (size_t)cw * sizeof(float));
-                }
+    auto append = [&](int a, int r0, int r1, int r2, int r3) {
+        int r = out.count++;
+        int bidx = std::min(std::max(r0, 1), W->shop_base_n) - 1;
+        const float* base = bases + (size_t)bidx * bw;
+        int kid = std::min(std::max((int)std::lrintf(base[key]), 0), W->n_keys);
+        out.act_idx[r] = a;
+        out.key_ids[r] = kid;
+        float* dst = out.x + (size_t)r * ROW_IN_W;
+        std::memcpy(dst, base, key * sizeof(float));
+        std::memcpy(dst + key, base + key + 1, (bw - key - 1) * sizeof(float));
+        int count = (r1 > 0) + (r2 > 0) + (r3 > 0);
+        dst[nc] = (float)count * 0.2f;
+        const int target[3] = {r1, r2, r3};
+        for (int t = 0; t < 3; ++t) {
+            float* card = dst + bw - 1 + t * cw;
+            if (target[t] > 0 && target[t] <= W->shop_cards_n)
+                std::memcpy(card, cards + (target[t] - 1) * cw, cw * sizeof(float));
+            else
+                std::memset(card, 0, cw * sizeof(float));
+        }
+        std::memcpy(dst + ROW_W - 1, W->vf_key_emb + kid * 8, 8 * sizeof(float));
+    };
+
+    if (refs_u8) {
+        static_assert(A_DIM % 16 == 0, "shop refs must fill whole SIMD groups");
+        for (int a = 0; a < A_DIM; a += 16) {
+            if (!vmaxvq_u8(vld4q_u8(refs_u8 + a * 4).val[0])) continue;
+            for (int j = a; j < a + 16; ++j) {
+                const uint8_t* ref = refs_u8 + j * 4;
+                if (ref[0]) append(j, ref[0], ref[1], ref[2], ref[3]);
             }
-            int kid = (int)std::lrintf(row[key_col]);
-            if (kid < 0) kid = 0;
-            if (kid > W->n_keys) kid = W->n_keys;
-            out.act_idx.push_back(a);
-            out.key_ids.push_back(kid);
-            size_t prev = out.base_107.size();
-            out.base_107.resize(prev + (ROW_W - 1));
-            float* dst = out.base_107.data() + prev;
-            std::memcpy(dst, row, (size_t)key_col * sizeof(float));
-            std::memcpy(dst + key_col, row + key_col + 1, (size_t)(ROW_W - 1 - key_col) * sizeof(float));
+        }
+    } else {
+        for (int a = 0; a < A_DIM; ++a) {
+            const float* ref = refs + a * 4;
+            if (ref[0] > 0.5f)
+                append(a, (int)std::lrintf(ref[0]), (int)std::lrintf(ref[1]),
+                       (int)std::lrintf(ref[2]), (int)std::lrintf(ref[3]));
         }
     }
 }
 
-static void extract_shop_rows_env_u8(
-    const ActorWeights* __restrict__ W,
-    const uint8_t* __restrict__ shop_refs_b,  // (2304, 4) uint8
-    const float* __restrict__ shop_base_b,    // (64, 63)
-    const float* __restrict__ shop_cards_b,   // (32, 15)
-    ShopEnvRows& out
-) {
-    out.act_idx.clear();
-    out.base_107.clear();
-    out.key_ids.clear();
-    const int bw = W->shop_base_w;   // 63
-    const int cw = W->shop_cards_w;  // 15
-    const int key_col = W->shop_key_col;       // 58
-    const int nc_col = W->shop_ncards_col;     // 60
-    const int max_base = W->shop_base_n;       // 64
-    const int max_cards = W->shop_cards_n;     // 32
-
-    alignas(64) float row[ROW_W];
-    for (int a = 0; a < A_DIM; ++a) {
-        const uint8_t* rf = shop_refs_b + a * 4;
-        if (rf[0] > 0) {
-            int r0 = (int)rf[0];
-            int r1 = (int)rf[1];
-            int r2 = (int)rf[2];
-            int r3 = (int)rf[3];
-            int bidx = std::min(std::max(r0 - 1, 0), max_base - 1);
-            std::memcpy(row, shop_base_b + (size_t)bidx * bw, (size_t)bw * sizeof(float));
-            int n_tgt = (r1 > 0 ? 1 : 0) + (r2 > 0 ? 1 : 0) + (r3 > 0 ? 1 : 0);
-            row[nc_col] = (float)n_tgt * 0.2f;
-            int tgts[3] = {r1, r2, r3};
-            for (int t = 0; t < 3; ++t) {
-                float* dst_c = row + bw + t * cw;
-                int tidx = tgts[t];
-                if (tidx > 0 && tidx <= max_cards) {
-                    std::memcpy(dst_c, shop_cards_b + (size_t)(tidx - 1) * cw, (size_t)cw * sizeof(float));
-                } else {
-                    std::memset(dst_c, 0, (size_t)cw * sizeof(float));
-                }
-            }
-            int kid = (int)std::lrintf(row[key_col]);
-            if (kid < 0) kid = 0;
-            if (kid > W->n_keys) kid = W->n_keys;
-            out.act_idx.push_back(a);
-            out.key_ids.push_back(kid);
-            size_t prev = out.base_107.size();
-            out.base_107.resize(prev + (ROW_W - 1));
-            float* dst = out.base_107.data() + prev;
-            std::memcpy(dst, row, (size_t)key_col * sizeof(float));
-            std::memcpy(dst + key_col, row + key_col + 1, (size_t)(ROW_W - 1 - key_col) * sizeof(float));
+static void shop_critic(const ActorWeights* W, ShopEnvRows& rows, float* tail) {
+    const int nr = rows.count;
+    if (!nr) {
+        std::memset(tail, 0, 128 * sizeof(float));
+        return;
+    }
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
+                rows.x, ROW_IN_W, W->vf_shop_row_w, ROW_IN_W, 0.0f, rows.h1, 64);
+    for (int r = 0; r < nr; ++r) {
+        float* h = rows.h1 + r * 64;
+        for (int j = 0; j < 64; j += 4)
+            vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_shop_row_b + j)));
+    }
+    silu_inplace(rows.h1, nr * 64);
+    float* tot = tail;
+    float* top = tail + 64;
+    std::memcpy(tot, rows.h1, 64 * sizeof(float));
+    std::memcpy(top, rows.h1, 64 * sizeof(float));
+    for (int r = 1; r < nr; ++r) {
+        const float* h = rows.h1 + r * 64;
+        for (int j = 0; j < 64; j += 4) {
+            float32x4_t v = vld1q_f32(h + j);
+            vst1q_f32(tot + j, vaddq_f32(vld1q_f32(tot + j), v));
+            vst1q_f32(top + j, vmaxq_f32(vld1q_f32(top + j), v));
         }
     }
 }
@@ -571,6 +633,28 @@ struct BufferSlabsC {
 // too, instead of the old silent pick of the last legal action.
 static constexpr int AMX_NONFINITE = 1;
 
+// Four-row ping-pong batches otherwise make Accelerate allocate packing space
+// for each trunk. Interleave the inputs once and leave weight and FMA order intact.
+static inline void trunk_gemm(int rows, int cols, int width, const float* x, const float* w, float* y, int stride) {
+    if (rows != 4 || width > 4096) {
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                    rows, cols, width, 1.0f, x, width, w, stride, 0.0f, y, stride);
+        return;
+    }
+    alignas(64) static thread_local float packed[4096 * 4];
+    int k = 0;
+    for (; k + 4 <= width; k += 4) {
+        float32x4x4_t tile;
+        for (int i = 0; i < 4; ++i) tile.val[i] = vld1q_f32(x + i * width + k);
+        vst4q_f32(packed + k * 4, tile);
+    }
+    for (; k < width; ++k) {
+        for (int i = 0; i < 4; ++i) packed[k * 4 + i] = x[i * width + k];
+    }
+    cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
+                4, cols, width, 1.0f, packed, 4, w, stride, 0.0f, y, stride);
+}
+
 static int rollout_forward_amx_chunk(
     const ActorWeights* __restrict__ W,
     int B,
@@ -607,75 +691,22 @@ static int rollout_forward_amx_chunk(
     // Detect substep & shop phase per env
     uint8_t substep_mask[MAX_CHUNK];
     uint8_t shop_mask[MAX_CHUNK];
-    int any_shop = 0;
+    int env_order[MAX_CHUNK];
+    int n_shop = 0, tail = B;
     for (int b = 0; b < B; ++b) {
         uint8_t is_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
         substep_mask[b] = is_sub;
         const float* g = global_obs + (size_t)b * 235;
         uint8_t is_sh = (!is_sub && (g[3] > 0.5f || g[4] > 0.5f)) ? 1 : 0;
         shop_mask[b] = is_sh;
-        any_shop |= is_sh;
+        if (is_sh) env_order[n_shop++] = b;
+        else env_order[--tail] = b;
     }
-
-    // Extract shop rows & compute critic shop pools (sh_tot, sh_top) directly in C++ if any_shop!
-    alignas(64) float sh_tot_buf[MAX_CHUNK * 64];
-    alignas(64) float sh_top_buf[MAX_CHUNK * 64];
-    ShopEnvRows shop_rows_b[MAX_CHUNK];
-    if (any_shop) {
-        std::memset(sh_tot_buf, 0, (size_t)B * 64 * sizeof(float));
-        std::memset(sh_top_buf, 0, (size_t)B * 64 * sizeof(float));
-        std::vector<float> x_vf_row;
-        std::vector<float> h_sh;
-        for (int b = 0; b < B; ++b) {
-            if (!shop_mask[b]) continue;
-            if (shop_refs_u8 != nullptr) {
-                extract_shop_rows_env_u8(
-                    W,
-                    shop_refs_u8 + (size_t)b * A_DIM * 4,
-                    shop_base + (size_t)b * W->shop_base_n * W->shop_base_w,
-                    shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w,
-                    shop_rows_b[b]
-                );
-            } else {
-                extract_shop_rows_env(
-                    W,
-                    shop_refs + (size_t)b * A_DIM * 4,
-                    shop_base + (size_t)b * W->shop_base_n * W->shop_base_w,
-                    shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w,
-                    shop_rows_b[b]
-                );
-            }
-            int nr = (int)shop_rows_b[b].act_idx.size();
-            if (nr == 0) continue;
-            x_vf_row.resize((size_t)nr * ROW_IN_W);
-            for (int r = 0; r < nr; ++r) {
-                float* dst = x_vf_row.data() + (size_t)r * ROW_IN_W;
-                std::memcpy(dst, shop_rows_b[b].base_107.data() + (size_t)r * (ROW_W - 1), (ROW_W - 1) * sizeof(float));
-                std::memcpy(dst + (ROW_W - 1), W->vf_key_emb + (size_t)shop_rows_b[b].key_ids[r] * 8, 8 * sizeof(float));
-            }
-            h_sh.resize((size_t)nr * 64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
-                        x_vf_row.data(), ROW_IN_W, W->vf_shop_row_w, ROW_IN_W, 0.0f, h_sh.data(), 64);
-            for (int r = 0; r < nr; ++r) {
-                float* hr = h_sh.data() + (size_t)r * 64;
-                for (int j = 0; j < 64; j += 4) {
-                    vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->vf_shop_row_b + j)));
-                }
-            }
-            silu_inplace(h_sh.data(), nr * 64);
-            float* tot = sh_tot_buf + b * 64;
-            float* top = sh_top_buf + b * 64;
-            std::memcpy(tot, h_sh.data(), 64 * sizeof(float));
-            std::memcpy(top, h_sh.data(), 64 * sizeof(float));
-            for (int r = 1; r < nr; ++r) {
-                const float* hr = h_sh.data() + (size_t)r * 64;
-                for (int j = 0; j < 64; j += 4) {
-                    float32x4_t v = vld1q_f32(hr + j);
-                    vst1q_f32(tot + j, vaddq_f32(vld1q_f32(tot + j), v));
-                    vst1q_f32(top + j, vmaxq_f32(vld1q_f32(top + j), v));
-                }
-            }
-        }
+    ShopEnvRows* shop_rows_b = nullptr;
+    if (n_shop) {
+        // Reserve once per calling thread. Unused action rows stay untouched.
+        static thread_local std::unique_ptr<ShopEnvRows[]> cache(new ShopEnvRows[MAX_CHUNK]);
+        shop_rows_b = cache.get();
     }
 
     // 1+2. Actor + Critic input prep & LayerNorm in parallel across B envs, then Actor & Critic GEMMs in parallel!
@@ -707,7 +738,9 @@ static int rollout_forward_amx_chunk(
     }
     const int act_cols = need_full_act ? A_DIM : N_SLOTS;
 
-    pool_for(B, use_gcd, [&](int b) {
+    // Start the longer shop jobs first so the other worker can pack the shorter rows.
+    pool_for(B, use_gcd, [&](int task) {
+        const int b = env_order[task];
         float* y_row = y_act + (size_t)b * D_act;
         float* dst = vf_in + (size_t)b * d_vf;
         if (S != nullptr) {
@@ -720,15 +753,29 @@ static int rollout_forward_amx_chunk(
                     (size_t)S->pi_copy_ws[s] * sizeof(float)
                 );
             }
-            neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
             for (int s = 0; s < S->n_vf_slices; ++s) {
-                const float* sp = reinterpret_cast<const float*>(S->vf_base_ptrs[s] + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
-                std::memcpy(
-                    dst + S->vf_dst_offs[s],
-                    sp + (size_t)gb * S->vf_src_strides[s],
-                    (size_t)S->vf_copy_ws[s] * sizeof(float)
-                );
+                int pi_match = -1;
+                const uint64_t vp = S->vf_base_ptrs[s];
+                const int vw = S->vf_copy_ws[s];
+                for (int p = 0; p < S->n_pi_slices; ++p) {
+                    if (S->pi_base_ptrs[p] == vp && S->pi_step_bytes[p] == S->vf_step_bytes[s]
+                        && S->pi_src_strides[p] == S->vf_src_strides[s] && S->pi_copy_ws[p] == vw) {
+                        pi_match = p;
+                        break;
+                    }
+                }
+                if (pi_match >= 0) {
+                    std::memcpy(dst + S->vf_dst_offs[s], y_row + S->pi_dst_offs[pi_match], (size_t)vw * sizeof(float));
+                } else {
+                    const float* sp = reinterpret_cast<const float*>(vp + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
+                    std::memcpy(
+                        dst + S->vf_dst_offs[s],
+                        sp + (size_t)gb * S->vf_src_strides[s],
+                        (size_t)vw * sizeof(float)
+                    );
+                }
             }
+            neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
         } else {
             neon_sparse_ln_row(
                 x_pi_act + (size_t)b * D_act,
@@ -738,9 +785,14 @@ static int rollout_forward_amx_chunk(
             );
             std::memcpy(dst, vf_flat + (size_t)b * d_vff, (size_t)d_vff * sizeof(float));
         }
-        if (any_shop && shop_mask[b]) {
-            std::memcpy(dst + d_vff, sh_tot_buf + b * 64, 64 * sizeof(float));
-            std::memcpy(dst + d_vff + 64, sh_top_buf + b * 64, 64 * sizeof(float));
+        if (shop_mask[b]) {
+            ShopEnvRows& rows = shop_rows_b[b];
+            const size_t off = (size_t)b * A_DIM * 4;
+            extract_shop_rows_env(W, shop_refs ? shop_refs + off : nullptr,
+                                  shop_refs_u8 ? shop_refs_u8 + off : nullptr,
+                                  shop_base + (size_t)b * W->shop_base_n * W->shop_base_w,
+                                  shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w, rows);
+            shop_critic(W, rows, dst + d_vff);
         } else {
             std::memset(dst + d_vff, 0, 128 * sizeof(float));
         }
@@ -759,8 +811,7 @@ static int rollout_forward_amx_chunk(
     // Run Actor trunk + Action net GEMM (task 0) and Critic trunk + value dot (task 1) in parallel!
     pool_for(2, use_gcd, [&](int branch) {
         if (branch == 0) {
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        B, 128, D_act, 1.0f, y_act, D_act, W->pi_lin1_w_act_T, 128, 0.0f, h_pi, 128);
+            trunk_gemm(B, 128, D_act, y_act, W->pi_lin1_w_act_T, h_pi, 128);
             for (int b = 0; b < B; ++b) {
                 float32x4_t vzs = vdupq_n_f32(z_scale[b]);
                 float* h = h_pi + b * 128;
@@ -781,11 +832,9 @@ static int rollout_forward_amx_chunk(
                 }
             }
             silu_inplace(out_latent_pi, B * 128);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        B, act_cols, 128, 1.0f, out_latent_pi, 128, W->act_w_T, A_DIM, 0.0f, out_logits, A_DIM);
+            trunk_gemm(B, act_cols, 128, out_latent_pi, W->act_w_T, out_logits, A_DIM);
         } else {
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        B, 128, d_vf, 1.0f, vf_in, d_vf, W->vf_lin1_w_T, 128, 0.0f, h_vf1, 128);
+            trunk_gemm(B, 128, d_vf, vf_in, W->vf_lin1_w_T, h_vf1, 128);
             for (int b = 0; b < B; ++b) {
                 float* h = h_vf1 + b * 128;
                 for (int j = 0; j < 128; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + j)));
@@ -838,6 +887,111 @@ static int rollout_forward_amx_chunk(
         }
     }
 
+    // One independent shop or pack per task. Reuse the critic's packed inputs.
+    auto shop_head = [&](int i_shop) {
+        const int b = env_order[i_shop];
+        ShopEnvRows& rows = shop_rows_b[b];
+        float* lg = out_logits + (size_t)b * A_DIM;
+        const float32x4_t vneg = vdupq_n_f32(-1e8f);
+        for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
+
+        const int nr = rows.count;
+        if (nr == 0) return;
+
+        // Build shop_context(b): [latent_pi(128), global(235), joker(120), consumable(28), pooled_joker(8), off_tot(16), off_top(16)]
+        alignas(64) float ctx_in[640];
+        int off = 0;
+        std::memcpy(ctx_in + off, out_latent_pi + b * 128, 128 * sizeof(float)); off += 128;
+        std::memcpy(ctx_in + off, global_obs + (size_t)b * 235, 235 * sizeof(float)); off += 235;
+        std::memcpy(ctx_in + off, joker + (size_t)b * 120, 120 * sizeof(float)); off += 120;
+        std::memcpy(ctx_in + off, consumable + (size_t)b * W->consumable_dim, (size_t)W->consumable_dim * sizeof(float)); off += W->consumable_dim;
+
+        float pj[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        int n_j = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 1]), 0), 8);
+        const float* jk_b = joker + (size_t)b * 120;
+        for (int c = 0; c < n_j; ++c) {
+            int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+            const float* e = W->pi_key_emb + kid * 8;
+            for (int k = 0; k < 8; ++k) pj[k] += e[k];
+        }
+        std::memcpy(ctx_in + off, pj, 8 * sizeof(float)); off += 8;
+
+        // offer_pool: up to shop_item_n valid offers
+        float off_tot[16] = {0};
+        float off_top[16] = {0};
+        int n_it = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 3]), 0), W->shop_item_n);
+        if (n_it > 0) {
+            const int it_w = W->shop_item_w;
+            const int offer_in_w = 8 + (it_w - 1);
+            alignas(64) float o_in[16 * 32];
+            alignas(64) float o_out[16 * 16];
+            const float* it_b = shop_item + (size_t)b * W->shop_item_n * it_w;
+            for (int i = 0; i < n_it; ++i) {
+                const float* row_it = it_b + i * it_w;
+                int kid = std::min(std::max((int)std::lrintf(row_it[0] * (float)W->n_keys), 0), W->n_keys);
+                std::memcpy(o_in + i * offer_in_w, W->pi_key_emb + kid * 8, 8 * sizeof(float));
+                std::memcpy(o_in + i * offer_in_w + 8, row_it + 1, (size_t)(it_w - 1) * sizeof(float));
+            }
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_it, 16, offer_in_w, 1.0f,
+                        o_in, offer_in_w, W->shop_offer_w, offer_in_w, 0.0f, o_out, 16);
+            for (int i = 0; i < n_it; ++i) {
+                for (int j = 0; j < 16; ++j) o_out[i * 16 + j] += W->shop_offer_b[j];
+            }
+            int n_oe = n_it * 16;
+            if (W->fast_tanh) fast_tanhf_inplace(o_out, n_oe);
+            else vvtanhf(o_out, o_out, &n_oe);
+            std::memcpy(off_tot, o_out, 16 * sizeof(float));
+            std::memcpy(off_top, o_out, 16 * sizeof(float));
+            for (int i = 1; i < n_it; ++i) {
+                for (int j = 0; j < 16; ++j) {
+                    float v = o_out[i * 16 + j];
+                    off_tot[j] += v;
+                    if (v > off_top[j]) off_top[j] = v;
+                }
+            }
+        }
+        std::memcpy(ctx_in + off, off_tot, 16 * sizeof(float)); off += 16;
+        std::memcpy(ctx_in + off, off_top, 16 * sizeof(float)); off += 16;
+
+        alignas(64) float ctx_proj[64];
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, W->shop_ctx_dim, 1.0f,
+                    W->shop_ctx_w, W->shop_ctx_dim, ctx_in, 1, 0.0f, ctx_proj, 1);
+
+        for (int r = 0; r < nr; ++r) {
+            float* dst = rows.x + (size_t)r * ROW_IN_W + ROW_W - 1;
+            std::memcpy(dst, W->pi_key_emb + (size_t)rows.key_ids[r] * 8, 8 * sizeof(float));
+        }
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
+                    rows.x, ROW_IN_W, W->shop_row_w, ROW_IN_W, 0.0f, rows.h1, 64);
+        for (int r = 0; r < nr; ++r) {
+            float* hr = rows.h1 + (size_t)r * 64;
+            for (int j = 0; j < 64; j += 4) {
+                float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->shop_row_b + j), vld1q_f32(ctx_proj + j)));
+                vst1q_f32(hr + j, v);
+            }
+        }
+        int n64 = nr * 64;
+        if (W->fast_tanh) fast_tanhf_inplace(rows.h1, n64);
+        else vvtanhf(rows.h1, rows.h1, &n64);
+
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, 64, 1.0f,
+                    rows.h1, 64, W->shop_mid_w, 64, 0.0f, rows.h2, 64);
+        for (int r = 0; r < nr; ++r) {
+            float* hr = rows.h2 + (size_t)r * 64;
+            for (int j = 0; j < 64; j += 4) {
+                vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->shop_mid_b + j)));
+            }
+        }
+        if (W->fast_tanh) fast_tanhf_inplace(rows.h2, n64);
+        else vvtanhf(rows.h2, rows.h2, &n64);
+
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, nr, 64, 1.0f, rows.h2, 64, W->shop_out_w, 1, 0.0f, rows.z, 1);
+        const float ob = W->shop_out_b;
+        for (int r = 0; r < nr; ++r) {
+            lg[rows.act_idx[r]] = rows.z[r] + ob;
+        }
+    };
+
     // 4. Slot head for hand-play decisions: L1-resident lay_bias + deduplicated pm + chunked AMXPool
     int hand_b[MAX_CHUNK];
     int hand_lay[MAX_CHUNK];
@@ -867,9 +1021,10 @@ static int rollout_forward_amx_chunk(
             alignas(64) float dp_lp[10 * 64];
             alignas(64) float pm_half[218 * 16]; // padded to 16 floats for fast aligned NEON load/store
         };
-        HandPrep preps[MAX_CHUNK];
+        static thread_local std::unique_ptr<HandPrep[]> prep_cache(new HandPrep[MAX_CHUNK]);
+        HandPrep* preps = prep_cache.get();
 
-        // Phase 4a: per-hand prep + deduplicated pm in parallel across hands
+        // Phase 4a: per-hand prep + deduplicated pm in parallel across hands (no card_sum bloat blocking shops!)
         pool_for(n_hand, use_gcd, [&](int hi) {
             HandPrep& hp = preps[hi];
             int b = hand_b[hi];
@@ -944,26 +1099,46 @@ static int rollout_forward_amx_chunk(
             }
         });
 
-        // Build balanced L1-resident chunks (max 220 slots: split Play and Discard into separate tasks;
-        // keeps exact 0.0 ULP Accelerate tiling parity with 218/436 slot_head GEMM).
+        // Build balanced L1-resident chunks
         static constexpr int MAX_SLOT_CHUNK = 220;
         struct SlotChunk { int hi; int s0; int len; };
         SlotChunk chunks[MAX_CHUNK * 4];
         int n_chunks = 0;
-        for (int hi = 0; hi < n_hand; ++hi) {
-            int nv = preps[hi].n_valid;
-            if (nv <= 0) continue;
-            int half = preps[hi].half;
-            if (half < nv) {
-                chunks[n_chunks++] = {hi, 0, half};
-                chunks[n_chunks++] = {hi, half, nv - half};
-            } else {
-                chunks[n_chunks++] = {hi, 0, nv};
+        if (W->fast_tanh) {
+            // Paired O-2 path: 1 whole-hand chunk (enables in-place tree-DP in base_buf with 0 extra memory!)
+            // Split only when a single hand is alone (n_hand == 1 && n_shop == 0) so both AMX threads work.
+            const bool split_solo = (n_hand == 1 && n_shop == 0);
+            for (int hi = 0; hi < n_hand; ++hi) {
+                int half = preps[hi].half;
+                if (half <= 0) continue;
+                if (split_solo && half >= 64) {
+                    int mid = half / 2;
+                    chunks[n_chunks++] = {hi, 0, mid};
+                    chunks[n_chunks++] = {hi, mid, half - mid};
+                } else {
+                    chunks[n_chunks++] = {hi, 0, half};
+                }
+            }
+        } else {
+            for (int hi = 0; hi < n_hand; ++hi) {
+                int nv = preps[hi].n_valid;
+                if (nv <= 0) continue;
+                int half = preps[hi].half;
+                if (half < nv) {
+                    chunks[n_chunks++] = {hi, 0, half};
+                    chunks[n_chunks++] = {hi, half, nv - half};
+                } else {
+                    chunks[n_chunks++] = {hi, 0, nv};
+                }
             }
         }
 
-        // Phase 4b: run all L1-resident slot chunks in parallel across AMXPool!
-        pool_for(n_chunks, use_gcd, [&](int ci_idx) {
+        // The hands and shops own disjoint output rows. Schedule them together.
+        pool_for(n_chunks + n_shop, use_gcd, [&](int ci_idx) {
+            if (ci_idx >= n_chunks) {
+                shop_head(ci_idx - n_chunks);
+                return;
+            }
             const SlotChunk& ch = chunks[ci_idx];
             const HandPrep& hp = preps[ch.hi];
             const int b = hp.b;
@@ -972,16 +1147,174 @@ static int rollout_forward_amx_chunk(
             const int len = ch.len;
             const int half = hp.half;
 
-            alignas(64) float h_buf[MAX_SLOT_CHUNK * 64];
-            alignas(64) float pm_menu[MAX_SLOT_CHUNK * 20];
-            const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
-            const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
             const uint8_t* bidx_l = W->slot_bias_idx + (size_t)lay * N_SLOTS;
             const float* p0 = m0 + (size_t)b * menu_stride;
             const float* p1 = m1 + (size_t)b * menu_stride;
             const float* p2 = m2 + (size_t)b * menu_stride;
             const float* p3 = m3 + (size_t)b * menu_stride;
             const float* p4 = m4 + (size_t)b * menu_stride;
+
+            if (W->fast_tanh) {
+                // B2 + O-2: in-place tree-DP card_sum (whole-hand) + single pm @ W_max GEMM + sparse menu + fused Pade [13/12] + dot(w2)
+                const bool both = (half < hp.n_valid);
+                alignas(64) float base_buf[MAX_SLOT_CHUNK * 64];
+                if (s0 == 0 && len == half) {
+                    // Whole hand: tree-DP computes all `half` card sums with 1 vector add each (210 vs 1,498!)
+                    const int h = lay >> 2;
+                    const int16_t* par = W->combo_parent + (size_t)h * 218;
+                    const uint8_t* add = W->combo_added + (size_t)h * 218;
+                    for (int s = 0; s < half; ++s) {
+                        const float* cpa = hp.cp_b + (size_t)add[s] * 64;
+                        float* dst = base_buf + (size_t)s * 64;
+                        int p = par[s];
+                        if (p < 0) {
+                            std::memcpy(dst, cpa, 64 * sizeof(float));
+                        } else {
+                            const float* ps = base_buf + (size_t)p * 64;
+                            for (int j = 0; j < 64; j += 16) {
+                                vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(ps + j +  0), vld1q_f32(cpa + j +  0)));
+                                vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(ps + j +  4), vld1q_f32(cpa + j +  4)));
+                                vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(ps + j +  8), vld1q_f32(cpa + j +  8)));
+                                vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(ps + j + 12), vld1q_f32(cpa + j + 12)));
+                            }
+                        }
+                    }
+                    for (int s = 0; s < half; ++s) {
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
+                        float* dst = base_buf + (size_t)s * 64;
+                        for (int j = 0; j < 64; j += 16) {
+                            vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(dst + j +  0), vld1q_f32(dp + j +  0)));
+                            vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(dst + j +  4), vld1q_f32(dp + j +  4)));
+                            vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(dst + j +  8), vld1q_f32(dp + j +  8)));
+                            vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(dst + j + 12), vld1q_f32(dp + j + 12)));
+                        }
+                    }
+                } else {
+                    // Split solo hand fallback: direct card sum over [s0..s0+len)
+                    const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
+                    const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
+                    for (int k = 0; k < len; ++k) {
+                        const int s = s0 + k;
+                        const int cnt = ccnt_l[s];
+                        const uint8_t* ci = cidx_l + s * 5;
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
+                        const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
+                        float* dst = base_buf + (size_t)k * 64;
+                        for (int j = 0; j < 64; j += 16) {
+                            float32x4_t a0 = vaddq_f32(vld1q_f32(dp + j +  0), vld1q_f32(cp0 + j +  0));
+                            float32x4_t a1 = vaddq_f32(vld1q_f32(dp + j +  4), vld1q_f32(cp0 + j +  4));
+                            float32x4_t a2 = vaddq_f32(vld1q_f32(dp + j +  8), vld1q_f32(cp0 + j +  8));
+                            float32x4_t a3 = vaddq_f32(vld1q_f32(dp + j + 12), vld1q_f32(cp0 + j + 12));
+                            for (int m = 1; m < cnt; ++m) {
+                                const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
+                                a0 = vaddq_f32(a0, vld1q_f32(cpm + j +  0));
+                                a1 = vaddq_f32(a1, vld1q_f32(cpm + j +  4));
+                                a2 = vaddq_f32(a2, vld1q_f32(cpm + j +  8));
+                                a3 = vaddq_f32(a3, vld1q_f32(cpm + j + 12));
+                            }
+                            vst1q_f32(dst + j +  0, a0);
+                            vst1q_f32(dst + j +  4, a1);
+                            vst1q_f32(dst + j +  8, a2);
+                            vst1q_f32(dst + j + 12, a3);
+                        }
+                    }
+                }
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                            len, 64, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
+                            W->s_w_pm_menu_T, 64, 1.0f, base_buf, 64);
+
+                const float* w_menu = W->s_w_pm_menu_T + 15 * 64; // (5, 64)
+                const float* w2 = W->s_w2;
+                alignas(64) float delta_dp[64];
+                if (both) {
+                    for (int j = 0; j < 64; j += 4) {
+                        vst1q_f32(delta_dp + j, vsubq_f32(vld1q_f32(hp.dp_lp + 5 * 64 + j), vld1q_f32(hp.dp_lp + j)));
+                    }
+                }
+                const float sb2 = W->s_b2;
+                float* lg = out_logits + (size_t)b * A_DIM;
+                alignas(64) float tmp_h[64];
+
+                const bool w_menu_nf = (W->w_menu_nonfinite != 0);
+                auto eval_with_menu = [&](const float* src, int slot_idx) -> float {
+                    const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
+                    if (!w_menu_nf && mv0 == 0.0f && mv1 == 0.0f && mv2 == 0.0f && mv3 == 0.0f && mv4 == 0.0f) {
+                        return fast_tanh_dot64(src, w2) + sb2;
+                    }
+                    float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+                    float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
+                    const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
+                                      vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                    const bool do0 = w_menu_nf || (mv0 != 0.0f);
+                    const bool do1 = w_menu_nf || (mv1 != 0.0f);
+                    const bool do2 = w_menu_nf || (mv2 != 0.0f);
+                    const bool do3 = w_menu_nf || (mv3 != 0.0f);
+                    const bool do4 = w_menu_nf || (mv4 != 0.0f);
+                    for (int j = 0; j < 64; j += 16) {
+                        float32x4_t r0 = vld1q_f32(src + j +  0);
+                        float32x4_t r1 = vld1q_f32(src + j +  4);
+                        float32x4_t r2 = vld1q_f32(src + j +  8);
+                        float32x4_t r3 = vld1q_f32(src + j + 12);
+                        if (do0) {
+                            r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                        }
+                        if (do1) {
+                            r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                        }
+                        if (do2) {
+                            r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                        }
+                        if (do3) {
+                            r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                        }
+                        if (do4) {
+                            r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                        }
+                        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(r0), vld1q_f32(w2 + j +  0));
+                        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(r1), vld1q_f32(w2 + j +  4));
+                        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(r2), vld1q_f32(w2 + j +  8));
+                        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(r3), vld1q_f32(w2 + j + 12));
+                    }
+                    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                };
+
+                for (int k = 0; k < len; ++k) {
+                    const int s = s0 + k;
+                    const float* br = base_buf + (size_t)k * 64;
+                    lg[s] += eval_with_menu(br, s);
+                    if (both) {
+                        const int sd = s + half;
+                        for (int j = 0; j < 64; j += 16) {
+                            vst1q_f32(tmp_h + j +  0, vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(delta_dp + j +  0)));
+                            vst1q_f32(tmp_h + j +  4, vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(delta_dp + j +  4)));
+                            vst1q_f32(tmp_h + j +  8, vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(delta_dp + j +  8)));
+                            vst1q_f32(tmp_h + j + 12, vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(delta_dp + j + 12)));
+                        }
+                        lg[sd] += eval_with_menu(tmp_h, sd);
+                    }
+                }
+                return;
+            }
+
+            alignas(64) float h_buf[MAX_SLOT_CHUNK * 64];
+            alignas(64) float pm_menu[MAX_SLOT_CHUNK * 20];
+            const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
+            const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
 
             for (int k = 0; k < len; ++k) {
                 const int s = s0 + k;
@@ -1051,118 +1384,8 @@ static int rollout_forward_amx_chunk(
             }
             for (; k < len; ++k) lg[k] += slot_out[k] + sb2;
         });
-    }
-
-    // 5. Shop head directly in C++ for any env in shop/pack_opening phase!
-    if (any_shop) {
-        std::vector<float> x_pi_row;
-        std::vector<float> h1_sh;
-        std::vector<float> h2_sh;
-        std::vector<float> z_sh;
-        for (int b = 0; b < B; ++b) {
-            if (!shop_mask[b]) continue;
-            float* lg = out_logits + (size_t)b * A_DIM;
-            const float32x4_t vneg = vdupq_n_f32(-1e8f);
-            for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
-
-            int nr = (int)shop_rows_b[b].act_idx.size();
-            if (nr == 0) continue;
-
-            // Build shop_context(b): [latent_pi(128), global(235), joker(120), consumable(28), pooled_joker(8), off_tot(16), off_top(16)]
-            alignas(64) float ctx_in[640];
-            int off = 0;
-            std::memcpy(ctx_in + off, out_latent_pi + b * 128, 128 * sizeof(float)); off += 128;
-            std::memcpy(ctx_in + off, global_obs + (size_t)b * 235, 235 * sizeof(float)); off += 235;
-            std::memcpy(ctx_in + off, joker + (size_t)b * 120, 120 * sizeof(float)); off += 120;
-            std::memcpy(ctx_in + off, consumable + (size_t)b * W->consumable_dim, (size_t)W->consumable_dim * sizeof(float)); off += W->consumable_dim;
-
-            float pj[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-            int n_j = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 1]), 0), 8);
-            const float* jk_b = joker + (size_t)b * 120;
-            for (int c = 0; c < n_j; ++c) {
-                int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
-                const float* e = W->pi_key_emb + kid * 8;
-                for (int k = 0; k < 8; ++k) pj[k] += e[k];
-            }
-            std::memcpy(ctx_in + off, pj, 8 * sizeof(float)); off += 8;
-
-            // offer_pool: up to shop_item_n valid offers
-            float off_tot[16] = {0};
-            float off_top[16] = {0};
-            int n_it = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 3]), 0), W->shop_item_n);
-            if (n_it > 0) {
-                const int it_w = W->shop_item_w;
-                const int offer_in_w = 8 + (it_w - 1);
-                alignas(64) float o_in[16 * 32];
-                alignas(64) float o_out[16 * 16];
-                const float* it_b = shop_item + (size_t)b * W->shop_item_n * it_w;
-                for (int i = 0; i < n_it; ++i) {
-                    const float* row_it = it_b + i * it_w;
-                    int kid = std::min(std::max((int)std::lrintf(row_it[0] * (float)W->n_keys), 0), W->n_keys);
-                    std::memcpy(o_in + i * offer_in_w, W->pi_key_emb + kid * 8, 8 * sizeof(float));
-                    std::memcpy(o_in + i * offer_in_w + 8, row_it + 1, (size_t)(it_w - 1) * sizeof(float));
-                }
-                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_it, 16, offer_in_w, 1.0f,
-                            o_in, offer_in_w, W->shop_offer_w, offer_in_w, 0.0f, o_out, 16);
-                for (int i = 0; i < n_it; ++i) {
-                    for (int j = 0; j < 16; ++j) o_out[i * 16 + j] += W->shop_offer_b[j];
-                }
-                int n_oe = n_it * 16;
-                vvtanhf(o_out, o_out, &n_oe);
-                std::memcpy(off_tot, o_out, 16 * sizeof(float));
-                std::memcpy(off_top, o_out, 16 * sizeof(float));
-                for (int i = 1; i < n_it; ++i) {
-                    for (int j = 0; j < 16; ++j) {
-                        float v = o_out[i * 16 + j];
-                        off_tot[j] += v;
-                        if (v > off_top[j]) off_top[j] = v;
-                    }
-                }
-            }
-            std::memcpy(ctx_in + off, off_tot, 16 * sizeof(float)); off += 16;
-            std::memcpy(ctx_in + off, off_top, 16 * sizeof(float)); off += 16;
-
-            alignas(64) float ctx_proj[64];
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, W->shop_ctx_dim, 1.0f,
-                        W->shop_ctx_w, W->shop_ctx_dim, ctx_in, 1, 0.0f, ctx_proj, 1);
-
-            x_pi_row.resize((size_t)nr * ROW_IN_W);
-            for (int r = 0; r < nr; ++r) {
-                float* dst = x_pi_row.data() + (size_t)r * ROW_IN_W;
-                std::memcpy(dst, shop_rows_b[b].base_107.data() + (size_t)r * (ROW_W - 1), (ROW_W - 1) * sizeof(float));
-                std::memcpy(dst + (ROW_W - 1), W->pi_key_emb + (size_t)shop_rows_b[b].key_ids[r] * 8, 8 * sizeof(float));
-            }
-            h1_sh.resize((size_t)nr * 64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
-                        x_pi_row.data(), ROW_IN_W, W->shop_row_w, ROW_IN_W, 0.0f, h1_sh.data(), 64);
-            for (int r = 0; r < nr; ++r) {
-                float* hr = h1_sh.data() + (size_t)r * 64;
-                for (int j = 0; j < 64; j += 4) {
-                    float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->shop_row_b + j), vld1q_f32(ctx_proj + j)));
-                    vst1q_f32(hr + j, v);
-                }
-            }
-            int n64 = nr * 64;
-            vvtanhf(h1_sh.data(), h1_sh.data(), &n64);
-
-            h2_sh.resize((size_t)nr * 64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, 64, 1.0f,
-                        h1_sh.data(), 64, W->shop_mid_w, 64, 0.0f, h2_sh.data(), 64);
-            for (int r = 0; r < nr; ++r) {
-                float* hr = h2_sh.data() + (size_t)r * 64;
-                for (int j = 0; j < 64; j += 4) {
-                    vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->shop_mid_b + j)));
-                }
-            }
-            vvtanhf(h2_sh.data(), h2_sh.data(), &n64);
-
-            z_sh.resize((size_t)nr);
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, nr, 64, 1.0f, h2_sh.data(), 64, W->shop_out_w, 1, 0.0f, z_sh.data(), 1);
-            const float ob = W->shop_out_b;
-            for (int r = 0; r < nr; ++r) {
-                lg[shop_rows_b[b].act_idx[r]] = z_sh[r] + ob;
-            }
-        }
+    } else {
+        pool_for(n_shop, use_gcd, [&](int i) { shop_head(i); });
     }
 
     // 5b. Move head (--joker-moves): runs after shop_head / -1e8 fill, overwrites move_refs action indices.
@@ -1710,8 +1933,9 @@ static double pairwise_sum_f64(const double* x, int n) {
 }
 
 // Prevent Apple Clang -ffp-contract=fast from fusing a*b+c into fmadd where NumPy does separate mul+add.
-static inline double no_fma_mul(double a, double b) {
-    double r = a * b;
+template <typename T>
+static inline T no_fma_mul(T a, T b) {
+    T r = a * b;
     asm volatile("" : "+w"(r));
     return r;
 }
@@ -1781,5 +2005,45 @@ extern "C" void vecnorm_step_reward(
     }
     for (int i = 0; i < B; ++i) {
         if (dones[i]) returns_buf[i] = 0.0;
+    }
+}
+
+// Rewards are consumed after collection. Replay the same fp64 running statistics in
+// time order, resetting each environment immediately after its terminal reward.
+extern "C" void vecnorm_rollout_reward(
+    int steps, int n_envs, const float* raw, const uint8_t* dones,
+    double* returns_buf, double* mean, double* var, double* count,
+    double gamma, double clip, double eps, int training, int normalize, float* out
+) {
+    for (int t = 0; t < steps; ++t) {
+        size_t off = (size_t)t * n_envs;
+        vecnorm_step_reward(n_envs, raw + off, dones + off, returns_buf, mean, var, count,
+                            gamma, clip, eps, training, normalize, out + off);
+    }
+}
+
+extern "C" void amx_fast_tanh_test(const float* in, float* out, int n) {
+    if (in != out) std::memcpy(out, in, (size_t)n * sizeof(float));
+    fast_tanhf_inplace(out, n);
+}
+
+extern "C" void cpp_gae_f32(
+    int steps, int n_envs, const float* rewards, const float* values,
+    const float* starts, const float* last, const uint8_t* dones,
+    float gamma, float gamma_lambda, float* advantages, float* returns_buf
+) {
+    // NumPy rounds after each multiply. Fusing the multiply with the following
+    // add here changes later advantages, even when every input is identical.
+    for (int t = steps - 1; t >= 0; --t) {
+        bool final = t == steps - 1;
+        for (int e = 0; e < n_envs; ++e) {
+            size_t i = (size_t)t * n_envs + e;
+            float live = 1.0f - (final ? (float)dones[e] : starts[i + n_envs]);
+            float next_value = final ? last[e] : values[i + n_envs];
+            float next_gae = final ? 0.0f : advantages[i + n_envs];
+            float delta = rewards[i] + no_fma_mul(gamma * next_value, live) - values[i];
+            advantages[i] = delta + no_fma_mul(gamma_lambda * live, next_gae);
+            returns_buf[i] = advantages[i] + values[i];
+        }
     }
 }

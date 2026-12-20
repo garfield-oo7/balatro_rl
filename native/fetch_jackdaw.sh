@@ -1,17 +1,17 @@
 #!/bin/bash
-# Make native/third_party/jackdaw: a clone of our jackdaw fork at 02635fb9 (garfield-oo7/jackdaw-balatro
-# branch perf/v1.3.0-turbo: upstream v1.3.0 8a26e59a + bit-exact performance patches P1–P11), the crate revision
+# Make native/third_party/jackdaw: a clone of our jackdaw fork at 8eb474ef (garfield-oo7/jackdaw-balatro
+# branch perf/v1.3.0-turbo: upstream v1.3.0 8a26e59a + P1–P11 + bit-parallel hand eval / B3+ undo / HandTypeReq), the crate revision
 # the balatro_native crate is built against. Refuses any other sha. Never edits the source.
 #
 # Usage: native/fetch_jackdaw.sh SOURCE
 #   SOURCE: a jackdaw git checkout, remote URL (e.g. https://github.com/garfield-oo7/jackdaw-balatro.git),
 #           read-only bare repo, or git bundle (*.bundle), e.g.
-#           ~/personal_projects/balatro_rl/archive/upstream_jackdaw/jackdaw_v1.3.0_turbo_02635fb9.bundle.
+#           ~/personal_projects/balatro_rl/archive/upstream_jackdaw/jackdaw_v1.3.0_turbo_8eb474ef.bundle.
 #   Upstream unpatched v1.3.0 (8a26e59a) is in archive/upstream_jackdaw/jackdaw_v1.3.0_8a26e59a.bundle.
 #   The 0.2.3 revision (cb107f4) is in archive/jru/native_obs/jd_cb107f4.bundle, for older checkouts.
 # The source is only read (git clone --no-hardlinks); nothing is written into it.
 set -euo pipefail
-SHA=02635fb9654c23359ad422b77a8da5937c4f622d
+SHA=8eb474efd23f21eb12bc4f68648512a808fdfdcd
 src="${1:?usage: fetch_jackdaw.sh SOURCE (jackdaw checkout or .bundle)}"
 here="$(cd "$(dirname "$0")" && pwd)"
 dst="$here/third_party/jackdaw"

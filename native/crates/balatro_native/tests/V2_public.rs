@@ -105,6 +105,7 @@ fn v3_noao() -> EnvConfig {
         reward_mode: balatro_native::native::RewardMode::V3,
         shop_visit_cap: Some(30),
         hand_cap: 8,
+        joker_moves: false,
     }
 }
 

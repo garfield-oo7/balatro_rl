@@ -393,13 +393,15 @@ fn pack_disc_cards(cards: &[u32]) -> Option<u64> {
     Some(k)
 }
 
-/// Reusable buffers and `DiscardBatchScorer` cached inside `NativeEnv` across steps.
+/// Reusable buffers, shared `StepCompiledCache`, and `DiscardBatchScorer` cached inside `NativeEnv`.
 #[derive(Default)]
-pub(crate) struct DiscardScratch {
+pub struct DiscardScratch {
+    pub(crate) step_cache: crate::bounds::StepCompiledCache,
     scorer: Option<crate::bounds::DiscardBatchScorer>,
-    keyed_buf: Vec<(crate::public::PublicKey, u32)>,
+    keyed_buf: Vec<(u64, f64, u32)>,
     deck_buf: Vec<u32>,
     seed_buf: String,
+    keep_buf: Vec<([u8; crate::fast_scorer::MAX_INLINE_HAND], u8)>,
     hand_keys: Vec<CardKey>,
     hand_stones: Vec<bool>,
     best_buf: Vec<usize>,
@@ -435,9 +437,12 @@ pub fn compute_discard_menu_v2(
     Ok(seed)
 }
 
-/// [`compute_discard_menu_v2`] reusing `scratch` across steps. Returns `(seed, max_written_slot_plus_1)`.
+/// [`compute_discard_menu_v2`] reusing `scratch` buffers across calls.
+/// Always invalidates any prior `step_cache` and recompiles against `game`, so external callers
+/// can never accidentally reuse a cached board or hand across different/mutated states.
+/// Returns `(seed, max_written_slot_plus_1)`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn compute_discard_menu_v2_cached(
+pub fn compute_discard_menu_v2_cached(
     game: &Game,
     phase: Phase,
     bounds: Option<&Bounds>,
@@ -448,8 +453,81 @@ pub(crate) fn compute_discard_menu_v2_cached(
     ratio: &mut [f32],
     scratch: &mut DiscardScratch,
 ) -> Result<(Option<u32>, usize), ObsError> {
+    compute_discard_menu_v2_inner(game, phase, bounds, table, draws, memo, p, ratio, scratch, false)
+}
+
+/// Atomic paired `score_bounds_v2_direct_mut` + `compute_discard_menu_v2_paired` on a single
+/// unmodified `game`, exposing the Honest-seeded memo and shared `CompiledBoard` pipeline
+/// safely to callers and parity tests without exposing `StepCompiledCache`.
+#[allow(clippy::too_many_arguments)]
+pub fn score_bounds_and_discard_menu_v2_paired(
+    game: &mut Game,
+    phase: Phase,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+    scratch: &mut DiscardScratch,
+) -> Result<(Option<Bounds>, Option<u32>, usize), ObsError> {
+    let mut cached_scorer = None;
+    let mut combos_buf = Vec::new();
+    let bounds = crate::bounds::score_bounds_v2_direct_mut(
+        game,
+        phase,
+        &mut cached_scorer,
+        &mut combos_buf,
+        Some(&mut scratch.step_cache),
+    )?;
+    let (seed, dirty) =
+        compute_discard_menu_v2_paired(game, phase, bounds.as_ref(), table, draws, memo, p, ratio, scratch)?;
+    Ok((bounds, seed, dirty))
+}
+
+/// Crate-internal paired path called ONLY immediately after `score_bounds_v2_direct_mut` on
+/// the exact same unmodified `game` (`NativeEnv::augment_v2_in_place` and
+/// `score_bounds_and_discard_menu_v2_paired`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_discard_menu_v2_paired(
+    game: &Game,
+    phase: Phase,
+    bounds: Option<&Bounds>,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+    scratch: &mut DiscardScratch,
+) -> Result<(Option<u32>, usize), ObsError> {
+    compute_discard_menu_v2_inner(game, phase, bounds, table, draws, memo, p, ratio, scratch, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn compute_discard_menu_v2_inner(
+    game: &Game,
+    phase: Phase,
+    bounds: Option<&Bounds>,
+    table: &[TableEntry],
+    draws: usize,
+    memo: &DiscardsLeftMemo,
+    p: &mut [f32],
+    ratio: &mut [f32],
+    scratch: &mut DiscardScratch,
+    use_step_cache: bool,
+) -> Result<(Option<u32>, usize), ObsError> {
     let size = p.len();
     debug_assert_eq!(ratio.len(), size);
+    // Unconditionally consume `step_cache` at entry (before any early exit).
+    // Only the crate-internal paired call (`use_step_cache == true`) may reuse it.
+    let was_valid = std::mem::replace(&mut scratch.step_cache.valid, false);
+    let mut cached_board = if use_step_cache && was_valid {
+        scratch.step_cache.board.take()
+    } else {
+        scratch.step_cache.board = None;
+        scratch.step_cache.memo.reset_step();
+        None
+    };
+    let cache_valid = cached_board.is_some();
     if phase != Phase::SelectingHand {
         return Ok((None, 0));
     }
@@ -495,17 +573,158 @@ pub(crate) fn compute_discard_menu_v2_cached(
         &mut scratch.seed_buf,
     )?;
     let mut rng = NpRng::default_rng(u128::from(seed));
+    scratch.best_buf.clear();
+    scratch.best_buf.extend(best_e.combo.iter().map(|&i| i as usize));
+    if draws == 0 {
+        return Err(ObsError::Value("discard draws must be positive".into()));
+    }
+    let n = hand.len();
+
+    // Pillar 3 fast path (n <= 16): zero-heap keep sets, shared CompiledBoard, KeepPrefixBuckets,
+    // and step-wide DiscardMemoTable seeded from score_bounds_v2 (P3-A + P3-D + P3-E).
+    if n <= crate::fast_scorer::MAX_INLINE_HAND {
+        let mut hand_ok = true;
+        if !(cache_valid && scratch.step_cache.live_hand_len == n) {
+            for (i, c) in hand.iter().enumerate() {
+                let Some(mc) = crate::fast_scorer::MiniCard::from_card(c) else {
+                    return Err(ObsError::Unsupported(format!(
+                        "hand card {} has no base (rank_id raises AttributeError)",
+                        c.sort_id
+                    )));
+                };
+                scratch.step_cache.live_hand[i] = mc;
+            }
+            scratch.step_cache.live_hand_len = n;
+        }
+        let live_hand_slice = &scratch.step_cache.live_hand[..n];
+        if !crate::fast_scorer::keep_sets_v2_mini_into(
+            live_hand_slice,
+            &scratch.best_buf,
+            &mut scratch.keep_buf,
+        ) {
+            hand_ok = false;
+        }
+        if hand_ok && scratch.keep_buf.len() <= 32 {
+            let m = scratch.keep_buf.len();
+            let mut disc_keys = [0u64; 32];
+            let mut disc_lens = [0usize; 32];
+            let mut all_packed = true;
+            for j in 0..m {
+                let (karr, klen) = scratch.keep_buf[j];
+                let mut kmask = 0u16;
+                for &idx in &karr[..usize::from(klen)] {
+                    kmask |= 1u16 << idx;
+                }
+                let mut darr = [0u32; 5];
+                let mut dl = 0usize;
+                for i in 0..n {
+                    if (kmask & (1u16 << i)) == 0 {
+                        if dl >= 5 {
+                            all_packed = false;
+                            break;
+                        }
+                        darr[dl] = i as u32;
+                        dl += 1;
+                    }
+                }
+                if !all_packed {
+                    break;
+                }
+                disc_lens[j] = dl;
+                if let Some(k) = pack_disc_cards(&darr[..dl]) {
+                    disc_keys[j] = k;
+                } else {
+                    all_packed = false;
+                    break;
+                }
+            }
+            if all_packed {
+                let mut matched_slots = [None; 32];
+                for (i, e) in table.iter().take(size).enumerate() {
+                    if e.action_type == DISCARD_TYPE {
+                        let cards = e.cards.as_deref().ok_or_else(|| {
+                            ObsError::Value("Discard table entry with card_target None (tuple(None))".into())
+                        })?;
+                        if let Some(k) = pack_disc_cards(cards) {
+                            for j in 0..m {
+                                if disc_keys[j] == k {
+                                    matched_slots[j] = Some(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                let draws_i = PyInt::from(draws);
+                let mut scorer_inited = false;
+                let mut max_written = 0usize;
+                let deck_len = scratch.deck_buf.len();
+                for j in 0..m {
+                    let Some(slot) = matched_slots[j] else {
+                        continue;
+                    };
+                    let dlen = disc_lens[j];
+                    if dlen == 0 {
+                        continue;
+                    }
+                    if !scorer_inited {
+                        let batch = scratch
+                            .scorer
+                            .get_or_insert_with(crate::bounds::DiscardBatchScorer::new_empty);
+                        batch.reinit_shared(game, cached_board.take(), &mut scratch.step_cache)?;
+                        scorer_inited = true;
+                    }
+                    let batch = scratch.scorer.as_mut().unwrap();
+                    let (karr, klen_u8) = scratch.keep_buf[j];
+                    let keep_slice = &karr[..usize::from(klen_u8)];
+                    let live_hand = &scratch.step_cache.live_hand[..n];
+                    let use_keep_prefix = batch.is_compiled() && dlen <= MAX_DISCARD;
+                    if use_keep_prefix {
+                        batch.prepare_keep_prefix(keep_slice, live_hand);
+                    }
+                    let k = dlen.min(deck_len);
+                    let (mut hits, mut total) = (0usize, 0.0f64);
+                    for _ in 0..draws {
+                        rng.choice_into(deck_len, k, &mut scratch.idx_buf);
+                        let s = if use_keep_prefix {
+                            let mut drawn_sids = [0u32; MAX_DISCARD];
+                            for (di, &deck_i) in scratch.idx_buf.iter().enumerate() {
+                                drawn_sids[di] = scratch.deck_buf[deck_i];
+                            }
+                            batch.best_low_v2_from_keep(
+                                game,
+                                keep_slice,
+                                live_hand,
+                                &drawn_sids[..k],
+                                &mut scratch.step_cache.memo,
+                                &mut scratch.ids,
+                            )?
+                        } else {
+                            scratch.ids.clear();
+                            scratch.ids.extend(keep_slice.iter().map(|&ki| live_hand[usize::from(ki)].sort_id));
+                            scratch.ids.extend(scratch.idx_buf.iter().map(|&di| scratch.deck_buf[di]));
+                            batch.best_low_v2(game, &scratch.ids)?
+                        };
+                        hits += usize::from(s >= *need);
+                        let r = s.truediv(need)?;
+                        total += if r < 3.0 { r } else { 3.0 };
+                    }
+                    p[slot] = PyInt::from(hits).truediv(&draws_i)? as f32;
+                    ratio[slot] = (total / draws as f64) as f32;
+                    if slot + 1 > max_written {
+                        max_written = slot + 1;
+                    }
+                }
+                return Ok((Some(seed), max_written));
+            }
+        }
+    }
+
+    // Fallback for >16-card hands or >32 keep sets.
     scratch.hand_keys.clear();
     scratch.hand_stones.clear();
     for c in hand.iter() {
         scratch.hand_keys.push(hand_key(c)?);
         scratch.hand_stones.push(crate::public::is_stone(c));
-    }
-    scratch.best_buf.clear();
-    scratch.best_buf.extend(best_e.combo.iter().map(|&i| i as usize));
-    let n = scratch.hand_keys.len();
-    if draws == 0 {
-        return Err(ObsError::Value("discard draws must be positive".into()));
     }
     let keep_list = crate::combos::keep_sets_v2(&scratch.hand_keys, &scratch.hand_stones, &scratch.best_buf);
     let m = keep_list.len();

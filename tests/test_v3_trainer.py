@@ -6,6 +6,7 @@ table RNG with the S9 constant), so the resume logic is proved before S0 lands. 
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import subprocess
@@ -99,7 +100,6 @@ def run_folder(cwd: Path, name: str) -> Path:
 def assert_ledger_covers(run: Path) -> None:
     """The supervisor's rule (supervisor_v3a2.sh `verified`): a checkpoint or final.zip counts only if the last line
     for it in artifacts.jsonl names this run and carries its sha256. Every one on disk must pass."""
-    import hashlib
     last = {r["file"]: r for r in map(json.loads, (run / tpb.ARTIFACT_LEDGER).read_text().splitlines())}
     files = sorted(run.glob("ckpt/ppo_*_steps.zip")) + sorted(run.glob(f"ckpt/ppo_*_steps{v3t.BUNDLE_SUFFIX}"))
     assert files and (run / "final.zip").is_file()
@@ -652,6 +652,24 @@ def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
     return B
 
 
+def test_defer_step_data_only_for_the_original_trainer_callbacks(monkeypatch):
+    from stable_baselines3.common.callbacks import BaseCallback, CallbackList
+    from v3_buffer import _infos_only
+
+    class Observer(BaseCallback):
+        _v3_infos_only = True
+
+        def _on_step(self):
+            return "actions" in self.locals
+
+    stats = tpb.stats_callback()
+    assert _infos_only(CallbackList([stats]))
+    assert not _infos_only(CallbackList([stats, Observer()]))
+    assert not _infos_only(CallbackList([stats, CallbackList([Observer()])]))
+    monkeypatch.setattr(type(stats), "_on_step", lambda self: False)
+    assert not _infos_only(CallbackList([stats]))
+
+
 # --------------------------------------------------------------------------- the Mac speed gate's number (fix1, 6)
 def test_windowed_throughput_logged_every_rollout_after_the_first():
     """time/steps_per_second_window (steps since the previous rollout end / seconds) is logged at every rollout end
@@ -683,3 +701,48 @@ def test_the_shop_era_flags_are_refused(flags, capsys):
     with pytest.raises(SystemExit):
         parse(["--native", "--discard-menu", *flags])
     assert "retired in the AO cut" in capsys.readouterr().err
+
+
+def test_v3_checkpoint_cadence():
+    # The original warm start falls between update multiples. Resume must keep this anchor.
+    anchor = 8192 + 123
+    times = [anchor + i * 8192 for i in range(1, 246)]
+
+    def saves(*args):
+        parsed = tpb.build_parser().parse_args(list(args))
+        plan = tpb.V3CheckpointPlan(parsed, 8192)
+        return [t - anchor for t in times if plan.due(t, anchor)]
+
+    assert saves("--keep-ckpt", "2") == [49_152, 1_007_616, 2_007_040]
+    assert saves("--keep-ckpt", "2", "--keep-ckpt-every", "900000", "--keep-ckpt-at", "90200", "909000") == [
+        49_152, 81_920, 901_120, 1_802_240]
+    assert saves("--keep-ckpt", "2", "--keep-ckpt-every", "0") == saves() == list(range(40_960, 2_007_041, 49_152))
+    assert saves("--keep-ckpt", "2", "--ckpt-updates", "50") == [401_408, 811_008, 1_220_608, 1_630_208]
+
+
+def test_v3_final_zip_ledger_and_interrupted_replace(tmp_path):
+    class Model:
+        fail = False
+
+        def save(self, target):
+            if isinstance(target, str):
+                target += ".zip"
+            with zipfile.ZipFile(target, "w") as z:
+                z.writestr("data", b"config")
+                with z.open("policy.pth", mode="w", force_zip64=True) as p:
+                    p.write(b"parameters")
+                if self.fail:
+                    raise OSError("interrupted")
+                z.writestr("system_info.txt", b"info")
+
+    model = Model()
+    tpb.save_final(model, tmp_path, ledger=tmp_path.name)
+    dest = tmp_path / "final.zip"
+    before = dest.read_bytes()
+    ledger = (tmp_path / tpb.ARTIFACT_LEDGER).read_bytes()
+    assert json.loads(ledger)["sha256"] == hashlib.sha256(before).hexdigest()
+    assert tpb.ckpt_complete(dest, sidecar=False)
+    model.fail = True
+    with pytest.raises(OSError, match="interrupted"):
+        tpb.save_final(model, tmp_path, ledger=tmp_path.name)
+    assert dest.read_bytes() == before and (tmp_path / tpb.ARTIFACT_LEDGER).read_bytes() == ledger

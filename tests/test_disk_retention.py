@@ -172,3 +172,24 @@ def test_first_save_past_a_threshold_survives_a_resume_gap():
     sb3 = [49_998 * k for k in range(1, 21)] + [1_051_470, 1_101_468, 1_151_466]   # resumed from final.zip
     kept = sorted(set(sb3) - set(ckpt_to_prune(sb3, set(sb3), 1, 1_000_000, 0, keep_at=(500_000,))))
     assert kept == [549_978, 1_051_470, 1_151_466]
+
+
+def test_v3_cut_ledger_preserves_the_last_recovery(tmp_path):
+    import zipfile
+    from train_ppo_baseline import ckpt_prune_callback, record_artifact
+
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    for step in (8192, 16384):
+        stem = f"ppo_{step}_steps"
+        with zipfile.ZipFile(ckpt / f"{stem}.zip", "w") as z:
+            z.writestr("system_info.txt", b"done")
+        (ckpt / f"{stem}.resume.pkl").write_bytes(b"state")
+        record_artifact(tmp_path, f"ckpt/{stem}.resume.pkl", tmp_path.name)
+        if step == 8192:
+            record_artifact(tmp_path, f"ckpt/{stem}.zip", tmp_path.name)
+
+    cb = ckpt_prune_callback(ckpt, 1, 0, 0, 8192, sidecar=False, require_bundle=True)
+    cb.num_timesteps = 16384
+    cb._on_step()
+    assert (ckpt / "ppo_8192_steps.zip").exists() and (ckpt / "ppo_8192_steps.resume.pkl").exists()

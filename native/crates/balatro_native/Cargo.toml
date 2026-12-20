@@ -11,7 +11,7 @@ name = "balatro_native"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# jackdaw fork 02635fb9 (garfield-oo7/jackdaw-balatro perf/v1.3.0-turbo: v1.3.0 + P1–P11), fetched by native/fetch_jackdaw.sh.
+# jackdaw fork 8eb474ef (garfield-oo7/jackdaw-balatro perf/v1.3.0-turbo: v1.3.0 + P1–P11 + fast scorer core patch), fetched by native/fetch_jackdaw.sh.
 jackdaw-core = { path = "../../third_party/jackdaw/crates/jackdaw-core" }
 jackdaw-data = { path = "../../third_party/jackdaw/crates/jackdaw-data" }
 jackdaw-env = { path = "../../third_party/jackdaw/crates/jackdaw-env" }

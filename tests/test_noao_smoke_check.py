@@ -20,7 +20,7 @@ sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
 
 PIN_DIGEST = "64cabfd48d1777cd4f3517ca5464fc3ed852110324bbe5b90d292d6ffa8eda06"
-PIN_JACKDAW = "02635fb9654c23359ad422b77a8da5937c4f622d"
+PIN_JACKDAW = "8eb474efd23f21eb12bc4f68648512a808fdfdcd"
 
 
 def sha(p: Path) -> str:
