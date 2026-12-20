@@ -96,6 +96,30 @@
    "wins_pooled": 636,
    "games": 3000,
    "collapsed_copies": []
+  },
+  "noao_hardtanh": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.189,
+    0.208,
+    0.207
+   ],
+   "win_rate_mean": 0.20133333333333334,
+   "win_rate_sd": 0.01069267662156362,
+   "blinds_per_copy": [
+    13.513,
+    14.546,
+    13.865
+   ],
+   "blinds_mean": 13.974666666666666,
+   "blinds_sd": 0.5251593408988675,
+   "wins_pooled": 604,
+   "games": 3000,
+   "collapsed_copies": []
   }
  },
  "comparisons": {
@@ -132,6 +156,23 @@
     -0.7080692577309652,
     -0.33793074226903486
    ]
+  },
+  "noao_hardtanh_vs_runB": {
+   "win_rate_diff": -0.016,
+   "diff_95ci_deal_clustered": [
+    -0.03281439816040431,
+    0.0008143981604043053
+   ],
+   "only": [
+    286,
+    334
+   ],
+   "sign_test_p": 0.05899688037533813,
+   "blinds_diff": -0.04433333333333334,
+   "blinds_diff_95ci": [
+    -0.231829380950476,
+    0.14316271428380933
+   ]
   }
  },
  "verdicts": {
@@ -144,6 +185,11 @@
    "reference": "runB",
    "verdict": "ADVANCE",
    "diff_points": -0.5333333333333333
+  },
+  "noao_hardtanh": {
+   "reference": "runB",
+   "verdict": "NOT_ADVANCED",
+   "diff_points": -1.6
   }
  }
 }
