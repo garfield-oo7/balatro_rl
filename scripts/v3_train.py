@@ -366,9 +366,10 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
     """Apply schedules before each train(). Save at due boundaries and at the deadline, never at the launch step."""
     from stable_baselines3.common.callbacks import BaseCallback
 
-    class Boundary(BaseCallback):
-        _v3_infos_only = True
+    from v3_callbacks import rollout_callback
 
+    @rollout_callback
+    class Boundary(BaseCallback):
         def _on_training_start(self) -> None:
             save_dir.mkdir(parents=True, exist_ok=True)
             self.start = int(self.num_timesteps)

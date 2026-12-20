@@ -29,6 +29,10 @@ from stable_baselines3.common.callbacks import CallbackList
 from stable_baselines3.common.utils import explained_variance, obs_as_tensor
 from stable_baselines3.common.vec_env import VecEnvWrapper, VecNormalize
 
+import v3_callbacks
+
+v3_callbacks.rollout_callback(CallbackList)
+
 MENU_PREFIX_KEYS = frozenset({"menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio"})
 MENU_PREFIX_LEN = 436
 UINT8_CANDIDATE_KEYS = frozenset({"shop_refs"})
@@ -80,11 +84,9 @@ _ORIG_FAST_VEC_NORM_NORM_OBS = FastVecNormalize.normalize_obs
 
 def _infos_only(callback) -> bool:
     """Only the trainer's own callbacks can defer rewards and omit the rest of the step locals."""
-    hooks = ("on_step", "_on_step", "update_locals", "update_child_locals")
     return (type(callback) is CallbackList and bool(callback.callbacks)
-            and not any(name in vars(callback) for name in hooks)
-            and all(type(cb).__dict__.get("_v3_infos_only") is True
-                    and not any(name in vars(cb) for name in hooks) for cb in callback.callbacks))
+            and v3_callbacks.unchanged(callback)
+            and all(type(cb) is not CallbackList and v3_callbacks.unchanged(cb) for cb in callback.callbacks))
 
 
 def _fast_native_rollout_stack(env):

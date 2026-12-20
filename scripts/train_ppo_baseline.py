@@ -91,10 +91,11 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
     """BalatroStatsCallback, built here so SB3 is imported only when training (see the import note)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
+    from v3_callbacks import rollout_callback
+
+    @rollout_callback
     class BalatroStatsCallback(BaseCallback):
         """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
-
-        _v3_infos_only = True
 
         def __init__(self, window: int = 200, dead_end_log: Path | None = None):
             super().__init__()
@@ -394,11 +395,12 @@ def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, ancho
     from stable_baselines3.common.callbacks import BaseCallback
     pat = re.compile(r"ppo_(\d+)_steps\.zip$")
 
+    from v3_callbacks import rollout_callback
+
+    @rollout_callback
     class PruneCheckpoints(BaseCallback):
         last = -interval                                # scan the folder twice per save interval, not every step
         checked: dict = {}                              # step -> complete, so each zip is read back once
-
-        _v3_infos_only = True
 
         def _on_step(self) -> bool:
             if self.num_timesteps - self.last < interval // 2 or not save_dir.exists():

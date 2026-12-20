@@ -652,6 +652,24 @@ def n4_stop_and_resume(monkeypatch, tmp_path, argv: list[str]) -> Path:
     return B
 
 
+def test_defer_step_data_only_for_the_original_trainer_callbacks(monkeypatch):
+    from stable_baselines3.common.callbacks import BaseCallback, CallbackList
+    from v3_buffer import _infos_only
+
+    class Observer(BaseCallback):
+        _v3_infos_only = True
+
+        def _on_step(self):
+            return "actions" in self.locals
+
+    stats = tpb.stats_callback()
+    assert _infos_only(CallbackList([stats]))
+    assert not _infos_only(CallbackList([stats, Observer()]))
+    assert not _infos_only(CallbackList([stats, CallbackList([Observer()])]))
+    monkeypatch.setattr(type(stats), "_on_step", lambda self: False)
+    assert not _infos_only(CallbackList([stats]))
+
+
 # --------------------------------------------------------------------------- the Mac speed gate's number (fix1, 6)
 def test_windowed_throughput_logged_every_rollout_after_the_first():
     """time/steps_per_second_window (steps since the previous rollout end / seconds) is logged at every rollout end
