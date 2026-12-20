@@ -421,6 +421,53 @@ kernel void col_sum_split_p2(
     if (do_z) out_z[h] = s1;
 }
 
+// 5b. Opt-in Tier B / O-4 parallel column reduction (zero simd_shuffle serial chain, det_ulp=0).
+kernel void col_sum_split_p1_par(
+    device const float* X      [[buffer(0)]],
+    device const float* zscale [[buffer(1)]],
+    device float*       part_b [[buffer(2)]], // (S, H)
+    device float*       part_z [[buffer(3)]], // (S, H) or dummy
+    constant int&       B      [[buffer(4)]],
+    constant int&       H      [[buffer(5)]],
+    constant int&       S      [[buffer(6)]], // 8 (wide) or 32 (narrow)
+    constant int&       do_z   [[buffer(7)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    int sp = (int)tgp.y;
+    int h = (int)tgp.x * 32 + (int)lane;
+    if (h >= H) return;
+    float acc = 0.0f, accz = 0.0f;
+    for (int b = sp; b < B; b += S) {
+        float v = X[(size_t)b * H + h];
+        acc += v;
+        if (do_z) accz = fma(v, zscale[b], accz);
+    }
+    part_b[(size_t)sp * H + h] = acc;
+    if (do_z) part_z[(size_t)sp * H + h] = accz;
+}
+
+kernel void col_sum_split_p2_par(
+    device const float* part_b [[buffer(0)]],
+    device const float* part_z [[buffer(1)]],
+    device float*       out_b  [[buffer(2)]],
+    device float*       out_z  [[buffer(3)]],
+    constant int&       H      [[buffer(4)]],
+    constant int&       S      [[buffer(5)]],
+    constant int&       do_z   [[buffer(6)]],
+    uint gid [[thread_position_in_grid]])
+{
+    int h = (int)gid;
+    if (h >= H) return;
+    float s0 = 0.0f, s1 = 0.0f;
+    for (int sp = 0; sp < S; sp++) {
+        s0 += part_b[(size_t)sp * H + h];
+        if (do_z) s1 += part_z[(size_t)sp * H + h];
+    }
+    out_b[h] = s0;
+    if (do_z) out_z[h] = s1;
+}
+
 // 6. Sparse Linear + LayerNorm backward assembly (caches g_lin_b & g_go_z in threadgroup memory!)
 kernel void sparse_ln_lin_bwd_assemble(
     device const float* M          [[buffer(0)]], // (128, D_act) = g_z1^T @ xhat
@@ -573,27 +620,36 @@ kernel void add_row_bias_inplace(
     if (c < C && r < R) X[(size_t)r * C + c] += bias[c];
 }
 
-// 10. Paired Play+Discard float2 SIMDgroup SlotHead Forward (16.6 ms / 20 mb on M5 Pro!)
-kernel void slot_fwd_paired_f2(
-    device const float*  hc_h        [[buffer(0)]],  // (n_h, 8, 15)
-    device const float2* card_proj   [[buffer(1)]],  // (n_h, 8, 32) float2
-    device const float2* dec_proj    [[buffer(2)]],  // (n_h, 32) float2 (already includes b1!)
-    device const float*  menu_all    [[buffer(3)]],  // (Total, 436, 5)
-    device const uchar*  card_idx    [[buffer(4)]],  // (9, 218, 5)
-    device const uchar*  card_cnt    [[buffer(5)]],  // (9, 218)
-    device const int*    lay_all     [[buffer(6)]],  // (Total,)
-    device const int*    h_ncombos   [[buffer(7)]],  // (9,)
-    device const int*    bi_hand     [[buffer(8)]],  // (n_h,)
-    device const float*  w_max       [[buffer(9)]],  // (64, 15)
-    device const float*  w_menu      [[buffer(10)]], // (64, 5)
-    device const float*  w_lay       [[buffer(11)]], // (64, 3)
-    device const float2* w2          [[buffer(12)]], // (32,) float2
-    device const float*  b2          [[buffer(13)]], // (1,)
-    device float2*       h_out       [[buffer(14)]], // (n_h, 436, 32) float2
-    device float*        out         [[buffer(15)]], // (n_h, 436)
-    constant int&        chunks      [[buffer(16)]],
-    uint2 tgp [[threadgroup_position_in_grid]],
-    uint lane [[thread_index_in_simdgroup]])
+// 10. Paired Play+Discard float2 SIMDgroup SlotHead Forward (exact or opt-in clamped fast::tanh)
+static inline float2 clamped_fast_tanh_f2(float2 x) {
+    float2 c = clamp(x, float2(-10.0f), float2(10.0f));
+    float2 t = metal::fast::tanh(c);
+    return select(t, x, isnan(x));
+}
+
+template <bool FAST_TANH>
+static inline void slot_fwd_paired_f2_impl(
+    device const float*  hc_h,
+    device const float2* card_proj,
+    device const float2* dec_proj,
+    device const float*  menu_all,
+    device const uchar*  card_idx,
+    device const uchar*  card_cnt,
+    device const int*    lay_all,
+    device const int*    h_ncombos,
+    device const int*    bi_hand,
+    device const float*  w_max,
+    device const float*  w_menu,
+    device const float*  w_lay,
+    device const float2* w2,
+    device const float*  b2,
+    device float2*       h_out,
+    device float*        out,
+    int                  chunks,
+    threadgroup float*   tg_hc,
+    threadgroup float2*  tg_cp,
+    uint2 tgp,
+    uint lane)
 {
     int n_idx = (int)tgp.y;
     int chunk = (int)tgp.x;
@@ -624,8 +680,6 @@ kernel void slot_fwd_paired_f2(
         return;
     }
 
-    threadgroup float tg_hc[9 * 15];
-    threadgroup float2 tg_cp[9 * 32]; // row 8 = zero pad -> branchless 5-card sum!
     for (int idx = (int)lane; idx < 120; idx += 32) tg_hc[idx] = hc_h[(size_t)n_idx * 120 + idx];
     if (lane < 15) tg_hc[120 + lane] = 0.0f;
     for (int idx = (int)lane; idx < 256; idx += 32) tg_cp[idx] = card_proj[(size_t)n_idx * 256 + idx];
@@ -689,8 +743,8 @@ kernel void slot_fwd_paired_f2(
                 p = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], p);
                 d = fma(simd_shuffle(my_val, (ushort)(20 + k)), wmn[k], d);
             }
-            float2 hpv = tanh(p);
-            float2 hdv = tanh(d);
+            float2 hpv = FAST_TANH ? clamped_fast_tanh_f2(p) : tanh(p);
+            float2 hdv = FAST_TANH ? clamped_fast_tanh_f2(d) : tanh(d);
             h_out[b_base_h + s * 32 + lane] = hpv;
             h_out[b_base_h + (s + nc) * 32 + lane] = hdv;
             float sp = simd_sum(fma(hpv.x, w2v.x, hpv.y * w2v.y));
@@ -703,7 +757,7 @@ kernel void slot_fwd_paired_f2(
             float2 a = base + wk_single;
             #pragma unroll
             for (int k = 0; k < 5; k++) a = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], a);
-            float2 hv = tanh(a);
+            float2 hv = FAST_TANH ? clamped_fast_tanh_f2(a) : tanh(a);
             h_out[b_base_h + s * 32 + lane] = hv;
             float sp = simd_sum(fma(hv.x, w2v.x, hv.y * w2v.y));
             if (lane == 0) out[b_base_out + s] = sp + b2_val;
@@ -716,6 +770,62 @@ kernel void slot_fwd_paired_f2(
             if (s2 >= n_valid && s2 < N_SLOTS) out[b_base_out + s2] = 0.0f;
         }
     }
+}
+
+kernel void slot_fwd_paired_f2(
+    device const float*  hc_h        [[buffer(0)]],
+    device const float2* card_proj   [[buffer(1)]],
+    device const float2* dec_proj    [[buffer(2)]],
+    device const float*  menu_all    [[buffer(3)]],
+    device const uchar*  card_idx    [[buffer(4)]],
+    device const uchar*  card_cnt    [[buffer(5)]],
+    device const int*    lay_all     [[buffer(6)]],
+    device const int*    h_ncombos   [[buffer(7)]],
+    device const int*    bi_hand     [[buffer(8)]],
+    device const float*  w_max       [[buffer(9)]],
+    device const float*  w_menu      [[buffer(10)]],
+    device const float*  w_lay       [[buffer(11)]],
+    device const float2* w2          [[buffer(12)]],
+    device const float*  b2          [[buffer(13)]],
+    device float2*       h_out       [[buffer(14)]],
+    device float*        out         [[buffer(15)]],
+    constant int&        chunks      [[buffer(16)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    threadgroup float tg_hc[9 * 15];
+    threadgroup float2 tg_cp[9 * 32];
+    slot_fwd_paired_f2_impl<false>(
+        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
+        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
+}
+
+kernel void slot_fwd_paired_f2_fast(
+    device const float*  hc_h        [[buffer(0)]],
+    device const float2* card_proj   [[buffer(1)]],
+    device const float2* dec_proj    [[buffer(2)]],
+    device const float*  menu_all    [[buffer(3)]],
+    device const uchar*  card_idx    [[buffer(4)]],
+    device const uchar*  card_cnt    [[buffer(5)]],
+    device const int*    lay_all     [[buffer(6)]],
+    device const int*    h_ncombos   [[buffer(7)]],
+    device const int*    bi_hand     [[buffer(8)]],
+    device const float*  w_max       [[buffer(9)]],
+    device const float*  w_menu      [[buffer(10)]],
+    device const float*  w_lay       [[buffer(11)]],
+    device const float2* w2          [[buffer(12)]],
+    device const float*  b2          [[buffer(13)]],
+    device float2*       h_out       [[buffer(14)]],
+    device float*        out         [[buffer(15)]],
+    constant int&        chunks      [[buffer(16)]],
+    uint2 tgp [[threadgroup_position_in_grid]],
+    uint lane [[thread_index_in_simdgroup]])
+{
+    threadgroup float tg_hc[9 * 15];
+    threadgroup float2 tg_cp[9 * 32];
+    slot_fwd_paired_f2_impl<true>(
+        hc_h, card_proj, dec_proj, menu_all, card_idx, card_cnt, lay_all, h_ncombos,
+        bi_hand, w_max, w_menu, w_lay, w2, b2, h_out, out, chunks, tg_hc, tg_cp, tgp, lane);
 }
 
 // 11. Paired Play+Discard float2 SIMDgroup SlotHead Backward (1 TG per hand -> zero tail imbalance!)
@@ -1283,6 +1393,45 @@ kernel void shop_offer_grad_w_fast(
             }
         }
     }
+    if (lane == 0) {
+        g_offer_w[o * 16 + k] = aw;
+        if (k == 0) g_offer_b[o] = ab;
+    }
+}
+
+// 24b. Opt-in Tier B / O-4 parallel shop_offer grad (32-lane parallel FMA + simd_sum, det_ulp=0).
+kernel void shop_offer_grad_w_par(
+    device const float* g_e_it_z    [[buffer(0)]], // (n_sh_dec, 10, 16)
+    device const int*   it_key_all  [[buffer(1)]], // (Total, 10)
+    device const float* key_emb     [[buffer(2)]], // (V, 8)
+    device const float* vf_flat_all [[buffer(3)]], // (Total, 919)
+    device const int*   sh_dec_bi   [[buffer(4)]], // (n_sh_dec,)
+    device float*       g_offer_w   [[buffer(5)]], // (16, 16)
+    device float*       g_offer_b   [[buffer(6)]], // (16,)
+    constant int&       n_sh_dec    [[buffer(7)]],
+    constant int&       D_vf_flat   [[buffer(8)]],
+    uint2 tgp  [[threadgroup_position_in_grid]],
+    uint  lane [[thread_index_in_simdgroup]])
+{
+    int k = (int)tgp.x, o = (int)tgp.y;
+    float aw = 0.0f, ab = 0.0f;
+    int count = n_sh_dec * 10;
+    for (int di = (int)lane; di < count; di += 32) {
+        int d = di / 10, i = di % 10;
+        int b_orig = sh_dec_bi[d];
+        float gz = g_e_it_z[(size_t)di * 16 + o];
+        float xv;
+        if (k < 8) {
+            int ik = it_key_all[(size_t)b_orig * 10 + i];
+            xv = key_emb[(size_t)ik * 8 + k];
+        } else {
+            xv = vf_flat_all[(size_t)b_orig * D_vf_flat + 644 + i * 9 + 1 + (k - 8)];
+        }
+        aw = fma(gz, xv, aw);
+        if (k == 0) ab += gz;
+    }
+    aw = simd_sum(aw);
+    if (k == 0) ab = simd_sum(ab);
     if (lane == 0) {
         g_offer_w[o * 16 + k] = aw;
         if (k == 0) g_offer_b[o] = ab;
@@ -2285,11 +2434,14 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_silu_bwd = nil;
     id<MTLComputePipelineState> p_col_part = nil;
     id<MTLComputePipelineState> p_col_sum = nil;
+    id<MTLComputePipelineState> p_col_part_par = nil;
+    id<MTLComputePipelineState> p_col_sum_par = nil;
     id<MTLComputePipelineState> p_sparse_bwd = nil;
     id<MTLComputePipelineState> p_prep_slot_w = nil;
     id<MTLComputePipelineState> p_slot_oh = nil;
     id<MTLComputePipelineState> p_add_row_bias = nil;
     id<MTLComputePipelineState> p_slot_fwd = nil;
+    id<MTLComputePipelineState> p_slot_fwd_fast = nil;
     id<MTLComputePipelineState> p_slot_bwd = nil;
     id<MTLComputePipelineState> p_slot_red = nil;
     id<MTLComputePipelineState> p_scatter_add = nil;
@@ -2304,6 +2456,7 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_row_w_emb = nil;
     id<MTLComputePipelineState> p_sh_ctx_bwd = nil;
     id<MTLComputePipelineState> p_sh_off_gw = nil;
+    id<MTLComputePipelineState> p_sh_off_gw_par = nil;
     id<MTLComputePipelineState> p_emb_shop_bwd = nil;
     id<MTLComputePipelineState> p_vf_pool_ln = nil;
     id<MTLComputePipelineState> p_vf_val_loss = nil;
@@ -2323,6 +2476,7 @@ struct MetalTrainerEngine {
 
     // Model dimensions
     int d_pi = 12439;
+    bool fast_tanh = false;
     int d_pi_act = 3099;
     int d_pi_zero = 9340;
     int d_vf_flat = 919;
@@ -2579,11 +2733,14 @@ struct MetalTrainerEngine {
         p_silu_bwd     = make_pso(@"silu_bwd_elem");
         p_col_part     = make_pso(@"col_sum_split_p1");
         p_col_sum      = make_pso(@"col_sum_split_p2");
+        p_col_part_par = make_pso(@"col_sum_split_p1_par");
+        p_col_sum_par  = make_pso(@"col_sum_split_p2_par");
         p_sparse_bwd   = make_pso(@"sparse_ln_lin_bwd_assemble");
         p_prep_slot_w  = make_pso(@"prep_slot_weights");
         p_slot_oh      = make_pso(@"slot_oh_prep_split");
         p_add_row_bias = make_pso(@"add_row_bias_inplace");
         p_slot_fwd     = make_pso(@"slot_fwd_paired_f2");
+        p_slot_fwd_fast= make_pso(@"slot_fwd_paired_f2_fast");
         p_slot_bwd     = make_pso(@"slot_bwd_paired_f2");
         p_slot_red     = make_pso(@"reduce_and_assemble_slot_grads");
         p_scatter_add  = make_pso(@"scatter_add_unique_rows");
@@ -2598,6 +2755,7 @@ struct MetalTrainerEngine {
         p_row_w_emb    = make_pso(@"row_w_emb_bwd_fast");
         p_sh_ctx_bwd   = make_pso(@"shop_ctx_bwd_prep");
         p_sh_off_gw    = make_pso(@"shop_offer_grad_w_fast");
+        p_sh_off_gw_par= make_pso(@"shop_offer_grad_w_par");
         p_emb_shop_bwd = make_pso(@"det_emb8_bwd_shop_csr");
         p_vf_pool_ln   = make_pso(@"critic_pool_ln_fwd");
         p_vf_val_loss  = make_pso(@"critic_val_loss_fwd_bwd");
@@ -2678,7 +2836,7 @@ struct MetalTrainerEngine {
         b_g_go_z    = alloc_shared(128 * 4);
         b_M_pi      = alloc_shared((size_t)128 * d_pi_act * 4);
         b_adv_stat  = alloc_shared(16);
-        b_col_part_z = alloc_shared(8 * 128 * sizeof(float));
+        b_col_part_z = alloc_shared(32 * 128 * sizeof(float));
         b_sw_sum    = alloc_shared(64 * 15 * 4);
         b_sw_max    = alloc_shared(64 * 15 * 4);
         b_sw_smk    = alloc_shared(64 * 17 * 4);
@@ -2841,6 +2999,28 @@ struct MetalTrainerEngine {
     void encode_col_sum(id<MTLComputeCommandEncoder> enc, id<MTLBuffer> X, int B_r, int H_c, ParamSlice bias) {
         int do_z = bias == P_PI_LIN1_B;
         int S = (H_c >= 1024) ? 8 : 32;
+        if (fast_tanh) {
+            [enc setComputePipelineState:p_col_part_par];
+            [enc setBuffer:X offset:0 atIndex:0];
+            [enc setBuffer:(do_z ? b_zscale : b_dummy) offset:0 atIndex:1];
+            [enc setBuffer:b_col_part_b offset:0 atIndex:2];
+            [enc setBuffer:b_col_part_z offset:0 atIndex:3];
+            [enc setBytes:&B_r length:4 atIndex:4];
+            [enc setBytes:&H_c length:4 atIndex:5];
+            [enc setBytes:&S length:4 atIndex:6];
+            [enc setBytes:&do_z length:4 atIndex:7];
+            [enc dispatchThreadgroups:MTLSizeMake((H_c + 31) / 32, S, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+            [enc setComputePipelineState:p_col_sum_par];
+            [enc setBuffer:b_col_part_b offset:0 atIndex:0];
+            [enc setBuffer:b_col_part_z offset:0 atIndex:1];
+            [enc setBuffer:b_grad offset:(size_t)param_off[bias] * 4 atIndex:2];
+            [enc setBuffer:(do_z ? b_g_go_z : b_dummy) offset:0 atIndex:3];
+            [enc setBytes:&H_c length:4 atIndex:4];
+            [enc setBytes:&S length:4 atIndex:5];
+            [enc setBytes:&do_z length:4 atIndex:6];
+            [enc dispatchThreads:MTLSizeMake(H_c, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(H_c, 256), 1, 1)];
+            return;
+        }
         [enc setComputePipelineState:p_col_part];
         [enc setBuffer:X offset:0 atIndex:0];
         [enc setBuffer:(do_z ? b_zscale : b_dummy) offset:0 atIndex:1];
@@ -3396,7 +3576,7 @@ struct MetalTrainerEngine {
                             [enc dispatchThreads:MTLSizeMake(64, n_h, 1) threadsPerThreadgroup:MTLSizeMake(64, 1, 1)];
 
                             int chunks = 8;
-                            [enc setComputePipelineState:p_slot_fwd];
+                            [enc setComputePipelineState:(fast_tanh ? p_slot_fwd_fast : p_slot_fwd)];
                             [enc setBuffer:b_hc_h offset:0 atIndex:0];
                             [enc setBuffer:b_card_proj offset:0 atIndex:1];
                             [enc setBuffer:b_dec_proj offset:0 atIndex:2];
@@ -3815,7 +3995,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_g_it_emb offset:0 atIndex:9];
                             [enc dispatchThreadgroups:MTLSizeMake(n_sh_dec, 1, 1) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
 
-                            [enc setComputePipelineState:p_sh_off_gw];
+                            [enc setComputePipelineState:(fast_tanh ? p_sh_off_gw_par : p_sh_off_gw)];
                             [enc setBuffer:b_g_e_it_z offset:0 atIndex:0];
                             [enc setBuffer:b_it_key_all offset:0 atIndex:1];
                             [enc setBuffer:b_param offset:(size_t)param_off[P_KEY_EMB]*4 atIndex:2];
@@ -4116,6 +4296,10 @@ void metal_trainer_set_adam(void* handle, double lr, double beta1, double beta2,
 
 void metal_trainer_set_lr(void* handle, double lr) {
     ((MetalTrainerEngine*)handle)->lr = lr;
+}
+
+void metal_trainer_set_fast_tanh(void* handle, int enabled) {
+    ((MetalTrainerEngine*)handle)->fast_tanh = (enabled != 0);
 }
 
 void metal_trainer_get_layout(void* handle, uint32_t* out_off, uint32_t* out_cnt,

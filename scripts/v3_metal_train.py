@@ -215,6 +215,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_adam.restype = None
         lib.metal_trainer_set_lr.argtypes = [ctypes.c_void_p, ctypes.c_double]
         lib.metal_trainer_set_lr.restype = None
+        lib.metal_trainer_set_fast_tanh.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_fast_tanh.restype = None
         lib.metal_trainer_get_layout.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
@@ -253,6 +255,11 @@ def metal_train_available(*, check_env: bool = True) -> bool:
     if check_env and os.environ.get("BALATRO_METAL_TRAIN", "1") in ("", "0", "false", "False"):
         return False
     return _load_metal_train_lib() is not None
+
+
+def metal_fast_tanh_enabled() -> bool:
+    """True when opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) is requested (default OFF)."""
+    return os.environ.get("BALATRO_METAL_FAST_TANH", "0") not in ("", "0", "false", "False")
 
 
 @functools.lru_cache(maxsize=1)
@@ -445,12 +452,19 @@ def _run_minibatches(run, *args) -> int:
 class V3MetalTrainer:
     """Direct Objective-C++ / Metal 4 exact-float32 PPO trainer for canonical V3Policy."""
 
-    def __init__(self, cpu_policy: v3_policy.V3Policy) -> None:
+    def __init__(self, cpu_policy: v3_policy.V3Policy, *, fast_tanh: bool | None = None) -> None:
         lib = _load_metal_train_lib()
         if lib is None:
             raise RuntimeError("v3_metal_train native library is unavailable on this host")
         self.lib = lib
         self.cpu_policy = cpu_policy
+        forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
+        if forced_fast is not None:
+            self.fast_tanh = bool(forced_fast)
+        elif fast_tanh is not None:
+            self.fast_tanh = bool(fast_tanh)
+        else:
+            self.fast_tanh = metal_fast_tanh_enabled()
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
         self.d_vf_flat = 919
@@ -472,6 +486,7 @@ class V3MetalTrainer:
         )
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
+        lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
 
         # Retrieve zero-copy pointers to unified-memory parameter, grad, and Adam moment buffers
         self._off = np.zeros(P_NUM_SLICES, dtype=np.uint32)
