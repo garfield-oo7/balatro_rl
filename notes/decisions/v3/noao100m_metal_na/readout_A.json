@@ -1,0 +1,61 @@
+{
+ "arms": {
+  "base": {
+   "win_rate_per_copy": [
+    0.214,
+    0.215,
+    0.234
+   ],
+   "win_rate_mean": 0.221,
+   "win_rate_sd": 0.011269427669584655,
+   "blinds_per_copy": [
+    13.425,
+    14.09,
+    14.059
+   ],
+   "blinds_mean": 13.858,
+   "blinds_sd": 0.37530920585565114,
+   "wins_pooled": 663,
+   "collapsed_copies": []
+  },
+  "A": {
+   "win_rate_per_copy": [
+    0.251,
+    0.209,
+    0.209
+   ],
+   "win_rate_mean": 0.223,
+   "win_rate_sd": 0.024248711305964288,
+   "blinds_per_copy": [
+    14.41,
+    13.943,
+    13.87
+   ],
+   "blinds_mean": 14.074333333333334,
+   "blinds_sd": 0.29297838373049573,
+   "wins_pooled": 669,
+   "collapsed_copies": []
+  }
+ },
+ "comparisons": {
+  "A_vs_base": {
+   "win_rate_diff": 0.002,
+   "diff_95ci_deal_clustered": [
+    -0.014510117296030462,
+    0.018510117296030464
+   ],
+   "only": [
+    333,
+    327
+   ],
+   "sign_test_p": 0.8457052890520808,
+   "blinds_diff": 0.21633333333333332,
+   "blinds_diff_95ci": [
+    0.03791186432624577,
+    0.3947548023404209
+   ],
+   "copy_mean_diff_points": 0.20000000000000018,
+   "verdict": "PARITY"
+  }
+ }
+}

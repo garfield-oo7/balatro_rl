@@ -1,6 +1,19 @@
 # Handoff (updated 17 Dec 2026 by the main clean-up thread)
 
 ## Current
+- **Default training stack for new campaigns (owner, 21 Dec 2026):** Run B of the No-AO Metal NA validation
+  (`notes/decisions/v3/noao100m_metal_na/readout.md`): `.venvs/py-j130-fast` with
+  `BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PINGPONG=1 BALATRO_AMX_THREADS=2
+  BALATRO_GPU_FLOCK=1 BALATRO_METAL_NA=1 BALATRO_METAL_FAST_TANH=1 BALATRO_AMX_FAST_TANH=1`. It trained the
+  v3-noao-100m recipe in 55.7 min (baseline 106.8) and won 21.73% of V3_DEV against the FP32 baseline's 22.10%
+  (deal-paired −0.37 pts, 95% CI −2.03 to +1.30: parity for these copies). The switches stay off by default in code, so
+  tests and FP32 resumes are unchanged: a launcher sets them, as `noao100m_metal_na/launchers/train_arm.sh b1b2` does.
+  A resume must keep the switches its manifest recorded (`train_ppo_baseline.py` refuses a mismatch). Compare a new
+  arm with Run A or Run B (same code and setup), not with `v3_noao100m`; evaluation stays exact-FP32 (no switch set).
+  **Where the code is:** the NA trainer and Tier A are on `perf-100k-neon` (`902c860f`), not yet on `main`. Merging
+  them into `main` conflicts with the joker-moves work (`v3_metal_train.mm` 12 hunks, `v3_amx.cpp` 6, `v3_buffer.py` 4,
+  `v3_amx.py` 2; 21 Dec 2026): that port is an owner decision with its own tests and review. Only the results and
+  notes landed on `main`.
 The Round 33 / Round 34 handoff further down is historical: the project reset to v3 on 12 Dec 2026, and the rounds,
 the shop experiments and scripted play are closed.
 - **Decisions:** `notes/decisions/v3/decisions.md`, newest at the bottom. Its newest rows are on
