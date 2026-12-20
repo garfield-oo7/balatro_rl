@@ -371,16 +371,20 @@ kernel void col_sum_split_p1(
     int stripe = (int)tgp.y % 8;
     int width = 256 / S;
     int h = (int)tgp.x * 32 + (int)tgp.y / 8 * width + (int)lane % width;
-    if (h >= H) return;
+    bool valid_h = (h < H);
     float acc = 0.0f, accz = 0.0f;
     if (S == 8) {
-        for (int b = stripe; b < B; b += 8)
-            acc += X[(size_t)b * H + h];
+        if (!valid_h) return;
+        for (int b = stripe; b < B; b += 8) {
+            float v = X[(size_t)b * H + h];
+            acc += v;
+            if (do_z) accz = fma(v, zscale[b], accz);
+        }
     } else {
         for (int b = stripe; b < B; b += 32) {
             int row = b + ((int)lane / 8) * 8;
-            float x = row < B ? X[(size_t)row * H + h] : 0.0f;
-            float z = do_z && row < B ? zscale[row] : 0.0f;
+            float x = (valid_h && row < B) ? X[(size_t)row * H + h] : 0.0f;
+            float z = (do_z && row < B) ? zscale[row] : 0.0f;
             #pragma unroll
             for (int i = 0; i < 4; ++i) {
                 if (b + 8 * i >= B) break;
@@ -391,7 +395,7 @@ kernel void col_sum_split_p1(
             }
         }
     }
-    if ((int)lane < width) {
+    if ((int)lane < width && valid_h) {
         part_b[stripe * H + h] = acc;
         if (do_z) part_z[stripe * H + h] = accz;
     }

@@ -29,6 +29,14 @@ Dropped R1. The same-build comparison gave +0.37%, below the 2% threshold. The i
 
 The two shared-pool candidates missed 2%. Their source is saved in `r2a.patch` and `driver_experiment.py` under the scratch directory. Evidence in `r2b_ab`, `r2b_gate.log`, `r2c_ab`, `r2c_gate.log`, `r2ball.log`, `r2ball-stock.log`, `r2b-pins.log`, `r2b-lint-compare.log` and the timing tables in the report. Keep the signed smoke outputs intact.
 
+## Batch A Final (Tier A — 0.0 ULP exact FP32, `64cabfd4…` digest preserved)
+
+- **Dropped R2d:** Passed 100% parity (272 core Python tests, 0.0 ULP across 3 seeds × 3 workloads, resume, V3_SMOKE), but same-wheel 3-copy paired gain (`r2d_ab`) was `-0.22%` Step-0 / `+4.10%` 100M = `+1.92%` pooled (< 2% bar, `+11.2 ms` Step-0 train, `+42 MiB` RSS) and mutates `public_view.digest()` (`64cabfd4…` → `ca60c1f1…`). Cleanly reverted; code archived in `/tmp/perf_detour_bench/r2d-{tracked.patch,new/}`.
+- **Phase 3 audit hardening:** 0 blockers on W1–W3 (`phase3_audit_gpu.md`, `phase3_audit_pyrust.md`). Folded in `alignas(64)` on `trunk_gemm` scratch, L1 single-read `vf_flat` copy in `pack_ln`, convergent SIMD guard + `do_z` safety in `col_sum_split_p1`, `_bound_slabs` reset on `m_stride` failure, and `.tmp` cleanup + `with_name` safety in `save_zip`/`save_bundle`.
+
 ## Next
 
-The original AMX helper variant, R2d, has built and passed the 67 Rust tests and 24,576 archived steps. There were no new Clippy findings. See `build-r2d.log`, `r2d-rust.log` and `r2d-replaycheck.log`. Its tracked changes are saved in `r2d-tracked.patch` and new files in `r2d-new/`. Next run `verify_wave.sh r2d work+native`, then compare the two driver settings with `native_pairs.sh` on quiet AC power in the authorized window. No engine repin, scripted play or global fast math.
+Proceeding to Batch B (cleanly opt-in toggled, default OFF, recorded in `manifest["v3"]` and enforced on `--resume`):
+1. **B1:** Clamped `metal::fast::tanh` in `slot_fwd_paired_f2` ONLY (`BALATRO_METAL_FAST_TANH=1`) + parallel `shop_offer_grad_w_fast` / `col_sum_split_p1`.
+2. **B2:** NEON Padé `[13/12]` `tanhf` at all 4 `vvtanhf` sites (`BALATRO_AMX_FAST_TANH=1`) + paired Play+Discard `slot_head` sharing (tree DP `card_sum` + single `pm@W_max` + sparse `menu@W_menu`).
+3. Post-B2 re-profile → **B3** (isolated late-game Rust scaling-joker undo-buffer patch) and any remaining >2% 3-copy wins.

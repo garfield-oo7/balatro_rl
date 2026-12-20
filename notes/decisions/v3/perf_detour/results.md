@@ -214,7 +214,16 @@ Each comparison used the same worktree extension for both arms. Only the per-ste
 
 This build used observation source digest `4fdb186e2b91a959cb49369bd9fac5dd3a0501d592c2fac3d1a0fc8d4f065ded` and module SHA-256 `62421f11b869912fc1b3f37ac790dcfa72970921d4505454d2c1596742caac41`.
 
-**Neither shared-pool implementation cleared 2%. The remaining candidate will keep the original C++ helper while retaining one call per rollout.**
+**Original C++ AMX helper with one native call (R2d).** Keeping `AMXPool` as the actor helper while driving all 1,024 steps from one Rust call passed every parity check (272 core Python tests, 0.0 ULP across all 3 training seeds × 3 workloads, stop/resume, and both V3_SMOKE eval routes; observation digest `ca60c1f1a302bc1ee0ae0b28698bbe9093f26326617ef02c1044f893bb44dd80`, module SHA-256 `7885e0e801a737e250b656fd45ee2e9bbebb5d56709e35f9eb8ff5050de32739`). In the same-wheel four-pair 3-copy benchmark (`r2d_ab`), paired throughput changed by **-0.22%** at Step-0 (1/4 wins, `[-1.0%, -0.3%, +0.7%, -0.4%]`, train jumped `+11.2 ms` and RSS `+42 MiB`) and **+4.10%** at 100M (4/4 wins, `[+4.4%, +4.5%, +4.2%, +3.4%]`), for a combined 3-copy geometric mean of **+1.92%** (5/8 wins).
+
+| Weights | Copies | Code | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 3 | Per step | 226.0 | 139.2 | 3.6 | 369.1 | 393.8 | 22,196 | 66,590 | 914 | 1,306 |
+| Step-0 | 3 | One call (R2d) | 217.5 | 150.4 | 3.8 | 370.4 | 404.8 | 22,114 | 66,343 | 956 | 1,332 |
+| 100M | 3 | Per step | 242.5 | 121.7 | 3.5 | 366.7 | 390.7 | 22,340 | 67,021 | 946 | 1,357 |
+| 100M | 3 | One call (R2d) | 226.8 | 123.5 | 3.6 | 353.3 | 398.9 | 23,186 | 69,562 | 951 | 1,358 |
+
+**Dropped R2d (and locked Batch A without touching `native/`).** R2d fell short of the 2% pooled bar (`+1.92%`), regressed Step-0 p95/train/RSS, and would have mutated `public_view.digest()` away from `64cabfd4…`, breaking `--resume` and `v3_eval.py` for pre-branch runs and requiring a coordinated `.venvs/py-j130` rebuild. Batch A Final therefore preserves the exact `77565a0b` Rust extension and `64cabfd4…` digest, adding only zero-risk audit hardening (`alignas(64)` on `trunk_gemm`, L1 single-read `vf_flat` copy in `pack_ln`, convergent SIMD lanes in `col_sum_split_p1`, and `.tmp` cleanup in `save_zip`).
 
 ## Checks against the archived code
 

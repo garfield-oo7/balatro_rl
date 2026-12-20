@@ -688,6 +688,8 @@ class AMXRolloutActor:
             return False
         m_stride = int(obs[self.menu_keys[0]].shape[2])
         if m_stride < slot_head.N_SLOTS:
+            self._bound_slabs = None
+            self._bound_meta = None
             return False
         # Fast cache hit if exact buffer arrays unchanged
         key_arrays = [obs[k] for k in self.pi_keys] + [obs[k] for k in self.flat_vf_keys] + [

@@ -282,26 +282,32 @@ class _HashingWriter(io.BufferedWriter):
 def save_zip(model, path: Path, resume: bytes | None = None) -> str:
     """Finish both files before publishing either. The supervisor admits a pair only after both ledger entries."""
     tmp = path.with_suffix(".zip.tmp")
-    with _HashingWriter(tmp) as f:
-        model.save(f)
-        f.flush()
-        os.fsync(f.fileno())
-    if resume is not None:
-        bundle = bundle_path(path)
-        pending = bundle.with_suffix(".pkl.tmp")
-        with pending.open("wb") as sidecar:
-            sidecar.write(resume)
-            sidecar.flush()
-            os.fsync(sidecar.fileno())
-        os.replace(pending, bundle)
-    os.replace(tmp, path)
-    return f.sha.hexdigest()
+    pending = bundle_path(path).with_suffix(".pkl.tmp") if resume is not None else None
+    try:
+        with _HashingWriter(tmp) as f:
+            model.save(f)
+            f.flush()
+            os.fsync(f.fileno())
+        if resume is not None and pending is not None:
+            bundle = bundle_path(path)
+            with pending.open("wb") as sidecar:
+                sidecar.write(resume)
+                sidecar.flush()
+                os.fsync(sidecar.fileno())
+            os.replace(pending, bundle)
+        os.replace(tmp, path)
+        return f.sha.hexdigest()
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        if pending is not None:
+            pending.unlink(missing_ok=True)
+        raise
 
 
 def save_bundle(model, zip_stem: Path, sched: Schedules) -> tuple[str, str]:
     """Return the SHA-256 of the resume bundle and model in ledger order."""
     resume = pickle.dumps(capture(model, sched))
-    zip_sha = save_zip(model, zip_stem.with_suffix(".zip"), resume)
+    zip_sha = save_zip(model, zip_stem.with_name(zip_stem.name + ".zip"), resume)
     return hashlib.sha256(resume).hexdigest(), zip_sha
 
 

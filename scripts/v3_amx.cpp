@@ -543,7 +543,7 @@ static inline void trunk_gemm(int rows, int cols, int width, const float* x, con
                     rows, cols, width, 1.0f, x, width, w, stride, 0.0f, y, stride);
         return;
     }
-    static thread_local float packed[4096 * 4];
+    alignas(64) static thread_local float packed[4096 * 4];
     int k = 0;
     for (; k + 4 <= width; k += 4) {
         float32x4x4_t tile;
@@ -648,15 +648,29 @@ static int rollout_forward_amx_chunk(
                     (size_t)S->pi_copy_ws[s] * sizeof(float)
                 );
             }
-            neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
             for (int s = 0; s < S->n_vf_slices; ++s) {
-                const float* sp = reinterpret_cast<const float*>(S->vf_base_ptrs[s] + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
-                std::memcpy(
-                    dst + S->vf_dst_offs[s],
-                    sp + (size_t)gb * S->vf_src_strides[s],
-                    (size_t)S->vf_copy_ws[s] * sizeof(float)
-                );
+                int pi_match = -1;
+                const uint64_t vp = S->vf_base_ptrs[s];
+                const int vw = S->vf_copy_ws[s];
+                for (int p = 0; p < S->n_pi_slices; ++p) {
+                    if (S->pi_base_ptrs[p] == vp && S->pi_step_bytes[p] == S->vf_step_bytes[s]
+                        && S->pi_src_strides[p] == S->vf_src_strides[s] && S->pi_copy_ws[p] == vw) {
+                        pi_match = p;
+                        break;
+                    }
+                }
+                if (pi_match >= 0) {
+                    std::memcpy(dst + S->vf_dst_offs[s], y_row + S->pi_dst_offs[pi_match], (size_t)vw * sizeof(float));
+                } else {
+                    const float* sp = reinterpret_cast<const float*>(vp + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
+                    std::memcpy(
+                        dst + S->vf_dst_offs[s],
+                        sp + (size_t)gb * S->vf_src_strides[s],
+                        (size_t)vw * sizeof(float)
+                    );
+                }
             }
+            neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
         } else {
             neon_sparse_ln_row(
                 x_pi_act + (size_t)b * D_act,
