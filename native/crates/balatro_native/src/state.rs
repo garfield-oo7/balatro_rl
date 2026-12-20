@@ -3,6 +3,7 @@
 
 use crate::discard::DiscardsLeftMemo;
 use crate::env::BaseEnv;
+use crate::joker_moves::JokerMoveState;
 use crate::nprng::NpRngState;
 use crate::obscompat::{ObsCompat, RunWrapperState, ScoreCheck, Scored};
 
@@ -51,6 +52,9 @@ pub struct WrapperState {
     pub score_check: ScoreCheck,
     /// RunWrapper's fields (piece O).
     pub run: RunWrapperState,
+    /// `--joker-moves` pending move and Rule (d) guard state (absent/skipped when flag is off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joker_moves: Option<JokerMoveState>,
 }
 
 /// Base counters plus the wrapper state, as JSON (tests, `NativeEnv.wrapper_state_json()`).

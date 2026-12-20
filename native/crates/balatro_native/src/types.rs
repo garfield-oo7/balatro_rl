@@ -44,6 +44,16 @@ pub const HAND_ROWS_V31: usize = 32;
 pub const HAND_REF_ROWS_V31: usize = 436;
 pub const HAND_REF_WIDTH_V31: usize = 6;
 pub const HAND_REF_SENTINEL: f32 = 33.0;
+/// `--joker-moves` (arm J) observation shapes: `pending` (16 floats), `move_jokers` (16 x 15 joker rows),
+/// `move_refs` (32 x 5 packed `[kind, action_idx, from_1based, to_1based, is_undo]`, kind 0 terminates).
+pub const PENDING_DIM: usize = 16;
+pub const MOVE_JOKER_ROWS: usize = 16;
+pub const MOVE_REF_ROWS: usize = 32;
+pub const MOVE_REF_WIDTH: usize = 5;
+pub const MOVE_SLOT_SENTINEL: f32 = 17.0;
+pub const MOVE_BEGIN_TYPE: u8 = 15;
+pub const MOVE_FROM_TYPE: u8 = 15;
+pub const MOVE_TO_TYPE: u8 = 16;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).

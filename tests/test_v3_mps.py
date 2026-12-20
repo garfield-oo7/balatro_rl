@@ -1159,7 +1159,7 @@ def test_native_metal_trainer_full_parity_and_grad_cos():
             # Verify gradient cosine similarity >= 0.999999 on all active params
             g_cpu_all, g_mtl_all = [], []
             for sl in range(v3_metal_train.P_NUM_SLICES):
-                if sl == v3_metal_train.P_PI_LIN1_W_ZERO:
+                if sl == v3_metal_train.P_PI_LIN1_W_ZERO or int(tr._cnt[sl]) == 0:
                     continue
                 pname = v3_metal_train._SLICE_PARAM_NAMES[sl]
                 pc = dict(pol_cpu.named_parameters())[pname]

@@ -25,6 +25,7 @@ from build_results_page import DATA, V3_ROW_FILES  # noqa: E402
 
 #: jackdaw source commit of a native evaluation (v3_eval.json `engine`) -> the version its rows are filed under
 ENGINE_BY_COMMIT = {
+    "8eb474efd23f21eb12bc4f68648512a808fdfdcd": "1.3.0",
     "02635fb9654c23359ad422b77a8da5937c4f622d": "1.3.0",
     "8a26e59a9675eb4bb63a3ae94ca9cf43f1e6e975": "1.3.0",
     "cb107f4d17a10c8e098233678f9c6dae4c020a44": "0.2.3",

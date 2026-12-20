@@ -134,6 +134,15 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.hand_refs {
         d.set_item("hand_refs", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.pending {
+        d.set_item("pending", f32_bytes(py, v))?;
+    }
+    if let Some(v) = &o.move_jokers {
+        d.set_item("move_jokers", f32_bytes(py, v))?;
+    }
+    if let Some(v) = &o.move_refs {
+        d.set_item("move_refs", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -302,7 +311,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -319,6 +328,7 @@ impl PyNativeEnv {
         reward_mode: &str,
         shop_visit_cap: Option<u32>,
         hand_cap: usize,
+        joker_moves: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -339,6 +349,7 @@ impl PyNativeEnv {
             reward_mode,
             shop_visit_cap,
             hand_cap,
+            joker_moves,
         };
         cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
@@ -383,6 +394,17 @@ impl PyNativeEnv {
     /// v3.1 `hand_cap=32`: this episode's `hand/ref_overflow` count.
     fn hand_ref_overflow(&self) -> i64 {
         self.inner.hand_ref_overflow
+    }
+
+    /// `--joker-moves`: this episode's `move/ref_overflow` count.
+    fn move_ref_overflow(&self) -> i64 {
+        self.inner.move_ref_overflow
+    }
+
+    /// `--joker-moves`: whether network-learned joker moves are enabled.
+    #[getter]
+    fn joker_moves(&self) -> bool {
+        self.inner.cfg.joker_moves
     }
 
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
@@ -647,11 +669,19 @@ fn v31_hand_shapes() -> (usize, (usize, usize)) {
     (HAND_ROWS_V31, (HAND_REF_ROWS_V31, HAND_REF_WIDTH_V31))
 }
 
+/// `--joker-moves` shapes (`types.rs`): `(pending dim, (move_jokers rows, width), (move_refs rows, width))`.
+#[pyfunction]
+fn v3_move_shapes() -> (usize, (usize, usize), (usize, usize)) {
+    use crate::types::{MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH, PENDING_DIM};
+    let joker_width = jackdaw_env::observation::ENTITY_WIDTHS[1];
+    (PENDING_DIM, (MOVE_JOKER_ROWS, joker_width), (MOVE_REF_ROWS, MOVE_REF_WIDTH))
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_shapes, v31_hand_shapes};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_move_shapes, v3_shapes, v31_hand_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;

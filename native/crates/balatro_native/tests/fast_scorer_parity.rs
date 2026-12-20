@@ -1520,6 +1520,7 @@ fn make_v3_training_vec(threads: usize) -> NativeVecEnv {
                 reward_mode: RewardMode::V3,
                 shop_visit_cap: Some(30),
                 hand_cap: 8,
+                joker_moves: false,
             };
             cfg.check().unwrap();
             NativeEnv::new(cfg)
@@ -2178,6 +2179,7 @@ fn oracle_b_pillar3_dirty_span_and_reset_invariants() {
         reward_mode: RewardMode::V3,
         shop_visit_cap: Some(30),
         hand_cap: 8,
+        joker_moves: false,
     };
     cfg.check().unwrap();
     let mut env = NativeEnv::new(cfg);
@@ -2262,6 +2264,7 @@ fn oracle_a_100m_fast_path_hit_rate() {
                 reward_mode: RewardMode::V3,
                 shop_visit_cap: Some(30),
                 hand_cap: 8,
+                joker_moves: false,
             };
             cfg.check().unwrap();
             let mut env = NativeEnv::new(cfg);

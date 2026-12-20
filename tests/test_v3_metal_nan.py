@@ -318,7 +318,7 @@ def test_metal_trainer_infinite_ratio_takes_clipped_zero_gradient():
     named = dict(gpu.named_parameters())
     with th.no_grad():
         for sl in range(v3_metal_train.P_NUM_SLICES):
-            if sl != v3_metal_train.P_PI_LIN1_W_ZERO:
+            if sl != v3_metal_train.P_PI_LIN1_W_ZERO and int(tr._cnt[sl]) > 0:
                 tr._read_param_tensor(tr._param_buf, sl, named[v3_metal_train._SLICE_PARAM_NAMES[sl]])
     max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), gpu.parameters()))
     assert max_w < 1e-5, f"infinite-ratio max weight diff {max_w}"

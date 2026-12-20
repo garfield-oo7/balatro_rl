@@ -38,6 +38,8 @@ pub mod vector;
 pub mod shop;
 // shop09: obs v2, the public view (`scripts/public_view.py`); every branch gated on `EnvConfig::obs_version`
 pub mod public;
+// arm J: network-learned joker reordering (`--joker-moves`, gated on `EnvConfig::joker_moves`)
+pub mod joker_moves;
 // Pillar 1+: zero-mutation MiniCard + bitmask poker-hand evaluator (and compiled fast scorer)
 pub mod fast_scorer;
 

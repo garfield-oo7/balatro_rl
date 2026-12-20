@@ -246,6 +246,7 @@ def capture(model, sched: Schedules) -> dict:
     return {
         "version": BUNDLE_VERSION,
         "num_timesteps": int(model.num_timesteps),
+        "total_env_steps": int(getattr(model, "_total_env_steps", model.num_timesteps)),
         "schedules": sched.config(),
         "lr": sched.lr_at(model.num_timesteps), "ent_coef": sched.ent_at(model.num_timesteps),
         "rng": {"torch": th.get_rng_state(), "numpy": np.random.get_state(), "python": random.getstate(),
@@ -347,6 +348,7 @@ def restore(model, bundle: dict) -> None:
         vn.returns = np.array(b["returns"], dtype=np.float64)
     model._last_obs = obs
     model._last_episode_starts = np.array(bundle["last_episode_starts"], dtype=bool)
+    model._total_env_steps = int(bundle.get("total_env_steps", model.num_timesteps))
     if vn is not None:
         model._last_original_obs = obs
 
@@ -370,15 +372,21 @@ class StopAtBoundary(Exception):
 
 def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: float | None, on_save=None):
     """Apply schedules before each train(). Save at due boundaries and at the deadline, never at the launch step."""
+    import inspect
+
     from stable_baselines3.common.callbacks import BaseCallback
 
     from v3_callbacks import rollout_callback
+
+    _due_nargs = len(inspect.signature(save_due).parameters)
 
     @rollout_callback
     class Boundary(BaseCallback):
         def _on_training_start(self) -> None:
             save_dir.mkdir(parents=True, exist_ok=True)
             self.start = int(self.num_timesteps)
+            self.prev_t = self.start
+            self.prev_env = int(getattr(self.model, "_total_env_steps", self.start))
             apply_schedules(self.model, sched)
 
         def save(self) -> None:
@@ -388,10 +396,19 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
 
         def _on_rollout_start(self) -> None:
             t = int(self.num_timesteps)
+            cur_env = int(getattr(self.model, "_total_env_steps", t))
             saved = t == self.start
-            if not saved and save_due(t):
+            if _due_nargs >= 4:
+                due = save_due(t, self.prev_t, cur_env, self.prev_env)
+            elif _due_nargs >= 2:
+                due = save_due(t, self.prev_t)
+            else:
+                due = save_due(t)
+            if not saved and due:
                 self.save()
                 saved = True
+            self.prev_t = t
+            self.prev_env = cur_env
             if deadline is not None and deadline_passed(deadline):
                 if not saved:
                     self.save()
