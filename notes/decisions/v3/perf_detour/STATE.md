@@ -10,6 +10,8 @@ Branch `perf-detour-astra-blitz`, archive reference `77565a0b`. Keep all measure
 
 - W3, `83911afb`, pushed. Kept the four-row Accelerate transpose and parallel, reusable shop inputs. Fresh three-copy paired gain over W2 was +2.48% across both workloads. Evidence in `w3_gate.log`, `w3_verify.log`, `w3_sweep.log`, `w3_eval.log`, `w3_bench`, `w3_nested`, `w3_screen`, `w3_candidates.log` and `c1/`.
 
+- Callback correction, `2560ba5b`, pushed. Keep arbitrary, nested and patched callbacks on the full path. See `registry-red.log`, `registry-green.log` and `registry-isolated.log`.
+
 ## Rejected
 
 - Reordering the shop reductions changed deal streams during shop stress. Preserving accumulation order fixed it.
@@ -29,4 +31,4 @@ The two shared-pool candidates missed 2%. Their source is saved in `r2a.patch` a
 
 ## Next
 
-Check the remaining scheduling option with the original AMX helper. Compare only the finished profiles. No engine repin, scripted play or global fast math.
+The original AMX helper variant, R2d, has built and passed the 67 Rust tests and 24,576 archived steps. There were no new Clippy findings. See `build-r2d.log`, `r2d-rust.log` and `r2d-replaycheck.log`. Its tracked changes are saved in `r2d-tracked.patch` and new files in `r2d-new/`. Next run `verify_wave.sh r2d work+native`, then compare the two driver settings with `native_pairs.sh` on quiet AC power in the authorized window. No engine repin, scripted play or global fast math.

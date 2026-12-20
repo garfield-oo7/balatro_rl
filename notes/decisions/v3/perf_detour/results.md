@@ -4,7 +4,7 @@ This branch measures how fast the unchanged No-AO policy can learn. It makes no 
 
 ## Verified throughput through W3
 
-The latest accepted implementation is `83911afb`. It won all 20 paired comparisons with the archive. Three copies together delivered 65,882 steps/s at Step-0 and 64,742 at 100M. Training accounted for most of the improvement with three copies. That phase fell from 280.7 to 139.8 ms per rollout at Step-0 and from 202.2 to 122.2 ms at 100M. It includes both GPU work and waiting. The W4 driver has passed correctness checks and is still waiting for a complete speed comparison. None of its results enter this table.
+The latest accepted implementation is `83911afb`. It won all 20 paired comparisons with the archive. Three copies together delivered 65,882 steps/s at Step-0 and 64,742 at 100M. Training accounted for most of the improvement with three copies. That phase fell from 280.7 to 139.8 ms per rollout at Step-0 and from 202.2 to 122.2 ms at 100M. It includes both GPU work and waiting. The W4 timing comparisons appear separately below. None of them enter this table.
 
 Each condition has five paired blocks. The Mac reported AC power on all 160 start and completion checks, at 89–90% charge with no thermal warning. I used a consistent order within each repetition, archive first, W2 for the three-copy cells, then W3. I measured updates 8–19 and checked that the other copies were running throughout. Startup and the initial checkpoint had already finished. The first row for each condition below is the archive.
 
@@ -79,6 +79,8 @@ The unchanged job asks for two recent recoveries, a checkpoint each million step
 The writer hashes ZIP bytes on the way out and flushes each temporary file to disk before publishing the bundle and then its ZIP. A damaged or incomplete ledger cannot authorize pruning another recovery. The trainer keeps the existing heartbeat interval of one rollout. It buffers deal records in 64 KiB blocks and flushes at rollout boundaries, capture and close.
 
 Known trainer callbacks still receive every step and episode. Custom callbacks retain full step locals and immediate reward updates. The C++ reward normalizer processes rows in their original order and adds terminal-value adjustments after normalization. Generalized advantage estimation, which computes the training targets from rewards and value predictions, keeps the original rounding between operations. A compiler contraction would have fused a multiply and add, so separate rounding is enforced explicitly.
+
+**Callback follow-up, `2560ba5b`.** A private class flag alone could mistake a custom callback for a built-in. In the one-call prototype I also reproduced a nested callback list bypassing the check. The fast path now checks the trainer's original classes and methods and accepts a flat list only. A new test failed before the fix and passed afterward, including with the installed extension. The trainer's standard list remains eligible. This change has no separate speed claim.
 
 In five interleaved blocks per case W2 beat the archive in all 20 pairs. Three-copy medians were 52,758 → 64,221 steps/s at Step-0 and 52,026 → 61,283 at 100M. The corresponding rollout p95 values fell from 600.0 to 439.5 ms and from 570.6 to 451.3 ms. The single-copy medians were 23,551 → 25,198 and 22,601 → 25,916.
 
