@@ -231,6 +231,9 @@ def compute_gae(lib, buf, last_values: th.Tensor, dones: np.ndarray) -> None:
         raise ValueError("Expected contiguous float32 rollout fields of shape (steps, n_envs)")
     if not buf.advantages.flags.writeable or not buf.returns.flags.writeable:
         raise ValueError("Read-only GAE output buffer")
+    substeps = getattr(buf, "substeps", None)
+    if substeps is not None and bool(np.any(substeps)):
+        raise ValueError("cpp_gae_f32 does not support joker-move substeps; use Python GAE")
     last = last_values.detach().cpu().contiguous().view(-1)
     done = np.ascontiguousarray(dones, dtype=np.bool_)
     if last.dtype != th.float32 or last.numel() != buf.n_envs or done.shape != (buf.n_envs,):

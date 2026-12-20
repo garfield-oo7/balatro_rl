@@ -1943,6 +1943,7 @@ inline void compute_real_ent_from_vals(
     uint tid, uint lane, uint sid)
 {
     float local_max = -INFINITY;
+    float local_cnt = 0.0f;
     #pragma unroll
     for (int i = 0; i < 9; i++) {
         int a = i * 256 + (int)tid;
@@ -1953,23 +1954,41 @@ inline void compute_real_ent_from_vals(
             }
         }
         mke[i] = me;
-        if (me) local_max = max(local_max, vals[i]);
+        if (me) {
+            local_cnt += 1.0f;
+            local_max = max(local_max, vals[i]);
+        }
     }
     float smax = simd_max(local_max);
-    if (lane == 0) tg_max[sid] = smax;
+    float scnt = simd_sum(local_cnt);
+    if (lane == 0) { tg_max[sid] = smax; tg_sum[sid] = scnt; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
         float x = simd_max((lane < 8) ? tg_max[lane] : -INFINITY);
-        if (lane == 0) tg_max[0] = x;
+        float c = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
+        if (lane == 0) { tg_max[0] = x; tg_sum[0] = c; }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    float max_e = tg_max[0];
-    if (max_e == -INFINITY) {
+    if (tg_sum[0] == 0.0f) {
         out_any_ent = false;
         out_max_e = 0.0f;
         out_log_sum_e = 0.0f;
         out_H_e = 0.0f;
         out_sum_qe = 0.0f;
+        return;
+    }
+    float max_e = tg_max[0];
+    if (!isfinite(max_e)) {
+        out_any_ent = true;
+        out_max_e = max_e;
+        out_log_sum_e = NAN;
+        out_H_e = NAN;
+        out_sum_qe = NAN;
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            q_v[i] = NAN;
+            lsme_v[i] = NAN;
+        }
         return;
     }
     float local_se = 0.0f;

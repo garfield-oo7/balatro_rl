@@ -378,7 +378,7 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
 
     from v3_callbacks import rollout_callback
 
-    _due_takes_prev = len(inspect.signature(save_due).parameters) >= 2
+    _due_nargs = len(inspect.signature(save_due).parameters)
 
     @rollout_callback
     class Boundary(BaseCallback):
@@ -386,6 +386,7 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
             save_dir.mkdir(parents=True, exist_ok=True)
             self.start = int(self.num_timesteps)
             self.prev_t = self.start
+            self.prev_env = int(getattr(self.model, "_total_env_steps", self.start))
             apply_schedules(self.model, sched)
 
         def save(self) -> None:
@@ -395,12 +396,19 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
 
         def _on_rollout_start(self) -> None:
             t = int(self.num_timesteps)
+            cur_env = int(getattr(self.model, "_total_env_steps", t))
             saved = t == self.start
-            due = save_due(t, self.prev_t) if _due_takes_prev else save_due(t)
+            if _due_nargs >= 4:
+                due = save_due(t, self.prev_t, cur_env, self.prev_env)
+            elif _due_nargs >= 2:
+                due = save_due(t, self.prev_t)
+            else:
+                due = save_due(t)
             if not saved and due:
                 self.save()
                 saved = True
             self.prev_t = t
+            self.prev_env = cur_env
             if deadline is not None and deadline_passed(deadline):
                 if not saved:
                     self.save()

@@ -1265,3 +1265,201 @@ def test_real_step_budget_counting_checkpoints_and_resume(tmp_path):
     assert plan.due(30_007_400, 0, 30_002_100) is False
 
 
+def test_astra_blockers_gae_callbacks_ckpt_updates_and_metal_neginf(tmp_path):
+    """Regression test for all 4 Astra review blockers:
+    1. Production infos_only fast path does not dispatch substep rollouts to C++ AMX GAE.
+    2. CPU fallback (_super_collect) updates num_timesteps BEFORE on_step/on_rollout_end.
+    3. --ckpt-updates N uses persisted _total_env_steps so rollouts with substeps never skip updates.
+    4. Metal 4 distinguishes empty ent_mask from legal -INFINITY real logits (propagates NaN, fail-fast).
+    """
+    import argparse
+    import train_ppo_baseline as tpb
+    import v3_amx
+    import v3_metal_train
+    import v3_train
+
+    # --- Blockers 1, 2, 3: fast infos_only path AND CPU fallback with real boundary_callback ---
+    for use_mps in (True, False):
+        base = v3_train.RecordingNativeVecEnv(
+            [f"TRAIN1x{i}" for i in range(2)],
+            **{**V3_BASE, "joker_moves": True, "threads": 1},
+        )
+        try:
+            n_steps = 48
+            rollout = n_steps * 2
+            model = v3_buffer.V3MaskablePPO(
+                v3_policy.V3Policy,
+                base,
+                n_steps=n_steps,
+                batch_size=rollout,
+                n_epochs=1,
+                seed=29,
+                device="cpu",
+                rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+                microbatch_size=0,
+                mps_hybrid=use_mps,
+                amx_actor=use_mps,
+            )
+            with th.no_grad():
+                model.policy.move_out.bias.fill_(1.5)
+
+            plan = tpb.V3CheckpointPlan(
+                argparse.Namespace(keep_ckpt=0, ckpt_updates=1), rollout=rollout
+            )
+            assert plan.updates == 1
+            sched = v3_train.Schedules(3e-4, "linear", 3e-5, 0.03, "linear", 0.005, 500)
+            saved_steps: list[int] = []
+            ckpt_dir = tmp_path / f"ckpt_mps_{int(use_mps)}"
+            cb = v3_train.boundary_callback(
+                ckpt_dir,
+                sched,
+                lambda t, prev_t=None, env_t=None, prev_env_t=None: plan.due(t, 0, prev_t, env_t, prev_env_t),
+                deadline=None,
+                on_save=lambda t, _d: saved_steps.append(t),
+            )
+            _, cb_wrapped = model._setup_learn(total_timesteps=rollout * 2, callback=cb)
+            cb_wrapped.on_training_start(locals(), globals())
+            for i in range(2):
+                snap = json.loads(base._vec.snapshot(i))
+                snap["areas"]["jokers"] = [
+                    _make_joker_dict("j_ceremonial", 911 + i * 10),
+                    _make_joker_dict("j_joker", 912 + i * 10),
+                    _make_joker_dict("j_blueprint", 913 + i * 10),
+                ]
+                snap["sim"]["next_sort_id"] = max(int(snap["sim"]["next_sort_id"]), 920 + i * 10)
+                base._vec.inject_snapshot_one(i, json.dumps(snap))
+            model._last_obs = base._stacked(base._vec.current_obs())
+
+            buf = model.rollout_buffer
+            model.collect_rollouts(base, cb_wrapped, buf, n_steps, use_masking=True)
+
+            n_sub = int(buf.substeps.sum())
+            assert n_sub > 0, f"mps={use_mps}: expected move substeps"
+            expected_real = rollout - n_sub
+            assert model._total_env_steps == rollout
+            assert model.num_timesteps == expected_real
+            # Blocker 2: callback.num_timesteps and post-rollout schedule reflect exact real steps
+            assert cb.num_timesteps == expected_real
+            assert abs(float(model.ent_coef) - sched.ent_at(expected_real)) < 1e-12
+
+            # Blocker 1: advantages & returns match Python substep-aware GAE (gamma=lambda=1 on substeps)
+            adv_actual = buf.advantages.copy()
+            ret_actual = buf.returns.copy()
+            with th.no_grad():
+                last_vals = model.policy.predict_values(
+                    v3_buffer.obs_as_tensor(model._last_obs, model.device)
+                )
+            buf.compute_returns_and_advantage(last_values=last_vals, dones=model._last_episode_starts)
+            np.testing.assert_allclose(adv_actual, buf.advantages, rtol=0, atol=1e-5)
+            np.testing.assert_allclose(ret_actual, buf.returns, rtol=0, atol=1e-5)
+
+            # Defensive guard: v3_amx.compute_gae must refuse buffers containing substeps
+            if use_mps and v3_amx.amx_actor_available():
+                with pytest.raises(ValueError, match="substeps"):
+                    v3_amx.compute_gae(v3_amx._load_amx_lib(), buf, last_vals, model._last_episode_starts)
+
+            # Blocker 3: next rollout boundary must fire --ckpt-updates 1 save under exact real step count
+            cb_wrapped.on_rollout_start()
+            assert saved_steps == [expected_real], f"mps={use_mps}: expected save at {expected_real}, got {saved_steps}"
+            assert (ckpt_dir / f"ppo_{expected_real}_steps.zip").exists()
+            assert (ckpt_dir / f"ppo_{expected_real}_steps.resume.pkl").exists()
+        finally:
+            base.close()
+
+    # Unit check for explicit --ckpt-updates 1 across multiple variable real-step rollouts
+    plan_u1 = tpb.V3CheckpointPlan(argparse.Namespace(keep_ckpt=0, ckpt_updates=1), rollout=8192)
+    assert plan_u1.due(5300, 0, 0, 8192, 0) is True
+    assert plan_u1.due(10600, 0, 5300, 16384, 8192) is True
+    plan_u2 = tpb.V3CheckpointPlan(argparse.Namespace(keep_ckpt=0, ckpt_updates=2), rollout=8192)
+    assert plan_u2.due(5300, 0, 0, 8192, 0) is False
+    assert plan_u2.due(10600, 0, 5300, 16384, 8192) is True
+
+    # --- Blocker 4: Metal legal -INFINITY real logits with finite selected Move Joker logit ---
+    if not v3_metal_train.metal_train_available():
+        return
+    base = v3_train.RecordingNativeVecEnv(
+        ["TRAIN1x0"], **{**V3_BASE, "joker_moves": True, "threads": 1}
+    )
+    try:
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy,
+            base,
+            n_steps=4,
+            batch_size=4,
+            n_epochs=1,
+            ent_coef=0.03,
+            seed=31,
+            device="cpu",
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            microbatch_size=0,
+            mps_hybrid=False,
+        )
+        obs = base.reset()
+        snap = json.loads(base._vec.snapshot(0))
+        snap["areas"]["jokers"] = [
+            _make_joker_dict("j_ceremonial", 951),
+            _make_joker_dict("j_joker", 952),
+        ]
+        snap["sim"]["next_sort_id"] = max(int(snap["sim"]["next_sort_id"]), 960)
+        base._vec.inject_snapshot_one(0, json.dumps(snap))
+        obs = base._stacked(base._vec.current_obs())
+        mask = np.asarray(base.action_masks(), dtype=bool)
+        # Verify row has Move Joker legal AND at least one real legal action
+        mv_refs = obs["move_refs"][0]
+        mv_idx = int(mv_refs[0, 1])
+        assert mv_refs[0, 0] > 0.5 and mask[0, mv_idx]
+        real_legal = np.flatnonzero(mask[0])
+        real_legal = real_legal[real_legal != mv_idx]
+        assert len(real_legal) > 0
+
+        # Construct a 4-row buffer where selected action is Move Joker (finite logit)
+        # and every real legal action has -inf logit via action_net.bias
+        buf = model.rollout_buffer
+        buf.reset()
+        for _ in range(4):
+            buf.add(
+                obs,
+                np.array([[mv_idx]], dtype=np.int64),
+                np.array([0.0], dtype=np.float32),
+                np.array([True], dtype=bool),
+                th.zeros(1),
+                th.zeros(1),
+                action_masks=mask,
+                _substep=np.array([False], dtype=bool),
+            )
+        buf.advantages[:] = 1.0
+        buf.returns[:] = 0.0
+        with th.no_grad():
+            model.policy.action_net.bias[real_legal] = float("-inf")
+            model.policy.move_out.bias.fill_(0.0)
+
+        # CPU reference must produce NaN entropy
+        obs_t = {k: th.as_tensor(v, dtype=th.float32) for k, v in obs.items()}
+        _, _, cpu_ent = model.policy.evaluate_actions(
+            obs_t,
+            th.tensor([mv_idx], dtype=th.long),
+            action_masks=th.as_tensor(mask, dtype=th.bool),
+        )
+        assert not th.isfinite(cpu_ent).all(), f"Expected nonfinite CPU entropy, got {cpu_ent}"
+
+        # Metal fused AND unfused must both fail-fast (raise FloatingPointError) instead of silently succeeding
+        for tkl in (None, 0.05):
+            trainer = v3_metal_train.V3MetalTrainer(model.policy)
+            with pytest.raises(FloatingPointError, match="ent_loss"):
+                trainer.train_epochs(
+                    buf,
+                    batch_size=4,
+                    n_epochs=1,
+                    clip_range=0.2,
+                    clip_range_vf=None,
+                    ent_coef=0.03,
+                    vf_coef=0.5,
+                    max_grad_norm=0.5,
+                    normalize_advantage=True,
+                    target_kl=tkl,
+                )
+    finally:
+        base.close()
+
+
+

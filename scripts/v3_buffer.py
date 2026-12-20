@@ -740,24 +740,97 @@ class V3MaskablePPO(MaskablePPO):
         def _super_collect() -> bool:
             if not hasattr(self, "_total_env_steps"):
                 self._total_env_steps = int(self.num_timesteps)
-            t_before = int(self.num_timesteps)
-            ok = super(V3MaskablePPO, self).collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
-            env_steps = int(self.num_timesteps) - t_before
-            self._total_env_steps += env_steps
-            if ok and isinstance(rollout_buffer, V3RolloutBuffer) and "pending" in rollout_buffer.observations:
-                next_p = self._last_obs.get("pending") if isinstance(self._last_obs, dict) else None
-                rollout_buffer.infer_substeps_from_pending(next_p, self._last_episode_starts)
-                n_sub = int(rollout_buffer.substeps.sum())
-                if bool(getattr(self.policy, "joker_moves", False)):
-                    self.num_timesteps -= n_sub
-                    self.logger.record("time/total_env_steps", int(self._total_env_steps))
-                    self.logger.record("move/substep_share", float(n_sub) / float(max(env_steps, 1)))
-                if n_sub > 0:
-                    with th.no_grad():
-                        obs_t = obs_as_tensor(self._last_obs, self.device)
-                        vals = self.policy.predict_values(obs_t)
-                    rollout_buffer.compute_returns_and_advantage(last_values=vals, dones=self._last_episode_starts)
-            return ok
+            jm_flag = bool(getattr(self.policy, "joker_moves", False))
+            if not jm_flag:
+                t_before = int(self.num_timesteps)
+                ok = super(V3MaskablePPO, self).collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
+                self._total_env_steps += int(self.num_timesteps) - t_before
+                return ok
+
+            # CPU fallback with --joker-moves ON: account for move substeps BEFORE callback.on_step()
+            # and callback.on_rollout_end() so schedules and checkpoint boundaries see real committing steps.
+            assert self._last_obs is not None, "No previous observation was provided"
+            self.policy.set_training_mode(False)
+            n_steps = 0
+            action_masks = None
+            rollout_buffer.reset()
+            if use_masking and not is_masking_supported(env):
+                raise ValueError("Environment does not support action masking. Consider using ActionMasker wrapper")
+
+            callback.on_rollout_start()
+            is_discrete = isinstance(self.action_space, spaces.Discrete)
+            is_v3_buf = isinstance(rollout_buffer, V3RolloutBuffer)
+            rollout_substeps = 0
+            rollout_env_steps = 0
+            while n_steps < n_rollout_steps:
+                with th.no_grad():
+                    obs_tensor = obs_as_tensor(self._last_obs, self.device)
+                    if use_masking:
+                        action_masks = get_action_masks(env)
+                    actions, values, log_probs = self.policy(obs_tensor, action_masks=action_masks)
+
+                actions = actions.cpu().numpy()
+                new_obs, rewards, dones, infos = env.step(actions)
+
+                sub_mask = np.fromiter((bool(info.get("substep", False)) for info in infos), dtype=bool, count=len(infos))
+                n_sub_step = int(sub_mask.sum())
+                rollout_substeps += n_sub_step
+                rollout_env_steps += env.num_envs
+                self._total_env_steps += env.num_envs
+                self.num_timesteps += int(env.num_envs - n_sub_step)
+
+                callback.update_locals(locals())
+                if not callback.on_step():
+                    return False
+
+                self._update_info_buffer(infos, dones)
+                n_steps += 1
+
+                if is_discrete:
+                    actions = actions.reshape(-1, 1)
+
+                for idx, done in enumerate(dones):
+                    if (
+                        done
+                        and infos[idx].get("terminal_observation") is not None
+                        and infos[idx].get("TimeLimit.truncated", False)
+                    ):
+                        terminal_obs = self.policy.obs_to_tensor(infos[idx]["terminal_observation"])[0]
+                        with th.no_grad():
+                            terminal_value = self.policy.predict_values(terminal_obs)[0]
+                        rewards[idx] += self.gamma * terminal_value
+
+                if is_v3_buf:
+                    rollout_buffer.add(
+                        self._last_obs,
+                        actions,
+                        rewards,
+                        self._last_episode_starts,
+                        values,
+                        log_probs,
+                        action_masks=action_masks,
+                        _substep=sub_mask,
+                    )
+                else:
+                    rollout_buffer.add(
+                        self._last_obs,
+                        actions,
+                        rewards,
+                        self._last_episode_starts,
+                        values,
+                        log_probs,
+                        action_masks=action_masks,
+                    )
+                self._last_obs = new_obs
+                self._last_episode_starts = dones
+
+            with th.no_grad():
+                values = self.policy.predict_values(obs_as_tensor(new_obs, self.device))
+            rollout_buffer.compute_returns_and_advantage(last_values=values, dones=dones)
+            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
+            callback.on_rollout_end()
+            return True
 
         if not (self.mps_hybrid and use_masking and isinstance(rollout_buffer, V3RolloutBuffer)):
             _invalidate_binding_shop_dirty()
@@ -1212,10 +1285,19 @@ class V3MaskablePPO(MaskablePPO):
                     if not fast_fell_back:
                         with th.no_grad():
                             values = actor.predict_values(self._last_obs)
-                        if infos_only and type(rollout_buffer) is V3RolloutBuffer:
+                        has_substeps = (
+                            rollout_buffer.substeps is not None
+                            and bool(rollout_buffer.substeps.any())
+                        )
+                        if infos_only and type(rollout_buffer) is V3RolloutBuffer and not has_substeps:
                             _v3_amx.compute_gae(amx_lib, rollout_buffer, values, self._last_episode_starts)
                         else:
                             rollout_buffer.compute_returns_and_advantage(last_values=values, dones=self._last_episode_starts)
+                        if jm_on:
+                            rollout_env_steps = int(rollout_buffer.buffer_size * rollout_buffer.n_envs)
+                            rollout_substeps = int(rollout_buffer.substeps.sum())
+                            self.logger.record("time/total_env_steps", int(self._total_env_steps))
+                            self.logger.record("move/substep_share", float(rollout_substeps) / float(max(rollout_env_steps, 1)))
                         callback.on_rollout_end()
                         return True
 

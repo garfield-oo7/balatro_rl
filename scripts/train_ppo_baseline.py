@@ -330,10 +330,13 @@ class V3CheckpointPlan:
         aligned = getattr(args, "keep_ckpt", 0) and self.every > 0
         self.updates = getattr(args, "ckpt_updates", None if aligned else self.first)
 
-    def due(self, t: int, anchor: int, prev_t: int | None = None) -> bool:
+    def due(self, t: int, anchor: int, prev_t: int | None = None,
+            env_t: int | None = None, prev_env_t: int | None = None) -> bool:
         prev = (t - self.rollout) if prev_t is None else prev_t
         if self.updates is not None:
-            return crosses_milestone(prev, t, self.updates * self.rollout, 0, ())
+            cur_e = t if env_t is None else env_t
+            prev_e = (cur_e - self.rollout) if prev_env_t is None else prev_env_t
+            return crosses_milestone(prev_e, cur_e, self.updates * self.rollout, 0, ())
         # Keep the early recovery used by the No-AO smoke. Resume never moves the original anchor.
         early = anchor + self.first * self.rollout
         return (crosses_milestone(prev, t, 0, anchor, (early,))
@@ -1270,9 +1273,10 @@ def main() -> None:
     if is_v3(args):                                          # update-boundary saves only (build plan 2.7)
         from datetime import datetime
         deadline = v3t.stop_deadline(args.stop_at, datetime.now()) if hasattr(args, "stop_at") else None
-        callbacks.insert(0, v3t.boundary_callback(out / "ckpt", sched,
-                                                   lambda t, prev_t=None: checkpoints.due(t, anchor or 0, prev_t),
-                                                   deadline, ledger_bundle))
+        callbacks.insert(0, v3t.boundary_callback(
+            out / "ckpt", sched,
+            lambda t, prev_t=None, env_t=None, prev_env_t=None: checkpoints.due(t, anchor or 0, prev_t, env_t, prev_env_t),
+            deadline, ledger_bundle))
     else:
         callbacks.append(milestone_callback(out / "ckpt", anchor, ledger=ledger) if anchor is not None else
                          CheckpointCallback(save_freq=max(50_000 // args.n_envs, 1), save_path=str(out / "ckpt"), name_prefix="ppo"))
