@@ -291,6 +291,9 @@ struct ActorWeights {
     const uint8_t* card_cnt;      // (36, 436)
     const uint8_t* slot_bias_idx; // (36, 436) values 0..9 indexing s_lay_bias
     const int32_t* lay_nslots;    // (36,)
+    const int16_t* combo_parent;  // (9, 218) tree-DP parent index (-1 for cnt==1)
+    const uint8_t* combo_added;   // (9, 218) added card index 0..7 for tree-DP
+    int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -322,6 +325,83 @@ static constexpr int N_SLOTS = 436;
 static constexpr int A_DIM = 2304;
 static constexpr int ROW_W = 108;
 static constexpr int ROW_IN_W = 115;
+
+static inline float32x4_t fast_tanhf_vec(float32x4_t x) {
+    // Exact Gauss continued-fraction Pade [13/12] (all strictly positive coefficients -> zero cancellation),
+    // Estrin-evaluated in NEON FMA with vrecpeq_f32 + 2 Newton-Raphson refinement steps.
+    // Clamps |x| >= 9.011f (and +-Inf) to exact +-1.0f, preserves +-0.0f, and preserves NaN -> NaN via vceqq_f32.
+    const float32x4_t v_one = vdupq_n_f32(1.0f);
+    const float32x4_t v_sat = vdupq_n_f32(9.011f);
+    const float32x4_t p0 = vdupq_n_f32(1.000000000e+00f);
+    const float32x4_t p1 = vdupq_n_f32(1.466666667e-01f);
+    const float32x4_t p2 = vdupq_n_f32(5.217391304e-03f);
+    const float32x4_t p3 = vdupq_n_f32(6.625258799e-05f);
+    const float32x4_t p4 = vdupq_n_f32(3.228683625e-07f);
+    const float32x4_t p5 = vdupq_n_f32(5.179706351e-10f);
+    const float32x4_t p6 = vdupq_n_f32(1.264885556e-13f);
+    const float32x4_t q0 = vdupq_n_f32(1.000000000e+00f);
+    const float32x4_t q1 = vdupq_n_f32(4.800000000e-01f);
+    const float32x4_t q2 = vdupq_n_f32(3.188405797e-02f);
+    const float32x4_t q3 = vdupq_n_f32(6.625258799e-04f);
+    const float32x4_t q4 = vdupq_n_f32(5.230467473e-06f);
+    const float32x4_t q5 = vdupq_n_f32(1.519380530e-08f);
+    const float32x4_t q6 = vdupq_n_f32(1.151045856e-11f);
+
+    float32x4_t ax = vabsq_f32(x);
+    float32x4_t xc = vminnmq_f32(ax, v_sat);
+    float32x4_t u  = vmulq_f32(xc, xc);
+    float32x4_t u2 = vmulq_f32(u, u);
+    float32x4_t p01 = vfmaq_f32(p0, p1, u);
+    float32x4_t p23 = vfmaq_f32(p2, p3, u);
+    float32x4_t p45 = vfmaq_f32(p4, p5, u);
+    float32x4_t p = vfmaq_f32(p01, vfmaq_f32(p23, vfmaq_f32(p45, p6, u2), u2), u2);
+    float32x4_t q01 = vfmaq_f32(q0, q1, u);
+    float32x4_t q23 = vfmaq_f32(q2, q3, u);
+    float32x4_t q45 = vfmaq_f32(q4, q5, u);
+    float32x4_t q = vfmaq_f32(q01, vfmaq_f32(q23, vfmaq_f32(q45, q6, u2), u2), u2);
+    float32x4_t inv = vrecpeq_f32(q);
+    inv = vmulq_f32(inv, vrecpsq_f32(q, inv));
+    inv = vmulq_f32(inv, vrecpsq_f32(q, inv));
+    float32x4_t y = vbslq_f32(vcgeq_f32(ax, v_sat), v_one, vmulq_f32(vmulq_f32(xc, p), inv));
+    uint32x4_t sign_bit = vandq_u32(vreinterpretq_u32_f32(x), vdupq_n_u32(0x80000000u));
+    float32x4_t y_signed = vreinterpretq_f32_u32(vorrq_u32(vreinterpretq_u32_f32(y), sign_bit));
+    uint32x4_t not_nan = vceqq_f32(x, x);
+    return vbslq_f32(not_nan, y_signed, x);
+}
+
+static inline void fast_tanhf_inplace(float* x, int n) {
+    int i = 0;
+    for (; i + 16 <= n; i += 16) {
+        vst1q_f32(x + i +  0, fast_tanhf_vec(vld1q_f32(x + i +  0)));
+        vst1q_f32(x + i +  4, fast_tanhf_vec(vld1q_f32(x + i +  4)));
+        vst1q_f32(x + i +  8, fast_tanhf_vec(vld1q_f32(x + i +  8)));
+        vst1q_f32(x + i + 12, fast_tanhf_vec(vld1q_f32(x + i + 12)));
+    }
+    for (; i + 4 <= n; i += 4) {
+        vst1q_f32(x + i, fast_tanhf_vec(vld1q_f32(x + i)));
+    }
+    if (i < n) {
+        float tmp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        int rem = n - i;
+        for (int k = 0; k < rem; ++k) tmp[k] = x[i + k];
+        vst1q_f32(tmp, fast_tanhf_vec(vld1q_f32(tmp)));
+        for (int k = 0; k < rem; ++k) x[i + k] = tmp[k];
+    }
+}
+
+static inline float fast_tanh_dot64(const float* __restrict__ h, const float* __restrict__ w2) {
+    float32x4_t acc0 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  0)), vld1q_f32(w2 +  0));
+    float32x4_t acc1 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  4)), vld1q_f32(w2 +  4));
+    float32x4_t acc2 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  8)), vld1q_f32(w2 +  8));
+    float32x4_t acc3 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h + 12)), vld1q_f32(w2 + 12));
+    for (int j = 16; j < 64; j += 16) {
+        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(vld1q_f32(h + j +  0)), vld1q_f32(w2 + j +  0));
+        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(vld1q_f32(h + j +  4)), vld1q_f32(w2 + j +  4));
+        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(vld1q_f32(h + j +  8)), vld1q_f32(w2 + j +  8));
+        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(vld1q_f32(h + j + 12)), vld1q_f32(w2 + j + 12));
+    }
+    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3)));
+}
 
 static inline void silu_inplace(float* x, int n) {
     alignas(64) float neg[2048];
@@ -833,7 +913,8 @@ static int rollout_forward_amx_chunk(
                 for (int j = 0; j < 16; ++j) o_out[i * 16 + j] += W->shop_offer_b[j];
             }
             int n_oe = n_it * 16;
-            vvtanhf(o_out, o_out, &n_oe);
+            if (W->fast_tanh) fast_tanhf_inplace(o_out, n_oe);
+            else vvtanhf(o_out, o_out, &n_oe);
             std::memcpy(off_tot, o_out, 16 * sizeof(float));
             std::memcpy(off_top, o_out, 16 * sizeof(float));
             for (int i = 1; i < n_it; ++i) {
@@ -865,7 +946,8 @@ static int rollout_forward_amx_chunk(
             }
         }
         int n64 = nr * 64;
-        vvtanhf(rows.h1, rows.h1, &n64);
+        if (W->fast_tanh) fast_tanhf_inplace(rows.h1, n64);
+        else vvtanhf(rows.h1, rows.h1, &n64);
 
         cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, 64, 1.0f,
                     rows.h1, 64, W->shop_mid_w, 64, 0.0f, rows.h2, 64);
@@ -875,7 +957,8 @@ static int rollout_forward_amx_chunk(
                 vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->shop_mid_b + j)));
             }
         }
-        vvtanhf(rows.h2, rows.h2, &n64);
+        if (W->fast_tanh) fast_tanhf_inplace(rows.h2, n64);
+        else vvtanhf(rows.h2, rows.h2, &n64);
 
         cblas_sgemv(CblasRowMajor, CblasNoTrans, nr, 64, 1.0f, rows.h2, 64, W->shop_out_w, 1, 0.0f, rows.z, 1);
         const float ob = W->shop_out_b;
@@ -913,9 +996,10 @@ static int rollout_forward_amx_chunk(
             alignas(64) float dp_lp[10 * 64];
             alignas(64) float pm_half[218 * 16]; // padded to 16 floats for fast aligned NEON load/store
         };
-        HandPrep preps[MAX_CHUNK];
+        static thread_local std::unique_ptr<HandPrep[]> prep_cache(new HandPrep[MAX_CHUNK]);
+        HandPrep* preps = prep_cache.get();
 
-        // Phase 4a: per-hand prep + deduplicated pm in parallel across hands
+        // Phase 4a: per-hand prep + deduplicated pm in parallel across hands (no card_sum bloat blocking shops!)
         pool_for(n_hand, use_gcd, [&](int hi) {
             HandPrep& hp = preps[hi];
             int b = hand_b[hi];
@@ -990,21 +1074,37 @@ static int rollout_forward_amx_chunk(
             }
         });
 
-        // Build balanced L1-resident chunks (max 220 slots: split Play and Discard into separate tasks;
-        // keeps exact 0.0 ULP Accelerate tiling parity with 218/436 slot_head GEMM).
+        // Build balanced L1-resident chunks
         static constexpr int MAX_SLOT_CHUNK = 220;
         struct SlotChunk { int hi; int s0; int len; };
         SlotChunk chunks[MAX_CHUNK * 4];
         int n_chunks = 0;
-        for (int hi = 0; hi < n_hand; ++hi) {
-            int nv = preps[hi].n_valid;
-            if (nv <= 0) continue;
-            int half = preps[hi].half;
-            if (half < nv) {
-                chunks[n_chunks++] = {hi, 0, half};
-                chunks[n_chunks++] = {hi, half, nv - half};
-            } else {
-                chunks[n_chunks++] = {hi, 0, nv};
+        if (W->fast_tanh) {
+            // Paired O-2 path: 1 whole-hand chunk (enables in-place tree-DP in base_buf with 0 extra memory!)
+            // Split only when a single hand is alone (n_hand == 1 && n_shop == 0) so both AMX threads work.
+            const bool split_solo = (n_hand == 1 && n_shop == 0);
+            for (int hi = 0; hi < n_hand; ++hi) {
+                int half = preps[hi].half;
+                if (half <= 0) continue;
+                if (split_solo && half >= 64) {
+                    int mid = half / 2;
+                    chunks[n_chunks++] = {hi, 0, mid};
+                    chunks[n_chunks++] = {hi, mid, half - mid};
+                } else {
+                    chunks[n_chunks++] = {hi, 0, half};
+                }
+            }
+        } else {
+            for (int hi = 0; hi < n_hand; ++hi) {
+                int nv = preps[hi].n_valid;
+                if (nv <= 0) continue;
+                int half = preps[hi].half;
+                if (half < nv) {
+                    chunks[n_chunks++] = {hi, 0, half};
+                    chunks[n_chunks++] = {hi, half, nv - half};
+                } else {
+                    chunks[n_chunks++] = {hi, 0, nv};
+                }
             }
         }
 
@@ -1022,16 +1122,168 @@ static int rollout_forward_amx_chunk(
             const int len = ch.len;
             const int half = hp.half;
 
-            alignas(64) float h_buf[MAX_SLOT_CHUNK * 64];
-            alignas(64) float pm_menu[MAX_SLOT_CHUNK * 20];
-            const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
-            const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
             const uint8_t* bidx_l = W->slot_bias_idx + (size_t)lay * N_SLOTS;
             const float* p0 = m0 + (size_t)b * menu_stride;
             const float* p1 = m1 + (size_t)b * menu_stride;
             const float* p2 = m2 + (size_t)b * menu_stride;
             const float* p3 = m3 + (size_t)b * menu_stride;
             const float* p4 = m4 + (size_t)b * menu_stride;
+
+            if (W->fast_tanh) {
+                // B2 + O-2: in-place tree-DP card_sum (whole-hand) + single pm @ W_max GEMM + sparse menu + fused Pade [13/12] + dot(w2)
+                const bool both = (half < hp.n_valid);
+                alignas(64) float base_buf[MAX_SLOT_CHUNK * 64];
+                if (s0 == 0 && len == half) {
+                    // Whole hand: tree-DP computes all `half` card sums with 1 vector add each (210 vs 1,498!)
+                    const int h = lay >> 2;
+                    const int16_t* par = W->combo_parent + (size_t)h * 218;
+                    const uint8_t* add = W->combo_added + (size_t)h * 218;
+                    for (int s = 0; s < half; ++s) {
+                        const float* cpa = hp.cp_b + (size_t)add[s] * 64;
+                        float* dst = base_buf + (size_t)s * 64;
+                        int p = par[s];
+                        if (p < 0) {
+                            std::memcpy(dst, cpa, 64 * sizeof(float));
+                        } else {
+                            const float* ps = base_buf + (size_t)p * 64;
+                            for (int j = 0; j < 64; j += 16) {
+                                vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(ps + j +  0), vld1q_f32(cpa + j +  0)));
+                                vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(ps + j +  4), vld1q_f32(cpa + j +  4)));
+                                vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(ps + j +  8), vld1q_f32(cpa + j +  8)));
+                                vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(ps + j + 12), vld1q_f32(cpa + j + 12)));
+                            }
+                        }
+                    }
+                    for (int s = 0; s < half; ++s) {
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
+                        float* dst = base_buf + (size_t)s * 64;
+                        for (int j = 0; j < 64; j += 16) {
+                            vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(dst + j +  0), vld1q_f32(dp + j +  0)));
+                            vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(dst + j +  4), vld1q_f32(dp + j +  4)));
+                            vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(dst + j +  8), vld1q_f32(dp + j +  8)));
+                            vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(dst + j + 12), vld1q_f32(dp + j + 12)));
+                        }
+                    }
+                } else {
+                    // Split solo hand fallback: direct card sum over [s0..s0+len)
+                    const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
+                    const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
+                    for (int k = 0; k < len; ++k) {
+                        const int s = s0 + k;
+                        const int cnt = ccnt_l[s];
+                        const uint8_t* ci = cidx_l + s * 5;
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
+                        const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
+                        float* dst = base_buf + (size_t)k * 64;
+                        for (int j = 0; j < 64; j += 16) {
+                            float32x4_t a0 = vaddq_f32(vld1q_f32(dp + j +  0), vld1q_f32(cp0 + j +  0));
+                            float32x4_t a1 = vaddq_f32(vld1q_f32(dp + j +  4), vld1q_f32(cp0 + j +  4));
+                            float32x4_t a2 = vaddq_f32(vld1q_f32(dp + j +  8), vld1q_f32(cp0 + j +  8));
+                            float32x4_t a3 = vaddq_f32(vld1q_f32(dp + j + 12), vld1q_f32(cp0 + j + 12));
+                            for (int m = 1; m < cnt; ++m) {
+                                const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
+                                a0 = vaddq_f32(a0, vld1q_f32(cpm + j +  0));
+                                a1 = vaddq_f32(a1, vld1q_f32(cpm + j +  4));
+                                a2 = vaddq_f32(a2, vld1q_f32(cpm + j +  8));
+                                a3 = vaddq_f32(a3, vld1q_f32(cpm + j + 12));
+                            }
+                            vst1q_f32(dst + j +  0, a0);
+                            vst1q_f32(dst + j +  4, a1);
+                            vst1q_f32(dst + j +  8, a2);
+                            vst1q_f32(dst + j + 12, a3);
+                        }
+                    }
+                }
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                            len, 64, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
+                            W->s_w_pm_menu_T, 64, 1.0f, base_buf, 64);
+
+                const float* w_menu = W->s_w_pm_menu_T + 15 * 64; // (5, 64)
+                const float* w2 = W->s_w2;
+                alignas(64) float delta_dp[64];
+                if (both) {
+                    for (int j = 0; j < 64; j += 4) {
+                        vst1q_f32(delta_dp + j, vsubq_f32(vld1q_f32(hp.dp_lp + 5 * 64 + j), vld1q_f32(hp.dp_lp + j)));
+                    }
+                }
+                const float sb2 = W->s_b2;
+                float* lg = out_logits + (size_t)b * A_DIM;
+                alignas(64) float tmp_h[64];
+
+                auto eval_with_menu = [&](const float* src, int slot_idx) -> float {
+                    const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
+                    if (mv0 == 0.0f && mv1 == 0.0f && mv2 == 0.0f && mv3 == 0.0f && mv4 == 0.0f) {
+                        return fast_tanh_dot64(src, w2) + sb2;
+                    }
+                    float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+                    float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
+                    const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
+                                      vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                    for (int j = 0; j < 64; j += 16) {
+                        float32x4_t r0 = vld1q_f32(src + j +  0);
+                        float32x4_t r1 = vld1q_f32(src + j +  4);
+                        float32x4_t r2 = vld1q_f32(src + j +  8);
+                        float32x4_t r3 = vld1q_f32(src + j + 12);
+                        if (mv0 != 0.0f) {
+                            r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                        }
+                        if (mv1 != 0.0f) {
+                            r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                        }
+                        if (mv2 != 0.0f) {
+                            r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                        }
+                        if (mv3 != 0.0f) {
+                            r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                        }
+                        if (mv4 != 0.0f) {
+                            r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
+                            r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
+                            r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
+                            r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                        }
+                        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(r0), vld1q_f32(w2 + j +  0));
+                        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(r1), vld1q_f32(w2 + j +  4));
+                        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(r2), vld1q_f32(w2 + j +  8));
+                        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(r3), vld1q_f32(w2 + j + 12));
+                    }
+                    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                };
+
+                for (int k = 0; k < len; ++k) {
+                    const int s = s0 + k;
+                    const float* br = base_buf + (size_t)k * 64;
+                    lg[s] += eval_with_menu(br, s);
+                    if (both) {
+                        const int sd = s + half;
+                        for (int j = 0; j < 64; j += 16) {
+                            vst1q_f32(tmp_h + j +  0, vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(delta_dp + j +  0)));
+                            vst1q_f32(tmp_h + j +  4, vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(delta_dp + j +  4)));
+                            vst1q_f32(tmp_h + j +  8, vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(delta_dp + j +  8)));
+                            vst1q_f32(tmp_h + j + 12, vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(delta_dp + j + 12)));
+                        }
+                        lg[sd] += eval_with_menu(tmp_h, sd);
+                    }
+                }
+                return;
+            }
+
+            alignas(64) float h_buf[MAX_SLOT_CHUNK * 64];
+            alignas(64) float pm_menu[MAX_SLOT_CHUNK * 20];
+            const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
+            const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
 
             for (int k = 0; k < len; ++k) {
                 const int s = s0 + k;
@@ -1643,6 +1895,11 @@ extern "C" void vecnorm_rollout_reward(
         vecnorm_step_reward(n_envs, raw + off, dones + off, returns_buf, mean, var, count,
                             gamma, clip, eps, training, normalize, out + off);
     }
+}
+
+extern "C" void amx_fast_tanh_test(const float* in, float* out, int n) {
+    if (in != out) std::memcpy(out, in, (size_t)n * sizeof(float));
+    fast_tanhf_inplace(out, n);
 }
 
 extern "C" void cpp_gae_f32(

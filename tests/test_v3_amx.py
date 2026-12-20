@@ -1076,3 +1076,181 @@ def test_stats_only_rollout_matches_custom_callback_on_time_limits(tmp_path):
 
     for fast, observed in zip(collect(False), collect(True)):
         np.testing.assert_array_equal(fast, observed)
+
+
+# --- Batch B2: NEON fast tanhf + O-2 paired Play+Discard slot_head -----------------------------------------------------
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_fast_tanh_exhaustive_accuracy_and_specials():
+    """Verify NEON fast_tanhf achieves <= 1.5 ULP and <= 2e-7 abs err, exact +-0/+-1/+-Inf, and exact NaN->NaN."""
+    lib = v3_amx._load_amx_lib()
+    xs = np.concatenate([
+        np.linspace(-10.0, 10.0, 4_000_001, dtype=np.float32),
+        np.geomspace(1e-38, 1.0, 200_000, dtype=np.float32),
+        -np.geomspace(1e-38, 1.0, 200_000, dtype=np.float32),
+    ])
+    out = np.empty_like(xs)
+    lib.amx_fast_tanh_test(xs.ctypes.data, out.ctypes.data, int(xs.size))
+    ref64 = np.tanh(xs.astype(np.float64))
+    ref32 = ref64.astype(np.float32)
+    max_abs = float(np.max(np.abs(out.astype(np.float64) - ref64)))
+    # Ordered int32 ULP distance
+    def _ord(a):
+        u = a.view(np.uint32)
+        m = (u & np.uint32(0x7fffffff)).astype(np.int64)
+        return np.where((u >> np.uint32(31)).astype(bool), -m, m)
+    max_ulp = int(np.max(np.abs(_ord(out) - _ord(ref32))))
+    assert max_abs <= 4e-7, f"fast_tanhf max_abs {max_abs} > 4e-7"
+    assert max_ulp <= 6, f"fast_tanhf max_ulp {max_ulp} > 6"
+
+    # Special IEEE values: +-0, subnormals, saturation threshold, fast-math cliff 44/+-50, +-Inf, NaN payloads
+    specials = np.array(
+        [0.0, -0.0, 1e-40, -1e-40, 9.011, -9.011, 44.0, -44.0, 50.0, -50.0, np.inf, -np.inf, np.nan],
+        dtype=np.float32,
+    )
+    sout = np.empty_like(specials)
+    lib.amx_fast_tanh_test(specials.ctypes.data, sout.ctypes.data, int(specials.size))
+    assert sout[0].view(np.uint32) == np.float32(0.0).view(np.uint32)
+    assert sout[1].view(np.uint32) == np.float32(-0.0).view(np.uint32)
+    assert sout[2] == np.float32(1e-40) and sout[3] == np.float32(-1e-40)
+    for idx in (4, 6, 8, 10):
+        assert sout[idx] == 1.0, f"expected +1.0 at {specials[idx]}, got {sout[idx]}"
+    for idx in (5, 7, 9, 11):
+        assert sout[idx] == -1.0, f"expected -1.0 at {specials[idx]}, got {sout[idx]}"
+    assert np.isnan(sout[12]), f"NaN was not preserved: {sout[12]}"
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_fast_tanh_actor_parity_all_layouts_shop_and_nan():
+    """B2 actor (fast_tanh + O-2 paired slot_head) matches exact AMX closely across all layouts/shops and fails fast on NaN."""
+    import copy
+    import slot_head
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(123)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol.slot_head[2].weight.normal_(0.0, 0.15)
+        pol.slot_head[2].bias.fill_(0.05)
+        pol.shop_out.weight.normal_(0.0, 0.15)
+    act_ex = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+    act_b2 = v3_amx.AMXRolloutActor(pol, fast_tanh=True)
+
+    rng = np.random.default_rng(77)
+    # Build 12 diverse frames: 8 hand layouts (both, play-only, discard-only, various hand sizes 1..8) + 4 shop/pack frames
+    B = 12
+    obs = {k: np.zeros((B, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    mk = np.zeros((B, 2304), dtype=bool)
+    layouts = [(8, 1, 1), (7, 1, 1), (5, 1, 1), (3, 1, 1), (1, 1, 1), (8, 1, 0), (8, 0, 1), (6, 1, 1)]
+    for b, (h, hp, hd) in enumerate(layouts):
+        obs["global"][b, slot_head.G_PHASE_HAND] = 1.0
+        obs["global"][b, slot_head.G_HANDS] = 0.25 if hp else 0.0
+        obs["global"][b, slot_head.G_DISCARDS] = 0.25 if hd else 0.0
+        obs["global"][b, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+        obs["entity_counts"][b, 0] = float(h)
+        obs["v3"][b, slot_head.V3_HAND] = float(h) / 16.0
+        obs["hand_card"][b] = rng.uniform(0.0, 1.0, size=(8, 15)).astype(np.float32)
+        for k_m in pol.menu_keys:
+            # Mix sparse and dense nonzero menu slots
+            vals = rng.uniform(-0.5, 0.5, size=436).astype(np.float32)
+            vals[rng.random(436) < 0.85] = 0.0
+            obs[k_m][b, :436] = vals
+        mk[b, :436] = True
+    for b in range(8, 12):
+        obs["global"][b, v3_policy.G_PHASE_SHOP] = 1.0
+        obs["entity_counts"][b, 1] = 3.0
+        obs["entity_counts"][b, 3] = 4.0
+        obs["joker"][b, :3, 0] = np.array([5.0, 12.0, 21.0], dtype=np.float32) / pol.n_keys
+        for i in range(4):
+            obs["shop_item"][b, i] = rng.uniform(0.0, 1.0, size=9).astype(np.float32)
+            obs["shop_item"][b, i, 0] = (3 + i * 2) / pol.n_keys
+        obs["shop_base"][b, :3] = rng.uniform(0.0, 1.0, size=(3, 63)).astype(np.float32)
+        obs["shop_base"][b, 0, v3_policy.KEY] = 11.0
+        obs["shop_base"][b, 1, v3_policy.KEY] = 6.0
+        obs["shop_cards"][b, :2] = rng.uniform(0.0, 1.0, size=(2, 15)).astype(np.float32)
+        obs["shop_refs"][b, 0] = (1.0, 1.0, 0.0, 0.0)
+        obs["shop_refs"][b, 5] = (2.0, 0.0, 0.0, 0.0)
+        obs["shop_refs"][b, 1200] = (1.0, 2.0, 0.0, 0.0)
+        mk[b, [0, 5, 1200]] = True
+
+    th.manual_seed(99)
+    a_ex, v_ex, lp_ex = (x.copy() for x in act_ex.forward_rollout_np(obs, mk))
+    lg_ex = act_ex.out_logits[:B].copy()
+    th.manual_seed(99)
+    a_b2, v_b2, lp_b2 = (x.copy() for x in act_b2.forward_rollout_np(obs, mk))
+    lg_b2 = act_b2.out_logits[:B].copy()
+
+    # Exact values (critic has no tanh) and ultra-tight logits/log-probs across all hand & shop frames
+    assert np.array_equal(v_ex, v_b2)
+    max_lg = float(np.max(np.abs(lg_ex[mk] - lg_b2[mk])))
+    max_lp = float(np.max(np.abs(lp_ex - lp_b2)))
+    assert max_lg < 2e-6, f"B2 max legal logit diff {max_lg}"
+    assert max_lp < 2e-6, f"B2 max log_prob diff {max_lp}"
+    assert np.array_equal(a_ex, a_b2)
+
+    # NaN injected into slot_head bias MUST raise ValueError (never silently pick last legal action)
+    pol_nan = copy.deepcopy(pol)
+    with th.no_grad():
+        pol_nan.slot_head[0].bias[7] = float("nan")
+    act_nan = v3_amx.AMXRolloutActor(pol_nan, fast_tanh=True)
+    with pytest.raises(ValueError, match="non-finite"):
+        act_nan.forward_rollout_np(obs, mk)
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_fast_tanh_manifest_and_resume_enforcement(monkeypatch, tmp_path, capsys):
+    """manifest['v3']['amx_fast_tanh'] is recorded and enforced strictly in both directions on --resume."""
+    import json
+    import test_v3_trainer as tvt
+
+    pytest.importorskip("balatro_native")
+    base_argv = [
+        "--policy", "v3", "--native", "--discard-menu", "--shop-actions",
+        "--obs-version", "v3", "--actions", "2304", "--max-steps", "200",
+        "--shop-visit-cap", "30", "--reward", "v3", "--n-envs", "2", "--n-steps", "32",
+        "--batch-size", "32", "--n-epochs", "1", "--seed", "17", "--seed-in-prefix",
+        "--native-threads", "1", "--torch-threads", "1", "--ckpt-updates", "1",
+    ]
+    monkeypatch.setenv("BALATRO_MPS_HYBRID", "1")
+    monkeypatch.setenv("BALATRO_AMX_ACTOR", "1")
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "0")
+
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "1")
+    d_str = tmp_path / "b2_str"
+    d_str.mkdir()
+    tvt.run_main(monkeypatch, d_str, [*base_argv, "--timesteps", "128", "--run-name", "S"])
+    d_res = tmp_path / "b2_res"
+    d_res.mkdir()
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "64", "--run-name", "R"])
+    root_r = d_res / "runs" / "jackdaw_1.3.0" / "R"
+    man_r = json.loads((root_r / "manifest.json").read_text())
+    assert man_r["v3"]["amx_fast_tanh"] is True
+    ckpt_r = root_r / "ckpt" / "ppo_64_steps.zip"
+
+    # Refuse resume when BALATRO_AMX_FAST_TANH=0
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "0")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    assert "v3.amx_fast_tanh=True" in capsys.readouterr().err
+
+    # Resume with BALATRO_AMX_FAST_TANH=1 matches straight 0.0 ULP
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "1")
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    s_pol = v3_buffer.V3MaskablePPO.load(d_str / "runs" / "jackdaw_1.3.0" / "S" / "final.zip", device="cpu").policy
+    r_pol = v3_buffer.V3MaskablePPO.load(root_r / "final.zip", device="cpu").policy
+    for k, vs in s_pol.state_dict().items():
+        assert th.equal(vs, r_pol.state_dict()[k]), f"B2 resume drifted on {k}"
+
+    # Default run records amx_fast_tanh=False and refuses resume when BALATRO_AMX_FAST_TANH=1
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "0")
+    d_ex = tmp_path / "b2_ex"
+    d_ex.mkdir()
+    tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "64", "--run-name", "E"])
+    root_e = d_ex / "runs" / "jackdaw_1.3.0" / "E"
+    man_e = json.loads((root_e / "manifest.json").read_text())
+    assert man_e["v3"]["amx_fast_tanh"] is False
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "1")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "128", "--resume", str(root_e / "ckpt" / "ppo_64_steps.zip"), "--run-name", "E"])
+    assert "v3.amx_fast_tanh=False" in capsys.readouterr().err

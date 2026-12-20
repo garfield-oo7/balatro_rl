@@ -54,6 +54,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("s_w_lat", ctypes.c_void_p), ("s_lay_proj", ctypes.c_void_p), ("s_lay_bias", ctypes.c_void_p),
         ("s_w2", ctypes.c_void_p), ("s_b2", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("slot_bias_idx", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
+        ("combo_parent", ctypes.c_void_p), ("combo_added", ctypes.c_void_p), ("fast_tanh", ctypes.c_int),
         ("shop_key_col", ctypes.c_int), ("shop_ncards_col", ctypes.c_int),
         ("shop_base_n", ctypes.c_int), ("shop_base_w", ctypes.c_int),
         ("shop_cards_n", ctypes.c_int), ("shop_cards_w", ctypes.c_int),
@@ -205,6 +206,8 @@ def _load_amx_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_float, ctypes.c_float, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.cpp_gae_f32.restype = None
+        lib.amx_fast_tanh_test.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+        lib.amx_fast_tanh_test.restype = None
         return lib
     except OSError:
         return None
@@ -233,6 +236,11 @@ def compute_gae(lib, buf, last_values: th.Tensor, dones: np.ndarray) -> None:
 def amx_actor_available() -> bool:
     """True when the Apple Silicon Accelerate AMX rollout shared library is compiled and loadable."""
     return _load_amx_lib() is not None
+
+
+def amx_fast_tanh_enabled() -> bool:
+    """True when opt-in B2 NEON fast tanhf + O-2 paired slot_head is requested (default OFF)."""
+    return os.environ.get("BALATRO_AMX_FAST_TANH", "0") not in ("", "0", "false", "False")
 
 
 def float_to_u8_exact(src: np.ndarray, dst: np.ndarray) -> bool:
@@ -363,7 +371,7 @@ class AMXRolloutActor:
     Never used by evaluation (`model.predict` / `v3_eval.py`).
     """
 
-    def __init__(self, pol: v3_policy.V3Policy, use_gcd: int | None = None) -> None:
+    def __init__(self, pol: v3_policy.V3Policy, use_gcd: int | None = None, *, fast_tanh: bool | None = None) -> None:
         lib = _load_amx_lib()
         if lib is None:
             raise RuntimeError("v3_amx native library is unavailable on this host")
@@ -372,6 +380,13 @@ class AMXRolloutActor:
         if use_gcd is None:
             use_gcd = 0 if os.environ.get("BALATRO_AMX_GCD", "1") in ("", "0", "false", "False") else 1
         self.use_gcd = int(use_gcd)
+        forced_fast = getattr(pol, "_balatro_force_amx_fast_tanh", None)
+        if forced_fast is not None:
+            self.fast_tanh = bool(forced_fast)
+        elif fast_tanh is not None:
+            self.fast_tanh = bool(fast_tanh)
+        else:
+            self.fast_tanh = amx_fast_tanh_enabled()
         self.act_idx, self.zero_idx = v3_mps.active_zero_column_indices(pol)
         self.pi_keys = tuple(pol.pi_features_extractor._keys)
         self.menu_keys = tuple(pol.menu_keys)
@@ -398,6 +413,22 @@ class AMXRolloutActor:
         self._lay_bias_slots = th.tensor([0, 8, 36, 92, 162, 218, 226, 254, 310, 380], dtype=th.long)
         self.lay_static = lay_static.contiguous()
         self.lay_nslots = (kind > 0).sum(dim=1).to(th.int32).contiguous()
+
+        # Tree-DP parent & added-card tables for unique card subsets per hand size h in 0..8
+        c_par = np.full((9, 218), -1, dtype=np.int16)
+        c_add = np.zeros((9, 218), dtype=np.uint8)
+        for h in range(1, 9):
+            lay = h * 4 + 2  # Play-only layout holds exact nc unique combos in [0..nc)
+            nc = int((kind[lay] > 0).sum().item())
+            seen: dict[tuple[int, ...], int] = {}
+            for s in range(nc):
+                cnt = int(sel_cnt[lay, s, 0].item())
+                tup = tuple(int(card_idx[lay, s, m].item()) for m in range(cnt))
+                seen[tup] = s
+                c_add[h, s] = tup[-1]
+                c_par[h, s] = -1 if cnt == 1 else seen[tup[:-1]]
+        self.combo_parent_i16 = th.from_numpy(c_par).contiguous()
+        self.combo_added_u8 = th.from_numpy(c_add).contiguous()
 
         self.pi_slices: list[tuple[str, int, int, bool]] = []
         off = 0
@@ -493,6 +524,7 @@ class AMXRolloutActor:
             vf_key_emb, vf_ln_w, vf_ln_b, vf_lin1_w_T, vf_lin1_b, vf_lin2_w_T, vf_lin2_b, val_w,
             act_w_T, act_b, menu_w, s_w_sum, s_w_pm_menu_T, s_w_smk, s_w_kept, s_w_lat,
             s_lay_proj, s_lay_bias, s_w2, self.card_idx_u8, self.card_cnt_u8, self.slot_bias_idx_u8, self.lay_nslots,
+            self.combo_parent_i16, self.combo_added_u8,
             vf_shop_row_w, vf_shop_row_b, pi_key_emb, shop_offer_w, shop_offer_b,
             shop_ctx_w, shop_row_w, shop_row_b, shop_mid_w, shop_mid_b, shop_out_w,
         ]
@@ -537,6 +569,9 @@ class AMXRolloutActor:
         W.card_cnt = self.card_cnt_u8.data_ptr()
         W.slot_bias_idx = self.slot_bias_idx_u8.data_ptr()
         W.lay_nslots = self.lay_nslots.data_ptr()
+        W.combo_parent = self.combo_parent_i16.data_ptr()
+        W.combo_added = self.combo_added_u8.data_ptr()
+        W.fast_tanh = 1 if self.fast_tanh else 0
 
         W.shop_key_col = int(shop_view.KEY)
         W.shop_ncards_col = int(shop_view.NCARDS)
