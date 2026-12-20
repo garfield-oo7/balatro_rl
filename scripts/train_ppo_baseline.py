@@ -976,13 +976,17 @@ def main() -> None:
     v3_want_amx = False
     v3_want_metal = False
     v3_want_metal_fast_tanh = False
+    v3_want_metal_na = False
     v3_want_amx_fast_tanh = False
     v3_resume_manifest = None
+    import v3_metal_train
+    metal_na_env = v3_metal_train.metal_na_enabled()
+    if metal_na_env and not is_v3(args):
+        p.error("BALATRO_METAL_NA=1 requires --policy v3 with the native Metal trainer")
     if is_v3(args):
         import v3_train as v3t
         import v3_mps
         import v3_amx
-        import v3_metal_train
         sched = v3t.schedules_of(args)
         if args.resume:                            # refused before the env is built or anything is written
             if not (out / "manifest.json").exists():
@@ -1003,6 +1007,7 @@ def main() -> None:
             v3_want_amx = bool(old_v3.get("amx_actor", False))
             v3_want_metal = bool(old_v3.get("metal_train", False))
             v3_want_metal_fast_tanh = bool(old_v3.get("metal_fast_tanh", False))
+            v3_want_metal_na = bool(old_v3.get("metal_na", False))
             v3_want_amx_fast_tanh = bool(old_v3.get("amx_fast_tanh", False))
             if v3_want_mps:
                 if not mps_env:
@@ -1030,6 +1035,13 @@ def main() -> None:
                     p.error("--resume: this run trained with v3.metal_fast_tanh=True; set BALATRO_METAL_FAST_TANH=1 to resume it")
             elif metal_fast_tanh_env and v3_want_metal:
                 p.error("--resume: this run trained with v3.metal_fast_tanh=False; unset BALATRO_METAL_FAST_TANH=1 to resume it")
+            if v3_want_metal_na:
+                if not v3_want_metal:
+                    p.error("--resume: manifest recorded v3.metal_na=True without v3.metal_train=True")
+                if not metal_na_env:
+                    p.error("--resume: this run trained with v3.metal_na=True; set BALATRO_METAL_NA=1 to resume it")
+            elif metal_na_env:
+                p.error("--resume: this run trained with v3.metal_na=False; unset BALATRO_METAL_NA=1 to resume it")
             if v3_want_amx_fast_tanh:
                 if not v3_want_amx:
                     p.error("--resume: manifest recorded v3.amx_fast_tanh=True without v3.amx_actor=True")
@@ -1048,6 +1060,9 @@ def main() -> None:
             v3_want_amx = v3_want_mps and amx_env and v3_amx.amx_actor_available()
             v3_want_metal = v3_want_mps and metal_env and v3_metal_train.metal_train_available(check_env=False)
             v3_want_metal_fast_tanh = v3_want_metal and metal_fast_tanh_env
+            if metal_na_env and not v3_want_metal:
+                p.error("BALATRO_METAL_NA=1 requires the native Metal trainer (BALATRO_MPS_HYBRID=1, BALATRO_METAL_TRAIN=1, --policy v3, --obs-version v3, --device cpu)")
+            v3_want_metal_na = v3_want_metal and metal_na_env
             v3_want_amx_fast_tanh = v3_want_amx and amx_fast_tanh_env
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu,
@@ -1103,7 +1118,7 @@ def main() -> None:
                                           if getattr(args, "norm_reward", False) else None),
                           "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
                           "mps_hybrid": False, "amx_actor": False, "metal_train": False,
-                          "metal_fast_tanh": False, "amx_fast_tanh": False,
+                          "metal_fast_tanh": False, "metal_na": False, "amx_fast_tanh": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
@@ -1142,22 +1157,30 @@ def main() -> None:
                 actual_amx = bool(v3_want_amx and not retired)
                 actual_metal = bool(v3_want_metal and not retired)
                 actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+                if v3_want_metal_na and not actual_metal:
+                    p.error("--resume: this run trained with v3.metal_na=True, but the loaded policy/buffer cannot use the native Metal trainer")
+                actual_metal_na = bool(actual_metal and v3_want_metal_na)
                 actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             else:
                 actual_mps = bool(v3_want_mps and not retired and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
                 actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
                 actual_metal = bool(actual_mps and v3_want_metal and v3_metal_train.can_use_metal_train(model.policy, model.rollout_buffer, check_env=False))
+                if v3_want_metal_na and not actual_metal:
+                    p.error("BALATRO_METAL_NA=1 was requested, but the loaded policy/buffer cannot use the native Metal trainer")
                 actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+                actual_metal_na = bool(actual_metal and v3_want_metal_na)
                 actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             model.mps_hybrid = actual_mps
             model.amx_actor = actual_amx
             model.policy._balatro_force_metal_train = actual_metal
             model.policy._balatro_force_metal_fast_tanh = actual_metal_fast_tanh
+            model.policy._balatro_force_metal_na = actual_metal_na
             model.policy._balatro_force_amx_fast_tanh = actual_amx_fast_tanh
             manifest["v3"]["mps_hybrid"] = actual_mps
             manifest["v3"]["amx_actor"] = actual_amx
             manifest["v3"]["metal_train"] = actual_metal
             manifest["v3"]["metal_fast_tanh"] = actual_metal_fast_tanh
+            manifest["v3"]["metal_na"] = actual_metal_na
             manifest["v3"]["amx_fast_tanh"] = actual_amx_fast_tanh
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
@@ -1212,12 +1235,16 @@ def main() -> None:
             actual_mps = bool(v3_want_mps and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
             actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
             actual_metal = bool(actual_mps and v3_want_metal and v3_metal_train.can_use_metal_train(model.policy, model.rollout_buffer, check_env=False))
+            if v3_want_metal_na and not actual_metal:
+                p.error("BALATRO_METAL_NA=1 was requested, but this policy/buffer cannot use the native Metal trainer")
             actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+            actual_metal_na = bool(actual_metal and v3_want_metal_na)
             actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             model.mps_hybrid = actual_mps
             model.amx_actor = actual_amx
             model.policy._balatro_force_metal_train = actual_metal
             model.policy._balatro_force_metal_fast_tanh = actual_metal_fast_tanh
+            model.policy._balatro_force_metal_na = actual_metal_na
             model.policy._balatro_force_amx_fast_tanh = actual_amx_fast_tanh
             if actual_mps:
                 model._ensure_mps_hybrid()         # verify backend initializes cleanly before writing manifest.json
@@ -1225,6 +1252,7 @@ def main() -> None:
             manifest["v3"]["amx_actor"] = actual_amx
             manifest["v3"]["metal_train"] = actual_metal
             manifest["v3"]["metal_fast_tanh"] = actual_metal_fast_tanh
+            manifest["v3"]["metal_na"] = actual_metal_na
             manifest["v3"]["amx_fast_tanh"] = actual_amx_fast_tanh
             v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
             v3t.apply_schedules(model, sched)

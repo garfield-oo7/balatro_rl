@@ -217,6 +217,10 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_lr.restype = None
         lib.metal_trainer_set_fast_tanh.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_fast_tanh.restype = None
+        lib.metal_trainer_set_na_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_na_mode.restype = None
+        lib.metal_trainer_get_na_active.argtypes = [ctypes.c_void_p]
+        lib.metal_trainer_get_na_active.restype = ctypes.c_int
         lib.metal_trainer_get_layout.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
@@ -262,6 +266,16 @@ def metal_train_available(*, check_env: bool = True) -> bool:
 def metal_fast_tanh_enabled() -> bool:
     """True when opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) is requested (default OFF)."""
     return os.environ.get("BALATRO_METAL_FAST_TANH", "0") not in ("", "0", "false", "False")
+
+
+def metal_na_enabled() -> bool:
+    """True when opt-in Metal 4 Neural Accelerators (FP16-fwd / BF16-bwd, FP32 accum) is requested (default OFF)."""
+    raw = os.environ.get("BALATRO_METAL_NA")
+    if raw is None or raw == "0":
+        return False
+    if raw == "1":
+        return True
+    raise ValueError(f"Unsupported BALATRO_METAL_NA={raw!r}; expected '0' or '1'")
 
 
 @functools.lru_cache(maxsize=1)
@@ -454,7 +468,13 @@ def _run_minibatches(run, *args) -> int:
 class V3MetalTrainer:
     """Direct Objective-C++ / Metal 4 exact-float32 PPO trainer for canonical V3Policy."""
 
-    def __init__(self, cpu_policy: v3_policy.V3Policy, *, fast_tanh: bool | None = None) -> None:
+    def __init__(
+        self,
+        cpu_policy: v3_policy.V3Policy,
+        *,
+        fast_tanh: bool | None = None,
+        metal_na: bool | None = None,
+    ) -> None:
         lib = _load_metal_train_lib()
         if lib is None:
             raise RuntimeError("v3_metal_train native library is unavailable on this host")
@@ -467,6 +487,13 @@ class V3MetalTrainer:
             self.fast_tanh = bool(fast_tanh)
         else:
             self.fast_tanh = metal_fast_tanh_enabled()
+        forced_na = getattr(cpu_policy, "_balatro_force_metal_na", None)
+        if forced_na is not None:
+            self.metal_na = bool(forced_na)
+        elif metal_na is not None:
+            self.metal_na = bool(metal_na)
+        else:
+            self.metal_na = metal_na_enabled()
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
         self.d_vf_flat = 919
@@ -489,6 +516,14 @@ class V3MetalTrainer:
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
         lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
+        if self.metal_na:
+            lib.metal_trainer_set_na_mode(self._handle, 1)
+            if int(lib.metal_trainer_get_na_active(self._handle)) != 1:
+                lib.metal_trainer_destroy(self._handle)
+                self._handle = None
+                raise RuntimeError(
+                    "Requested BALATRO_METAL_NA=1, but Metal 4 Neural Accelerator pipelines failed to initialize on this host"
+                )
 
         # Retrieve zero-copy pointers to unified-memory parameter, grad, and Adam moment buffers
         self._off = np.zeros(P_NUM_SLICES, dtype=np.uint32)
