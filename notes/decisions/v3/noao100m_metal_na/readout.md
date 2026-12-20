@@ -1,0 +1,86 @@
+# Readout: 3×100M No-AO validation of Metal 4 Neural Accelerators
+
+Night of 20-21 Dec 2026, MacBook on AC power throughout. Pre-registration: `prereg.md` (sha256 in `launch_log.tsv`
+row F0). Numbers come from each arm's `v3_eval.py` log and `readout_final.json`. The training curves come from the
+training logs through `launchers/curves.py`.
+
+## Verdict
+
+Both arms are at **parity** with the FP32 baseline under the pre-registered rule, and with each other.
+Neither the Neural Accelerator trainer nor the B1+B2 fast tanh costs measurable playing strength at 100M steps. Both
+roughly halve the wall time.
+
+| Comparison (deal-paired, 3,000 V3_DEV games) | Win-rate difference | 95% CI (clustered by deal) | Only-this-arm wins | Sign test p | Verdict |
+| --- | ---: | --- | --- | ---: | --- |
+| Run A − baseline | +0.20 pts | −1.45 to +1.85 | 333 vs 327 | 0.85 | PARITY |
+| Run B − baseline | −0.37 pts | −2.03 to +1.30 | 316 vs 327 | 0.69 | PARITY |
+| Run B − Run A (fast tanh alone) | −0.57 pts | −2.23 to +1.10 | 303 vs 320 | 0.52 | PARITY |
+
+The rule's reach: a parity verdict excludes a loss larger than about 2 points on these deals. It does not show that
+the arms are identical. With three copies, the copy-to-copy spread (sd 0.4-2.4 points) is as large as any difference
+here.
+
+## Results per arm
+
+| | Baseline `v3_noao100m` (FP32) | Run A: NA + exact tanh | Run B: NA + B1+B2 fast tanh |
+| --- | --- | --- | --- |
+| Code | `da53f784`, `py-j130`, jackdaw `02635fb9` | `902c860f`, `py-j130-fast`, jackdaw `8eb474ef` | same as Run A |
+| Wins s1 / s2 / s3 (of 1,000) | 214 / 215 / 234 | 251 / 209 / 209 | 220 / 219 / 213 |
+| Win rate, pooled | 663/3000 = 22.10% | 669/3000 = 22.30% | 652/3000 = 21.73% |
+| Win rate, copy mean ± sd | 22.10 ± 1.13 pts | 22.30 ± 2.42 pts | 21.73 ± 0.38 pts |
+| Mean blinds, copy mean ± sd | 13.858 ± 0.375 | 14.074 ± 0.293 | 14.019 ± 0.211 |
+| Blinds vs baseline (paired) | | +0.22 [+0.04, +0.39] | +0.16 [−0.01, +0.34] |
+| Ante 8 boss beaten (= win) / Ante 5 boss | 22.1% / 77.6% | 22.3% / 79.0% | 21.7% / 78.3% |
+| Joker-order lost blinds (pooled) | 242 | 270 | 250 |
+| Forced exits, truncations, dead ends, masked actions | 0 | 0 | 0 |
+| `ao_check` / `panel_valid` | PASS / VALID | PASS / VALID | PASS / VALID |
+| Training wall time (3 copies at once) | 106.8 min | 57.9 min | 55.7 min |
+| Steps/s per copy, whole run | 15.6k | 28.8k | 29.9k |
+| Steps/s, 3 copies together, whole run | ~46.8k | ~86.3k | ~89.7k |
+| Speed-up over baseline | 1.00× | 1.84× | 1.92× |
+
+The perf work's "100,000+ steps/s" was a short benchmark figure. Over a full 100M run with three copies, the
+aggregate averaged 86k (A) and 90k (B). Late in each run the copies held 30-33k each, about 92-99k together. Start-up
+and the first million steps are slower.
+
+## Learning curves (training logs, one rollout window per point: noisy)
+
+| Step | Arm | Mean ante reached s1/s2/s3 | Training win rate s1/s2/s3 | Entropy loss s1/s2/s3 | Approx KL (range) | Explained variance (range) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10M | base | 3.47 / 3.14 / 3.98 | 0 / 0 / 0 | −2.06 / −2.02 / −1.98 | .012-.014 | .67-.76 |
+| 10M | A | 3.71 / 3.27 / 3.46 | 0 / .01 / 0 | −2.10 / −2.17 / −2.03 | .013-.014 | .66-.72 |
+| 10M | B | 3.43 / 3.80 / 3.56 | 0 / 0 / 0 | −2.12 / −2.03 / −1.91 | .013-.015 | .71-.77 |
+| 30M | base | 4.48 / 4.79 / 4.68 | .030 / .035 / .025 | −1.65 / −1.63 / −1.69 | .011-.014 | .73-.81 |
+| 30M | A | 5.12 / 5.03 / 4.42 | .070 / .025 / .015 | −1.69 / −1.62 / −1.61 | .012-.014 | .66-.81 |
+| 30M | B | 4.96 / 4.99 / 4.84 | .025 / .015 / .030 | −1.63 / −1.65 / −1.60 | .013-.015 | .73-.79 |
+| 60M | base | 5.68 / 5.67 / 6.05 | .075 / .060 / .065 | −1.16 / −1.27 / −1.14 | .008-.010 | .76-.82 |
+| 60M | A | 5.67 / 5.85 / 5.48 | .070 / .065 / .065 | −1.22 / −1.13 / −1.22 | .010-.012 | .76-.85 |
+| 60M | B | 5.53 / 5.92 / 6.05 | .105 / .125 / .120 | −1.20 / −1.10 / −1.22 | .009-.010 | .76-.85 |
+| 100M | base | 6.54 / 7.02 / 6.66 | .180 / .235 / .230 | −0.64 / −0.61 / −0.49 | .002-.003 | .73-.81 |
+| 100M | A | 6.77 / 6.75 / 6.42 | .200 / .250 / .170 | −0.54 / −0.51 / −0.60 | .002-.003 | .75-.80 |
+| 100M | B | 6.67 / 6.49 / 6.86 | .230 / .185 / .245 | −0.55 / −0.65 / −0.56 | .002-.002 | .78-.79 |
+
+The three arms follow the same path. Entropy falls from about −2.1 to about −0.55 as the entropy coefficient's linear
+schedule runs down. KL and clip fraction shrink with the learning rate. The critic's explained variance stays at
+0.73-0.85. No arm shows entropy collapse, a KL spike or a critic breakdown. No value was NaN or infinite, and the
+guard never fired: peak memory 0.97 GB per copy, swap flat at 432-440 MB.
+
+## What this does and does not mean
+
+- It means the NA trainer (FP16 forward, BF16 backward, FP32 accumulation) can replace exact FP32 training for this
+  recipe at 100M steps without a measurable loss, and B1+B2 fast tanh can be stacked on it. The stack is about 1.9
+  times faster end to end.
+- Run A against the baseline is not a pure NA test: it also changes Tier A's float reduction order and the scheduling
+  switches (see `prereg.md`). Run B against Run A is the clean one-variable test, of fast tanh alone.
+- All three arms were evaluated with exact tanh, so Run B's models played with slightly different numerics than they
+  trained with. They still matched.
+- The evaluation covers V3_DEV only (1,000 deals per copy). The 30M and 60M checkpoints were kept, not evaluated.
+- Training-log win rates at 60M (B .105-.125 against A and baseline .06-.075) come from one rollout window each and
+  are noise-sized. The 100M V3_DEV evaluation is the result.
+
+## Failure picture (what to try next)
+
+Unchanged from `v3_noao100m`: about 78% of games beat the Ante 5 boss, but only 41% beat the Ante 7 boss and 22% win.
+The biggest single loss is Antes 6-8. Games with fewer than 3 blind skips rarely win (2-8% in Run A), but this is
+descriptive only: a longer game has more blinds to skip. The joker-order check still finds 242-270 blinds lost per
+3,000 games where a better joker order would have beaten the blind.
