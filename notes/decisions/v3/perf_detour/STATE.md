@@ -29,14 +29,17 @@ Dropped R1. The same-build comparison gave +0.37%, below the 2% threshold. The i
 
 The two shared-pool candidates missed 2%. Their source is saved in `r2a.patch` and `driver_experiment.py` under the scratch directory. Evidence in `r2b_ab`, `r2b_gate.log`, `r2c_ab`, `r2c_gate.log`, `r2ball.log`, `r2ball-stock.log`, `r2b-pins.log`, `r2b-lint-compare.log` and the timing tables in the report. Keep the signed smoke outputs intact.
 
-## Batch A Final (Tier A — 0.0 ULP exact FP32, `64cabfd4…` digest preserved)
+## Batch A Final (Tier A — `27814332`, pushed; 0.0 ULP exact FP32, `64cabfd4…` digest preserved)
 
 - **Dropped R2d:** Passed 100% parity (272 core Python tests, 0.0 ULP across 3 seeds × 3 workloads, resume, V3_SMOKE), but same-wheel 3-copy paired gain (`r2d_ab`) was `-0.22%` Step-0 / `+4.10%` 100M = `+1.92%` pooled (< 2% bar, `+11.2 ms` Step-0 train, `+42 MiB` RSS) and mutates `public_view.digest()` (`64cabfd4…` → `ca60c1f1…`). Cleanly reverted; code archived in `/tmp/perf_detour_bench/r2d-{tracked.patch,new/}`.
 - **Phase 3 audit hardening:** 0 blockers on W1–W3 (`phase3_audit_gpu.md`, `phase3_audit_pyrust.md`). Folded in `alignas(64)` on `trunk_gemm` scratch, L1 single-read `vf_flat` copy in `pack_ln`, convergent SIMD guard + `do_z` safety in `col_sum_split_p1`, `_bound_slabs` reset on `m_stride` failure, and `.tmp` cleanup + `with_name` safety in `save_zip`/`save_bundle`.
 
-## Next
+## Batch B Final (Opt-In Toggled, Default OFF, Manifest-Enforced on `--resume`)
 
-Proceeding to Batch B (cleanly opt-in toggled, default OFF, recorded in `manifest["v3"]` and enforced on `--resume`):
-1. **B1:** Clamped `metal::fast::tanh` in `slot_fwd_paired_f2` ONLY (`BALATRO_METAL_FAST_TANH=1`) + parallel `shop_offer_grad_w_fast` / `col_sum_split_p1`.
-2. **B2:** NEON Padé `[13/12]` `tanhf` at all 4 `vvtanhf` sites (`BALATRO_AMX_FAST_TANH=1`) + paired Play+Discard `slot_head` sharing (tree DP `card_sum` + single `pm@W_max` + sparse `menu@W_menu`).
-3. Post-B2 re-profile → **B3** (isolated late-game Rust scaling-joker undo-buffer patch) and any remaining >2% 3-copy wins.
+- **B1 (`476fd056`, pushed — `BALATRO_METAL_FAST_TANH=1`, default `0`):** Clamped `select(metal::fast::tanh(clamp(x, -10, 10)), x, isnan(x))` in `slot_fwd_paired_f2` ONLY (global `MTLMathModeSafe` + `Precise` intact) + O-4 parallel `shop_offer_grad_w_par` & `col_sum_split_p1/p2_par`. Cut `train_ms` on 12/12 pairs (`-5.5 to -11.9 ms`, `+2.56%` net 3-copy), `1.19e-7` max param diff, `det_ulp=0`, `44/±50/NaN` guards PASS, bidirectional `manifest["v3"]["metal_fast_tanh"]` `--resume` enforcement.
+- **B2 (`cf31e02c`, pushed — `BALATRO_AMX_FAST_TANH=1`, default `0`):** Estrin Gauss Padé `[13/12]` `tanhf` + `vrecpeq + 2 NR` at all 4 `vvtanhf` sites (`max_abs = 3.42e-7`, exact `±0/±1/±Inf`, exact `NaN→NaN`) + O-2 paired Play+Discard `slot_head` (thread-local `HandPrep`, in-place tree-DP `card_sum`, single `pm@W_max` GEMM, sparse menu, fused `tanh+dot(w2)`). Cut AMX replay `-35.0 ms` Step-0 / `-12.3 ms` 100M; `+12.9%` Step-0 3-copy / `+5.84%` net 3-copy over B1 (`b2_ab_v2`), `det_ulp=0`, bidirectional `manifest["v3"]["amx_fast_tanh"]` `--resume` enforcement.
+- **B3 (`notes/decisions/v3/perf_detour/jackdaw_b3_undo.patch`):** 0.0 ULP game-exact reversible scaling-joker + boss-blind + RollBound Lucky Card undo-buffer for `jackdaw-core` (`-6.1%` pure 100M Rust vs same-compiler `r0`, `-16.1 ms` vs stock; 71 Rust tests + 24,576 transitions 0.0 ULP exact; `+1.59%` 100M / `+0.79%` pooled 3-copy vs `r0`). Saved as optional upstream patch; `native/` and `JACKDAW_SHA` (`02635fb9`) remain untouched on the branch.
+- **Final Matched Matrix (`final_matrix`, AC Power 96/96):**
+  - Step-0 3-copy: `50,506` (`77565a0b`) → `58,940` (Batch A, `+16.7%`) → `60,817` (+B1) → **`68,355 st/s`** (+B1+B2, **`+35.3%`**, p95 `-170 ms`, footprint `-60 MiB`).
+  - 100M 3-copy: `46,884` (`77565a0b`) → `62,476` (Batch A, `+33.3%`) → `62,992` (+B1) → **`65,268 st/s`** (+B1+B2, **`+39.2%`**, p95 `-198 ms`, footprint `-57 MiB`).
+- **Final Verification:** `269 passed, 2 skipped` core pytest suite, `gzip_data_csv.py check` PASS, `v2_digest = 64cabfd4…` untouched, `native_eval.code_pins()` untouched, default-OFF 0.0 ULP exact, `V3_SMOKE` (1,000 games: `221/1000` wins, `13.684` mean blinds, 0 game divergence between default & `--fast-amx`, `ao_check.py` PASS on both). Ready for final auditor review.

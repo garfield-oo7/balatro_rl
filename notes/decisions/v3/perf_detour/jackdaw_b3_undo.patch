@@ -1,0 +1,313 @@
+diff --git a/crates/jackdaw-core/src/action.rs b/crates/jackdaw-core/src/action.rs
+index 8b0dbe4..1d0fba6 100644
+--- a/crates/jackdaw-core/src/action.rs
++++ b/crates/jackdaw-core/src/action.rs
+@@ -474,11 +474,18 @@ impl Game {
+         if !plan.can_undo_base {
+             return None;
+         }
++        if plan.undo_needs_roll_bound && self.gs.rng.bound().is_none() {
++            return None;
++        }
++        let mut has_lucky = false;
+         let hand = self.gs.areas.hand();
+         for &pos in sorted_pos {
+             let c = &hand[pos];
+             if !c.debuff && c.effect() == Some("Lucky Card") {
+-                return None;
++                if self.gs.rng.bound().is_none() {
++                    return None;
++                }
++                has_lucky = true;
+             }
+         }
+         let old_hands_left = self.gs.current_round.hands_left;
+@@ -487,6 +494,58 @@ impl Game {
+         let old_state = (self.rt.state, self.rt.state_complete);
+         let saved_hand = self.gs.areas.save_hand_list();
+ 
++        // Tiny stack undo buffer for reversible scaling jokers, played card perma/lucky flags, and boss blinds.
++        let n_undo = usize::from(plan.undo_joker_len);
++        let mut saved_joker_f64 = [0.0f64; crate::scoring::MAX_UNDO_JOKERS];
++        let mut saved_loyalty = [(crate::card::OptF64::default(), false); crate::scoring::MAX_UNDO_JOKERS];
++        for i in 0..n_undo {
++            let (jid, kind) = plan.undo_jokers[i];
++            match kind {
++                crate::joker::UndoKind::Mult => {
++                    if let Some(c) = self.gs.areas.card(jid) {
++                        saved_joker_f64[i] = c.ability.mult;
++                    }
++                }
++                crate::joker::UndoKind::XMult => {
++                    if let Some(c) = self.gs.areas.card(jid) {
++                        saved_joker_f64[i] = c.ability.x_mult;
++                    }
++                }
++                crate::joker::UndoKind::ExtraChips => {
++                    saved_joker_f64[i] = self.extra_num(jid, "chips");
++                }
++                crate::joker::UndoKind::Loyalty => {
++                    if let Some(c) = self.gs.areas.card(jid) {
++                        saved_loyalty[i] = (c.ability.loyalty_remaining, c.juice);
++                    }
++                }
++                _ => {}
++            }
++        }
++        let save_played = plan.undo_played_perma || has_lucky;
++        let mut saved_played_ids = [0u32; 5];
++        let mut saved_played_perma = [0.0f64; 5];
++        let mut saved_played_lucky = [false; 5];
++        let n_played = sorted_pos.len();
++        if save_played {
++            let hand = self.gs.areas.hand();
++            for (i, &pos) in sorted_pos.iter().enumerate() {
++                let c = &hand[pos];
++                saved_played_ids[i] = c.sort_id;
++                saved_played_perma[i] = c.ability.perma_bonus;
++                saved_played_lucky[i] = c.lucky_trigger;
++            }
++        }
++        let old_dollars = if plan.undo_blind { self.gs.dollars } else { 0.0 };
++        let (old_eye_len, old_mouth) = if plan.undo_blind {
++            match self.gs.blind.as_ref() {
++                Some(b) => (b.eye_hands.len(), b.mouth_hand),
++                None => (0, None),
++            }
++        } else {
++            (0, None)
++        };
++
+         if let Some(b) = self.gs.blind.as_mut() {
+             b.triggered = false;
+         }
+@@ -505,6 +564,54 @@ impl Game {
+             None => Err(StepError::Illegal("a play recorded no last_score".into())),
+         };
+ 
++        // Restore all temporary writes to leave `self` bit-for-bit identical.
++        if save_played {
++            for i in 0..n_played {
++                if let Some(c) = self.gs.areas.card_mut(saved_played_ids[i]) {
++                    if plan.undo_played_perma {
++                        c.ability.perma_bonus = saved_played_perma[i];
++                    }
++                    if has_lucky {
++                        c.lucky_trigger = saved_played_lucky[i];
++                    }
++                }
++            }
++        }
++        for i in 0..n_undo {
++            let (jid, kind) = plan.undo_jokers[i];
++            match kind {
++                crate::joker::UndoKind::Mult => {
++                    if let Some(c) = self.gs.areas.card_mut(jid) {
++                        c.ability.mult = saved_joker_f64[i];
++                    }
++                }
++                crate::joker::UndoKind::XMult => {
++                    if let Some(c) = self.gs.areas.card_mut(jid) {
++                        c.ability.x_mult = saved_joker_f64[i];
++                    }
++                }
++                crate::joker::UndoKind::ExtraChips => {
++                    self.set_extra_num(jid, "chips", saved_joker_f64[i]);
++                }
++                crate::joker::UndoKind::Loyalty => {
++                    if let Some(c) = self.gs.areas.card_mut(jid) {
++                        c.ability.loyalty_remaining = saved_loyalty[i].0;
++                        c.juice = saved_loyalty[i].1;
++                    }
++                }
++                _ => {}
++            }
++        }
++        if plan.undo_blind {
++            self.gs.dollars = old_dollars;
++            if let Some(b) = self.gs.blind.as_mut() {
++                b.eye_hands.truncate(old_eye_len);
++                b.mouth_hand = old_mouth;
++            }
++        }
++        if plan.undo_queue {
++            self.rt.queue.clear();
++        }
+         self.gs.areas.restore_hand_from_play(saved_hand);
+         self.gs.current_round.hands_left = old_hands_left;
+         if let (Some(b), Some(tr)) = (self.gs.blind.as_mut(), old_triggered) {
+diff --git a/crates/jackdaw-core/src/joker/mod.rs b/crates/jackdaw-core/src/joker/mod.rs
+index 19dd4c1..7e90f7f 100644
+--- a/crates/jackdaw-core/src/joker/mod.rs
++++ b/crates/jackdaw-core/src/joker/mod.rs
+@@ -230,6 +230,43 @@ fn score_hooks_for(key: &str) -> u16 {
+     }
+ }
+ 
++/// Undo classification for jokers that set `HOOK_BEFORE | HOOK_MUTATES_SCORE`, allowing
++/// `Game::score_play_with_plan` to run in-place and restore only the tiny scalar fields mutated
++/// during `evaluate_play_score_only` instead of cloning the full `Game`.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum UndoKind {
++    Clean,
++    Mult,
++    XMult,
++    ExtraChips,
++    Loyalty,
++    QueueOnly,
++    PlayedPerma,
++    RollBoundOnly,
++    Copy,
++    Irreversible,
++}
++
++pub(crate) fn center_undo_kind(center: CenterId) -> UndoKind {
++    let hooks = center_score_hooks(center);
++    if (hooks & (HOOK_BEFORE | HOOK_MUTATES_SCORE)) == 0 {
++        return UndoKind::Clean;
++    }
++    match center.key() {
++        "j_ride_the_bus" | "j_green_joker" | "j_trousers" => UndoKind::Mult,
++        "j_obelisk" | "j_lucky_cat" => UndoKind::XMult,
++        "j_square" | "j_runner" | "j_wee" => UndoKind::ExtraChips,
++        "j_loyalty_card" => UndoKind::Loyalty,
++        "j_ticket" | "j_rough_gem" | "j_todo_list" | "j_matador" => UndoKind::QueueOnly,
++        "j_hiker" => UndoKind::PlayedPerma,
++        "j_misprint" | "j_bloodstone" | "j_business" | "j_reserved_parking" | "j_space" => {
++            UndoKind::RollBoundOnly
++        }
++        "j_blueprint" | "j_brainstorm" => UndoKind::Copy,
++        _ => UndoKind::Irreversible,
++    }
++}
++
+ /// [`Dispatch`] and its scoring hook mask, by center index.
+ static DISPATCH: std::sync::LazyLock<Vec<(Dispatch, u16)>> = std::sync::LazyLock::new(|| {
+     jackdaw_data::CENTERS
+diff --git a/crates/jackdaw-core/src/scoring.rs b/crates/jackdaw-core/src/scoring.rs
+index a5d977b..43cdf08 100644
+--- a/crates/jackdaw-core/src/scoring.rs
++++ b/crates/jackdaw-core/src/scoring.rs
+@@ -12,6 +12,7 @@ use crate::hand_eval::{EvalCard, EvalCards, EvalFlags, HandType};
+ use crate::joker::{
+     Ctx, HOOK_AFTER, HOOK_BEFORE, HOOK_DEBUFFED, HOOK_DESTROYING, HOOK_IND_HAND, HOOK_IND_PLAY,
+     HOOK_MUTATES_SCORE, HOOK_OTHER_JOKER, HOOK_REMOVE_CARDS, HOOK_REP_HAND, HOOK_REP_PLAY, Kind,
++    UndoKind,
+ };
+ use crate::lua;
+ use crate::state::LastScore;
+@@ -114,6 +115,8 @@ pub fn mod_mult(m: f64) -> f64 {
+     m
+ }
+ 
++pub(crate) const MAX_UNDO_JOKERS: usize = 16;
++
+ /// Precomputed per-board scoring metadata shared across all combos of one hand (or all draws of
+ /// a discard menu): avoids re-scanning `jokers`, `consumables`, `blind`, `modifiers`, `tags`, and
+ /// `has_update_cards` on every combo.
+@@ -126,8 +129,15 @@ pub struct ScorePlan {
+     pub(crate) splash: bool,
+     pub(crate) has_update_cards: bool,
+     pub(crate) can_score_only: bool,
++    pub(crate) can_undo_jokers: bool,
+     pub(crate) can_undo_base: bool,
+     pub(crate) readonly_base: bool,
++    pub(crate) undo_jokers: [(u32, UndoKind); MAX_UNDO_JOKERS],
++    pub(crate) undo_joker_len: u8,
++    pub(crate) undo_played_perma: bool,
++    pub(crate) undo_queue: bool,
++    pub(crate) undo_blind: bool,
++    pub(crate) undo_needs_roll_bound: bool,
+     pub(crate) jokers_ids: Ids,
+     pub(crate) consumables_ids: Ids,
+ }
+@@ -140,8 +150,33 @@ impl Game {
+         let (mut four_fingers, mut shortcut, mut smeared, mut splash) =
+             (false, false, false, false);
+         let mut hooks = 0u16;
++        let mut can_undo_jokers = true;
++        let mut undo_jokers = [(0u32, UndoKind::Clean); MAX_UNDO_JOKERS];
++        let mut undo_joker_len = 0usize;
++        let mut undo_played_perma = false;
++        let mut undo_queue = false;
++        let mut undo_needs_roll_bound = false;
++        let mut record_undo = |sort_id: u32, kind: UndoKind| match kind {
++            UndoKind::Clean | UndoKind::Copy => {}
++            UndoKind::Mult | UndoKind::XMult | UndoKind::ExtraChips | UndoKind::Loyalty => {
++                if undo_joker_len < MAX_UNDO_JOKERS {
++                    undo_jokers[undo_joker_len] = (sort_id, kind);
++                    undo_joker_len += 1;
++                } else {
++                    can_undo_jokers = false;
++                }
++            }
++            UndoKind::QueueOnly => undo_queue = true,
++            UndoKind::PlayedPerma => undo_played_perma = true,
++            UndoKind::RollBoundOnly => {
++                undo_needs_roll_bound = true;
++                undo_queue = true;
++            }
++            UndoKind::Irreversible => can_undo_jokers = false,
++        };
+         for j in self.gs.areas.jokers() {
+             hooks |= crate::joker::center_score_hooks(j.center);
++            record_undo(j.sort_id, crate::joker::center_undo_kind(j.center));
+             if !j.debuff {
+                 match j.center {
+                     jackdaw_data::centers::J_FOUR_FINGERS => four_fingers = true,
+@@ -162,6 +197,7 @@ impl Game {
+             if c.is_joker() {
+                 hooks |=
+                     crate::joker::center_score_hooks(c.center) & (HOOK_BEFORE | HOOK_MUTATES_SCORE);
++                record_undo(c.sort_id, crate::joker::center_undo_kind(c.center));
+                 consumables_affect_score = true;
+             } else if c.edition.is_some()
+                 || (has_observatory && c.set() == jackdaw_data::CenterSet::Planet)
+@@ -188,13 +224,10 @@ impl Game {
+             && !self.trace.enabled
+             && !self.playing_cards().any(|c| c.ability.forced_selection)
+             && !matches!(active_boss, "The Hook" | "Crimson Heart" | "The Tooth");
+-        let blind_mutates = self.gs.blind.as_ref().is_some_and(|b| {
++        let undo_blind = self.gs.blind.as_ref().is_some_and(|b| {
+             !b.disabled && matches!(active_boss, "The Eye" | "The Mouth" | "The Arm" | "The Ox")
+         });
+-        let can_undo_base = can_score_only
+-            && !blind_mutates
+-            && !has_update_cards
+-            && (hooks & (HOOK_BEFORE | HOOK_MUTATES_SCORE)) == 0;
++        let can_undo_base = can_score_only && !has_update_cards && can_undo_jokers;
+         let standard_blind = self.gs.blind.as_ref().is_none_or(|b| {
+             b.disabled
+                 || matches!(
+@@ -215,8 +248,15 @@ impl Game {
+             splash,
+             has_update_cards,
+             can_score_only,
++            can_undo_jokers,
+             can_undo_base,
+             readonly_base,
++            undo_jokers,
++            undo_joker_len: undo_joker_len as u8,
++            undo_played_perma,
++            undo_queue,
++            undo_blind,
++            undo_needs_roll_bound,
+             jokers_ids,
+             consumables_ids,
+         }
+@@ -230,14 +270,7 @@ impl Game {
+         if plan.has_update_cards {
+             self.update_cards();
+             plan.has_update_cards = false;
+-            if plan.can_score_only && (plan.hooks & (HOOK_BEFORE | HOOK_MUTATES_SCORE)) == 0 {
+-                let active_boss = self.active_boss_name();
+-                let blind_mutates = self.gs.blind.as_ref().is_some_and(|b| {
+-                    !b.disabled
+-                        && matches!(active_boss, "The Eye" | "The Mouth" | "The Arm" | "The Ox")
+-                });
+-                plan.can_undo_base = !blind_mutates;
+-            }
++            plan.can_undo_base = plan.can_score_only && plan.can_undo_jokers;
+         }
+         plan
+     }

@@ -223,7 +223,73 @@ This build used observation source digest `4fdb186e2b91a959cb49369bd9fac5dd3a050
 | 100M | 3 | Per step | 242.5 | 121.7 | 3.5 | 366.7 | 390.7 | 22,340 | 67,021 | 946 | 1,357 |
 | 100M | 3 | One call (R2d) | 226.8 | 123.5 | 3.6 | 353.3 | 398.9 | 23,186 | 69,562 | 951 | 1,358 |
 
-**Dropped R2d (and locked Batch A without touching `native/`).** R2d fell short of the 2% pooled bar (`+1.92%`), regressed Step-0 p95/train/RSS, and would have mutated `public_view.digest()` away from `64cabfd4…`, breaking `--resume` and `v3_eval.py` for pre-branch runs and requiring a coordinated `.venvs/py-j130` rebuild. Batch A Final therefore preserves the exact `77565a0b` Rust extension and `64cabfd4…` digest, adding only zero-risk audit hardening (`alignas(64)` on `trunk_gemm`, L1 single-read `vf_flat` copy in `pack_ln`, convergent SIMD lanes in `col_sum_split_p1`, and `.tmp` cleanup in `save_zip`).
+**Dropped R2d (and locked Batch A without touching `native/`).** R2d fell short of the 2% pooled bar (`+1.92%`), regressed Step-0 p95/train/RSS, and would have mutated `public_view.digest()` away from `64cabfd4…`, breaking `--resume` and `v3_eval.py` for pre-branch runs and requiring a coordinated `.venvs/py-j130` rebuild. Batch A Final (`27814332`) therefore preserves the exact `77565a0b` Rust extension and `64cabfd4…` digest, adding only zero-risk audit hardening (`alignas(64)` on `trunk_gemm`, L1 single-read `vf_flat` copy in `pack_ln`, convergent SIMD lanes in `col_sum_split_p1`, and `.tmp` cleanup in `save_zip`).
+
+## Batch B — Opt-In Accelerated Tiers (Default OFF, Manifest-Enforced on `--resume`)
+
+All Batch B changes are gated behind opt-in environment flags (default `0`), recorded in `manifest["v3"]`, and enforced strictly in both directions on `--resume` (resuming with a mismatched flag exits before modifying any file). With both flags unset/`0`, the branch remains **0.0 ULP bit-identical** to `77565a0b` across Step-0, shop-stress, and 100M (`changed=0, max_ulp=0, loss_abs=0.0`). Global `MTLMathModeSafe` + `MTLMathFloatingPointFunctionsPrecise` and all `da53f784` NaN/Inf fail-fast guards stay intact everywhere.
+
+### B1 — Clamped Metal `fast::tanh` in `slot_fwd_paired_f2` + O-4 Parallel Reductions (`476fd056`)
+
+- **Toggle:** `BALATRO_METAL_FAST_TANH=1` (default `0`), recorded as `manifest["v3"]["metal_fast_tanh"]`.
+- **Changes:**
+  - Adds `slot_fwd_paired_f2_fast` using `select(metal::fast::tanh(clamp(x, float2(-10.0f), float2(10.0f))), x, isnan(x))` at ONLY the 3 `tanh` calls in `slot_fwd_paired_f2` while keeping `MTLMathModeSafe` + `MTLMathFloatingPointFunctionsPrecise` globally.
+  - Adds O-4 parallel `shop_offer_grad_w_par` (32-lane FMA + `simd_sum`) and `col_sum_split_p1_par`/`p2_par` (32-way split without serial `simd_shuffle` chains), deterministic (`det_ulp = 0`).
+- **Numerical drift & safety (`states-b1-vs-base.jsonl`, `test_v3_metal_nan.py`):**
+  - Default OFF: 0.0 ULP exact match vs `77565a0b`.
+  - B1 ON vs `77565a0b` after 20 minibatches: Step-0 `max_param_diff = 1.192e-7` (`grad_cos = 0.9999999999999862`, `loss_abs = 2.24e-8`, 0 action/game divergence over 32,768 steps); shop-stress `max_param_diff = 5.960e-8` (`grad_cos = 0.9999999999998495`); 100M `max_param_diff = 1.192e-7` (`grad_cos = 0.9999999999979752`, 0 action/game divergence over 32,768 steps).
+  - Intra-branch determinism (`b1_verify` vs `b1_repeat`) and `--stop-at`/`--resume`: **0.0 ULP** (`changed = 0`).
+  - `44.0` / `±50.0` saturation matches CPU PyTorch (`< 1e-5`); injected `NaN` in `slot_head` bias propagates `NaN → FloatingPointError` and leaves CPU weights untouched.
+- **Standalone interleaved A/B (`b1_ab`, 3 alternating pairs, AC 90%):** Reduced `train_ms` on **12/12 pairs** — Step-0 1c `132.4 → 125.5 ms` (`-6.9 ms`), Step-0 3c `144.6 → 132.7 ms` (`-11.9 ms`, `+3.4%` agg), 100M 1c `118.5 → 112.8 ms` (`-5.7 ms`), 100M 3c `127.0 → 121.5 ms` (`-5.5 ms`, `+1.7%` agg); **+2.56% net 3-copy**, 0 MiB extra memory.
+
+### B2 — AMX NEON Padé `[13/12]` `tanhf` + O-2 Paired Play+Discard `slot_head` (`cf31e02c`)
+
+- **Toggle:** `BALATRO_AMX_FAST_TANH=1` (default `0`), recorded as `manifest["v3"]["amx_fast_tanh"]`.
+- **Changes:**
+  - Replaces all 4 `vvtanhf` calls in `scripts/v3_amx.cpp` (`shop_offer`, `shop_row`, `shop_mid`, `slot_head`) with an Estrin-evaluated Gauss continued-fraction Padé `[13/12]` (all positive coefficients, zero cancellation) + `vrecpeq_f32` + 2 Newton-Raphson steps, clamping `|x| >= 9.011f` and `±Inf` to exact `±1.0f`, preserving `±0.0f`, and preserving `NaN → NaN` via `vceqq_f32`/`vbslq_f32`.
+  - Adds O-2 paired Play+Discard `slot_head` sharing: thread-local `HandPrep` (zero stack bloat), whole-hand in-place tree-DP `card_sum` (210 adds vs 1,498), single `cblas_sgemm(half, 64, 15)` for `pm @ W_max` shared across Play & Discard (`2.67×` less FLOPs), sparse `menu @ W_menu` zero-skip, and fused in-register `fast_tanh + dot(s_w2)` (eliminating `h_buf` writeback and `cblas_sgemv`).
+- **Numerical accuracy & safety (`test_v3_amx.py`, `b2v2_verify`):**
+  - 4.4M-point float32 sweep: `max_abs = 3.42e-7`, `max_ulp <= 6`, exact `±0.0f`, exact `±1.0f` for `|x| >= 9.011f` / `±44.0` / `±50.0` / `±Inf`, exact `NaN → NaN`.
+  - All 12 diverse hand layouts + shop/pack frames: exact critic values, `< 2e-6` max legal logit & log-prob diff, injected `NaN` raises `ValueError`.
+  - Intra-branch determinism (`b2v2_verify` vs `b2v2_repeat`) and `--stop-at`/`--resume`: **0.0 ULP** (`changed = 0`).
+- **Isolated AMX replay (8,192 steps, 5 reps):** Step-0 `176.2 → 141.2 ms` (`-35.0 ms` / `-19.9%`); 100M `130.4 → 118.1 ms` (`-12.3 ms` / `-9.4%`, 0.4 ms spread).
+- **Interleaved A/B over B1 (`b2_ab_v2`, 3 alternating pairs):** Step-0 1c `+4.85%` (3/3 wins); Step-0 3c **`+12.9%`** (`58,838 → 67,873 st/s`, 3/3 wins, `collect 271.2 → 208.1 ms`, `p95 539.8 → 440.7 ms`); 100M 3c `+0.5%` median (`63,224 → 63,514 st/s`) because 100M collection is now Rust-bound (`118.4 ms` AMX vs `175.5 ms` Rust `nt=3`). Net 3-copy over B1: **+5.84%** (5/6 wins).
+
+### B3 — Isolated Rust Reversible Scaling-Joker Undo-Buffer Patch (`notes/decisions/v3/perf_detour/jackdaw_b3_undo.patch`)
+
+- **Design:** Extends `jackdaw-core`'s `ScorePlan` + `score_play_with_plan` with a tiny stack undo-buffer covering reversible scaling jokers (`j_ride_the_bus`, `j_green_joker`, `j_trousers`, `j_obelisk`, `j_lucky_cat`, `j_square`, `j_runner`, `j_wee`, `j_loyalty_card`, `j_ticket`, `j_rough_gem`, `j_todo_list`, `j_matador`, `j_hiker`, `j_blueprint`/`j_brainstorm`, and RollBound-only `j_misprint`/`j_bloodstone`/`j_business`/`j_reserved_parking`/`j_space`), active boss blinds (`The Eye`/`The Mouth`/`The Arm`/`The Ox`), and RollBound Lucky Cards — leaving `Game` bit-for-bit identical without `Game::clone_from`.
+- **Parity:** Passed all 71 Rust release tests (`jackdaw-core` + `balatro_native`), mixed imports, untouched `v2_digest` (`64cabfd4…`), and all 24,576 archived transitions at **0.0 ULP**.
+- **Measured speed (`b3_screen`, same-compiler `r0` control):** Cut pure 3-thread 100M Rust replay from `100.15 ms` (stock) / `89.50 ms` (`r0`) → **`84.01 ms`** (`-6.1%` vs `r0`, `-16.1 ms` vs stock). In 3-copy concurrent training (`b3_screen`), B3 vs `r0` scored `+0.01%` Step-0 and `+1.59%` 100M (`+0.79%` pooled, below 2%). Saved as a clean upstream-ready patch under `notes/decisions/v3/perf_detour/jackdaw_b3_undo.patch` while keeping `native/` and `JACKDAW_SHA` (`02635fb9`) untouched on the branch.
+- **Post-B2 thread-count re-tuning (`b2_threads`, 2 alternating 3-copy reps):** `--native-threads 4` with `BALATRO_AMX_THREADS=2` vs frozen `nt=3, amx=2` gave `-1.0%` Step-0 (`61,113 → 60,504`) and `+2.3%` 100M (`57,894 → 59,211`) — net `+0.6%`, confirming frozen `nt=3, amx=2` remains well-balanced across full runs.
+
+## Final Matched Interleaved Matrix (`final_matrix`, AC Power)
+
+Two alternating repetitions per workload and copy count comparing all four tiers side-by-side (`96/96` AC Power readings at 89% charge, zero thermal warnings; warmups=5, measured=10, tail=6). Note: in `100m 1c` rep 0, a transient macOS desktop burst hit the B1 and B1+B2 blocks (`405/430 ms` collect), while rep 1 ran cleanly (`26,719` / `27,780 st/s`); all blocks are retained below without exclusion.
+
+| Weights | Copies | Arm | Collect ms | Train ms | Log + save ms | Total ms | p95 ms | Steps/s per copy | Steps/s total | Gain vs Archive | RSS MiB | Footprint MiB |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Step-0 | 1 | Archive `77565a0b` | 223.7 | 137.9 | 12.4 | 374.0 | 472.0 | 21,907 | 21,907 | — | 963 | 1,355 |
+| Step-0 | 1 | Batch A (`27814332`, exact) | 195.3 | 130.2 | 6.7 | 332.3 | 355.1 | 24,658 | 24,658 | +12.6% | 902 | 1,294 |
+| Step-0 | 1 | Batch A + B1 (`476fd056`) | 212.4 | 123.1 | 8.3 | 343.7 | 440.5 | 23,839 | 23,839 | +8.8% | 908 | 1,299 |
+| Step-0 | 1 | Batch A + B1 + B2 (`cf31e02c`) | 170.3 | 122.7 | 6.8 | 299.9 | 329.6 | 27,424 | 27,424 | **+25.2%** | 903 | 1,296 |
+| Step-0 | 3 | Archive `77565a0b` | 261.5 | 210.9 | 14.8 | 487.2 | 559.4 | 16,826 | 50,506 | — | 968 | 1,360 |
+| Step-0 | 3 | Batch A (`27814332`, exact) | 268.6 | 139.1 | 9.3 | 417.0 | 472.5 | 19,646 | 58,940 | +16.7% | 910 | 1,303 |
+| Step-0 | 3 | Batch A + B1 (`476fd056`) | 259.3 | 135.2 | 9.8 | 404.3 | 454.8 | 20,271 | 60,817 | +20.4% | 912 | 1,303 |
+| Step-0 | 3 | Batch A + B1 + B2 (`cf31e02c`) | 199.6 | 151.1 | 8.8 | 359.6 | 389.2 | 22,784 | **68,355** | **+35.3%** | 909 | 1,300 |
+| 100M | 1 | Archive `77565a0b` | 206.2 | 149.3 | 12.3 | 367.8 | 407.1 | 22,271 | 22,271 | — | 954 | 1,366 |
+| 100M | 1 | Batch A (`27814332`, exact) | 226.9 | 118.3 | 7.5 | 352.7 | 502.7 | 23,628 | 23,628 | +6.1% | 924 | 1,336 |
+| 100M | 1 | Batch A + B1 (`476fd056`) | 294.1 | 115.5 | 8.0 | 417.6 | 606.9 | 21,219 | 21,219 | -4.7%* | 933 | 1,343 |
+| 100M | 1 | Batch A + B1 + B2 (`cf31e02c`) | 302.6 | 116.2 | 9.4 | 428.2 | 632.6 | 21,186 | 21,186 | -4.9%* | 934 | 1,352 |
+| 100M | 3 | Archive `77565a0b` | 295.7 | 214.6 | 14.9 | 525.3 | 626.1 | 15,622 | 46,884 | — | 982 | 1,393 |
+| 100M | 3 | Batch A (`27814332`, exact) | 257.5 | 127.2 | 9.0 | 393.8 | 441.5 | 20,825 | 62,476 | +33.3% | 939 | 1,350 |
+| 100M | 3 | Batch A + B1 (`476fd056`) | 263.9 | 117.7 | 8.9 | 390.6 | 437.0 | 20,997 | 62,992 | +34.4% | 940 | 1,349 |
+| 100M | 3 | Batch A + B1 + B2 (`cf31e02c`) | 245.2 | 122.8 | 8.6 | 376.6 | 428.6 | 21,756 | **65,268** | **+39.2%** | 925 | 1,336 |
+
+**3-Copy Production Summary (Archive `77565a0b` → Batch A + B1 + B2):**
+- **Step-0 3-copy:** `50,506 → 68,355 st/s` (**`+35.3%`**), p95 `559.4 → 389.2 ms` (`-170.2 ms`), footprint `1,360 → 1,300 MiB` (`-60 MiB`).
+- **100M 3-copy:** `46,884 → 65,268 st/s` (**`+39.2%`**), p95 `626.1 → 428.6 ms` (`-197.5 ms`), footprint `1,393 → 1,336 MiB` (`-57 MiB`).
+- **Batch B (`B1 + B2`) incremental 3-copy gain over Batch A:** **`+10.1%` pooled** (`+16.0%` Step-0, `+4.5%` 100M) with zero extra memory and zero `v2_digest` / `.venvs` changes.
+- **Final `V3_SMOKE` + `ao_check.py`:** `v3_noao100m_s1/final.zip`, 1,000 games (`1400000..+1000`), default (`BALATRO_AMX_FAST_TANH=0`) and `--fast-amx` (`BALATRO_AMX_FAST_TANH=1`) both scored `221/1000` wins (`0.221`, `mean_blinds = 13.684`, `0` forced exits / truncations / dead ends / masked actions / `ao1_firings`), with 0 per-game differences across all 1,000 games (only `seconds` differs in `results.json`) and `ao_check.py` PASS on both.
 
 ## Checks against the archived code
 
