@@ -1,0 +1,265 @@
+{
+ "milestone": "30M",
+ "arms": {
+  "runB": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.061,
+    0.058,
+    0.071
+   ],
+   "win_rate_mean": 0.06333333333333332,
+   "win_rate_sd": 0.0068068592855540415,
+   "blinds_per_copy": [
+    12.454,
+    12.589,
+    11.677
+   ],
+   "blinds_mean": 12.24,
+   "blinds_sd": 0.49222251065955985,
+   "wins_pooled": 190,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "jm_prefix": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.029,
+    0.029,
+    0.021
+   ],
+   "win_rate_mean": 0.026333333333333334,
+   "win_rate_sd": 0.004618802153517006,
+   "blinds_per_copy": [
+    11.539,
+    11.644,
+    10.48
+   ],
+   "blinds_mean": 11.221,
+   "blinds_sd": 0.6438687754504016,
+   "wins_pooled": 79,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "noao_softsign": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.034,
+    0.042,
+    0.056
+   ],
+   "win_rate_mean": 0.044000000000000004,
+   "win_rate_sd": 0.011135528725660043,
+   "blinds_per_copy": [
+    10.552,
+    11.287,
+    11.105
+   ],
+   "blinds_mean": 10.981333333333334,
+   "blinds_sd": 0.38278758252238776,
+   "wins_pooled": 132,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "noao_leaky_relu": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.059,
+    0.05,
+    0.05
+   ],
+   "win_rate_mean": 0.053,
+   "win_rate_sd": 0.005196152422706628,
+   "blinds_per_copy": [
+    11.151,
+    10.831,
+    11.691
+   ],
+   "blinds_mean": 11.224333333333334,
+   "blinds_sd": 0.43466462167208164,
+   "wins_pooled": 159,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "noao_hardtanh": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.035,
+    0.048,
+    0.056
+   ],
+   "win_rate_mean": 0.04633333333333334,
+   "win_rate_sd": 0.010598742063723096,
+   "blinds_per_copy": [
+    12.24,
+    11.986,
+    11.675
+   ],
+   "blinds_mean": 11.967,
+   "blinds_sd": 0.2829787977923432,
+   "wins_pooled": 139,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
+  "noao_silu": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.047,
+    0.06,
+    0.063
+   ],
+   "win_rate_mean": 0.056666666666666664,
+   "win_rate_sd": 0.008504900548115382,
+   "blinds_per_copy": [
+    13.147,
+    11.097,
+    11.778
+   ],
+   "blinds_mean": 12.007333333333333,
+   "blinds_sd": 1.0440643339054034,
+   "wins_pooled": 170,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "comparisons": {
+  "noao_softsign_vs_runB": {
+   "win_rate_diff": -0.01933333333333333,
+   "diff_95ci_deal_clustered": [
+    -0.03000694665358243,
+    -0.008659720013084229
+   ],
+   "only": [
+    84,
+    142
+   ],
+   "sign_test_p": 0.0001385585453016815,
+   "blinds_diff": -1.2586666666666666,
+   "blinds_diff_95ci": [
+    -1.466011801358219,
+    -1.0513215319751141
+   ]
+  },
+  "noao_leaky_relu_vs_runB": {
+   "win_rate_diff": -0.010333333333333333,
+   "diff_95ci_deal_clustered": [
+    -0.02142706660266988,
+    0.0007603999360032126
+   ],
+   "only": [
+    107,
+    138
+   ],
+   "sign_test_p": 0.05506292243218664,
+   "blinds_diff": -1.0156666666666667,
+   "blinds_diff_95ci": [
+    -1.2210083818867374,
+    -0.810324951446596
+   ]
+  },
+  "noao_hardtanh_vs_runB": {
+   "win_rate_diff": -0.016999999999999998,
+   "diff_95ci_deal_clustered": [
+    -0.026835338797776352,
+    -0.007164661202223643
+   ],
+   "only": [
+    86,
+    137
+   ],
+   "sign_test_p": 0.0007758790850462568,
+   "blinds_diff": -0.273,
+   "blinds_diff_95ci": [
+    -0.47677666972625876,
+    -0.06922333027374131
+   ]
+  },
+  "noao_silu_vs_runB": {
+   "win_rate_diff": -0.006666666666666666,
+   "diff_95ci_deal_clustered": [
+    -0.017157862693954112,
+    0.003824529360620778
+   ],
+   "only": [
+    115,
+    135
+   ],
+   "sign_test_p": 0.22942485679621288,
+   "blinds_diff": -0.23266666666666666,
+   "blinds_diff_95ci": [
+    -0.4480204841944515,
+    -0.017312849138881814
+   ]
+  }
+ },
+ "verdicts": {
+  "noao_softsign": {
+   "reference": "runB",
+   "verdict": "COLLAPSE",
+   "diff_points": -1.9333333333333331
+  },
+  "noao_leaky_relu": {
+   "reference": "runB",
+   "verdict": "COLLAPSE",
+   "diff_points": -1.0333333333333332
+  },
+  "noao_hardtanh": {
+   "reference": "runB",
+   "verdict": "COLLAPSE",
+   "diff_points": -1.6999999999999997
+  },
+  "noao_silu": {
+   "reference": "runB",
+   "verdict": "COLLAPSE",
+   "diff_points": -0.6666666666666666
+  }
+ }
+}
