@@ -1969,7 +1969,10 @@ inline void compute_real_ent_from_vals(
         if (lane == 0) { tg_max[0] = x; tg_sum[0] = c; }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (tg_sum[0] == 0.0f) {
+    float cnt_e = tg_sum[0];
+    float max_e = tg_max[0];
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (cnt_e == 0.0f) {
         out_any_ent = false;
         out_max_e = 0.0f;
         out_log_sum_e = 0.0f;
@@ -1977,7 +1980,6 @@ inline void compute_real_ent_from_vals(
         out_sum_qe = 0.0f;
         return;
     }
-    float max_e = tg_max[0];
     if (!isfinite(max_e)) {
         out_any_ent = true;
         out_max_e = max_e;
