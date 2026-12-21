@@ -125,11 +125,7 @@ episode, and entropy loss fell to about -0.8 (Run B -1.6 at 30M; Fix A computes 
 two are not directly comparable). At 30M, s1 reached mean ante 4.38 against Run B's 4.84-4.99. At current rates the
 batch needed 5 more hours, so the owner stopped it (decision A, 03:39 SGT) and held the other JM batches.
 
-**Why it happens, as a hypothesis.** Under Fix B a joker move costs no budget, and under Fix A it earns no entropy
-bonus. What is left to discourage it is at most the discount over the extra sub-steps, if the buffer discounts them at all (not checked here); either way it is small.
-A policy that is unsure can shuffle for free, so the shuffling is not pushed down. This is a loophole in the training
-setup (the stall pattern in the project's glossary), so the JM results here are a failure to write up, not a
-result.
+The possible causes are discussed after the `jm_softsign` result below.
 
 ### `jm_softsign` (batch 6; owner amendment 3, run to the 13:20 SGT deadline)
 
