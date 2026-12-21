@@ -75,10 +75,11 @@ def run_b_reroll(k: int, step: float) -> float | None:
     return float(np.mean([reroll_share(w) for w in near])) if near else None
 
 
-def newest_model(rd: Path) -> Path:
+def newest_model(rd: Path) -> Path | None:
     if (rd / "final.zip").is_file():
         return rd / "final.zip"
-    return max((rd / "ckpt").glob("ppo_*_steps.zip"), key=lambda p: int(p.name.split("_")[1]))
+    ckpts = list((rd / "ckpt").glob("ppo_*_steps.zip")) if (rd / "ckpt").is_dir() else []
+    return max(ckpts, key=lambda p: int(p.name.split("_")[1])) if ckpts else None
 
 
 def probe(model_path: Path, steps: int) -> dict:
@@ -130,24 +131,30 @@ def main() -> int:
     res["guard_stopped"] = stopped.read_text().strip() if stopped.is_file() else None
     complete &= res["guard_stopped"] is None
     for k in SEEDS:
-        log = next((JOB / "run/logs/canary_jm_tanh").glob(f"{RUN}_s{k}.log"))
-        ws = windows(log)
-        step = ws[-1]["total_timesteps"]
+        logs = list((JOB / "run/logs/canary_jm_tanh").glob(f"{RUN}_s{k}.log"))
+        ws = windows(logs[0]) if logs else []
+        step = ws[-1]["total_timesteps"] if ws else 0.0
         c = {"real_steps": step, "substep_share": last5(ws, "substep_share"), "cap_hits": last5(ws, "cap_hits"),
              "moves": last5(ws, "moves"), "reroll_share": last5(ws, "", reroll_share), "win_rate": last5(ws, "win_rate"),
              "mean_ante_reached": last5(ws, "mean_ante_reached")}
-        c["run_b_reroll_share"] = run_b_reroll(k, step)
+        c["run_b_reroll_share"] = run_b_reroll(k, step) if ws else None
         rd = JOB / f"run/runs/jackdaw_1.3.0/{RUN}_s{k}"
         c["final_zip"] = (rd / "final.zip").is_file()
         complete &= c["final_zip"]
-        c["probe"] = probe(newest_model(rd), steps)
-        p = c["probe"]
-        c["gates"] = {"G1_substep_share": c["substep_share"] < 0.15, "G2_cap_hits": c["cap_hits"] < 1.0,
-                      "G4_p_move": p["p_move_offered"] < 0.5}
-        c["diagnostics"] = {"reroll_vs_run_b": (c["reroll_share"] / c["run_b_reroll_share"]
-                                                if c["run_b_reroll_share"] else None),
-                            "h_real_gap": p["h_real_move_offered"] - p["h_real_no_move"]}
-        ok &= all(c["gates"].values())
+        mdl = newest_model(rd)
+        if mdl is None:
+            c["probe"] = None
+            c["gates"] = {"G1_substep_share": False, "G2_cap_hits": False, "G4_p_move": False}
+            c["diagnostics"] = {"reroll_vs_run_b": None, "h_real_gap": None}
+        else:
+            c["probe"] = probe(mdl, steps)
+            p = c["probe"]
+            c["gates"] = {"G1_substep_share": bool(c["substep_share"] < 0.15), "G2_cap_hits": bool(c["cap_hits"] < 1.0),
+                          "G4_p_move": bool(p["p_move_offered"] < 0.5)}
+            c["diagnostics"] = {"reroll_vs_run_b": (c["reroll_share"] / c["run_b_reroll_share"]
+                                                    if c["run_b_reroll_share"] else None),
+                                "h_real_gap": p["h_real_move_offered"] - p["h_real_no_move"]}
+            ok &= all(c["gates"].values())
         res[f"s{k}"] = c
         print(f"s{k}: {json.dumps(c)}", flush=True)
     res["verdict"] = "FAIL" if not ok else ("PASS" if complete else "INCOMPLETE")

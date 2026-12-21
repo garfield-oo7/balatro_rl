@@ -4,7 +4,7 @@
 # the stop time taken from batches.tsv and the prereg.
 # usage: train_batch.sh BATCH [smoke]   BATCH = a name in batches.tsv (column 2)
 #   full: the batch's seeds and steps, run names v3_silucf_<ARM>_s<K>; smoke: first seed, 16,384 steps
-# Every copy gets --stop-at: 07:50 SGT for every batch (machine window), and launch + 20 min for the canary.
+# Every copy gets --stop-at: 09:50 SGT for every batch (owner window through 10:00 SGT), and launch + 20 min for canary.
 # Exit: 0 = all copies wrote final.zip; 3 = a copy stopped at --stop-at without final.zip; 1 = crash or guard stop.
 set -u
 B=$1; MODE=${2:-full}
@@ -15,13 +15,16 @@ ARM=$(echo "$ROW" | cut -f3); SEEDS=$(echo "$ROW" | cut -f4); STEPS=$(echo "$ROW
 cd "$J/run" || exit 1
 PY=".venvs/py-j130-fast/bin/python"
 export PYTHONPATH="$J/run/native/python"
-# Run B's stack, as in the screen (both arms; SiLU itself uses exact exp, the trunk's tanh uses the fast one)
+# Run B's stack, as in the screen (both arms; SiLU itself uses exact exp, the trunk's tanh uses the fast one).
+# FAST_SILU is off by default; even if overridden via SILU_FAST_OPT=1, gate it to --slot-act silu batches only.
+FAST_SILU_FLAG=0
+case "$EXTRA" in *--slot-act\ silu*) FAST_SILU_FLAG=${SILU_FAST_OPT:-0} ;; esac
 export BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PINGPONG=1 BALATRO_AMX_THREADS=2 \
   BALATRO_GPU_FLOCK=1 BALATRO_METAL_NA=1 BALATRO_METAL_FAST_TANH=1 BALATRO_AMX_FAST_TANH=1 \
-  BALATRO_METAL_FAST_SILU=0 BALATRO_AMX_FAST_SILU=0   # exact SiLU, as the screen measured (prereg)
+  BALATRO_METAL_FAST_SILU=$FAST_SILU_FLAG BALATRO_AMX_FAST_SILU=$FAST_SILU_FLAG
 if [ "$MODE" = smoke ]; then RUN="smoke_silucf_$ARM"; STEPS=16384; SEEDS=${SEEDS%% *}; else RUN="v3_silucf_$ARM"; fi
 L="logs/$B"; mkdir -p "$L"; rm -f "$L/guard.STOPPED"
-WINDOW_END=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H:%M:%S" "$(TZ=Asia/Singapore date -v+8H +%Y-%m-%d) 07:50:00" +%s)
+WINDOW_END=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H:%M:%S" "$(TZ=Asia/Singapore date -v+2H +%Y-%m-%d) 09:50:00" +%s)
 STOP_EPOCH=$WINDOW_END
 case "$B" in canary_*) c=$(( $(date +%s) + 20 * 60 )); [ "$c" -lt "$STOP_EPOCH" ] && STOP_EPOCH=$c ;; esac
 STOPARG="--stop-at $(date -r "$STOP_EPOCH" +%H:%M)"

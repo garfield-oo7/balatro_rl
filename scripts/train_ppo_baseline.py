@@ -253,8 +253,13 @@ def record_artifact(run_dir: Path, rel: str, run: str, sha256: str | None = None
     they read against these lines, so a file put in the folder after its save is refused, also before lane_done."""
     import os
     line = json.dumps({"run": run, "file": rel, "sha256": sha256 or zip_sha256(run_dir / rel)}, sort_keys=True)
-    with open(run_dir / ARTIFACT_LEDGER, "a") as f:
-        f.write(line + "\n")
+    with open(run_dir / ARTIFACT_LEDGER, "a+b") as f:
+        f.seek(0, os.SEEK_END)
+        if f.tell() > 0:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+        f.write((line + "\n").encode("utf-8"))
         f.flush()
         os.fsync(f.fileno())
 
@@ -422,9 +427,16 @@ def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, ancho
                 run = save_dir.parent
                 try:
                     rows = (run / ARTIFACT_LEDGER).read_text().splitlines()
-                    ledger = {r["file"]: r["sha256"] for r in map(json.loads, rows) if r["run"] == run.name}
-                except (OSError, ValueError, TypeError, KeyError):
-                    return True  # Preserve every recovery if the ledger is missing or torn.
+                except OSError:
+                    return True  # Preserve every recovery if the ledger is missing.
+                ledger = {}
+                for row in rows:
+                    try:
+                        r = json.loads(row)
+                    except ValueError:
+                        continue
+                    if isinstance(r, dict) and r.get("run") == run.name and "file" in r and "sha256" in r:
+                        ledger[r["file"]] = r["sha256"]
             for st in saves:
                 if not self.checked.get(st):
                     self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar, ledger)
@@ -709,7 +721,7 @@ def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
             r = json.loads(line)
         except ValueError:
             continue
-        if r.get("run") == out.name:
+        if isinstance(r, dict) and r.get("run") == out.name and "file" in r and "sha256" in r:
             rows.add((Path(r["file"]).name, r["sha256"]))
     zp = Path(resume)
     for f in (zp, v3t.bundle_path(zp)):

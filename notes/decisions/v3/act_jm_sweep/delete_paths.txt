@@ -1,6 +1,6 @@
 # Everything under /Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep after the archive copy: 13210 files, 52208304271 bytes.
-# Kept (cloned to /Users/garfield007/personal_projects/balatro_rl/archive/v3_act_jm_sweep, sha256 in archive_manifest.tsv): 668 files, 3425829037 bytes.
-# Not kept (listed below): 12542 files, 48782475234 bytes. Deleting the whole job folder frees about
+# Kept (cloned to /Users/garfield007/personal_projects/balatro_rl/archive/v3_act_jm_sweep, sha256 in archive_manifest.tsv): 677 files, 3425829487 bytes.
+# Not kept (listed below): 12533 files, 48782474784 bytes. Deleting the whole job folder frees about
 # these bytes; the kept files' blocks stay in use by their archive clones.
 # One line per path: bytes, files, path (a directory line covers everything under it; none of it is kept).
 749469057	98	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/.git/
@@ -2722,4 +2722,3 @@
 3309539	114	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/scripts/
 3642318	7	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/site/
 3822118	118	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/tests/
-450	9	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/status/

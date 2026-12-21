@@ -387,3 +387,27 @@ def test_manifest_records_mode_and_resume_refuses_fix_a(monkeypatch, tmp_path, c
 
     p = tpb.build_parser()
     tpb.check_resume_jm_ent_mode(p, p.parse_args(["--policy", "v3"]), {"v3": {}})       # No-AO runs are untouched
+
+
+def test_torn_ledger_tail_recovers_cleanly(tmp_path):
+    """A crash leaving a torn artifacts.jsonl tail (without newline) or a non-dict JSON line must not corrupt
+    subsequent record_artifact() writes, check_resume_ckpt_in_ledger(), or panel_valid._ledger_sha()."""
+    import panel_valid as pv
+    run_dir = tmp_path / "torn_run"
+    (run_dir / "ckpt").mkdir(parents=True)
+    f1 = run_dir / "ckpt/ppo_64_steps.zip"
+    b1 = run_dir / "ckpt/ppo_64_steps.resume.pkl"
+    f2 = run_dir / "final.zip"
+    f1.write_bytes(b"zip1")
+    b1.write_bytes(b"pkl1")
+    f2.write_bytes(b"final")
+    tpb.record_artifact(run_dir, "ckpt/ppo_64_steps.zip", "torn_run")
+    tpb.record_artifact(run_dir, "ckpt/ppo_64_steps.resume.pkl", "torn_run")
+    # Append a non-dict JSON line and a torn tail without trailing newline
+    with open(run_dir / tpb.ARTIFACT_LEDGER, "ab") as f:
+        f.write(b"123\n")
+        f.write(b'{"file": "ckpt/ppo_96_steps.zip", "run": "torn_r')
+    # record_artifact must start on a fresh line so final.zip is never glued onto the torn tail
+    tpb.record_artifact(run_dir, "final.zip", "torn_run")
+    tpb.check_resume_ckpt_in_ledger(tpb.build_parser(), run_dir, str(f1))
+    assert pv._ledger_sha(run_dir, "final.zip") == tpb.zip_sha256(f2)

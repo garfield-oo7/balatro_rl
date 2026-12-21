@@ -22,8 +22,11 @@ recipe, and joker moves are the only open route to network-learned joker order w
   `jobs/v3_silu_confirm/run` (APFS clone of a committed, pushed head; `notes/decisions/disk/move_home.md`). The No-AO
   path is unchanged from the screen's `d05902b1`: the H_eff change touches only joker-move rows. The confirmation's
   two arms run at one commit, so the screen's commit difference (`902c860f` vs `d05902b1`) is gone.
-- Native module: `_native.abi3.so` from wheel `7feed160...` (sha256 `7feed1608ac67c5275461d9b467c46973977b0a75f4eda4feebbd97ff73f6aef`), jackdaw
-  `8eb474ef`, the screen's module. Only the `.so` is extracted into `run/native/python/balatro_native/`.
+- Native module: `_native.abi3.so` (`sha256: 8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51`, jackdaw
+  `8eb474ef`) from wheel `7feed1608ac67c5275461d9b467c46973977b0a75f4eda4feebbd97ff73f6aef`
+  (`/Users/garfield007/.t3/worktrees/balatro_rl/perf-100k-neon-08567f5b3f8d1adf/native/dist/balatro_native-0.1.0-cp312-abi3-macosx_11_0_arm64.whl`).
+  Do NOT extract `.venvs/wheels/` (that holds the older `66bc5715` wheel lacking `joker_moves`). Only `_native.abi3.so`
+  is extracted into `run/native/python/balatro_native/`.
 - Stack: Run B's (`BALATRO_METAL_NA=1`, fast `tanh` on the GPU trainer and the CPU actor), set by
   `launchers/train_batch.sh` for every arm, as in the screen. SiLU itself uses exact `exp`; the trunk's `tanh` uses
   the fast one in both arms. The fast-SiLU option (`BALATRO_METAL_FAST_SILU`, `BALATRO_AMX_FAST_SILU`, added 21 Dec
@@ -54,7 +57,8 @@ seed sets both the starting weights and the training deals. The No-AO path is un
 kernels bit-identical on 21 Dec), so seeds 1-3 would largely repeat the very copies that picked SiLU, and half of the
 "confirmation" would not be independent of the selection. Both arms use the same fresh seeds, matched copy by copy.
 The canary keeps seeds 1-3 on purpose: there the point is a direct comparison with Fix A's copies.
-No batch starts at or after 06:45 SGT, and every copy has `--stop-at 07:50 SGT`.
+No batch starts at or after 08:45 SGT, and every copy has `--stop-at 09:50 SGT` (owner-approved window from AC plug-in
+through 10:00 SGT, 21 Dec 2026; 6 vs 6 max on fresh seeds 7-12).
 
 Why the canary runs 3 copies, not 1: under Fix A, s1 looked healthy at 13.4M real steps (sub-step share 0.04) while
 s2 (0.63 at 7.8M) and s3 (0.27 at 12.3M) were already fidgeting. One copy could pass by luck of the seed. The same
@@ -123,8 +127,8 @@ into `data/jackdaw_1.3.0/v3_dev_eval.csv`; the notebook entry, the results page,
 
 1. `git push` the branch; `git fetch`; check `git branch -r --contains HEAD`.
 2. Job copy: APFS clone of that head to `jobs/v3_silu_confirm/run` (move_home.md recipe); symlink `.venvs`; extract
-   only `balatro_native/_native.abi3.so` from the wheel above into `run/native/python/balatro_native/` and check its
-   sha256 against the screen's module (`8226a973...`).
+   only `balatro_native/_native.abi3.so` from wheel `7feed160` (`perf-100k-neon/native/dist/...`, NOT `.venvs/wheels/`)
+   into `run/native/python/balatro_native/` and verify sha256 `8226a97318d286a0...`.
 3. Copy `launchers/{batches.tsv,train_batch.sh,eval_batch.sh,guard.sh,chain.sh,canary_check.py,readout.py,
    balatro.v3silucf.chain.plist}` into `jobs/v3_silu_confirm/`.
 4. Smoke: `train_batch.sh canary_jm_tanh smoke` and `train_batch.sh noao_silu_a smoke` (16,384 steps each); then

@@ -11,7 +11,7 @@ that a 30M or 60M panel loaded (the `model` path in its v3_eval.json); for a run
 for jm_tanh, the checkpoint nearest 15M (the canary calibration's Fix A reference).
 Every finalized eval panel (not the smoke), the training and eval logs, and the chain's scripts, plists and logs.
 Not kept: the smoke runs and smoke panel, other checkpoints, and the job's checkout of the repository (it is commit
-d05902b1, pushed as perf-100k-neon)."""
+d05902b1, ancestor of v3-jm-heff-and-silu-build)."""
 import hashlib
 import json
 import os
@@ -67,7 +67,8 @@ def keep_list() -> list[Path]:
             near = min((r / "ckpt").glob("ppo_*_steps.zip"), key=lambda p: abs(ckpt_step(p) - 15_000_000))
             keep += [near, near.with_name(near.name.replace(".zip", ".resume.pkl"))]
     keep += tree(JOB / "run/logs")
-    keep += [JOB / f for f in CHAIN_FILES if (JOB / f).is_file()]
+    for f in CHAIN_FILES:
+        keep += tree(JOB / f)
     seen, out = set(), []
     for p in keep:
         assert p.is_file(), p

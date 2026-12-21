@@ -1,7 +1,7 @@
 #!/bin/bash
 # The SiLU confirmation night (prereg: notes/decisions/v3/silu_confirm/prereg.md). STAGED: loaded by launchd
 # (balatro.v3silucf.chain) only after the owner approves the night. For each batch in batches.tsv, in order:
-#   gate: on AC power (else ABORT); no batch starts at or after 06:45 SGT (it could not finish by the 07:50 stop);
+#   gate: on AC power (else ABORT); no batch starts at or after 08:45 SGT (it could not finish by the 09:50 stop);
 #   canary: train_batch.sh (3 x 15M, 20-minute cap) -> canary_check.py; its result never stops the chain;
 #   noao_*: train_batch.sh (3 x 100M) -> eval_batch.sh when all three finals exist.
 # After the last batch: readout.py when all four confirmation panels exist. status/ markers let a relaunch skip
@@ -21,12 +21,12 @@ row() {  # step command result
 }
 sgt_min() { local h m; h=$(TZ=Asia/Singapore date +%H); m=$(TZ=Asia/Singapore date +%M); echo $((10#$h * 60 + 10#$m)); }
 since23() { local x; x=$(sgt_min); [ "$x" -ge 1380 ] && echo $((x - 1380)) || echo $((x + 60)); }   # minutes since 23:00 SGT
-LAST_START=465   # 06:45 SGT
+LAST_START=585   # 08:45 SGT (owner window through 10:00 SGT, stop-at 09:50 SGT)
 PY="run/.venvs/py-j130-fast/bin/python"
-# Refuse to start outside the window (before 23:00 or at/after 06:45 SGT) and write no status/ marker, so a load at the
+# Refuse to start outside the window (before 23:00 or at/after 08:45 SGT) and write no status/ marker, so a load at the
 # wrong time does not mark every batch "not started" and void the night.
 if [ "$(since23)" -ge "$LAST_START" ]; then
-  log "REFUSED: SGT $(TZ=Asia/Singapore date +%H:%M) is outside 23:00-06:45; nothing started, no markers written"
+  log "REFUSED: SGT $(TZ=Asia/Singapore date +%H:%M) is outside 23:00-08:45; nothing started, no markers written"
   exit 1
 fi
 state START
@@ -36,8 +36,8 @@ while IFS=$'\t' read -r idx B ARM SEEDS STEPS EXTRA; do
   b=$(batt)
   echo "$b" | grep -q "AC Power" || { state "ABORT not on AC before $B: $b"; row "ABORT before batch $idx $B" "-" "not on AC power: chain aborted"; exit 1; }
   if [ "$(since23)" -ge "$LAST_START" ]; then
-    echo "not started: SGT $(TZ=Asia/Singapore date +%H:%M) past 06:45" > "status/$B"
-    state "CUTOFF $B"; row "C$idx batch $B not started" "-" "SGT $(TZ=Asia/Singapore date +%H:%M) >= 06:45 start cutoff"
+    echo "not started: SGT $(TZ=Asia/Singapore date +%H:%M) past 08:45" > "status/$B"
+    state "CUTOFF $B"; row "C$idx batch $B not started" "-" "SGT $(TZ=Asia/Singapore date +%H:%M) >= 08:45 start cutoff"
     continue
   fi
   state "TRAIN $idx $B"
@@ -64,7 +64,8 @@ while IFS=$'\t' read -r idx B ARM SEEDS STEPS EXTRA; do
       fi ;;
   esac
 done < batches.tsv
-if [ "$(ls run/eval/v3_silucf_noao_*_100M_dev.VALID 2>/dev/null | wc -l | tr -d ' ')" -eq 4 ]; then   # 4 validated panels
+WANT_PANELS=$(awk -F'\t' '$2 ~ /^noao_/' batches.tsv | wc -l | tr -d ' ')
+if [ "$(ls run/eval/v3_silucf_noao_*_100M_dev.VALID 2>/dev/null | wc -l | tr -d ' ')" -eq "$WANT_PANELS" ]; then
   PYTHONPATH="$J/run/native/python" $PY "$J/readout.py" "$J/readout.json" > "$J/readout.txt" 2>&1
   row "R readout" "readout.py" "rc=$?: $(tail -1 $J/readout.txt)"
 fi

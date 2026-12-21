@@ -50,8 +50,11 @@ def _ledger_sha(run: Path, name: str) -> str | None:
     found = None
     if (run / "artifacts.jsonl").is_file():
         for line in (run / "artifacts.jsonl").read_text().splitlines():
-            r = json.loads(line)
-            if r.get("file") == name:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and r.get("file") == name:
                 found = r.get("sha256")
     return found
 

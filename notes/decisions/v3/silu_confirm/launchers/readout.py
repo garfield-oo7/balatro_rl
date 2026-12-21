@@ -65,10 +65,12 @@ def load(arm: str, seeds: list[int]) -> dict[int, dict[int, tuple[int, float, se
     import v3_eval as ve
     from raw_files import read_bytes
     games: dict[int, dict[int, tuple[int, float, set]]] = {}
+    rows = [r.split("\t") for r in (J / "batches.tsv").read_text().splitlines() if r.strip()]
+    want_panels = sum(1 for r in rows if r[2] == arm)
     outs = sorted((J / "run/eval").glob(f"v3_silucf_{arm}_s*_100M_dev"))
     bad = [o.name for o in outs if not Path(f"{o}.VALID").is_file()]
-    if bad or len(outs) != 2:
-        raise SystemExit(f"refused: {arm} needs 2 validated panels, found {[o.name for o in outs]}, without .VALID {bad}")
+    if bad or len(outs) != want_panels:
+        raise SystemExit(f"refused: {arm} needs {want_panels} validated panels, found {[o.name for o in outs]}, without .VALID {bad}")
     for out in outs:
         data = json.loads(read_bytes(out / "results.json"))
         want = ve.results_arm(data)
@@ -93,15 +95,16 @@ def boss_pass(g: dict[int, tuple[int, float, set]]) -> list[float]:
 
 def main() -> None:
     seeds = {a: arm_seeds(a) for a in ARMS}
-    assert len(seeds["noao_tanh"]) == len(seeds["noao_silu"]) == 6, seeds
+    n_copies = len(seeds["noao_tanh"])
+    assert n_copies >= 2 and len(seeds["noao_silu"]) == n_copies, seeds
     g = {a: load(a, seeds[a]) for a in ARMS}
     wr = {a: [sum(x[0] for x in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
     bl = {a: [sum(x[1] for x in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
     boss = {a: [mean(boss_pass(g[a][k])[i] for k in seeds[a]) for i in range(8)] for a in ARMS}
     s, t = wr["noao_silu"], wr["noao_tanh"]
-    v1, v2 = stdev(s) ** 2 / 6, stdev(t) ** 2 / 6
+    v1, v2 = stdev(s) ** 2 / len(s), stdev(t) ** 2 / len(t)
     tt = (mean(s) - mean(t)) / math.sqrt(v1 + v2)
-    df = (v1 + v2) ** 2 / (v1 ** 2 / 5 + v2 ** 2 / 5)
+    df = (v1 + v2) ** 2 / (v1 ** 2 / (len(s) - 1) + v2 ** 2 / (len(t) - 1))
     p = student_t_sf(abs(tt), df)
     pairs = list(zip(seeds["noao_silu"], seeds["noao_tanh"]))         # paired by seed position (same seed here)
     deals = sorted(g["noao_tanh"][seeds["noao_tanh"][0]])

@@ -28,7 +28,7 @@ not isolated (see the joker-moves section).
 | `noao_silu` | 701 | **23.37%** (23.9 / 21.9 / 24.3) | **+1.63** [-0.08, +3.35] | 344 / 295, p = 0.057 | 14.05 | +0.03 [-0.14, +0.21] | ADVANCE |
 | `noao_softsign` | 644 | 21.47% (23.5 / 20.2 / 20.7) | -0.27 [-1.90, +1.37] | 304 / 312, p = 0.78 | 13.56 | **-0.46** [-0.64, -0.27] | ADVANCE |
 | `noao_leaky_relu` | 636 | 21.20% (23.0 / 22.2 / 18.4) | -0.53 [-2.22, +1.16] | 302 / 318, p = 0.55 | 13.50 | **-0.52** [-0.71, -0.34] | ADVANCE |
-| `noao_hardtanh` | 604 | 20.13% (18.9 / 20.8 / 20.7) | -1.60 [-3.28, +0.08] | 286 / 334, p = 0.059 | 13.98 | -0.04 [-0.23, +0.14] | NOT ADVANCED |
+| `noao_hardtanh` | 604 | 20.13% (18.9 / 20.8 / 20.7) | -1.60 [-3.28, +0.08] | 286 / 334, p = 0.059 | 13.97 | -0.04 [-0.23, +0.14] | NOT ADVANCED |
 
 Verdict rule (prereg): ADVANCE when no copy collapses (under 16%), no guard stop, and the point estimate is at least
 -1.0 point from Run B.
@@ -42,7 +42,7 @@ fewer "blinds beaten" for the same progress. The blinds gaps above are mostly sk
 | silu | 14.05 | 4.99 | 19.04 |
 | softsign | 13.56 | 5.09 | 18.65 |
 | leaky_relu | 13.50 | 5.16 | 18.66 |
-| hardtanh | 13.98 | 4.59 | 18.56 |
+| hardtanh | 13.97 | 4.59 | 18.56 |
 
 Softsign and leaky ReLU skip 0.30-0.37 more blinds per game than Run B, which covers most of their 0.46-0.52 blinds
 gap. Within each batch the copies trade the two off (softsign s1: 14.08 beaten, 4.57 skipped; s2: 13.31, 5.33). The
