@@ -11,11 +11,13 @@ and copy index, 95% interval clustered by deal). Machine: MacBook M5 Pro, AC pow
 
 Of the four slot activations tried in place of `tanh` (No-AO, 3 copies x 100M steps, 3,000 V3_DEV games each),
 **SiLU scored best: 23.37% against Run B's 21.73% (+1.63 points, 95% CI -0.08 to +3.35, sign test p = 0.057)**.
-Softsign (-0.27) and leaky ReLU (-0.53) are level with `tanh`; hardtanh is 1.60 points lower and does not advance. No
-unbounded activation blew up. SiLU's lead is not significant at 95%, and it is the best of four tries, so it needs
-the 6-copy confirmation. The joker-moves arm failed. After the fidget-tax fix the agent spends 85-92% of its
+Against the other two finished `tanh` panels its lead is smaller: +1.07 over Run A
+(22.30%) and +1.27 over the FP32 baseline (22.10%). Softsign (-0.27) and leaky ReLU (-0.53) are level with `tanh`;
+hardtanh is 1.60 points lower and does not advance. No unbounded activation blew up. SiLU's lead is not significant at
+95%, and it is the best of four tries, so it needs the 6-copy confirmation. The joker-moves arm failed. After the fidget-tax fix the agent spends 85-92% of its
 environment steps shuffling jokers. `jm_tanh` was stopped by the owner at 37 min. **`jm_softsign` ran to 100M and
-collapsed: 2.03% on V3_DEV (61 of 3,000), against 21.47% for the same activation without joker moves.**
+collapsed: 2.03% on V3_DEV (61 of 3,000), against 21.47% for the same activation without joker moves.** The cause is
+not isolated (see the joker-moves section).
 
 ## No-AO activation screen (100M, V3_DEV, 3 copies x 1,000 deals)
 
@@ -29,6 +31,27 @@ collapsed: 2.03% on V3_DEV (61 of 3,000), against 21.47% for the same activation
 
 Verdict rule (prereg): ADVANCE when no copy collapses (under 16%), no guard stop, and the point estimate is at least
 -1.0 point from Run B.
+
+**Blinds beaten counts only blinds played and won, not skipped blinds**, so a policy that skips more blinds scores
+fewer "blinds beaten" for the same progress. The blinds gaps above are mostly skips:
+
+| Batch | Blinds beaten | Blinds skipped per game | Beaten + skipped |
+| --- | --- | --- | --- |
+| Run B | 14.02 | 4.79 | 18.81 |
+| silu | 14.05 | 4.99 | 19.04 |
+| softsign | 13.56 | 5.09 | 18.65 |
+| leaky_relu | 13.50 | 5.16 | 18.66 |
+| hardtanh | 13.98 | 4.59 | 18.56 |
+
+Softsign and leaky ReLU skip 0.30-0.37 more blinds per game than Run B, which covers most of their 0.46-0.52 blinds
+gap. Within each batch the copies trade the two off (softsign s1: 14.08 beaten, 4.57 skipped; s2: 13.31, 5.33). The
+copy-level sd of blinds beaten (0.3-0.6) is as large as the gaps, and the deal-clustered interval treats the three
+copies as fixed, so the blinds intervals understate the seed-to-seed spread. Progress (boss pass rates below) differs
+by much less.
+
+Against the other finished `tanh` panels (same deals, paired the same way): SiLU +1.07 [-0.57, +2.70] vs Run A
+(22.30%) and +1.27 [-0.46, +2.99] vs the FP32 baseline `v3_noao100m` (22.10%); softsign -0.83 and -0.63. Run B is
+the lowest of the three `tanh` panels, so the comparison with Run B flatters every new activation by 0.4-0.6 points.
 
 Boss pass rate by ante (pooled, share of the 3,000 games that beat that ante's Boss Blind):
 
@@ -77,10 +100,9 @@ its wall time), three copies at once.
   comparisons inflates its edge (one false "better" in 20 per comparison at 95%). The 60M checkpoint points the same
   way (+0.87), which is weak support from the same three copies, not independent evidence.
 - **The comparison carries the merged stack.** Run B trained at `902c860f`; every batch here trained at `d05902b1`
-  (the joker-moves merge plus the `--slot-act` code) with another native module. Softsign and leaky ReLU both lose
-  about half a blind per game with intervals that exclude zero, while hardtanh and SiLU do not. A stack effect would
-  hit all four alike, so this pattern points at the activations rather than the stack, but a `noao_tanh` run at
-  `d05902b1` is the only way to separate them.
+  (the joker-moves merge plus the `--slot-act` code) with another native module. A `noao_tanh` run at `d05902b1`
+  is the only way to separate the activation from the stack. The blinds-beaten gaps of softsign and leaky ReLU come
+  mostly from skipping more blinds, not from earlier exits.
 - **Speed.** The bounded cheap activations are faster per step: hardtanh +19% and softsign +13% over Run B. SiLU
   is +6%. Speed does not change the win-rate verdicts.
 
@@ -131,29 +153,39 @@ moves and 99.4 undos per game and hit the move cap 86,352 times (28.8 per game).
 Boss pass rate by ante: .961 / .931 / .895 / .809 / .572 / .280 / .106 / .020 (Run B .978 / .958 / .946 / .902 /
 .783 / .614 / .408 / .217). The agent survives the early antes and falls away from Ante 5 on.
 
-Joker-order check (pooled, 76,626 searched hands): 72.2% of hands on a best order, 196 blinds lost after a hand a best
-order would have won, 0 incomplete. The order quality is not the problem; the agent reorders constantly and plays
-weakly.
+Joker-order check (pooled; the readout comes from `v3_eval.py --summary-only`, because `joker_order_check.py` is a
+module without a command line): 72.2% of searched hands on a best order, 196 blinds lost after a hand a best order
+would have won, 0 incomplete. For comparison, without joker moves: Run B 67.6% and 250 lost blinds; softsign 67.0% /
+258; leaky ReLU 66.9% / 260; hardtanh 67.7% / 242; SiLU 67.6% / 230. The orders are better than without moves, and
+fewer blinds are lost to order (on far fewer blinds reached), so order quality is not why the agent fails: it reorders
+constantly and plays weakly.
 
-**Why it fails, as a hypothesis.** Fix B makes a joker move cost no budget and Fix A gives it no entropy bonus.
-What is left to discourage a move is at most the discount over the extra sub-steps, if the buffer discounts them at
-all (not checked here); either way it is small. The policy shuffles freely, its real-action entropy falls early
-(-0.8 by 30M against -1.6 for Run B), and it learns to play on far fewer real decisions per unit of wall time.
-This is a loophole in the training setup (the stall pattern in the project's glossary): a failure to write up, not a
-result, and a regression from the pre-fix run (17.00%). The clean comparison is against `noao_softsign` (same
-commit, module, switches and activation; only `--joker-moves` differs): -19.4 points. The pre-fix comparison also
-changes the trainer stack and the engine build, so it is descriptive.
+**What this does and does not show.** Joker moves on this stack collapse: -19.4 points against `noao_softsign`, the
+clean pair (same commit, module, switches and activation; only `--joker-moves` differs). The cause is not isolated.
+`jm_softsign` differs from the pre-fix run (17.00%) in more than Fix A/B: the 24-hunk merge of joker moves into the
+Metal NA trainer and AMX actor, fast tanh, the engine build and the activation. Fix A/B had not run at scale on any
+stack before tonight. Two candidates:
+1. **The incentive design of Fix A/B.** A joker move costs no budget (Fix B) and earns no entropy bonus (Fix A).
+   What is left to discourage it is at most the discount over the extra sub-steps, if the buffer discounts them at
+   all (not checked). A policy could then shuffle for free.
+2. **A fault in the merged NA/AMX move path** (for example in how sub-steps are stored, masked or trained on
+   `d05902b1`), which the unit tests and the Astra review would not catch at 100M scale.
+
+The pattern matches the stall failure in the project's glossary, so it is written up as a failure, not a result.
+One logged detail, not a cause: every JM log shows `SwapJokersLeft` 0 and only `SwapJokersRight` non-zero. The
+pre-fix run's log shows the same (0 and 0.155), so this is most likely how move sub-steps are labelled, not new.
 
 ## Recommendation
 
 1. **Advance SiLU to the 6-copy confirmation**, with a `noao_tanh` arm at the same commit (`d05902b1`) in the same
    night as the control this screen lacked: SiLU s1-s6 and `tanh` s1-s6, about 2 x 2 batches of about 55 min.
-2. **Softsign as the speed option.** Its win rate is level with `tanh` and it trains 13% faster, but it loses half a
-   blind per game. Worth a confirmation only if training speed becomes the limit.
-3. **Do not run more joker-moves batches until the fidgeting is fixed; treat Fix A/B as a regression.** The
-   pre-fix run (17.00%) beat the fixed one (2.03%) by 15 points. One direction to design and review first:
-   give move sub-steps some cost again (budget, entropy or a tighter move cap than `max(10, 2 x jokers)`), then check
-   the sub-step share in a short run before any 100M batch. That is a change to the training setup and needs the
-   owner's decision.
+2. **Softsign as the speed option.** Its win rate is level with `tanh` (-0.27 vs Run B, -0.83 vs Run A) and it
+   trains 13% faster; its lower blinds-beaten count comes mostly from skipping more blinds. Worth a confirmation only
+   if training speed becomes the limit.
+3. **No more 100M joker-moves batches until the collapse is explained.** Proposed next step, for the owner to approve:
+   a short discriminating run (about 10M real steps, 3 copies, about 30-40 min) of `jm_tanh` on the pre-merge
+   `v3-joker-moves` code with Fix A/B (`4704d762`, its own native module) against the same on `d05902b1`. If the
+   sub-step share climbs on both, the incentive design is the cause; if only on `d05902b1`, the merge is. The
+   sub-step share at 10M already separated the copies tonight (`jm_tanh` s2 0.63, `jm_softsign` s1 and s3 0.77-0.79).
 4. **Not advanced:** hardtanh (-1.60 points at 100M, and behind `tanh` at every milestone) and leaky ReLU (level on
    win rate, but no better than softsign and slower).
