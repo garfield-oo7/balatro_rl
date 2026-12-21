@@ -154,6 +154,11 @@ class V3ActorExtractor(CombinedExtractor):
 
 def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
     """Exact Shannon entropy over `ent_mask`, returning 0 with exact zero gradient on rows with no legal entries."""
+    return _masked_entropy_lse(logits, ent_mask)[0]
+
+
+def _masked_entropy_lse(logits: th.Tensor, ent_mask: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+    """(entropy, log-sum-exp) over `ent_mask`; both 0 with exact zero gradient on rows with no legal entries."""
     any_legal = ent_mask.any(dim=-1, keepdim=True)
     with th.no_grad():
         max_v = logits.masked_fill(~ent_mask, -float("inf")).amax(dim=-1, keepdim=True)
@@ -166,7 +171,8 @@ def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
     lsm = th.where(ent_mask, shifted - log_sum, th.zeros_like(logits))
     p = th.where(ent_mask, exp_s / safe_sum, th.zeros_like(logits))
     ent = -(p * lsm).sum(dim=-1)
-    return th.where(any_legal.squeeze(-1), ent, th.zeros_like(ent))
+    any_row = any_legal.squeeze(-1)
+    return th.where(any_row, ent, th.zeros_like(ent)), (max_v + log_sum).squeeze(-1)
 
 
 def _masked_lse(logits: th.Tensor, mask: th.Tensor) -> th.Tensor:
@@ -192,10 +198,12 @@ def _jm_effective_entropy(logits: th.Tensor, legal: th.Tensor, real: th.Tensor) 
     actions. 1 - p_M = exp(lse_real - lse_legal) stays exact in log space as p_M -> 1 and underflows to 0, never NaN.
     Rows without a legal move keep H_real exactly (weight 1.0); rows without a legal real action (move sub-steps) get 0.
     """
-    h_real = _masked_real_entropy(logits, real)
+    h_real, lse_real = _masked_entropy_lse(logits, real)
     weighted = (legal & ~real).any(dim=-1) & real.any(dim=-1)
-    s = th.exp(_masked_lse(logits, real) - _masked_lse(logits, legal))
-    return h_real * th.where(weighted, s, th.ones_like(s))
+    # Mask the exponent, not exp's output: on an unweighted row lse_real - lse_legal can exceed 88 (a sub-step whose
+    # legal logits sit below -88), exp overflows to inf and where()'s zero upstream gradient times inf is NaN.
+    log_s = th.where(weighted, lse_real - _masked_lse(logits, legal), th.zeros_like(h_real))
+    return h_real * th.exp(log_s)
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):

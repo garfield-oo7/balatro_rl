@@ -26,8 +26,11 @@ recipe, and joker moves are the only open route to network-learned joker order w
   `8eb474ef`, the screen's module. Only the `.so` is extracted into `run/native/python/balatro_native/`.
 - Stack: Run B's (`BALATRO_METAL_NA=1`, fast `tanh` on the GPU trainer and the CPU actor), set by
   `launchers/train_batch.sh` for every arm, as in the screen. SiLU itself uses exact `exp`; the trunk's `tanh` uses
-  the fast one in both arms. If a fast-SiLU option is added before tonight, it stays **off**: the screen measured
-  exact SiLU, and this run confirms that.
+  the fast one in both arms. The fast-SiLU option (`BALATRO_METAL_FAST_SILU`, `BALATRO_AMX_FAST_SILU`, added 21 Dec
+  from the Neon perf review, recorded in the manifest and enforced on `--resume`) stays **off**: `train_batch.sh` sets
+  both to `0`, because the screen measured exact SiLU and this run confirms that. Turning it on is a separate owner
+  decision. Its measured error is at most 1.3e-6 (CPU kernel, |x| <= 100); the review's speed estimate (about 95k to
+  about 103k steps/s on the SiLU arm) was not re-measured here, because the Mac was on battery.
 - Recipe: the screen's, unchanged (`launchers/train_batch.sh`): 8 envs x 1,024 steps, batch 2,048, 5 epochs, lr
   3e-4 -> 3e-5, entropy 0.03 -> 0.005 over 100M, gamma 0.99, lambda 0.95, `--norm-reward`, `--keep-ckpt 2
   --keep-ckpt-at 30000000 60000000`.

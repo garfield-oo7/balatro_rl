@@ -17,7 +17,8 @@ PY=".venvs/py-j130-fast/bin/python"
 export PYTHONPATH="$J/run/native/python"
 # Run B's stack, as in the screen (both arms; SiLU itself uses exact exp, the trunk's tanh uses the fast one)
 export BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PINGPONG=1 BALATRO_AMX_THREADS=2 \
-  BALATRO_GPU_FLOCK=1 BALATRO_METAL_NA=1 BALATRO_METAL_FAST_TANH=1 BALATRO_AMX_FAST_TANH=1
+  BALATRO_GPU_FLOCK=1 BALATRO_METAL_NA=1 BALATRO_METAL_FAST_TANH=1 BALATRO_AMX_FAST_TANH=1 \
+  BALATRO_METAL_FAST_SILU=0 BALATRO_AMX_FAST_SILU=0   # exact SiLU, as the screen measured (prereg)
 if [ "$MODE" = smoke ]; then RUN="smoke_silucf_$ARM"; STEPS=16384; SEEDS=${SEEDS%% *}; else RUN="v3_silucf_$ARM"; fi
 L="logs/$B"; mkdir -p "$L"; rm -f "$L/guard.STOPPED"
 WINDOW_END=$(TZ=Asia/Singapore date -j -f "%Y-%m-%d %H:%M:%S" "$(TZ=Asia/Singapore date -v+8H +%Y-%m-%d) 07:50:00" +%s)

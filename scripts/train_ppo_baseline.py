@@ -695,6 +695,42 @@ def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
                 f"started on")
 
 
+FAST_SILU_FLAGS = (("metal_fast_silu", "BALATRO_METAL_FAST_SILU"), ("amx_fast_silu", "BALATRO_AMX_FAST_SILU"))
+
+
+def want_fast_silu(p, args, old_v3: dict | None) -> dict[str, bool]:
+    """BALATRO_METAL_FAST_SILU / BALATRO_AMX_FAST_SILU ('0' or '1', default 0): the opt-in fast SiLU kernels of the
+    --slot-act silu slot head in the Metal trainer and the AMX rollout actor. A new run may set them only with
+    --slot-act silu. A --resume must set them as its first manifest recorded them; a manifest without the keys (before
+    21 Dec 2026) trained with exact SiLU."""
+    import v3_amx
+    import v3_metal_train
+    env = {"metal_fast_silu": v3_metal_train.metal_fast_silu_enabled(), "amx_fast_silu": v3_amx.amx_fast_silu_enabled()}
+    want = {}
+    for key, var in FAST_SILU_FLAGS:
+        if old_v3 is not None:
+            was = bool(old_v3.get(key, False))
+            if was != env[key]:
+                p.error(f"--resume: this run trained with v3.{key}={was}; {'set' if was else 'unset'} {var}=1 to resume it")
+            want[key] = was
+        else:
+            if env[key] and getattr(args, "slot_act", "tanh") != "silu":
+                p.error(f"{var}=1 requires --slot-act silu")
+            want[key] = env[key]
+    return want
+
+
+def apply_fast_silu(p, model, manifest: dict, want: dict[str, bool], actual_metal: bool, actual_amx: bool) -> None:
+    """Hand the resolved fast-SiLU flags to the Metal trainer and AMX actor and record them in manifest['v3']."""
+    have = {"metal_fast_silu": actual_metal, "amx_fast_silu": actual_amx}
+    for key, var in FAST_SILU_FLAGS:
+        if want[key] and not have[key]:
+            backend = "native Metal trainer" if key.startswith("metal") else "AMX rollout actor"
+            p.error(f"{var}=1 (v3.{key}) needs the {backend}, which this run does not use")
+        setattr(model.policy, f"_balatro_force_{key}", bool(want[key]))
+        manifest["v3"][key] = bool(want[key])
+
+
 def check_effective_v3(model, args, sched) -> dict:
     """v3: what the built or loaded model and env will actually use, against the flags (which a --resume has already
     matched to the first manifest); any difference stops the run. Returns the effective values for the manifest."""
@@ -1031,6 +1067,7 @@ def main() -> None:
     v3_want_metal_fast_tanh = False
     v3_want_metal_na = False
     v3_want_amx_fast_tanh = False
+    v3_want_fast_silu = {key: False for key, _ in FAST_SILU_FLAGS}
     v3_resume_manifest = None
     import v3_metal_train
     metal_na_env = v3_metal_train.metal_na_enabled()
@@ -1118,6 +1155,12 @@ def main() -> None:
                 p.error("BALATRO_METAL_NA=1 requires the native Metal trainer (BALATRO_MPS_HYBRID=1, BALATRO_METAL_TRAIN=1, --policy v3, --obs-version v3, --device cpu)")
             v3_want_metal_na = v3_want_metal and metal_na_env
             v3_want_amx_fast_tanh = v3_want_amx and amx_fast_tanh_env
+        v3_want_fast_silu = want_fast_silu(
+            p, args, (v3_resume_manifest.get("v3") or {}) if v3_resume_manifest is not None else None)
+    else:
+        import v3_amx
+        if v3_metal_train.metal_fast_silu_enabled() or v3_amx.amx_fast_silu_enabled():
+            p.error("BALATRO_METAL_FAST_SILU / BALATRO_AMX_FAST_SILU require --policy v3 with --slot-act silu")
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
@@ -1173,6 +1216,7 @@ def main() -> None:
                           "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
                           "mps_hybrid": False, "amx_actor": False, "metal_train": False,
                           "metal_fast_tanh": False, "metal_na": False, "amx_fast_tanh": False,
+                          "metal_fast_silu": False, "amx_fast_silu": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
@@ -1240,6 +1284,7 @@ def main() -> None:
             manifest["v3"]["metal_fast_tanh"] = actual_metal_fast_tanh
             manifest["v3"]["metal_na"] = actual_metal_na
             manifest["v3"]["amx_fast_tanh"] = actual_amx_fast_tanh
+            apply_fast_silu(p, model, manifest, v3_want_fast_silu, actual_metal, actual_amx)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
@@ -1304,6 +1349,7 @@ def main() -> None:
             model.policy._balatro_force_metal_fast_tanh = actual_metal_fast_tanh
             model.policy._balatro_force_metal_na = actual_metal_na
             model.policy._balatro_force_amx_fast_tanh = actual_amx_fast_tanh
+            apply_fast_silu(p, model, manifest, v3_want_fast_silu, actual_metal, actual_amx)
             if actual_mps:
                 model._ensure_mps_hybrid()         # verify backend initializes cleanly before writing manifest.json
             manifest["v3"]["mps_hybrid"] = actual_mps

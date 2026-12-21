@@ -644,6 +644,31 @@ static inline float2 clamped_fast_tanh_f2(float2 x) {
     return select(t, x, isnan(x));
 }
 
+// Opt-in (BALATRO_METAL_FAST_SILU=1, --slot-act silu) fast SiLU: fast::exp and fast::divide on x clamped to
+// [-80, 20]; x < -80 gives 0, x > 20 gives x, NaN stays NaN. The backward recomputes from the saved pre-activation.
+static inline float2 fast_silu_f2(float2 x) {
+    float2 c = clamp(x, float2(-80.0f), float2(20.0f));
+    float2 e = metal::fast::exp(-c);
+    float2 y = metal::fast::divide(x, float2(1.0f) + e);
+    y = select(y, float2(0.0f), x < float2(-80.0f));
+    y = select(y, x, x > float2(20.0f));
+    return select(y, x, isnan(x));
+}
+
+static inline void fast_silu_bwd_f2(float2 x, thread float2& h_val, thread float2& d_val) {
+    // silu'(x) = sig + x sig (1 - sig), and 1 - sig = e sig with e = exp(-x), so d = sig + h e sig.
+    float2 c = clamp(x, float2(-80.0f), float2(20.0f));
+    float2 e = metal::fast::exp(-c);
+    float2 sig = metal::fast::divide(float2(1.0f), float2(1.0f) + e);
+    float2 h = x * sig;
+    float2 d = fma(h, e * sig, sig);
+    bool2 lo = x < float2(-80.0f);
+    bool2 hi = x > float2(20.0f);
+    bool2 nn = isnan(x);
+    h_val = select(select(select(h, float2(0.0f), lo), x, hi), x, nn);
+    d_val = select(select(select(d, float2(0.0f), lo), float2(1.0f), hi), x, nn);
+}
+
 template <int ACT_MODE>
 static inline float2 slot_act_f2(float2 x) {
     if (ACT_MODE == 2) return x / (float2(1.0f) + fabs(x));
@@ -653,6 +678,7 @@ static inline float2 slot_act_f2(float2 x) {
         return select(c, x, isnan(x));
     }
     if (ACT_MODE == 5) return x / (float2(1.0f) + exp(-x));
+    if (ACT_MODE == 6) return fast_silu_f2(x);
     return (ACT_MODE == 1) ? clamped_fast_tanh_f2(x) : tanh(x);
 }
 
@@ -774,9 +800,9 @@ static inline void slot_fwd_paired_f2_impl(
             }
             float2 hpv = slot_act_f2<ACT_MODE>(p);
             float2 hdv = slot_act_f2<ACT_MODE>(d);
-            // SiLU (ACT_MODE==5) is non-invertible from h; save pre-activation x for exact backward!
-            h_out[b_base_h + s * 32 + lane] = (ACT_MODE == 5) ? p : hpv;
-            h_out[b_base_h + (s + nc) * 32 + lane] = (ACT_MODE == 5) ? d : hdv;
+            // SiLU (ACT_MODE 5 exact, 6 fast) is non-invertible from h; save the pre-activation x for the backward.
+            h_out[b_base_h + s * 32 + lane] = (ACT_MODE >= 5) ? p : hpv;
+            h_out[b_base_h + (s + nc) * 32 + lane] = (ACT_MODE >= 5) ? d : hdv;
             float sp = simd_sum(fma(hpv.x, w2v.x, hpv.y * w2v.y));
             float sd = simd_sum(fma(hdv.x, w2v.x, hdv.y * w2v.y));
             if (lane == 0) {
@@ -788,7 +814,7 @@ static inline void slot_fwd_paired_f2_impl(
             #pragma unroll
             for (int k = 0; k < 5; k++) a = fma(simd_shuffle(my_val, (ushort)(15 + k)), wmn[k], a);
             float2 hv = slot_act_f2<ACT_MODE>(a);
-            h_out[b_base_h + s * 32 + lane] = (ACT_MODE == 5) ? a : hv;
+            h_out[b_base_h + s * 32 + lane] = (ACT_MODE >= 5) ? a : hv;
             float sp = simd_sum(fma(hv.x, w2v.x, hv.y * w2v.y));
             if (lane == 0) out[b_base_out + s] = sp + b2_val;
         }
@@ -864,10 +890,15 @@ DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_softsign, 2)
 DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_leaky_relu, 3)
 DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_hardtanh, 4)
 DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_silu, 5)
+DEFINE_SLOT_FWD_KERNEL(slot_fwd_paired_f2_silu_fast, 6)
 
 // 11. Paired Play+Discard float2 SIMDgroup SlotHead Backward (1 TG per hand -> zero tail imbalance!)
 template <int BWD_MODE>
 static inline void slot_bwd_act_f2(float2 saved, thread float2& h_val, thread float2& d_val) {
+    if (BWD_MODE == 5) {
+        fast_silu_bwd_f2(saved, h_val, d_val);
+        return;
+    }
     if (BWD_MODE == 4) {
         float2 sig = float2(1.0f) / (float2(1.0f) + exp(-saved));
         h_val = saved * sig;
@@ -1060,6 +1091,7 @@ DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_softsign, 1)
 DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_leaky_relu, 2)
 DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_hardtanh, 3)
 DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_silu, 4)
+DEFINE_SLOT_BWD_KERNEL(slot_bwd_paired_f2_silu_fast, 5)
 
 // 12a. Stage-1 parallel split-bucket reduction of slot part_gw (n_buckets, 25, 64) -> part_red (8, 25, 64)
 //      25 x 8 = 200 TGs x 64 threads -> 100% coalesced, fills all 16 GPU cores!
@@ -2075,134 +2107,22 @@ kernel void adv_norm_stats(
 // joker_moves entropy bonus: H_eff = (1 - p_M) * H_real(q) = H_full - H_2(p_M), where p_M is the probability of the
 // legal move actions and q the policy renormalised over legal real (committing) actions. Move sub-steps get 0.
 // The (1 - p_M) weight makes the bonus shrink as the policy moves more, so fidgeting cannot farm it.
-// compute_real_ent_from_vals gives q, H_real and whether a listed move action is legal (out_has_mv).
-inline void compute_real_ent_from_vals(
-    thread const float* vals, thread const uchar* mks,
-    threadgroup const int* tg_mva, int mv_cnt,
-    thread uchar* mke, thread float* q_v, thread float* lsme_v,
-    threadgroup float* tg_max, threadgroup float* tg_sum,
-    threadgroup float* tg_ent, threadgroup float* tg_mp,
-    thread float& out_max_e, thread float& out_log_sum_e,
-    thread float& out_H_e, thread float& out_sum_qe, thread bool& out_any_ent, thread bool& out_has_mv,
-    uint tid, uint lane, uint sid)
-{
-    float local_max = -INFINITY;
-    float local_cnt = 0.0f;
-    float local_mv = 0.0f;
-    #pragma unroll
-    for (int i = 0; i < 9; i++) {
-        int a = i * 256 + (int)tid;
-        uchar me = mks[i];
-        if (me && mv_cnt > 0) {
-            for (int k = 0; k < mv_cnt; k++) {
-                if (tg_mva[k] == a) { me = 0; break; }
-            }
-        }
-        mke[i] = me;
-        if (me) {
-            local_cnt += 1.0f;
-            local_max = max(local_max, vals[i]);
-        } else if (mks[i]) {
-            local_mv += 1.0f;
-        }
-    }
-    float smax = simd_max(local_max);
-    float scnt = simd_sum(local_cnt);
-    float smv = simd_sum(local_mv);
-    if (lane == 0) { tg_max[sid] = smax; tg_sum[sid] = scnt; tg_mp[sid] = smv; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sid == 0) {
-        float x = simd_max((lane < 8) ? tg_max[lane] : -INFINITY);
-        float c = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
-        float m = simd_sum((lane < 8) ? tg_mp[lane] : 0.0f);
-        if (lane == 0) { tg_max[0] = x; tg_sum[0] = c; tg_mp[0] = m; }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    float cnt_e = tg_sum[0];
-    float max_e = tg_max[0];
-    out_has_mv = tg_mp[0] > 0.0f;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (cnt_e == 0.0f) {
-        out_any_ent = false;
-        out_max_e = 0.0f;
-        out_log_sum_e = 0.0f;
-        out_H_e = 0.0f;
-        out_sum_qe = 0.0f;
-        return;
-    }
-    if (!isfinite(max_e)) {
-        out_any_ent = true;
-        out_max_e = max_e;
-        out_log_sum_e = NAN;
-        out_H_e = NAN;
-        out_sum_qe = NAN;
-        #pragma unroll
-        for (int i = 0; i < 9; i++) {
-            q_v[i] = NAN;
-            lsme_v[i] = NAN;
-        }
-        return;
-    }
-    float local_se = 0.0f;
-    #pragma unroll
-    for (int i = 0; i < 9; i++) {
-        if (mke[i]) local_se += exp(vals[i] - max_e);
-    }
-    float sse = simd_sum(local_se);
-    if (lane == 0) tg_sum[sid] = sse;
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sid == 0) {
-        float x = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
-        if (lane == 0) tg_sum[0] = x;
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    float log_sum_e = log(tg_sum[0]);
-    float local_ent = 0.0f;
-    float local_mp = 0.0f;
-    #pragma unroll
-    for (int i = 0; i < 9; i++) {
-        if (mke[i]) {
-            float lsm = (vals[i] - max_e) - log_sum_e;
-            float q = exp(lsm);
-            lsme_v[i] = lsm;
-            q_v[i] = q;
-            local_ent -= q * lsm;
-            local_mp += q;
-        }
-    }
-    float sent = simd_sum(local_ent);
-    float smp  = simd_sum(local_mp);
-    if (lane == 0) { tg_ent[sid] = sent; tg_mp[sid] = smp; }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    if (sid == 0) {
-        float xe = simd_sum((lane < 8) ? tg_ent[lane] : 0.0f);
-        float xm = simd_sum((lane < 8) ? tg_mp[lane]  : 0.0f);
-        if (lane == 0) { tg_ent[0] = xe; tg_mp[0] = xm; }
-    }
-    threadgroup_barrier(mem_flags::mem_threadgroup);
-    out_any_ent = true;
-    out_max_e = max_e;
-    out_log_sum_e = log_sum_e;
-    out_H_e = tg_ent[0];
-    out_sum_qe = tg_mp[0];
-}
-
 inline void write_logits_grad(
-    thread const float* p_v, thread const float* lsm_v, thread const uchar* mks,
-    thread const float* q_v, thread const float* lsme_v, thread const uchar* mke,
+    thread const float* p_v, thread const float* lsm_v, thread const uchar* mks, thread const uchar* mke,
     device const float* mn, device const float* elg, device const uchar* mk,
     device const int* sh_offs, device const int* sh_a,
     device const int* mv_offs, device const int* mv_a,
     device float* gblg, device float* gso,
     device float* g_z_shop, device float* g_z_move,
     device float* part_gmw, threadgroup float (*tg_mw)[5], threadgroup const int* tg_mva, int mv_cnt,
-    float max_v, float log_sum, float max_e, float log_sum_e, float H_e, float sum_qe,
-    float g_lp, float g_ent_eff, bool jm_w, float s_e,
+    float max_v, float log_sum, float H_out, float sum_p, float log_s,
+    float g_lp, float g_ent_eff, bool jm_w,
     int act, int hrow, uchar is_sub, uchar is_shop, uint b, uint tid, uint lane, uint sid)
 {
-    // jm_w (a legal move on a top-level row): d H_eff / d z_a = s_e * dH_real/dz_a + p_a * (1 - s_e) * H_real for a
-    // real action, and -p_k * s_e * H_real for a move action k, with s_e = 1 - p_M.
-    float pm_e = 1.0f - s_e;
+    // Entropy gradients, with p and lsm = log p over the legal actions and H_out the bonus the forward pass computed.
+    // No legal move: d H / d z_a = -p_a ((lsm_a + 1) + H - sum_p), the exact gradient of -sum p lsm as computed.
+    // jm_w (a legal move on a top-level row, H_out = H_eff = ent_r + s_r log s_r): -p_a ((lsm_a - log s_r) + H_eff)
+    // for a real action a and -p_k H_eff for a move action k.
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
     float l_gmw[5] = {0,0,0,0,0};
 
@@ -2216,8 +2136,8 @@ inline void write_logits_grad(
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
                 gl = g_lp * d_lp;
                 if (mke[i] && g_ent_eff != 0.0f) {
-                    float d_ent = -q_v[i] * ((lsme_v[i] + 1.0f) + H_e - sum_qe);
-                    if (jm_w) d_ent = s_e * d_ent + p * pm_e * H_e;
+                    float d_ent = jm_w ? (-p * ((lsm_v[i] - log_s) + H_out))
+                                       : (-p * ((lsm_v[i] + 1.0f) + H_out - sum_p));
                     gl += g_ent_eff * d_ent;
                 }
             }
@@ -2256,7 +2176,7 @@ inline void write_logits_grad(
                 float p = exp(lsm);
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
                 gl = g_lp * d_lp;
-                if (jm_w && g_ent_eff != 0.0f) gl += g_ent_eff * (-p * s_e * H_e);
+                if (jm_w && g_ent_eff != 0.0f) gl += g_ent_eff * (-p * H_out);
             }
             g_z_move[r] = gl;
         }
@@ -2284,10 +2204,8 @@ inline void write_logits_grad(
                             if (tg_mva[k] == a) { is_mv_a = true; break; }
                         }
                         if (!is_mv_a) {
-                            float lsme = (elg[a] - max_e) - log_sum_e;
-                            float q = exp(lsme);
-                            float d_ent = -q * ((lsme + 1.0f) + H_e - sum_qe);
-                            if (jm_w) d_ent = s_e * d_ent + p * pm_e * H_e;
+                            float d_ent = jm_w ? (-p * ((lsm - log_s) + H_out))
+                                               : (-p * ((lsm + 1.0f) + H_out - sum_p));
                             gl += g_ent_eff * d_ent;
                         }
                     }
@@ -2305,7 +2223,7 @@ inline void write_logits_grad(
                 float p = exp(lsm);
                 float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
                 gl = g_lp * d_lp;
-                if (jm_w && g_ent_eff != 0.0f) gl += g_ent_eff * (-p * s_e * H_e);
+                if (jm_w && g_ent_eff != 0.0f) gl += g_ent_eff * (-p * H_out);
             }
             g_z_move[r] = gl;
         }
@@ -2458,12 +2376,21 @@ inline void logits_ppo(
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float log_sum = log(tg_sum[0]);
 
+    // Pass 3: the entropy H_full and sum p over the legal actions and, on a top-level row that lists moves, the real
+    // (non-move) part: ent_r = -sum_R p lsm, s_r = sum_R p = 1 - p_M, the real count and the legal-move count.
+    // H_eff = s_r * H_real(q) with q = p / s_r on R, and log q = lsm - log s_r, so H_eff = ent_r + s_r log s_r:
+    // no second softmax over the real actions. s_r == 0 (every real p underflowed) gives H_eff = ent_r = 0;
+    // a NaN logit makes s_r NaN and H_eff NaN.
+    bool chk = !is_sub && mv_cnt > 0;
     float lsm_v[9];
     float p_v[9];
+    uchar mke[9];
     float local_ent = 0.0f;
     float local_mp = 0.0f;
+    float l_entr = 0.0f, l_sr = 0.0f, l_cntr = 0.0f, l_mvl = 0.0f;
     #pragma unroll
     for (int i = 0; i < 9; i++) {
+        uchar me = is_sub ? 0 : mks[i];
         if (mks[i]) {
             float lsm = (vals[i] - max_v) - log_sum;
             float p = exp(lsm);
@@ -2471,52 +2398,63 @@ inline void logits_ppo(
             p_v[i] = p;
             local_ent -= p * lsm;
             local_mp += p;
+            if (chk) {
+                int a = i * 256 + (int)tid;
+                for (int k = 0; k < mv_cnt; k++) {
+                    if (tg_mva[k] == a) { me = 0; break; }
+                }
+                if (me) { l_entr -= p * lsm; l_sr += p; l_cntr += 1.0f; } else { l_mvl += 1.0f; }
+            }
         }
+        mke[i] = me;
     }
     float sent = simd_sum(local_ent);
     float smp  = simd_sum(local_mp);
-    if (lane == 0) { tg_ent[sid] = sent; tg_mp[sid] = smp; }
+    // tg_mw is free until write_logits_grad, which runs after the barrier that follows the loss block below.
+    float r_entr = chk ? simd_sum(l_entr) : 0.0f;
+    float r_sr   = chk ? simd_sum(l_sr)   : 0.0f;
+    float r_cntr = chk ? simd_sum(l_cntr) : 0.0f;
+    float r_mvl  = chk ? simd_sum(l_mvl)  : 0.0f;
+    if (lane == 0) {
+        tg_ent[sid] = sent; tg_mp[sid] = smp;
+        tg_mw[sid][0] = r_entr; tg_mw[sid][1] = r_sr; tg_mw[sid][2] = r_cntr; tg_mw[sid][3] = r_mvl;
+    }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
         float x_ent = simd_sum((lane < 8) ? tg_ent[lane] : 0.0f);
         float x_mp  = simd_sum((lane < 8) ? tg_mp[lane]  : 0.0f);
+        float x_e = 0.0f, x_s = 0.0f, x_c = 0.0f, x_m = 0.0f;
+        if (chk) {
+            x_e = simd_sum((lane < 8) ? tg_mw[lane][0] : 0.0f);
+            x_s = simd_sum((lane < 8) ? tg_mw[lane][1] : 0.0f);
+            x_c = simd_sum((lane < 8) ? tg_mw[lane][2] : 0.0f);
+            x_m = simd_sum((lane < 8) ? tg_mw[lane][3] : 0.0f);
+        }
         if (lane == 0) {
             tg_ent[0] = x_ent;
             tg_mp[0]  = x_mp;
+            tg_mw[0][0] = x_e; tg_mw[0][1] = x_s; tg_mw[0][2] = x_c; tg_mw[0][3] = x_m;
         }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
-    // Entropy distribution over legal real committing actions (excludes MoveJoker & move substeps)
-    uchar mke[9];
-    float q_v[9];
-    float lsme_v[9];
-    float max_e = max_v, log_sum_e = log_sum, H_e = tg_ent[0], sum_qe = tg_mp[0];
+    // Entropy bonus: H_full without a listed move, 0 on a sub-step or a row with no legal real action, else H_eff
+    // when a listed move is legal (jm_w) and H_real == H_full when none is.
+    float H_full = tg_ent[0], sum_p = tg_mp[0];
     bool any_ent = any_legal;
     bool has_mv = false;
+    float ent_r = 0.0f, s_r = 0.0f;
     if (is_sub) {
         any_ent = false;
-        H_e = 0.0f;
-        sum_qe = 0.0f;
-        #pragma unroll
-        for (int i = 0; i < 9; i++) mke[i] = 0;
-    } else if (mv_cnt > 0) {
-        compute_real_ent_from_vals(vals, mks, tg_mva, mv_cnt, mke, q_v, lsme_v,
-                                   tg_max, tg_sum, tg_ent, tg_mp,
-                                   max_e, log_sum_e, H_e, sum_qe, any_ent, has_mv,
-                                   tid, lane, sid);
-    } else {
-        #pragma unroll
-        for (int i = 0; i < 9; i++) {
-            mke[i] = mks[i];
-            q_v[i] = p_v[i];
-            lsme_v[i] = lsm_v[i];
-        }
+    } else if (chk) {
+        ent_r = tg_mw[0][0];
+        s_r = tg_mw[0][1];
+        any_ent = tg_mw[0][2] > 0.0f;
+        has_mv = tg_mw[0][3] > 0.0f;
     }
-    // s_e = 1 - p_M = exp(lse_real - lse_legal): exact in log space, underflows to 0 (never NaN) as p_M -> 1.
     bool jm_w = has_mv && any_ent;
-    float s_e = jm_w ? exp((max_e + log_sum_e) - (max_v + log_sum)) : 1.0f;
-    float H_out = jm_w ? s_e * H_e : H_e;
+    float log_s = (s_r > 0.0f) ? log(s_r) : 0.0f;
+    float H_out = (is_sub || (chk && !any_ent)) ? 0.0f : (jm_w ? (ent_r + s_r * log_s) : H_full);
 
     if (tid == 0) {
         float lp = (tg_act_val - max_v) - log_sum;
@@ -2554,9 +2492,9 @@ inline void logits_ppo(
     device float* gso = hrow >= 0 ? g_slot_out + (size_t)hrow * N_SLOTS : nullptr;
     float g_lp = tg_glp;
     float g_ent_eff = any_ent ? g_ent_val : 0.0f;
-    write_logits_grad(p_v, lsm_v, mks, q_v, lsme_v, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+    write_logits_grad(p_v, lsm_v, mks, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
                       gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
-                      max_v, log_sum, max_e, log_sum_e, H_e, sum_qe, g_lp, g_ent_eff, jm_w, s_e, act, hrow,
+                      max_v, log_sum, H_out, sum_p, log_s, g_lp, g_ent_eff, jm_w, act, hrow,
                       is_sub, is_shop, b, tid, lane, sid);
 }
 
@@ -3370,75 +3308,75 @@ kernel void fused_logits_cat_ppo_bwd(
         threadgroup_barrier(mem_flags::mem_threadgroup);
     }
 
-    float vals[9];
+    // Real-set sums for H_eff (see write_logits_grad): s_r = sum over legal real actions of p, their count, and the
+    // count of legal listed moves; reduced with sum p in one barrier pair. H itself (ent_in) is the forward's H_out.
+    bool chk = !is_sub && mv_cnt > 0;
     float lsm_v[9];
     float p_v[9];
     uchar mks[9];
-    float local_mp = 0.0f;
+    uchar mke[9];
+    float local_mp = 0.0f, l_sr = 0.0f, l_cntr = 0.0f, l_mvl = 0.0f;
 
     #pragma unroll
     for (int i = 0; i < 9; i++) {
         int a = i * 256 + (int)tid;
         uchar m = mk[a];
         mks[i] = m;
-        float v = elg[a];
-        vals[i] = m ? v : -1e8f;
+        uchar me = is_sub ? 0 : m;
         if (m) {
-            float lsm = (v - max_v) - log_sum;
+            float lsm = (elg[a] - max_v) - log_sum;
             float p = exp(lsm);
             lsm_v[i] = lsm;
             p_v[i] = p;
             local_mp += p;
+            if (chk) {
+                for (int k = 0; k < mv_cnt; k++) {
+                    if (tg_mva[k] == a) { me = 0; break; }
+                }
+                if (me) { l_sr += p; l_cntr += 1.0f; } else { l_mvl += 1.0f; }
+            }
         }
+        mke[i] = me;
     }
 
-    threadgroup float tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8];
+    threadgroup float tg_mp[8], tg_sr[8], tg_cr[8], tg_mvl[8];
     float smp = simd_sum(local_mp);
-    if (lane == 0) tg_mp[sid] = smp;
+    float ssr = chk ? simd_sum(l_sr) : 0.0f;
+    float scr = chk ? simd_sum(l_cntr) : 0.0f;
+    float smv = chk ? simd_sum(l_mvl) : 0.0f;
+    if (lane == 0) { tg_mp[sid] = smp; tg_sr[sid] = ssr; tg_cr[sid] = scr; tg_mvl[sid] = smv; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
         float x = simd_sum((lane < 8) ? tg_mp[lane] : 0.0f);
-        if (lane == 0) tg_mp[0] = x;
+        float xs = simd_sum((lane < 8) ? tg_sr[lane] : 0.0f);
+        float xc = simd_sum((lane < 8) ? tg_cr[lane] : 0.0f);
+        float xm = simd_sum((lane < 8) ? tg_mvl[lane] : 0.0f);
+        if (lane == 0) { tg_mp[0] = x; tg_sr[0] = xs; tg_cr[0] = xc; tg_mvl[0] = xm; }
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     float sum_mp = tg_mp[0];
 
-    uchar mke[9];
-    float q_v[9];
-    float lsme_v[9];
-    float max_e = max_v, log_sum_e = log_sum, H_e = H, sum_qe = sum_mp;
     bool any_ent = (sum_mp > 0.0f);
     bool has_mv = false;
+    float s_r = 0.0f;
     if (is_sub) {
         any_ent = false;
-        H_e = 0.0f;
-        sum_qe = 0.0f;
-        #pragma unroll
-        for (int i = 0; i < 9; i++) mke[i] = 0;
-    } else if (mv_cnt > 0) {
-        compute_real_ent_from_vals(vals, mks, tg_mva, mv_cnt, mke, q_v, lsme_v,
-                                   tg_max, tg_sum, tg_ent, tg_mp,
-                                   max_e, log_sum_e, H_e, sum_qe, any_ent, has_mv,
-                                   tid, lane, sid);
-    } else {
-        #pragma unroll
-        for (int i = 0; i < 9; i++) {
-            mke[i] = mks[i];
-            q_v[i] = p_v[i];
-            lsme_v[i] = lsm_v[i];
-        }
+    } else if (chk) {
+        s_r = tg_sr[0];
+        any_ent = tg_cr[0] > 0.0f;
+        has_mv = tg_mvl[0] > 0.0f;
     }
     bool jm_w = has_mv && any_ent;
-    float s_e = jm_w ? exp((max_e + log_sum_e) - (max_v + log_sum)) : 1.0f;
+    float log_s = (s_r > 0.0f) ? log(s_r) : 0.0f;
 
     int hrow = hand_row[b];
     const device float* mn = menu_all + (size_t)b_orig * N_SLOTS * 5;
     device float* gso = (hrow >= 0) ? (g_slot_out + (size_t)hrow * N_SLOTS) : nullptr;
     threadgroup float tg_mw[8][5];
     float g_ent_eff = any_ent ? g_ent_val : 0.0f;
-    write_logits_grad(p_v, lsm_v, mks, q_v, lsme_v, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
+    write_logits_grad(p_v, lsm_v, mks, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
                       gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
-                      max_v, log_sum, max_e, log_sum_e, H_e, sum_qe, g_lp, g_ent_eff, jm_w, s_e, act, hrow,
+                      max_v, log_sum, H, sum_mp, log_s, g_lp, g_ent_eff, jm_w, act, hrow,
                       is_sub, is_shop, b, tid, lane, sid);
 }
 
@@ -4691,6 +4629,8 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_slot_fwd_act[5] = {};
     id<MTLComputePipelineState> p_slot_bwd = nil;
     id<MTLComputePipelineState> p_slot_bwd_act[5] = {};
+    id<MTLComputePipelineState> p_slot_fwd_silu_fast = nil;
+    id<MTLComputePipelineState> p_slot_bwd_silu_fast = nil;
     id<MTLComputePipelineState> p_slot_red_p1 = nil;
     id<MTLComputePipelineState> p_slot_red = nil;
     id<MTLComputePipelineState> p_gather_128 = nil;
@@ -4735,6 +4675,7 @@ struct MetalTrainerEngine {
     // Model dimensions
     int d_pi = 12439;
     bool fast_tanh = false;
+    bool fast_silu = false; // opt-in fast SiLU slot kernels; used only when slot_act == 4
     int slot_act = 0; // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     // Opt-in Tier B Metal 4 Neural Accelerators (0=off, 1=hybrid FP16-fwd/BF16-bwd)
     int na_mode = 0;
@@ -5208,6 +5149,8 @@ struct MetalTrainerEngine {
         p_slot_bwd_act[2] = make_pso(@"slot_bwd_paired_f2_leaky_relu");
         p_slot_bwd_act[3] = make_pso(@"slot_bwd_paired_f2_hardtanh");
         p_slot_bwd_act[4] = make_pso(@"slot_bwd_paired_f2_silu");
+        p_slot_fwd_silu_fast = make_pso(@"slot_fwd_paired_f2_silu_fast");
+        p_slot_bwd_silu_fast = make_pso(@"slot_bwd_paired_f2_silu_fast");
         p_slot_red_p1  = make_pso(@"slot_red_p1");
         p_slot_red     = make_pso(@"reduce_and_assemble_slot_grads");
         p_gather_128   = make_pso(@"gather_rows_128");
@@ -6393,7 +6336,7 @@ struct MetalTrainerEngine {
                             int chunks = 8;
                             id<MTLComputePipelineState> slot_fwd_pso = (slot_act == 0)
                                 ? (fast_tanh ? p_slot_fwd_fast : p_slot_fwd)
-                                : p_slot_fwd_act[slot_act];
+                                : ((slot_act == 4 && fast_silu) ? p_slot_fwd_silu_fast : p_slot_fwd_act[slot_act]);
                             [enc setComputePipelineState:slot_fwd_pso];
                             [enc setBuffer:b_hc_h offset:0 atIndex:0];
                             [enc setBuffer:b_card_proj offset:0 atIndex:1];
@@ -6875,7 +6818,8 @@ struct MetalTrainerEngine {
                         int n_buckets = n_h; // 1 TG per hand -> zero tail-wave imbalance!
                         {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                            [enc setComputePipelineState:p_slot_bwd_act[slot_act]];
+                            [enc setComputePipelineState:(slot_act == 4 && fast_silu) ? p_slot_bwd_silu_fast
+                                                                                       : p_slot_bwd_act[slot_act]];
                             [enc setBuffer:b_g_slot_out offset:0 atIndex:0];
                             [enc setBuffer:b_h_slot offset:0 atIndex:1];
                             [enc setBuffer:b_hc_h offset:0 atIndex:2];
@@ -7431,6 +7375,10 @@ void metal_trainer_set_lr(void* handle, double lr) {
 
 void metal_trainer_set_fast_tanh(void* handle, int enabled) {
     ((MetalTrainerEngine*)handle)->fast_tanh = (enabled != 0);
+}
+
+void metal_trainer_set_fast_silu(void* handle, int enabled) {
+    ((MetalTrainerEngine*)handle)->fast_silu = (enabled != 0);
 }
 
 void metal_trainer_set_slot_act(void* handle, int mode) {

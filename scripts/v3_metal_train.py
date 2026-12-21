@@ -237,6 +237,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_fast_tanh.restype = None
         lib.metal_trainer_set_slot_act.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_slot_act.restype = None
+        lib.metal_trainer_set_fast_silu.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_fast_silu.restype = None
         lib.metal_trainer_set_na_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_na_mode.restype = None
         lib.metal_trainer_get_na_active.argtypes = [ctypes.c_void_p]
@@ -286,6 +288,16 @@ def metal_train_available(*, check_env: bool = True) -> bool:
 def metal_fast_tanh_enabled() -> bool:
     """True when opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) is requested (default OFF)."""
     return os.environ.get("BALATRO_METAL_FAST_TANH", "0") not in ("", "0", "false", "False")
+
+
+def metal_fast_silu_enabled() -> bool:
+    """True when the opt-in fast::exp / fast::divide SiLU slot kernels are requested for --slot-act silu (default OFF)."""
+    raw = os.environ.get("BALATRO_METAL_FAST_SILU")
+    if raw is None or raw == "0":
+        return False
+    if raw == "1":
+        return True
+    raise ValueError(f"Unsupported BALATRO_METAL_FAST_SILU={raw!r}; expected '0' or '1'")
 
 
 def metal_na_enabled() -> bool:
@@ -537,6 +549,7 @@ class V3MetalTrainer:
         *,
         fast_tanh: bool | None = None,
         metal_na: bool | None = None,
+        fast_silu: bool | None = None,
     ) -> None:
         lib = _load_metal_train_lib()
         if lib is None:
@@ -583,6 +596,10 @@ class V3MetalTrainer:
         lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
         self.slot_act_id = slot_head.slot_act_id(cpu_policy)
         lib.metal_trainer_set_slot_act(self._handle, self.slot_act_id)
+        forced_silu = getattr(cpu_policy, "_balatro_force_metal_fast_silu", None)
+        want_silu = forced_silu if forced_silu is not None else (fast_silu if fast_silu is not None else metal_fast_silu_enabled())
+        self.fast_silu = bool(want_silu) and self.slot_act_id == slot_head.SLOT_ACT_IDS["silu"]
+        lib.metal_trainer_set_fast_silu(self._handle, 1 if self.fast_silu else 0)
         if self.metal_na:
             lib.metal_trainer_set_na_mode(self._handle, 1)
             if int(lib.metal_trainer_get_na_active(self._handle)) != 1:

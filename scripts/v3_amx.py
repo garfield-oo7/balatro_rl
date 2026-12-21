@@ -61,7 +61,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("s_w2", ctypes.c_void_p), ("s_b2", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("slot_bias_idx", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
         ("combo_parent", ctypes.c_void_p), ("combo_added", ctypes.c_void_p),
-        ("fast_tanh", ctypes.c_int), ("w_menu_nonfinite", ctypes.c_int), ("slot_act", ctypes.c_int),
+        ("fast_tanh", ctypes.c_int), ("w_menu_nonfinite", ctypes.c_int), ("slot_act", ctypes.c_int), ("fast_silu", ctypes.c_int),
         ("shop_key_col", ctypes.c_int), ("shop_ncards_col", ctypes.c_int),
         ("shop_base_n", ctypes.c_int), ("shop_base_w", ctypes.c_int),
         ("shop_cards_n", ctypes.c_int), ("shop_cards_w", ctypes.c_int),
@@ -242,6 +242,8 @@ def _load_amx_lib():
         lib.cpp_gae_f32.restype = None
         lib.amx_fast_tanh_test.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
         lib.amx_fast_tanh_test.restype = None
+        lib.amx_fast_silu_test.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+        lib.amx_fast_silu_test.restype = None
         lib.predict_values_amx.argtypes = [
             ctypes.POINTER(_ActorWeightsC), ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -291,6 +293,16 @@ def compute_gae(lib, buf, last_values: th.Tensor, dones: np.ndarray) -> None:
 def amx_actor_available() -> bool:
     """True when the Apple Silicon Accelerate AMX rollout shared library is compiled and loadable."""
     return _load_amx_lib() is not None
+
+
+def amx_fast_silu_enabled() -> bool:
+    """True when the opt-in NEON fast SiLU in the --slot-act silu slot head is requested (default OFF, '0' or '1')."""
+    raw = os.environ.get("BALATRO_AMX_FAST_SILU")
+    if raw is None or raw == "0":
+        return False
+    if raw == "1":
+        return True
+    raise ValueError(f"Unsupported BALATRO_AMX_FAST_SILU={raw!r}; expected '0' or '1'")
 
 
 def amx_fast_tanh_enabled() -> bool:
@@ -439,7 +451,8 @@ class AMXRolloutActor:
     Never used by evaluation (`model.predict` / `v3_eval.py`).
     """
 
-    def __init__(self, pol: v3_policy.V3Policy, use_gcd: int | None = None, *, fast_tanh: bool | None = None) -> None:
+    def __init__(self, pol: v3_policy.V3Policy, use_gcd: int | None = None, *, fast_tanh: bool | None = None,
+                 fast_silu: bool | None = None) -> None:
         lib = _load_amx_lib()
         if lib is None:
             raise RuntimeError("v3_amx native library is unavailable on this host")
@@ -456,6 +469,9 @@ class AMXRolloutActor:
             self.fast_tanh = bool(fast_tanh)
         else:
             self.fast_tanh = amx_fast_tanh_enabled()
+        forced_silu = getattr(pol, "_balatro_force_amx_fast_silu", None)
+        want_silu = forced_silu if forced_silu is not None else (fast_silu if fast_silu is not None else amx_fast_silu_enabled())
+        self.fast_silu = bool(want_silu) and self.slot_act_id == slot_head.SLOT_ACT_IDS["silu"]
         self.act_idx, self.zero_idx = v3_mps.active_zero_column_indices(pol)
         self.pi_keys = tuple(pol.pi_features_extractor._keys)
         self.menu_keys = tuple(pol.menu_keys)
@@ -719,6 +735,7 @@ class AMXRolloutActor:
         W.fast_tanh = 1 if self.fast_tanh else 0
         W.w_menu_nonfinite = 0 if bool(th.isfinite(w1[:, 67:72]).all().item()) else 1
         W.slot_act = self.slot_act_id
+        W.fast_silu = 1 if self.fast_silu else 0
 
         W.shop_key_col = int(shop_view.KEY)
         W.shop_ncards_col = int(shop_view.NCARDS)

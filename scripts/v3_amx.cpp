@@ -302,6 +302,7 @@ struct ActorWeights {
     int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
     int            w_menu_nonfinite; // 1 if any element of slot_head[0].weight[:, 67:72] is non-finite (disables 0-skip)
     int            slot_act;      // 0 = tanh, 1 = softsign, 2 = leaky_relu(0.1), 3 = hardtanh, 4 = silu
+    int            fast_silu;     // 1 = opt-in NEON fast_silu_vec in the fused slot head (slot_act == 4 only)
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -365,6 +366,33 @@ static inline float32x4_t hardtanh_vec(float32x4_t x) {
     // Exact IEEE-754 Hardtanh(-1, 1) with explicit NaN preservation.
     float32x4_t c = vminq_f32(vmaxq_f32(x, vdupq_n_f32(-1.0f)), vdupq_n_f32(1.0f));
     return vbslq_f32(vceqq_f32(x, x), c, x);
+}
+
+static inline float32x4_t fast_silu_vec(float32x4_t x) {
+    // Opt-in (BALATRO_AMX_FAST_SILU=1) SiLU: x / (1 + 2^y), y = -x log2(e), with 2^y from a degree-5 minimax
+    // polynomial on the fractional part and the exponent bits. y is clamped to [-30, 126], so x > 20.8 gives x
+    // within float rounding and x < -88 gives 0. NaN stays NaN, +Inf gives +Inf, -Inf gives 0.
+    const float32x4_t v_nlog2e = vdupq_n_f32(-1.44269504088896341f);
+    const float32x4_t v_ylo    = vdupq_n_f32(-30.0f);
+    const float32x4_t v_yhi    = vdupq_n_f32(126.0f);
+    const float32x4_t v_one    = vdupq_n_f32(1.0f);
+    const float32x4_t v_zero   = vdupq_n_f32(0.0f);
+    const float32x4_t v_xlo    = vdupq_n_f32(-88.0f);
+    const float32x4_t c1 = vdupq_n_f32(0.6931471166f);
+    const float32x4_t c2 = vdupq_n_f32(0.2402233684f);
+    const float32x4_t c3 = vdupq_n_f32(0.05550512847f);
+    const float32x4_t c4 = vdupq_n_f32(0.009666246926f);
+    const float32x4_t c5 = vdupq_n_f32(0.001333200887f);
+    float32x4_t yc = vminq_f32(vmaxq_f32(vmulq_f32(x, v_nlog2e), v_ylo), v_yhi);
+    float32x4_t kf = vrndnq_f32(yc);
+    float32x4_t r  = vsubq_f32(yc, kf);
+    float32x4_t p  = vfmaq_f32(c4, c5, r);
+    p = vfmaq_f32(c3, p, r);
+    p = vfmaq_f32(c2, p, r);
+    p = vfmaq_f32(c1, p, r);
+    p = vfmaq_f32(v_one, p, r);
+    float32x4_t sc = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(vcvtq_s32_f32(kf), vdupq_n_s32(127)), 23));
+    return vbslq_f32(vcltq_f32(x, v_xlo), v_zero, vdivq_f32(x, vfmaq_f32(v_one, p, sc)));
 }
 
 static inline float32x4_t fast_tanhf_vec(float32x4_t x) {
@@ -1440,7 +1468,8 @@ static int rollout_forward_amx_chunk(
             float* lg = out_logits + (size_t)b * A_DIM;
             const bool w_menu_nf = (W->w_menu_nonfinite != 0);
 
-            if (W->slot_act == 1 || W->slot_act == 2 || W->slot_act == 3 || (W->slot_act == 0 && W->fast_tanh)) {
+            if (W->slot_act == 1 || W->slot_act == 2 || W->slot_act == 3 || (W->slot_act == 0 && W->fast_tanh) ||
+                (W->slot_act == 4 && W->fast_silu)) {
                 auto run_fused = [&](auto act_fn) {
                     auto eval_fused = [&](const float* br, const float* dp, int slot_idx) -> float {
                         const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
@@ -1525,6 +1554,8 @@ static int rollout_forward_amx_chunk(
                     run_fused([](float32x4_t v) { return leaky_relu_vec(v); });
                 } else if (W->slot_act == 3) {
                     run_fused([](float32x4_t v) { return hardtanh_vec(v); });
+                } else if (W->slot_act == 4) {
+                    run_fused([](float32x4_t v) { return fast_silu_vec(v); });
                 } else {
                     run_fused([](float32x4_t v) { return fast_tanhf_vec(v); });
                 }
@@ -2270,6 +2301,17 @@ extern "C" void vecnorm_rollout_reward(
         size_t off = (size_t)t * n_envs;
         vecnorm_step_reward(n_envs, raw + off, dones + off, returns_buf, mean, var, count,
                             gamma, clip, eps, training, normalize, out + off);
+    }
+}
+
+extern "C" void amx_fast_silu_test(const float* in, float* out, int n) {
+    int i = 0;
+    for (; i + 4 <= n; i += 4) vst1q_f32(out + i, fast_silu_vec(vld1q_f32(in + i)));
+    if (i < n) {
+        alignas(16) float tmp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        for (int j = 0; i + j < n; ++j) tmp[j] = in[i + j];
+        vst1q_f32(tmp, fast_silu_vec(vld1q_f32(tmp)));
+        for (int j = 0; i + j < n; ++j) out[i + j] = tmp[j];
     }
 }
 

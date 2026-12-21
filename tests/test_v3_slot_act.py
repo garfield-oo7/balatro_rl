@@ -260,14 +260,10 @@ def test_amx_actor_matches_cpu_policy(act: str, fast_tanh: bool):
         actor.forward_rollout(obs_np, masks_np)
 
 
-@needs_metal
-@pytest.mark.parametrize("act", ALL_ACTS)
-@pytest.mark.parametrize("metal_na", [False, True])
-def test_metal_trainer_all_acts_match_cpu_ppo_step(act: str, metal_na: bool):
+def _hand_buf():
+    """16 steps x 2 envs of hand rows, flattened the way V3RolloutBuffer.swap_and_flatten lays them out."""
     from v3_buffer import V3RolloutBuffer
 
-    pol_cpu = _make_policy(act, seed=61)
-    pol_mtl = copy.deepcopy(pol_cpu)
     sp = _v3_space()
     buf = V3RolloutBuffer(16, sp, gym.spaces.Discrete(2304), device="cpu", n_envs=2)
     rng = np.random.default_rng(63)
@@ -288,6 +284,28 @@ def test_metal_trainer_all_acts_match_cpu_ppo_step(act: str, metal_na: bool):
     buf.values = buf.swap_and_flatten(buf.values).reshape(total)
     buf.log_probs = buf.swap_and_flatten(buf.log_probs).reshape(total)
     buf.actions = buf.swap_and_flatten(buf.actions).reshape(total)
+    return buf
+
+
+def _metal_step(pol, buf, metal_na: bool, fast_silu: bool):
+    tr = v3_metal_train.V3MetalTrainer(pol, fast_tanh=metal_na, metal_na=metal_na, fast_silu=fast_silu)
+    np.random.seed(7)
+    tr.train_epochs(
+        buf, batch_size=32, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+        ent_coef=0.01, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None,
+    )
+    tr.sync_weights_to_cpu()
+    return tr
+
+
+@needs_metal
+@pytest.mark.parametrize("act,fast_silu", [(a, False) for a in ALL_ACTS] + [("silu", True)])
+@pytest.mark.parametrize("metal_na", [False, True])
+def test_metal_trainer_all_acts_match_cpu_ppo_step(act: str, fast_silu: bool, metal_na: bool):
+    pol_cpu = _make_policy(act, seed=61)
+    pol_mtl = copy.deepcopy(pol_cpu)
+    buf = _hand_buf()
+    total = buf.buffer_size * buf.n_envs
 
     np.random.seed(7)
     perm = np.random.permutation(total)
@@ -312,13 +330,8 @@ def test_metal_trainer_all_acts_match_cpu_ppo_step(act: str, metal_na: bool):
     th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
     pol_cpu.optimizer.step()
 
-    tr = v3_metal_train.V3MetalTrainer(pol_mtl, fast_tanh=metal_na, metal_na=metal_na)
-    np.random.seed(7)
-    tr.train_epochs(
-        buf, batch_size=32, n_epochs=1, clip_range=0.2, clip_range_vf=None,
-        ent_coef=0.01, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None,
-    )
-    tr.sync_weights_to_cpu()
+    tr = _metal_step(pol_mtl, buf, metal_na, fast_silu)
+    assert tr.fast_silu is fast_silu
     tr.sync_optimizer_to_cpu()
 
     max_diff = max(
@@ -326,19 +339,17 @@ def test_metal_trainer_all_acts_match_cpu_ppo_step(act: str, metal_na: bool):
         for p_c, p_m in zip(pol_cpu.parameters(), pol_mtl.parameters())
     )
     tol = 2e-4 if metal_na else 2e-6
-    assert max_diff < tol, f"{act} na={metal_na} max_param_diff={max_diff}"
+    assert max_diff < tol, f"{act} fast_silu={fast_silu} na={metal_na} max_param_diff={max_diff}"
 
     # 0-ULP intra-branch repeatability
     pol_mtl2 = copy.deepcopy(_make_policy(act, seed=61))
-    tr2 = v3_metal_train.V3MetalTrainer(pol_mtl2, fast_tanh=metal_na, metal_na=metal_na)
-    np.random.seed(7)
-    tr2.train_epochs(
-        buf, batch_size=32, n_epochs=1, clip_range=0.2, clip_range_vf=None,
-        ent_coef=0.01, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True, target_kl=None,
-    )
-    tr2.sync_weights_to_cpu()
+    _metal_step(pol_mtl2, buf, metal_na, fast_silu)
     for p1, p2 in zip(pol_mtl.parameters(), pol_mtl2.parameters()):
         assert th.equal(p1, p2)
+    if fast_silu:                                       # the fast kernels really ran: not bit-equal to exact SiLU
+        pol_ex = copy.deepcopy(_make_policy(act, seed=61))
+        _metal_step(pol_ex, buf, metal_na, False)
+        assert any(not th.equal(a, b) for a, b in zip(pol_mtl.parameters(), pol_ex.parameters()))
 
 
 @needs_metal
@@ -530,3 +541,143 @@ def test_cli_slot_act_and_log_interval_checks_and_resume(monkeypatch, tmp_path, 
             ["train_ppo_baseline.py", *base[:-2], "--timesteps", "192", "--run-name", "ss_bad_init", "--init-from", str(out / "final.zip")],
         )
         tpb.main()
+
+
+# --- Opt-in fast SiLU (BALATRO_METAL_FAST_SILU / BALATRO_AMX_FAST_SILU, Neon perf review, 21 Dec 2026) ---------------
+@pytest.mark.parametrize("var,fn", [("BALATRO_METAL_FAST_SILU", lambda: v3_metal_train.metal_fast_silu_enabled()),
+                                    ("BALATRO_AMX_FAST_SILU", lambda: v3_amx.amx_fast_silu_enabled())])
+def test_fast_silu_env_accepts_only_0_or_1(monkeypatch, var, fn):
+    monkeypatch.delenv(var, raising=False)
+    assert fn() is False
+    monkeypatch.setenv(var, "0")
+    assert fn() is False
+    monkeypatch.setenv(var, "1")
+    assert fn() is True
+    for bad in ("", "true", "True", "false", "2", "yes"):
+        monkeypatch.setenv(var, bad)
+        with pytest.raises(ValueError, match=var):
+            fn()
+
+
+@needs_amx
+def test_amx_fast_silu_kernel_error_and_special_values():
+    lib = v3_amx._load_amx_lib()
+    xs = np.concatenate([np.linspace(-100, 100, 2_000_001, dtype=np.float32),
+                         np.geomspace(1e-38, 100, 200_000, dtype=np.float32),
+                         -np.geomspace(1e-38, 100, 200_000, dtype=np.float32)])
+    out = np.empty_like(xs)
+    lib.amx_fast_silu_test(xs.ctypes.data, out.ctypes.data, int(xs.size))
+    x64 = xs.astype(np.float64)
+    ref = x64 / (1.0 + np.exp(-x64))
+    err = np.abs(out - ref)
+    assert err.max() <= 1.5e-6, err.max()                         # measured 1.27e-6 (1 ulp near x = 13.8)
+    big = np.abs(ref) > 1e-3
+    assert (err[big] / np.abs(ref[big])).max() <= 1e-6            # measured 6.6e-7
+    sp = np.array([0.0, -0.0, 20.0, -20.0, 44.0, -44.0, 50.0, -50.0, -80.0, -88.0, -100.0,
+                   np.inf, -np.inf, np.nan], dtype=np.float32)
+    so = np.empty_like(sp)
+    lib.amx_fast_silu_test(sp.ctypes.data, so.ctypes.data, int(sp.size))
+    assert so[0].view(np.uint32) == np.float32(0.0).view(np.uint32)
+    assert so[1].view(np.uint32) == np.float32(-0.0).view(np.uint32)
+    for i in (2, 4, 6):
+        assert so[i] == sp[i]                                      # silu(x) == x in float32 for x >= 20
+    for i in (3, 5, 7, 8):
+        r = float(sp[i]) / (1.0 + np.exp(-float(sp[i])))
+        assert abs(float(so[i]) - r) <= 2e-6 * abs(r), (sp[i], so[i], r)   # measured 1.23e-6 at x = -50
+    assert abs(float(so[9])) < 2e-36 and so[10] == 0.0              # true values 5.3e-37 and 3.7e-42
+    assert so[11] == np.inf and so[12] == 0.0 and np.isnan(so[13])
+
+
+@needs_amx
+def test_amx_fast_silu_actor_matches_cpu_and_is_gated_to_silu(monkeypatch):
+    monkeypatch.delenv("BALATRO_AMX_FAST_SILU", raising=False)
+    pol = _make_policy("silu", seed=51)
+    pol.set_training_mode(False)
+    obs_np, masks_np = _make_hand_obs(n=8, seed=53, scale=5.0)
+    obs_t = {k: th.from_numpy(v) for k, v in obs_np.items()}
+    with th.no_grad():
+        ref_lsm = th.log(pol.get_distribution(obs_t, action_masks=th.from_numpy(masks_np)).distribution.probs.clamp(min=1e-30))
+    lps = {}
+    for fast in (False, True):
+        actor = v3_amx.AMXRolloutActor(pol, use_gcd=0, fast_silu=fast)
+        assert actor.fast_silu is fast
+        th.manual_seed(1234)
+        a, _, lp = actor.forward_rollout(obs_np, masks_np)
+        assert (lp - ref_lsm.gather(1, a.unsqueeze(1)).squeeze(1)).abs().max().item() < 5e-5
+        lps[fast] = (a, actor.out_logits[:8].copy())
+    # The sampled log-probs can round to the same float32 values; the slot logits show the fast kernel ran.
+    legal = masks_np.astype(bool)
+    d = np.abs(lps[False][1][legal] - lps[True][1][legal])
+    assert th.equal(lps[False][0], lps[True][0]) and 0.0 < d.max() < 1e-4, d.max()
+    monkeypatch.setenv("BALATRO_AMX_FAST_SILU", "1")
+    assert v3_amx.AMXRolloutActor(pol, use_gcd=0).fast_silu is True
+    assert v3_amx.AMXRolloutActor(_make_policy("tanh", seed=51), use_gcd=0).fast_silu is False
+
+
+@needs_metal
+@pytest.mark.parametrize("metal_na", [False, True])
+def test_metal_fast_silu_saturated_preactivations_and_nan(metal_na):
+    """Slot-head weights x30 push pre-activations far past the [-80, 20] clamp; fast and exact SiLU Metal steps stay
+    finite and close. A NaN weight still stops the step (FloatingPointError) instead of being clamped away."""
+    buf = _hand_buf()
+    base = _make_policy("silu", seed=61)
+    with th.no_grad():
+        base.slot_head[0].weight.mul_(30.0)
+    pols = {f: copy.deepcopy(base) for f in (False, True)}
+    for f, pol in pols.items():
+        _metal_step(pol, buf, metal_na, f)
+        assert all(th.isfinite(q).all() for q in pol.parameters())
+    d = max((a - b).abs().max().item() for a, b in zip(pols[False].parameters(), pols[True].parameters()))
+    assert 0.0 < d < (2e-4 if metal_na else 2e-5), d
+    bad = copy.deepcopy(base)
+    with th.no_grad():
+        bad.slot_head[0].weight[0, 0] = float("nan")
+    with pytest.raises(FloatingPointError, match="non-finite"):
+        _metal_step(bad, buf, metal_na, True)
+
+
+def test_cli_fast_silu_needs_silu_and_resume_enforces_manifest(monkeypatch, tmp_path, capsys):
+    pytest.importorskip("balatro_native")
+    if not (v3_metal_train.metal_train_available(check_env=False) and v3_amx.amx_actor_available()):
+        pytest.skip("requires the Metal trainer and the AMX actor")
+    base = [
+        "--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version", "v3",
+        "--actions", "2304", "--max-steps", "1000", "--reward", "v3", "--shop-visit-cap", "30",
+        "--n-envs", "2", "--n-steps", "32", "--batch-size", "64", "--n-epochs", "1",
+        "--seed-in-prefix", "--seed", "7", "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1",
+    ]
+    monkeypatch.chdir(tmp_path)
+    for k, v in (("BALATRO_MPS_HYBRID", "1"), ("BALATRO_AMX_ACTOR", "1"), ("BALATRO_METAL_TRAIN", "1")):
+        monkeypatch.setenv(k, v)
+
+    def run(*extra):
+        monkeypatch.setattr(sys, "argv", ["train_ppo_baseline.py", *base, *extra])
+        tpb.main()
+
+    monkeypatch.setenv("BALATRO_METAL_FAST_SILU", "1")
+    with pytest.raises(SystemExit):
+        run("--timesteps", "64", "--slot-act", "tanh", "--run-name", "fs_tanh")
+    assert "requires --slot-act silu" in capsys.readouterr().err
+
+    monkeypatch.setenv("BALATRO_AMX_FAST_SILU", "1")
+    run("--timesteps", "64", "--slot-act", "silu", "--run-name", "fs1")
+    (out,) = list((tmp_path / "runs").glob("*/fs1"))
+    man = json.loads((out / "manifest.json").read_text())
+    assert man["v3"]["metal_fast_silu"] is True and man["v3"]["amx_fast_silu"] is True
+    ckpt = str(out / "ckpt/ppo_64_steps.zip")
+    monkeypatch.setenv("BALATRO_METAL_FAST_SILU", "0")
+    with pytest.raises(SystemExit):
+        run("--timesteps", "128", "--slot-act", "silu", "--run-name", "fs1", "--resume", ckpt)
+    assert "v3.metal_fast_silu=True" in capsys.readouterr().err
+    monkeypatch.setenv("BALATRO_METAL_FAST_SILU", "1")
+    run("--timesteps", "128", "--slot-act", "silu", "--run-name", "fs1", "--resume", ckpt)
+
+    # A manifest from before the flags existed (no keys) trained with exact SiLU: resuming it with a flag on is refused.
+    old = json.loads((out / "manifest.json").read_text())
+    for k in ("metal_fast_silu", "amx_fast_silu"):
+        old["v3"].pop(k)
+    (out / "manifest.json").write_text(json.dumps(old))
+    monkeypatch.setenv("BALATRO_METAL_FAST_SILU", "0")
+    with pytest.raises(SystemExit):
+        run("--timesteps", "192", "--slot-act", "silu", "--run-name", "fs1", "--resume", str(out / "ckpt/ppo_128_steps.zip"))
+    assert "v3.amx_fast_silu=False" in capsys.readouterr().err

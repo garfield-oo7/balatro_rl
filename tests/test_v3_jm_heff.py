@@ -5,8 +5,10 @@ renormalised over the legal real (committing) actions. Fix A gave the move logit
 policy could push p_M to 1 while flattening the real logits for free bonus. H_eff = H_full - H_2(p_M) shrinks as p_M
 grows, so the bonus itself pushes p_M down.
 
-1. Float64 gradcheck and the closed-form gradients at p_M in {0, 0.2, 0.95, 0.999999}, p_M == 1 and NaN.
-2. CPU vs native Metal (FP32 fused and unfused, NA) on high and saturated p_M, `tanh` and `silu`.
+1. Float64 gradcheck and the closed-form gradients at p_M in {0, 0.2, 0.95, 0.999999}, p_M == 1, NaN, and a sub-step
+   whose logits sit below -88 (finite zero gradient; the Neon perf review's NaN bug).
+2. CPU vs native Metal (FP32 fused and unfused, NA) on high and saturated p_M, `tanh` and `silu`; a NaN or +Inf move
+   logit stops the Metal step with a non-finite entropy loss and no weight change.
 3. Pure-entropy ablation (zero advantage, no value loss, 5 steps): H_eff lowers p_M on a synthetic high-p_M policy
    and on the `jm_tanh` s1 checkpoint from the 21 Dec sweep (skipped when that file is absent).
 4. The manifest records the mode and a --resume of a Fix A run is refused.
@@ -100,6 +102,18 @@ def test_heff_nan_logit_stays_nan_and_substep_rows_are_zero():
     h = v3_policy._jm_effective_entropy(z, legal, th.zeros_like(legal))
     h.sum().backward()
     assert float(h.detach()) == 0.0 and float(z.grad.abs().max()) == 0.0
+
+
+@pytest.mark.parametrize("low", [-100.0, -1e4])
+def test_heff_substep_with_very_low_logits_has_finite_zero_grad(low):
+    """Found by the Neon perf review (21 Dec): exp(lse_real - lse_legal) overflowed on a sub-step row whose legal
+    logits all sit below -88, and where()'s zero upstream gradient times inf made the whole row's gradient NaN."""
+    z = th.full((1, 12), low, requires_grad=True)
+    legal = th.ones(1, 12, dtype=th.bool)
+    h = v3_policy._jm_effective_entropy(z, legal, th.zeros_like(legal))
+    h.sum().backward()
+    assert float(h.detach()) == 0.0
+    assert th.isfinite(z.grad).all() and float(z.grad.abs().max()) == 0.0
 
 
 # --------------------------------------------------------------------------------------------- shared rollout helpers
@@ -225,6 +239,30 @@ def test_heff_pure_entropy_metal_matches_cpu(rollout, path, move_bias):
         if n.startswith("move_out"):
             moved = max(moved, float(pc.detach().abs().max()))
     assert moved > 0.0
+
+
+@needs_metal
+@pytest.mark.parametrize("target_kl", [None, 1e9])
+@pytest.mark.parametrize("poison", [float("nan"), float("inf")])
+def test_heff_metal_non_finite_move_logit_stops_the_step(rollout, target_kl, poison):
+    """A NaN or +Inf move logit makes H_eff NaN on Metal, as on the CPU, so the trainer reports a non-finite entropy
+    loss, skips every Adam step and raises. Before the single-pass kernel (21 Dec) +Inf gave a finite entropy there."""
+    buf, _, _ = rollout
+    pol = _jm_policy("tanh", 31, 1.0, lr=1e-3)
+    with th.no_grad():
+        pol.move_out.bias.fill_(poison)
+    z, legal, real = _row(0.5, th.float32)                            # the CPU bonus on such a row is NaN too
+    z[0, 8] = poison
+    assert th.isnan(v3_policy._jm_effective_entropy(z, legal, real)).all()
+    tr = v3_metal_train.V3MetalTrainer(pol)
+    before = tr._param_buf.copy()
+    np.random.seed(77)
+    with pytest.raises(FloatingPointError, match="non-finite pg_loss, ent_loss"):
+        tr.train_epochs(buf, batch_size=32, n_epochs=2, clip_range=0.2, clip_range_vf=None, ent_coef=0.05, vf_coef=0.5,
+                        max_grad_norm=0.5, normalize_advantage=True, target_kl=target_kl)
+    assert np.array_equal(tr._param_buf, before, equal_nan=True)     # no Adam step reached the GPU weights
+    with pytest.raises(RuntimeError, match="invalidated"):             # and the poisoned trainer refuses to sync
+        tr.sync_weights_to_cpu()
 
 
 # --------------------------------------------------------------------------------------- 3. pure-entropy ablation
