@@ -1,0 +1,152 @@
+{
+ "fix_a_jm_tanh_s1": {
+  "real_steps": 14981171.0,
+  "substep_share": 0.09776,
+  "cap_hits": 0.006,
+  "moves": 3.1340000000000003,
+  "reroll_share": 0.03477374344719831,
+  "run_b_reroll_share": 0.03132,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_15003502_steps.zip",
+   "rows_move_offered": 2677,
+   "rows_no_move": 1083,
+   "p_move_offered": 0.045848170125596575,
+   "h_real_move_offered": 2.164881301591932,
+   "h_real_no_move": 1.1726423647687854
+  },
+  "gates": {
+   "G1_substep_share": true,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.110272779284748,
+   "h_real_gap": 0.9922389368231468
+  }
+ },
+ "fix_a_jm_tanh_s2": {
+  "real_steps": 14993373.0,
+  "substep_share": 0.8311999999999999,
+  "cap_hits": 9.098,
+  "moves": 112.64000000000001,
+  "reroll_share": 0.023502276152414743,
+  "run_b_reroll_share": 0.03566,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_15000595_steps.zip",
+   "rows_move_offered": 1499,
+   "rows_no_move": 367,
+   "p_move_offered": 0.7113813072874361,
+   "h_real_move_offered": 1.9996761009388235,
+   "h_real_no_move": 0.8641650194910815
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": false,
+   "G4_p_move": false
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 0.6590655118456182,
+   "h_real_gap": 1.135511081447742
+  }
+ },
+ "fix_a_jm_tanh_s3": {
+  "real_steps": 14991170.0,
+  "substep_share": 0.781,
+  "cap_hits": 4.48,
+  "moves": 84.97999999999999,
+  "reroll_share": 0.035788371465937226,
+  "run_b_reroll_share": 0.03558,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_15000882_steps.zip",
+   "rows_move_offered": 1682,
+   "rows_no_move": 378,
+   "p_move_offered": 0.5733612051381595,
+   "h_real_move_offered": 1.929404605321555,
+   "h_real_no_move": 0.9212758337131574
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": false,
+   "G4_p_move": false
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.0058564211899164,
+   "h_real_gap": 1.0081287716083978
+  }
+ },
+ "pre_fix_v3_jm100m_s1": {
+  "real_steps": 14999552.0,
+  "substep_share": NaN,
+  "cap_hits": 0.062,
+  "moves": 9.261999999999999,
+  "reroll_share": 0.034964703254430206,
+  "run_b_reroll_share": 0.033519999999999994,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3jm100m/run/runs/jackdaw_1.3.0/v3_jm100m_s1/ckpt/ppo_15040512_steps.zip",
+   "rows_move_offered": 2236,
+   "rows_no_move": 884,
+   "p_move_offered": 0.1961607315354924,
+   "h_real_move_offered": 1.7403104543906551,
+   "h_real_no_move": 1.192432201228169
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.04309973909398,
+   "h_real_gap": 0.5478782531624862
+  }
+ },
+ "pre_fix_v3_jm100m_s2": {
+  "real_steps": 14999552.0,
+  "substep_share": NaN,
+  "cap_hits": 0.166,
+  "moves": 12.979999999999999,
+  "reroll_share": 0.03757216357016846,
+  "run_b_reroll_share": 0.03613999999999999,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3jm100m/run/runs/jackdaw_1.3.0/v3_jm100m_s2/ckpt/ppo_15040512_steps.zip",
+   "rows_move_offered": 2255,
+   "rows_no_move": 825,
+   "p_move_offered": 0.19879136542164005,
+   "h_real_move_offered": 1.8541967753962725,
+   "h_real_no_move": 1.080268948207464
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.039628211681474,
+   "h_real_gap": 0.7739278271888084
+  }
+ },
+ "pre_fix_v3_jm100m_s3": {
+  "real_steps": 14999552.0,
+  "substep_share": NaN,
+  "cap_hits": 0.043,
+  "moves": 7.632000000000001,
+  "reroll_share": 0.03459807176145375,
+  "run_b_reroll_share": 0.03594,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3jm100m/run/runs/jackdaw_1.3.0/v3_jm100m_s3/ckpt/ppo_15040512_steps.zip",
+   "rows_move_offered": 2453,
+   "rows_no_move": 1011,
+   "p_move_offered": 0.10790085844150159,
+   "h_real_move_offered": 2.097515865008163,
+   "h_real_no_move": 1.1812989498271131
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 0.9626619855718906,
+   "h_real_gap": 0.9162169151810498
+  }
+ }
+}

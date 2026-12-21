@@ -1,6 +1,6 @@
 # Everything under /Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep after the archive copy: 13210 files, 52208304271 bytes.
-# Kept (cloned to /Users/garfield007/personal_projects/balatro_rl/archive/v3_act_jm_sweep, sha256 in archive_manifest.tsv): 662 files, 3339025396 bytes.
-# Not kept (listed below): 12548 files, 48869278875 bytes. Deleting the whole job folder frees about
+# Kept (cloned to /Users/garfield007/personal_projects/balatro_rl/archive/v3_act_jm_sweep, sha256 in archive_manifest.tsv): 668 files, 3425829037 bytes.
+# Not kept (listed below): 12542 files, 48782475234 bytes. Deleting the whole job folder frees about
 # these bytes; the kept files' blocks stay in use by their archive clones.
 # One line per path: bytes, files, path (a directory line covers everything under it; none of it is kept).
 749469057	98	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/.git/
@@ -245,8 +245,6 @@
 28905700	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_13005063_steps.zip
 26432	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_14001311_steps.resume.pkl
 28906888	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_14001311_steps.zip
-25456	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_15003502_steps.resume.pkl
-28905540	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_15003502_steps.zip
 27183	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_16006108_steps.resume.pkl
 28905550	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_16006108_steps.zip
 26728	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_17002061_steps.resume.pkl
@@ -313,8 +311,6 @@
 28905305	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_13001415_steps.zip
 29329	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_14000758_steps.resume.pkl
 28904357	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_14000758_steps.zip
-32542	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_15000595_steps.resume.pkl
-28905616	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_15000595_steps.zip
 31669	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_16000506_steps.resume.pkl
 28898508	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_16000506_steps.zip
 25773	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s2/ckpt/ppo_2002181_steps.resume.pkl
@@ -345,8 +341,6 @@
 28906477	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_13001435_steps.zip
 29024	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_14001050_steps.resume.pkl
 28904356	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_14001050_steps.zip
-29009	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_15000882_steps.resume.pkl
-28905478	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_15000882_steps.zip
 29453	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_16001159_steps.resume.pkl
 28898846	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_16001159_steps.zip
 32191	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s3/ckpt/ppo_17000634_steps.resume.pkl

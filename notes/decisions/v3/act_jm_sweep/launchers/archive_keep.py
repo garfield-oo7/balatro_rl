@@ -7,7 +7,8 @@ path under the job folder that is not kept, with bytes), and prints the totals. 
 already archived with the same sha256.
 
 Kept: per run, final.zip, manifest.json, artifacts.jsonl, deals.jsonl and tb/; the checkpoints (.zip and .resume.pkl)
-that a 30M or 60M panel loaded (the `model` path in its v3_eval.json); for a run with no final.zip, its newest checkpoint.
+that a 30M or 60M panel loaded (the `model` path in its v3_eval.json); for a run with no final.zip, its newest checkpoint;
+for jm_tanh, the checkpoint nearest 15M (the canary calibration's Fix A reference).
 Every finalized eval panel (not the smoke), the training and eval logs, and the chain's scripts, plists and logs.
 Not kept: the smoke runs and smoke panel, other checkpoints, and the job's checkout of the repository (it is commit
 d05902b1, pushed as perf-100k-neon)."""
@@ -62,6 +63,9 @@ def keep_list() -> list[Path]:
         if not (r / "final.zip").exists():
             last = max((r / "ckpt").glob("ppo_*_steps.zip"), key=ckpt_step)
             keep += [last, last.with_name(last.name.replace(".zip", ".resume.pkl"))]
+        if r.name.startswith("v3_actjm_jm_tanh_s"):   # silu_confirm/canary_calibration.py reads the one nearest 15M
+            near = min((r / "ckpt").glob("ppo_*_steps.zip"), key=lambda p: abs(ckpt_step(p) - 15_000_000))
+            keep += [near, near.with_name(near.name.replace(".zip", ".resume.pkl"))]
     keep += tree(JOB / "run/logs")
     keep += [JOB / f for f in CHAIN_FILES if (JOB / f).is_file()]
     seen, out = set(), []

@@ -2,13 +2,15 @@
 
 usage: PYTHONPATH=<job>/run/native/python <job>/run/.venvs/py-j130-fast/bin/python canary_check.py JOB OUT.json [probe_steps]
 Reads each canary copy's training log (last 5 log windows) and probes its newest model (final.zip, else its newest
-checkpoint) on its own sampled play from deals 1098950.. (outside every V3_* block). Gates, every copy:
-  G1 move/substep_share < 0.15                    (Fix A's jm_tanh: 0.27-0.63 at 7.8-12.3M real steps on s2, s3)
-  G2 move/cap_hits < 1 per episode                (Fix A: 3-14)
-  G3 Reroll share of committing actions >= 0.5 x the same copy index of Run B (No-AO tanh) at the nearest step
-  G4 probe, over every top-level decision (any phase): mean P(MoveJoker) where a move is offered < 0.5, and H_real
-     there minus H_real where none is offered < 0.5 nats. Fix A's jm_tanh s1 at 35.0M (canary_baseline_fix_a.json):
-     P(move) 0.56 and a gap of 1.0 nats, from non-shop decisions (P(move) 0.68, H_real 1.86 against 0.61).
+checkpoint) on its own sampled play from deals 1098950.. (outside every V3_* block). Gates, every copy (calibrated at
+15M in canary_calibration.json: Fix A's s2 and s3 fail all three, its s1 and the pre-Fix-A v3_jm100m copies pass):
+  G1 move/substep_share < 0.15                    (Fix A at 15M: s1 0.10, s2 0.83, s3 0.78)
+  G2 move/cap_hits < 1 per episode                (Fix A at 15M: 0.01 / 9.1 / 4.5; pre-Fix-A 0.04-0.17)
+  G4 probe over every top-level decision (any phase): mean P(MoveJoker) where a move is offered < 0.5
+                                                  (Fix A at 15M: 0.05 / 0.71 / 0.57; pre-Fix-A 0.11-0.20)
+Diagnostics, recorded but not deciding (they did not separate the two groups): the Reroll share of committing actions
+against Run B's, and H_real where a move is offered minus H_real where none is (0.99-1.14 nats for Fix A, 0.55-0.92
+for pre-Fix-A: the phase mix alone opens a gap).
 usage for the baseline: canary_check.py --probe-only MODEL OUT.json [probe_steps]
 Exit 0 when every gate passes for every copy, 1 otherwise; OUT.json holds every number."""
 import json
@@ -52,7 +54,8 @@ def reroll_share(w: dict) -> float:
 
 
 def last5(ws: list[dict], key: str, f=None) -> float:
-    vals = [(f(w) if f else w.get(key, 0.0)) for w in ws[-5:]]
+    """Mean over the last 5 windows that log `key` (or all windows, with `f`); NaN when the log never wrote it."""
+    vals = [f(w) for w in ws[-5:]] if f else [w[key] for w in ws if key in w][-5:]
     return float(np.mean(vals)) if vals else float("nan")
 
 
@@ -126,10 +129,11 @@ def main() -> int:
         c["run_b_reroll_share"] = run_b_reroll(k, step)
         c["probe"] = probe(newest_model(JOB / f"run/runs/jackdaw_1.3.0/{RUN}_s{k}"), steps)
         p = c["probe"]
-        c["gates"] = {"G1_substep_share": c["substep_share"] < 0.15,
-                      "G2_cap_hits": c["cap_hits"] < 1.0,
-                      "G3_reroll": c["run_b_reroll_share"] is not None and c["reroll_share"] >= 0.5 * c["run_b_reroll_share"],
-                      "G4_probe": p["p_move_offered"] < 0.5 and p["h_real_move_offered"] - p["h_real_no_move"] < 0.5}
+        c["gates"] = {"G1_substep_share": c["substep_share"] < 0.15, "G2_cap_hits": c["cap_hits"] < 1.0,
+                      "G4_p_move": p["p_move_offered"] < 0.5}
+        c["diagnostics"] = {"reroll_vs_run_b": (c["reroll_share"] / c["run_b_reroll_share"]
+                                                if c["run_b_reroll_share"] else None),
+                            "h_real_gap": p["h_real_move_offered"] - p["h_real_no_move"]}
         ok &= all(c["gates"].values())
         res[f"s{k}"] = c
         print(f"s{k}: {json.dumps(c)}", flush=True)

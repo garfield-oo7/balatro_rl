@@ -185,6 +185,48 @@ def test_heff_metal_fp32_and_na_match_cpu_at_high_pm(rollout, act, move_bias, ta
         assert d_na < 8e-5, f"{act} bias={move_bias} tkl={target_kl}: FP32 vs NA {n} {d_na}"
 
 
+@needs_metal
+@pytest.mark.parametrize("path", ["fp32_fused", "fp32_unfused", "na_fused"])
+@pytest.mark.parametrize("move_bias", [1.0, 8.0])
+def test_heff_pure_entropy_metal_matches_cpu(rollout, path, move_bias):
+    """The entropy gradient alone, CPU vs Metal: zero advantages, no value loss, entropy coefficient 1, no clipping,
+    3 single-minibatch Adam steps at lr 1e-3. Adam moves every parameter that gets any gradient by about lr per step,
+    so a missing or wrong H_eff term (for example no gradient into the move head) shows up as a 1e-3 weight gap, far
+    above the 1e-5 (FP32) and move-head 1e-4 (NA) tolerances. The mixed-loss parity tests above cannot see that."""
+    buf, obs_list, mask_list = rollout
+    b = copy.deepcopy(buf)
+    b.advantages[...] = 0.0
+    obs, mk, move = _top_move_batch(obs_list, mask_list)
+    pol_cpu = _jm_policy("tanh", 71, move_bias, lr=1e-3)
+    pm = _mean_pm(pol_cpu, obs, mk, move)
+    assert 0.05 < pm < 0.999, pm
+    pol_mtl = copy.deepcopy(pol_cpu)
+    total = b.buffer_size * b.n_envs
+    np.random.seed(515)
+    perms = [np.random.permutation(total).astype(np.int32) for _ in range(3)]
+    kw = dict(clip_range=0.2, ent_coef=1.0, vf_coef=0.0, max_grad_norm=1e9)
+    cpu = tjm._run_cpu_ppo_epochs(pol_cpu, b, perms, batch_size=total, **kw)
+    na = path.startswith("na")
+    tr = v3_metal_train.V3MetalTrainer(pol_mtl, fast_tanh=na, metal_na=na)
+    np.random.seed(515)
+    res = tr.train_epochs(b, batch_size=total, n_epochs=3, clip_range_vf=None, normalize_advantage=True,
+                          target_kl=1e9 if path == "fp32_unfused" else None, **kw)
+    tr.sync_weights_to_cpu()
+    assert len(res["entropy_losses"]) == len(cpu) == 3
+    for i, cs in enumerate(cpu):
+        assert math.isclose(res["entropy_losses"][i], cs["ent_loss"], rel_tol=1e-4 if na else 1e-5, abs_tol=1e-6), i
+    moved = 0.0
+    for (n, pc), (_, pm_) in zip(pol_cpu.named_parameters(), pol_mtl.named_parameters()):
+        d = float((pc.detach() - pm_.detach()).abs().max())
+        # NA multiplies in FP16/BF16; under Adam with entropy-only gradients its trunk drifts up to 1.2e-3 from the
+        # CPU, the same as from Metal FP32 (measured 21 Dec 2026), while the move head stays within 2e-5.
+        tol = 1e-5 if not na else (1e-4 if n.startswith(("move_out", "move_mid", "move_row")) else 3e-3)
+        assert d < tol, f"{path} bias={move_bias}: {n} differs by {d}"
+        if n.startswith("move_out"):
+            moved = max(moved, float(pc.detach().abs().max()))
+    assert moved > 0.0
+
+
 # --------------------------------------------------------------------------------------- 3. pure-entropy ablation
 def _entropy_only_steps(pol, obs, mk, entropy_fn, steps: int = 5, lr: float = 1e-3) -> None:
     """`steps` Adam steps on -entropy alone (no policy-gradient or value term) through evaluate_actions."""

@@ -23,6 +23,12 @@ sgt_min() { local h m; h=$(TZ=Asia/Singapore date +%H); m=$(TZ=Asia/Singapore da
 since23() { local x; x=$(sgt_min); [ "$x" -ge 1380 ] && echo $((x - 1380)) || echo $((x + 60)); }   # minutes since 23:00 SGT
 LAST_START=465   # 06:45 SGT
 PY="run/.venvs/py-j130-fast/bin/python"
+# Refuse to start outside the window (before 23:00 or at/after 06:45 SGT) and write no status/ marker, so a load at the
+# wrong time does not mark every batch "not started" and void the night.
+if [ "$(since23)" -ge "$LAST_START" ]; then
+  log "REFUSED: SGT $(TZ=Asia/Singapore date +%H:%M) is outside 23:00-06:45; nothing started, no markers written"
+  exit 1
+fi
 state START
 while IFS=$'\t' read -r idx B ARM SEEDS STEPS EXTRA; do
   [ -z "$B" ] && continue

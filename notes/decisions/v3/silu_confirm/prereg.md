@@ -56,20 +56,29 @@ plus the canary need about 36 GB; 188 GB were free on 21 Dec.
 
 ## Canary gates (`launchers/canary_check.py`; every gate, every copy)
 
-| Gate | Pass when | Fix A's `jm_tanh` |
-| --- | --- | --- |
-| G1 | `move/substep_share` < 0.15 (mean of the last 5 log windows) | 0.27-0.86 |
-| G2 | `move/cap_hits` < 1 per episode | 3-14 |
-| G3 | Reroll share of committing actions >= 0.5 x Run B's same copy at the nearest step | (diagnostic) |
-| G4 | On the copy's own sampled play (4,000 steps from deal 1098950, any phase): mean P(MoveJoker) where a move is offered < 0.5, and H_real there minus H_real where none is offered < 0.5 nats | s1 at 35.0M: 0.56 and 1.03 nats (`canary_baseline_fix_a.json`) |
+Calibrated at 15M (`canary_calibration.json`, `launchers/canary_calibration.py`) on runs whose outcome is known:
+Fix A's `jm_tanh` s1-s3 (fidgeted; stopped) and the pre-Fix-A `v3_jm100m` s1-s3 (full entropy bonus, 7.6-13 moves
+per episode, no fidgeting).
+
+| Gate | Pass when | Fix A s1 / s2 / s3 at 15M | pre-Fix-A s1-s3 at 15M |
+| --- | --- | --- | --- |
+| G1 | `move/substep_share` < 0.15 (mean of the last 5 log windows) | 0.10 / 0.83 / 0.78 | not logged then |
+| G2 | `move/cap_hits` < 1 per episode | 0.01 / 9.1 / 4.5 | 0.04-0.17 |
+| G4 | On the copy's own sampled play (4,000 steps from deal 1098950, every top-level decision): mean P(MoveJoker) where a move is offered < 0.5 | 0.05 / 0.71 / 0.57 | 0.11-0.20 |
+
+Diagnostics, recorded but not deciding, because they did not separate the two groups: the Reroll share of
+committing actions against Run B's (every copy of both groups within 0.66-1.11x), and H_real where a move is offered
+minus H_real where none is (Fix A 0.99-1.14 nats, pre-Fix-A 0.55-0.92: the mix of game phases alone opens a gap).
+
+Why three copies: Fix A's s1 passed every gate at 15M and only fidgeted later (sub-step share 0.69 at 31M); s2 and s3
+had failed by then. One copy could pass by the luck of its seed. The same seeds 1-3 make the comparison direct.
 
 Stop rule (guard): a canary copy past 3M real steps whose sub-step share is above 0.50 stops the canary batch. A
 failed or stopped canary does not stop the confirmation; it means no joker-moves 100M run until the next fix.
-G1-G2 use metrics the training log already writes (`move/` block); G4 is the probe because the log has no
-pre-cap/at-cap entropy.
 
-What a pass does not show: that 100M joker-move training now beats No-AO. It shows that the fidgeting loop is gone at
-15M. A 100M joker-moves run is a separate proposal.
+What a pass does not show: that the fidgeting cannot come back later in a 100M run (Fix A's s1 is the warning), or
+that joker-move training now beats No-AO. A pass is necessary before a 100M joker-moves run, not sufficient; that run
+is a separate proposal with its own gates through 35M.
 
 ## Confirmation: primary test (frozen)
 
@@ -104,6 +113,10 @@ into `data/jackdaw_1.3.0/v3_dev_eval.csv`; the notebook entry, the results page,
    sha256 against the screen's module (`8226a973...`).
 3. Copy `launchers/{batches.tsv,train_batch.sh,eval_batch.sh,guard.sh,chain.sh,canary_check.py,readout.py}` into
    `jobs/v3_silu_confirm/`.
-4. Smoke: `train_batch.sh canary_jm_tanh smoke` and `train_batch.sh noao_silu_a smoke` (16,384 steps each).
+4. Smoke: `train_batch.sh canary_jm_tanh smoke` and `train_batch.sh noao_silu_a smoke` (16,384 steps each); then
+   `canary_check.py --probe-only` on the canary smoke's final.zip and an `eval_batch.sh`-style V3_SMOKE `--n 10` run of
+   the silu smoke model followed by `panel_valid.py --seeds 1` on it (the new `--seeds` path and output names; the
+   smoke panel's size differs, so read only the copy-name line of that check). Any code folded in after this
+   commit (for example a performance change) needs this smoke again.
 5. `scripts/machine.py`, `pmset -g batt` into `launch_log.tsv`; freeze this file; `launchctl load
    launchers/balatro.v3silucf.chain.plist` (from the job folder copy).
