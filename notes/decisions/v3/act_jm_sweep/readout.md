@@ -4,7 +4,8 @@ Pre-registration: `prereg.md` (with amendments 1-3). Every run, check and decisi
 `readout_100M.json`, `readout_30M.json`, `readout_60M.json` (made by `launchers/readout.py`; games paired by deal
 and copy index, 95% interval clustered by deal). Machine: MacBook M5 Pro, AC power, 21 Dec 2026 03:01-13:20 SGT.
 
-**Status: draft.** The No-AO part is final. The JM part is filled in when `jm_softsign` finishes (stop-at 13:20 SGT).
+**Status:** final for the No-AO batches, `jm_tanh` and `jm_softsign`. `jm_leaky_relu` started at 12:13 SGT under the agreed
+12:45 start cutoff and stops at 13:20 SGT without a 100M result; its partial curve is appended to `launch_log.tsv`.
 
 ## Result in one paragraph
 
@@ -12,8 +13,9 @@ Of the four slot activations tried in place of `tanh` (No-AO, 3 copies x 100M st
 **SiLU scored best: 23.37% against Run B's 21.73% (+1.63 points, 95% CI -0.08 to +3.35, sign test p = 0.057)**.
 Softsign (-0.27) and leaky ReLU (-0.53) are level with `tanh`; hardtanh is 1.60 points lower and does not advance. No
 unbounded activation blew up. SiLU's lead is not significant at 95%, and it is the best of four tries, so it needs
-the 6-copy confirmation. The joker-moves arm did not produce a 100M result for `tanh`: after the fidget-tax fix the
-agent spent 70-90% of its environment steps shuffling jokers, and the owner stopped it.
+the 6-copy confirmation. The joker-moves arm failed. After the fidget-tax fix the agent spends 85-92% of its
+environment steps shuffling jokers. `jm_tanh` was stopped by the owner at 37 min. **`jm_softsign` ran to 100M and
+collapsed: 2.03% on V3_DEV (61 of 3,000), against 21.47% for the same activation without joker moves.**
 
 ## No-AO activation screen (100M, V3_DEV, 3 copies x 1,000 deals)
 
@@ -109,9 +111,38 @@ result.
 
 ### `jm_softsign` (batch 6; owner amendment 3, run to the 13:20 SGT deadline)
 
-_To be filled in when the batch ends._ At 09:03 SGT: real steps 44.3M / 61.5M / 45.7M, sub-step share .87 / .90 /
-.88, 181 / 292 / 224 moves per episode, 3.8-5.1k real steps/s per copy, mean ante 4.25-4.67, all metrics finite.
-The same fidgeting as `jm_tanh`, in all three copies.
+Started 07:14 SGT, all three copies reached 100M real steps at 12:03-12:08 SGT (289-294 min, 5.67-5.77k real steps/s
+per copy, 17.2k aggregate, against 101.8k for `noao_softsign`). Exits 0 0 0, no guard stop, no non-finite metric.
+
+| | `jm_softsign` | `noao_softsign` | Run B | pre-fix `v3_jm100m` |
+| --- | --- | --- | --- | --- |
+| V3_DEV wins / 3,000 | **61 (2.03%)**; copies 2.0 / 1.6 / 2.5% | 644 (21.47%) | 652 (21.73%) | 510 (17.00%) |
+| Blinds beaten | 11.55 ± 0.79 | 13.56 | 14.02 | 14.01 |
+| Paired difference, points [95% CI] | | -19.43 [-21.29, -17.57] | -19.70 [-21.62, -17.78] | -14.97 [-16.63, -13.30] |
+| Training win rate at ~99M | 3.0 / 2.0 / 4.0% | 22 / 18.5 / 17.5% | 21.5 / 23 / 18% | 17 / 11.5 / 14% |
+| Joker moves per episode at ~99M (training) | 276 / 442 / 274 | n/a | n/a | 4-11 |
+| Move-cap hits per episode (training) | 26 / 42 / 26 | n/a | n/a | |
+
+Verdict: **COLLAPSE** (every copy under the 12% JM line). The training win rate agrees with the evaluation, so this is
+not an evaluation artefact. Evaluation: `ao_check` PASS, `panel_valid` VALID, `finalize_panel` 708.2 MB -> 24.0 MB, 0
+forced exits, truncations, dead ends or masked actions. In the 3,000 evaluation games the agent made 302.5 joker
+moves and 99.4 undos per game and hit the move cap 86,352 times (28.8 per game).
+
+Boss pass rate by ante: .961 / .931 / .895 / .809 / .572 / .280 / .106 / .020 (Run B .978 / .958 / .946 / .902 /
+.783 / .614 / .408 / .217). The agent survives the early antes and falls away from Ante 5 on.
+
+Joker-order check (pooled, 76,626 searched hands): 72.2% of hands on a best order, 196 blinds lost after a hand a best
+order would have won, 0 incomplete. The order quality is not the problem; the agent reorders constantly and plays
+weakly.
+
+**Why it fails, as a hypothesis.** Fix B makes a joker move cost no budget and Fix A gives it no entropy bonus.
+What is left to discourage a move is at most the discount over the extra sub-steps, if the buffer discounts them at
+all (not checked here); either way it is small. The policy shuffles freely, its real-action entropy falls early
+(-0.8 by 30M against -1.6 for Run B), and it learns to play on far fewer real decisions per unit of wall time.
+This is a loophole in the training setup (the stall pattern in the project's glossary): a failure to write up, not a
+result, and a regression from the pre-fix run (17.00%). The clean comparison is against `noao_softsign` (same
+commit, module, switches and activation; only `--joker-moves` differs): -19.4 points. The pre-fix comparison also
+changes the trainer stack and the engine build, so it is descriptive.
 
 ## Recommendation
 
@@ -119,7 +150,8 @@ The same fidgeting as `jm_tanh`, in all three copies.
    night as the control this screen lacked: SiLU s1-s6 and `tanh` s1-s6, about 2 x 2 batches of about 55 min.
 2. **Softsign as the speed option.** Its win rate is level with `tanh` and it trains 13% faster, but it loses half a
    blind per game. Worth a confirmation only if training speed becomes the limit.
-3. **Do not run more joker-moves batches until the fidgeting is fixed.** One direction to design and review first:
+3. **Do not run more joker-moves batches until the fidgeting is fixed; treat Fix A/B as a regression.** The
+   pre-fix run (17.00%) beat the fixed one (2.03%) by 15 points. One direction to design and review first:
    give move sub-steps some cost again (budget, entropy or a tighter move cap than `max(10, 2 x jokers)`), then check
    the sub-step share in a short run before any 100M batch. That is a change to the training setup and needs the
    owner's decision.

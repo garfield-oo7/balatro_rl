@@ -73,6 +73,34 @@
    "games": 3000,
    "collapsed_copies": []
   },
+  "jm_softsign": {
+   "copies": [
+    1,
+    2,
+    3
+   ],
+   "win_rate_per_copy": [
+    0.02,
+    0.016,
+    0.025
+   ],
+   "win_rate_mean": 0.020333333333333335,
+   "win_rate_sd": 0.004509249752822895,
+   "blinds_per_copy": [
+    10.715,
+    12.295,
+    11.637
+   ],
+   "blinds_mean": 11.549,
+   "blinds_sd": 0.7936674366508936,
+   "wins_pooled": 61,
+   "games": 3000,
+   "collapsed_copies": [
+    1,
+    2,
+    3
+   ]
+  },
   "noao_leaky_relu": {
    "copies": [
     1,
@@ -213,6 +241,23 @@
    "blinds_diff_95ci": [
     -0.1436596729144335,
     0.2123263395811002
+   ]
+  },
+  "jm_softsign_vs_noao_softsign": {
+   "win_rate_diff": -0.19433333333333333,
+   "diff_95ci_deal_clustered": [
+    -0.2129266182914687,
+    -0.17574004837519797
+   ],
+   "only": [
+    26,
+    609
+   ],
+   "sign_test_p": 1.6108310108098134e-145,
+   "blinds_diff": -2.013,
+   "blinds_diff_95ci": [
+    -2.228895458283393,
+    -1.797104541716607
    ]
   }
  },
