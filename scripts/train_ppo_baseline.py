@@ -681,6 +681,20 @@ def check_resume_v3(p, args, old_manifest: dict) -> None:
                     f"commit and module the run started on")
 
 
+def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
+    """--joker-moves: a --resume keeps the entropy bonus the run started with. A manifest with `joker_moves_ent_mask`
+    and no `joker_moves_ent_mode` trained with Fix A's unweighted H_real ("real"), which this code no longer computes."""
+    if not joker_moves_on(args):
+        return
+    import v3_policy
+    old_v3 = old_manifest.get("v3") or {}
+    was = old_v3.get("joker_moves_ent_mode") or ("real" if old_v3.get("joker_moves_ent_mask") else "full")
+    if was != v3_policy.JM_ENT_MODE:
+        p.error(f"--resume: this run trained with joker-moves entropy mode {was!r}; this code trains with "
+                f"{v3_policy.JM_ENT_MODE!r} (H_eff = (1 - p_M) * H_real). Start a new run, or resume on the commit it "
+                f"started on")
+
+
 def check_effective_v3(model, args, sched) -> dict:
     """v3: what the built or loaded model and env will actually use, against the flags (which a --resume has already
     matched to the first manifest); any difference stops the run. Returns the effective values for the manifest."""
@@ -711,6 +725,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [args.max_steps] * n}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         want["joker_moves"] = [joker_moves_on(args)] * n
+        import v3_policy
+        have["joker_moves_ent_mode"] = want["joker_moves_ent_mode"] = v3_policy.JM_ENT_MODE
     if args.policy == "v3":
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
@@ -1030,6 +1046,7 @@ def main() -> None:
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
             v3_resume_manifest = json.loads((out / "manifest.json").read_text())
             check_resume_v3(p, args, v3_resume_manifest)
+            check_resume_jm_ent_mode(p, args, v3_resume_manifest)
             bundle = v3t.load_bundle(args.resume)
             if bundle["schedules"] != sched.config():
                 p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
@@ -1161,7 +1178,9 @@ def main() -> None:
         if checkpoints.updates is None:
             manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
         if joker_moves_on(args):
-            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True)
+            import v3_policy
+            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True,
+                                  joker_moves_ent_mode=v3_policy.JM_ENT_MODE)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):

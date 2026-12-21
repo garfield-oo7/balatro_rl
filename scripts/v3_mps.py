@@ -2313,6 +2313,10 @@ class V3MPSHybridTrainer:
         if self._torch_mps_ready:
             return
         cpu_policy = self.cpu_policy
+        if getattr(cpu_policy, "joker_moves", False):
+            # The torch-MPS mirror has no move head and no H_eff entropy; joker moves train on Metal or the CPU only.
+            raise RuntimeError("--joker-moves needs the native Metal trainer (or the CPU policy); the torch-MPS mirror "
+                               "has no move head")
         # Fork CPU RNG so constructing the MPS mirror never perturbs PyTorch's global RNG stream on --resume!
         with th.random.fork_rng(devices=[]):
             self._mps_policy_obj = v3_policy.V3Policy(

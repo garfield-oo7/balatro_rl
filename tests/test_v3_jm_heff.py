@@ -1,0 +1,299 @@
+"""The joker-moves entropy bonus H_eff = (1 - p_M) * H_real (21 Dec 2026, replaces Fix A's unweighted H_real).
+
+p_M is the probability of the legal MoveJoker actions on a top-level row and H_real the entropy of the policy
+renormalised over the legal real (committing) actions. Fix A gave the move logit no entropy gradient at all, so a
+policy could push p_M to 1 while flattening the real logits for free bonus. H_eff = H_full - H_2(p_M) shrinks as p_M
+grows, so the bonus itself pushes p_M down.
+
+1. Float64 gradcheck and the closed-form gradients at p_M in {0, 0.2, 0.95, 0.999999}, p_M == 1 and NaN.
+2. CPU vs native Metal (FP32 fused and unfused, NA) on high and saturated p_M, `tanh` and `silu`.
+3. Pure-entropy ablation (zero advantage, no value loss, 5 steps): H_eff lowers p_M on a synthetic high-p_M policy
+   and on the `jm_tanh` s1 checkpoint from the 21 Dec sweep (skipped when that file is absent).
+4. The manifest records the mode and a --resume of a Fix A run is refused.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch as th
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import test_v3_joker_moves as tjm  # noqa: E402
+import train_ppo_baseline as tpb  # noqa: E402
+import v3_metal_train  # noqa: E402
+import v3_policy  # noqa: E402
+from sb3_contrib import MaskablePPO  # noqa: E402
+
+needs_metal = pytest.mark.skipif(not v3_metal_train.metal_train_available(check_env=False), reason="requires Metal 4 trainer")
+
+HOME = Path.home() / "personal_projects/balatro_rl"
+JM_TANH_S1 = [HOME / "archive/v3_act_jm_sweep/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt",
+              HOME / "jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt"]
+
+
+# ------------------------------------------------------------------------------------------------ 1. math and edges
+def _row(pm: float, dtype=th.float64) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
+    """One row: 8 legal real actions, 1 legal move (index 8), 3 illegal; the move logit set so P(move) == pm."""
+    g = th.Generator().manual_seed(int(pm * 1e6) + 3)
+    z = th.randn(1, 12, generator=g, dtype=dtype)
+    legal = th.zeros(1, 12, dtype=th.bool)
+    legal[0, :9] = True
+    real = legal.clone()
+    real[0, 8] = False
+    if pm == 0.0:
+        legal = real.clone()
+    else:
+        z[0, 8] = th.logsumexp(z[0, :8], 0) + math.log(pm) - math.log1p(-pm)
+    return z, legal, real
+
+
+@pytest.mark.parametrize("pm", [0.0, 0.2, 0.95, 0.999999])
+def test_heff_gradcheck_and_closed_form(pm: float):
+    z, legal, real = _row(pm)
+    z.requires_grad_(True)
+    f = lambda x: v3_policy._jm_effective_entropy(x, legal, real)  # noqa: E731
+    assert th.autograd.gradcheck(f, (z,))
+    h = f(z)
+    h.sum().backward()
+    with th.no_grad():
+        p = th.softmax(z.masked_fill(~legal, -float("inf")), -1)[0]
+        p_m = float(p[8]) if pm > 0 else 0.0
+        q = th.softmax(z[0, :8], 0)
+        h_real = float(-(q * q.log()).sum())
+        assert math.isclose(float(h), (1 - p_m) * h_real, rel_tol=1e-12, abs_tol=1e-15)
+        g_real = -p[:8] * (q.log() + (1 - p_m) * h_real)
+        assert th.allclose(z.grad[0, :8], g_real, rtol=1e-10, atol=1e-18)
+        assert math.isclose(float(z.grad[0, 8]), -p_m * (1 - p_m) * h_real, rel_tol=1e-10, abs_tol=1e-18)
+        assert abs(float(z.grad.sum())) < 1e-12                        # softmax gradients sum to zero
+        assert float(z.grad[0, 9:].abs().max()) == 0.0                # illegal entries
+    if pm == 0.0:                                                     # no legal move: exactly H_real, Fix A's value
+        assert th.equal(h, v3_policy._masked_real_entropy(z, real))
+
+
+@pytest.mark.parametrize("dtype", [th.float32, th.float64])
+def test_heff_saturated_move_is_zero_not_nan(dtype):
+    z, legal, real = _row(0.5, dtype)
+    z = z.detach().clone()
+    z[0, 8] = 2000.0                                                  # 1 - p_M underflows to exactly 0
+    z.requires_grad_(True)
+    h = v3_policy._jm_effective_entropy(z, legal, real)
+    h.sum().backward()
+    assert float(h.detach()) == 0.0
+    assert th.isfinite(z.grad).all() and float(z.grad.abs().max()) == 0.0
+
+
+def test_heff_nan_logit_stays_nan_and_substep_rows_are_zero():
+    z, legal, real = _row(0.5, th.float32)
+    z[0, 2] = float("nan")
+    assert th.isnan(v3_policy._jm_effective_entropy(z, legal, real)).all()
+    z, legal, _ = _row(0.5, th.float32)                               # a sub-step: no real action is legal
+    z.requires_grad_(True)
+    h = v3_policy._jm_effective_entropy(z, legal, th.zeros_like(legal))
+    h.sum().backward()
+    assert float(h.detach()) == 0.0 and float(z.grad.abs().max()) == 0.0
+
+
+# --------------------------------------------------------------------------------------------- shared rollout helpers
+def _swap_flat(buf):
+    for k in ("actions", "values", "log_probs", "advantages", "returns"):
+        arr = getattr(buf, k)
+        setattr(buf, k, np.ascontiguousarray(arr.swapaxes(0, 1).reshape(-1)))
+    return buf
+
+
+@pytest.fixture(scope="module")
+def rollout():
+    buf, obs, masks = tjm._collect_diverse_rollout(n_steps=48, n_envs=2)
+    return _swap_flat(buf), obs, masks
+
+
+def _jm_policy(act: str, seed: int, move_bias: float, lr: float = 3e-4):
+    env = tjm._make_env(joker_moves=True)
+    try:
+        model = MaskablePPO(v3_policy.V3Policy, env, learning_rate=lr, n_steps=64, batch_size=32, seed=seed,
+                            device="cpu", policy_kwargs={"slot_act": act})
+    finally:
+        env.close()
+    pol = model.policy
+    with th.no_grad():
+        pol.slot_head[2].weight.normal_(0.0, 0.2)
+        pol.move_out.weight.normal_(0.0, 0.2)
+        pol.move_out.bias.fill_(move_bias)
+    return pol
+
+
+def _top_move_batch(obs_list, mask_list):
+    idx = [i for i, o in enumerate(obs_list) if o["pending"][0] > 0.5 and (o["move_refs"][:, 0] > 0.5).any()]
+    assert len(idx) >= 4
+    obs = {k: th.from_numpy(np.stack([obs_list[i][k] for i in idx])).float() for k in obs_list[0]}
+    mk = th.from_numpy(np.stack([mask_list[i] for i in idx])).bool()
+    rows, refs = (obs["move_refs"][:, :, 0] > 0.5).nonzero(as_tuple=True)
+    move = th.zeros_like(mk)
+    move[rows, obs["move_refs"][rows, refs, 1].round().long()] = True
+    return obs, mk, move & mk
+
+
+def _mean_pm(pol, obs, mk, move) -> float:
+    with th.no_grad():
+        p = pol.get_distribution(obs, action_masks=mk).distribution.probs
+    return float((p * move).sum(-1).mean())
+
+
+# ---------------------------------------------------------------------------------------- 2. CPU vs Metal parity
+@needs_metal
+@pytest.mark.parametrize("act", ["tanh", "silu"])
+@pytest.mark.parametrize("move_bias", [8.0, 200.0])
+@pytest.mark.parametrize("target_kl", [None, 1e9])
+def test_heff_metal_fp32_and_na_match_cpu_at_high_pm(rollout, act, move_bias, target_kl):
+    """Fused (target_kl None) and unfused (a target_kl that never stops) Metal kernels against the CPU policy, two
+    Adam epochs, at high p_M (bias 8) and saturated (bias 200: 1 - p_M underflows to 0 in float32), plus FP32 vs NA."""
+    buf, obs_list, mask_list = rollout
+    obs, mk, move = _top_move_batch(obs_list, mask_list)
+    pol_cpu = _jm_policy(act, 31, move_bias)
+    assert _mean_pm(pol_cpu, obs, mk, move) > 0.5
+    pol_mtl = copy.deepcopy(pol_cpu)
+    pol_na = copy.deepcopy(pol_cpu)
+    total = buf.buffer_size * buf.n_envs
+    np.random.seed(4242)
+    perms = [np.random.permutation(total).astype(np.int32) for _ in range(2)]
+    kw = dict(clip_range=0.2, ent_coef=0.05, vf_coef=0.5, max_grad_norm=0.5)
+    cpu_stats = tjm._run_cpu_ppo_epochs(pol_cpu, buf, perms, batch_size=32, **kw)
+    res = {}
+    for name, pol, na in (("fp32", pol_mtl, False), ("na", pol_na, True)):
+        tr = v3_metal_train.V3MetalTrainer(pol, fast_tanh=na, metal_na=na)
+        np.random.seed(4242)
+        res[name] = tr.train_epochs(buf, batch_size=32, n_epochs=2, clip_range_vf=None, normalize_advantage=True,
+                                    target_kl=target_kl, **kw)
+        tr.sync_weights_to_cpu()
+    for i, cs in enumerate(cpu_stats):
+        for key, ck in (("entropy_losses", "ent_loss"), ("pg_losses", "pg_loss"), ("value_losses", "vf_loss")):
+            assert math.isclose(res["fp32"][key][i], cs[ck], rel_tol=1e-5, abs_tol=1e-5), (key, i)
+    for (n, pc), (_, pm), (_, pn) in zip(pol_cpu.named_parameters(), pol_mtl.named_parameters(), pol_na.named_parameters()):
+        assert th.isfinite(pm).all() and th.isfinite(pn).all(), n
+        d = float((pc.detach() - pm.detach()).abs().max())
+        assert d < 1e-5, f"{act} bias={move_bias} tkl={target_kl}: CPU vs Metal FP32 {n} {d}"
+        d_na = float((pm.detach() - pn.detach()).abs().max())
+        assert d_na < 8e-5, f"{act} bias={move_bias} tkl={target_kl}: FP32 vs NA {n} {d_na}"
+
+
+# --------------------------------------------------------------------------------------- 3. pure-entropy ablation
+def _entropy_only_steps(pol, obs, mk, entropy_fn, steps: int = 5, lr: float = 1e-3) -> None:
+    """`steps` Adam steps on -entropy alone (no policy-gradient or value term) through evaluate_actions."""
+    opt = th.optim.Adam(pol.parameters(), lr=lr)
+    act = th.tensor([int(np.flatnonzero(m)[0]) for m in mk.numpy()], dtype=th.long)
+    saved = v3_policy._jm_effective_entropy
+    v3_policy._jm_effective_entropy = entropy_fn
+    try:
+        for _ in range(steps):
+            opt.zero_grad(set_to_none=True)
+            _, _, ent = pol.evaluate_actions(obs, act, action_masks=mk)
+            (-ent.mean()).backward()
+            opt.step()
+    finally:
+        v3_policy._jm_effective_entropy = saved
+
+
+def _fix_a(logits, legal, real):
+    return v3_policy._masked_real_entropy(logits, real)
+
+
+def _ablate(pol, obs, mk, move) -> dict[str, float]:
+    out = {"before": _mean_pm(pol, obs, mk, move)}
+    for name, fn in (("heff", v3_policy._jm_effective_entropy), ("fix_a", _fix_a)):
+        p = copy.deepcopy(pol)
+        _entropy_only_steps(p, obs, mk, fn)
+        out[name] = _mean_pm(p, obs, mk, move)
+    return out
+
+
+def test_pure_entropy_ablation_heff_lowers_pm_synthetic(rollout):
+    _, obs_list, mask_list = rollout
+    obs, mk, move = _top_move_batch(obs_list, mask_list)
+    r = _ablate(_jm_policy("tanh", 57, 8.0), obs, mk, move)
+    print(f"\nsynthetic P(MoveJoker): before {r['before']:.6f}, 5 steps H_eff {r['heff']:.6f}, Fix A {r['fix_a']:.6f}")
+    assert r["before"] > 0.5
+    assert r["heff"] < r["before"] - 1e-3
+
+
+@needs_metal
+def test_pure_entropy_ablation_heff_lowers_pm_on_metal(rollout):
+    """The same ablation through the native Metal trainer: zero advantages, no value loss, 5 single-minibatch steps."""
+    buf, obs_list, mask_list = rollout
+    obs, mk, move = _top_move_batch(obs_list, mask_list)
+    pol = _jm_policy("tanh", 58, 8.0, lr=1e-3)
+    before = _mean_pm(pol, obs, mk, move)
+    assert before > 0.5
+    b = copy.deepcopy(buf)
+    b.advantages[...] = 0.0
+    tr = v3_metal_train.V3MetalTrainer(pol, fast_tanh=False, metal_na=False)
+    total = b.buffer_size * b.n_envs
+    tr.train_epochs(b, batch_size=total, n_epochs=5, clip_range=0.2, clip_range_vf=None, ent_coef=1.0, vf_coef=0.0,
+                    max_grad_norm=1e9, normalize_advantage=False, target_kl=None)
+    tr.sync_weights_to_cpu()
+    after = _mean_pm(pol, obs, mk, move)
+    print(f"\nMetal P(MoveJoker): before {before:.6f}, after 5 H_eff steps {after:.6f}")
+    assert after < before - 1e-3
+
+
+def _latest_ckpt() -> Path | None:
+    for d in JM_TANH_S1:
+        zips = sorted(d.glob("ppo_*_steps.zip"), key=lambda p: int(p.stem.split("_")[1])) if d.is_dir() else []
+        if zips:
+            return zips[-1]
+    return None
+
+
+def test_pure_entropy_ablation_heff_lowers_pm_on_jm_tanh_checkpoint(rollout):
+    ckpt = _latest_ckpt()
+    if ckpt is None:
+        pytest.skip(f"jm_tanh s1 checkpoint not present under {[str(p) for p in JM_TANH_S1]}")
+    _, obs_list, mask_list = rollout
+    obs, mk, move = _top_move_batch(obs_list, mask_list)
+    pol = MaskablePPO.load(str(ckpt), device="cpu").policy
+    r = _ablate(pol, obs, mk, move)
+    print(f"\n{ckpt.name} P(MoveJoker): before {r['before']:.6f}, 5 steps H_eff {r['heff']:.6f}, Fix A {r['fix_a']:.6f}")
+    assert r["heff"] < r["before"]
+
+
+# ------------------------------------------------------------------------------------------------- 4. manifest
+def test_manifest_records_mode_and_resume_refuses_fix_a(monkeypatch, tmp_path, capsys):
+    """A fresh --joker-moves run records the mode in manifest v3 and effective v3; resuming it works; resuming the same
+    run with a Fix A manifest (`joker_moves_ent_mask` and no mode) or a pre-Fix A one is refused before training."""
+    base = ["train_ppo_baseline.py", "--policy", "v3", "--native", "--discard-menu", "--shop-actions", "--obs-version",
+            "v3", "--actions", "2304", "--max-steps", "1000", "--reward", "v3", "--shop-visit-cap", "30", "--n-envs", "2",
+            "--n-steps", "32", "--batch-size", "64", "--n-epochs", "1", "--seed-in-prefix", "--seed", "7",
+            "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1", "--joker-moves", "--run-name", "jm"]
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BALATRO_MPS_HYBRID", "0")
+    monkeypatch.setattr(sys, "argv", [*base, "--timesteps", "64"])
+    tpb.main()
+    (out,) = list((tmp_path / "runs").glob("*/jm"))
+    man_path = out / "manifest.json"
+    man = json.loads(man_path.read_text())
+    assert man["v3"]["joker_moves_ent_mode"] == "weighted_real" == v3_policy.JM_ENT_MODE
+    assert man["effective"]["v3"]["joker_moves_ent_mode"] == "weighted_real"
+    (ckpt,) = list((out / "ckpt").glob("ppo_*_steps.zip"))
+    monkeypatch.setattr(sys, "argv", [*base, "--timesteps", "128", "--resume", str(ckpt)])
+    tpb.main()
+
+    for drop in ({"joker_moves_ent_mode"}, {"joker_moves_ent_mode", "joker_moves_ent_mask"}):
+        old = json.loads(man_path.read_text())
+        old["v3"] = {k: v for k, v in old["v3"].items() if k not in drop}
+        man_path.write_text(json.dumps(old))
+        monkeypatch.setattr(sys, "argv", [*base, "--timesteps", "192", "--resume", str(ckpt)])
+        with pytest.raises(SystemExit):
+            tpb.main()
+        assert "entropy mode" in capsys.readouterr().err
+        man_path.write_text(json.dumps(man))
+
+    p = tpb.build_parser()
+    tpb.check_resume_jm_ent_mode(p, p.parse_args(["--policy", "v3"]), {"v3": {}})       # No-AO runs are untouched
