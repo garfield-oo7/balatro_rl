@@ -42,12 +42,18 @@ recipe, and joker moves are the only open route to network-learned joker order w
 | # | Batch | Arm, seeds | Steps | Expected time |
 | --- | --- | --- | --- | --- |
 | 0 | `canary_jm_tanh` | `--joker-moves --slot-act tanh`, s1-s3 | 15M real each, capped at 20 min wall | 12-20 min |
-| 1 | `noao_tanh_a` | `--slot-act tanh`, s1-s3 | 100M | about 56 min + 1 min eval |
-| 2 | `noao_silu_a` | `--slot-act silu`, s1-s3 | 100M | about 53 min + 1 min eval |
-| 3 | `noao_tanh_b` | `--slot-act tanh`, s4-s6 | 100M | about 56 min + 1 min eval |
-| 4 | `noao_silu_b` | `--slot-act silu`, s4-s6 | 100M | about 53 min + 1 min eval |
+| 1 | `noao_tanh_a` | `--slot-act tanh`, s7-s9 | 100M | about 56 min + 1 min eval |
+| 2 | `noao_silu_a` | `--slot-act silu`, s7-s9 | 100M | about 53 min + 1 min eval |
+| 3 | `noao_tanh_b` | `--slot-act tanh`, s10-s12 | 100M | about 56 min + 1 min eval |
+| 4 | `noao_silu_b` | `--slot-act silu`, s10-s12 | 100M | about 53 min + 1 min eval |
 
 Total about 4 hours from a 23:00 SGT start. Arms alternate so a slow hour of the machine does not land on one arm.
+
+Why training seeds 7-12, not 1-6 (Astra review, 21 Dec): the screen trained SiLU and `tanh` on seeds 1-3, and the
+seed sets both the starting weights and the training deals. The No-AO path is unchanged since the screen (old vs new
+kernels bit-identical on 21 Dec), so seeds 1-3 would largely repeat the very copies that picked SiLU, and half of the
+"confirmation" would not be independent of the selection. Both arms use the same fresh seeds, matched copy by copy.
+The canary keeps seeds 1-3 on purpose: there the point is a direct comparison with Fix A's copies.
 No batch starts at or after 06:45 SGT, and every copy has `--stop-at 07:50 SGT`.
 
 Why the canary runs 3 copies, not 1: under Fix A, s1 looked healthy at 13.4M real steps (sub-step share 0.04) while
@@ -76,6 +82,10 @@ minus H_real where none is (Fix A 0.99-1.14 nats, pre-Fix-A 0.55-0.92: the mix o
 Why three copies: Fix A's s1 passed every gate at 15M and only fidgeted later (sub-step share 0.69 at 31M); s2 and s3
 had failed by then. One copy could pass by the luck of its seed. The same seeds 1-3 make the comparison direct.
 
+Complete copies only: the gates were calibrated at 15M real steps, and Fix A's failures showed from 7.8M on, so the
+canary passes only when every copy wrote its 15M `final.zip` and the guard did not stop it. Gates that pass on an
+unfinished copy (the 20-minute cap, a crash) give `INCOMPLETE` (exit 2), which counts as no pass.
+
 Stop rule (guard): a canary copy past 3M real steps whose sub-step share is above 0.50 stops the canary batch. A
 failed or stopped canary does not stop the confirmation; it means no joker-moves 100M run until the next fix.
 
@@ -86,7 +96,8 @@ is a separate proposal with its own gates through 35M.
 ## Confirmation: primary test (frozen)
 
 **Primary:** two-sided Welch t-test on the per-copy V3_DEV win rates, SiLU (6 copies) vs `tanh` (6 copies), alpha
-0.05 (`launchers/readout.py`). The screen's copies are not pooled in (picking the best of four inflated SiLU's).
+0.05 (`launchers/readout.py`). A panel counts only with the `.VALID` marker `eval_batch.sh` writes when `ao_check`,
+`panel_valid`, `finalize_panel` and the summary all passed; the readout refuses to run without all four. The screen's copies are not pooled in (picking the best of four inflated SiLU's).
 
 | Verdict | Rule | Then |
 | --- | --- | --- |
@@ -99,8 +110,8 @@ Secondary, reported but not deciding: the deal-level difference (copies paired b
 1,000 deals; it holds the copies fixed, so it is over-confident), blinds beaten, boss pass rate by ante, copy sd.
 
 **Power.** Copies of the `tanh` recipe differ with sd 1.37 points (nine copies). With 6 vs 6, the test has about 29%
-power for a true +1.32 points, 62% for +2.0 and 82% for +2.5 (normal approximation). With 9 vs 9 (two more batches,
-about 2 more hours, still inside the window) it would have about 47% for +1.32 and 84% for +2.0. The likely outcome
+power for a true +1.32 points, 62% for +2.0 and 82% for +2.5 (normal approximation). With 9 vs 9 (two more batches on
+seeds 13-15, about 2 more hours, still inside the window) it would have about 47% for +1.32 and 84% for +2.0. The likely outcome
 of 6 vs 6 for an effect the size of the screen's is `NOT_SEPARATED`; that is a fair answer, not a failure.
 
 ## Close-out after the night
@@ -114,12 +125,13 @@ into `data/jackdaw_1.3.0/v3_dev_eval.csv`; the notebook entry, the results page,
 2. Job copy: APFS clone of that head to `jobs/v3_silu_confirm/run` (move_home.md recipe); symlink `.venvs`; extract
    only `balatro_native/_native.abi3.so` from the wheel above into `run/native/python/balatro_native/` and check its
    sha256 against the screen's module (`8226a973...`).
-3. Copy `launchers/{batches.tsv,train_batch.sh,eval_batch.sh,guard.sh,chain.sh,canary_check.py,readout.py}` into
-   `jobs/v3_silu_confirm/`.
+3. Copy `launchers/{batches.tsv,train_batch.sh,eval_batch.sh,guard.sh,chain.sh,canary_check.py,readout.py,
+   balatro.v3silucf.chain.plist}` into `jobs/v3_silu_confirm/`.
 4. Smoke: `train_batch.sh canary_jm_tanh smoke` and `train_batch.sh noao_silu_a smoke` (16,384 steps each); then
    `canary_check.py --probe-only` on the canary smoke's final.zip and an `eval_batch.sh`-style V3_SMOKE `--n 10` run of
-   the silu smoke model followed by `panel_valid.py --seeds 1` on it (the new `--seeds` path and output names; the
+   the silu smoke model (seed 7) followed by `panel_valid.py --seeds 7` on it (the new `--seeds` path and output names; the
    smoke panel's size differs, so read only the copy-name line of that check). Any code folded in after this
-   commit (for example a performance change) needs this smoke again.
+   commit (for example a performance change) needs this smoke again; the Neon perf fold-in (`976f9183`) and the
+   Astra fixes after it are such changes, so the smoke runs at the final pushed head.
 5. `scripts/machine.py`, `pmset -g batt` into `launch_log.tsv`; freeze this file; `launchctl load
    launchers/balatro.v3silucf.chain.plist` (from the job folder copy).

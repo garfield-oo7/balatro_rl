@@ -12,7 +12,9 @@ Diagnostics, recorded but not deciding (they did not separate the two groups): t
 against Run B's, and H_real where a move is offered minus H_real where none is (0.99-1.14 nats for Fix A, 0.55-0.92
 for pre-Fix-A: the phase mix alone opens a gap).
 usage for the baseline: canary_check.py --probe-only MODEL OUT.json [probe_steps]
-Exit 0 when every gate passes for every copy, 1 otherwise; OUT.json holds every number."""
+The gates were calibrated at 15M real steps, so a PASS also needs every copy complete: its final.zip (15M reached) and
+no guard stop. Gates that pass on an unfinished copy (the 20-minute cap or a crash) give INCOMPLETE, not PASS.
+Exit 0 for PASS, 1 for FAIL (a gate failed), 2 for INCOMPLETE; OUT.json holds every number."""
 import json
 import re
 import sys
@@ -22,7 +24,12 @@ import numpy as np
 import torch as th
 
 JOB = Path(sys.argv[1])
-sys.path.insert(0, str(JOB / "run/scripts") if sys.argv[1] != "--probe-only" else str(Path(__file__).resolve().parents[5] / "scripts"))
+# Job mode reads the job's checkout; --probe-only runs from the job folder (JOB/canary_check.py next to JOB/run) or from
+# the repository (notes/decisions/v3/silu_confirm/launchers/, five levels below the root).
+_HERE = Path(__file__).resolve().parent
+SCRIPTS = (JOB / "run/scripts" if sys.argv[1] != "--probe-only"
+           else next(d for d in (_HERE / "run/scripts", _HERE.parents[4] / "scripts") if (d / "native_env.py").is_file()))
+sys.path.insert(0, str(SCRIPTS))
 import native_env  # noqa: E402
 import v3_policy  # noqa: E402
 from sb3_contrib import MaskablePPO  # noqa: E402
@@ -118,7 +125,10 @@ def main() -> int:
         return 0
     out, steps = Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 4000
     th.set_num_threads(2)
-    res, ok = {}, True
+    res, ok, complete = {}, True, True
+    stopped = JOB / "run/logs/canary_jm_tanh/guard.STOPPED"
+    res["guard_stopped"] = stopped.read_text().strip() if stopped.is_file() else None
+    complete &= res["guard_stopped"] is None
     for k in SEEDS:
         log = next((JOB / "run/logs/canary_jm_tanh").glob(f"{RUN}_s{k}.log"))
         ws = windows(log)
@@ -127,7 +137,10 @@ def main() -> int:
              "moves": last5(ws, "moves"), "reroll_share": last5(ws, "", reroll_share), "win_rate": last5(ws, "win_rate"),
              "mean_ante_reached": last5(ws, "mean_ante_reached")}
         c["run_b_reroll_share"] = run_b_reroll(k, step)
-        c["probe"] = probe(newest_model(JOB / f"run/runs/jackdaw_1.3.0/{RUN}_s{k}"), steps)
+        rd = JOB / f"run/runs/jackdaw_1.3.0/{RUN}_s{k}"
+        c["final_zip"] = (rd / "final.zip").is_file()
+        complete &= c["final_zip"]
+        c["probe"] = probe(newest_model(rd), steps)
         p = c["probe"]
         c["gates"] = {"G1_substep_share": c["substep_share"] < 0.15, "G2_cap_hits": c["cap_hits"] < 1.0,
                       "G4_p_move": p["p_move_offered"] < 0.5}
@@ -137,10 +150,10 @@ def main() -> int:
         ok &= all(c["gates"].values())
         res[f"s{k}"] = c
         print(f"s{k}: {json.dumps(c)}", flush=True)
-    res["verdict"] = "PASS" if ok else "FAIL"
+    res["verdict"] = "FAIL" if not ok else ("PASS" if complete else "INCOMPLETE")
     out.write_text(json.dumps(res, indent=1))
     print(f"canary {res['verdict']}")
-    return 0 if ok else 1
+    return {"PASS": 0, "FAIL": 1, "INCOMPLETE": 2}[res["verdict"]]
 
 
 if __name__ == "__main__":

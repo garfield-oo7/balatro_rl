@@ -64,7 +64,7 @@ while IFS=$'\t' read -r idx B ARM SEEDS STEPS EXTRA; do
       fi ;;
   esac
 done < batches.tsv
-if [ "$(ls -d run/eval/v3_silucf_noao_*_100M_dev 2>/dev/null | wc -l | tr -d ' ')" -eq 4 ]; then
+if [ "$(ls run/eval/v3_silucf_noao_*_100M_dev.VALID 2>/dev/null | wc -l | tr -d ' ')" -eq 4 ]; then   # 4 validated panels
   PYTHONPATH="$J/run/native/python" $PY "$J/readout.py" "$J/readout.json" > "$J/readout.txt" 2>&1
   row "R readout" "readout.py" "rc=$?: $(tail -1 $J/readout.txt)"
 fi

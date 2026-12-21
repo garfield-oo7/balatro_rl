@@ -10,7 +10,7 @@
 # SB3 metric row in any live copy's log, or a live copy with no step progress across 2 heartbeats (10 min).
 B=$1; RUN=$2; SEEDS=$3
 J="/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm"
-COPY="run-name ${RUN}_s[1-6]( |$)"
+COPY="run-name ${RUN}_s($(echo $SEEDS | tr ' ' '|'))( |$)"   # this batch's copies only
 DISK_KB_MAX=16777216
 cd "$J/run" || exit 1
 L="logs/$B"; mkdir -p "$L"
@@ -70,7 +70,8 @@ while :; do
     [ "$n" -ge 4 ] && [ "${sw[n-1]}" -gt "${sw[n-2]}" ] && [ "${sw[n-2]}" -gt "${sw[n-3]}" ] && [ "${sw[n-3]}" -gt "${sw[n-4]}" ] && stop "swap grew across 3 heartbeats: ${sw[*]: -4}"
     fr=$(memory_pressure | awk '/free percentage/{gsub(/%/,"",$NF); print $NF}')
     [ "${fr:-100}" -lt 15 ] && stop "memory free ${fr}% < 15%"
-    dk=$(du -skc runs/jackdaw_*/${RUN}_s? "$L" 2>/dev/null | tail -1 | cut -f1)
+    dirs=(); for k in $SEEDS; do dirs+=(runs/jackdaw_*/${RUN}_s$k); done   # this batch only (the other batch shares RUN)
+    dk=$(du -skc "${dirs[@]}" "$L" 2>/dev/null | tail -1 | cut -f1)
     [ "${dk:-0}" -gt "$DISK_KB_MAX" ] && stop "batch $B ${dk} KB > $DISK_KB_MAX KB"
     for k in $SEEDS; do
       f="$L/${RUN}_s$k.log"

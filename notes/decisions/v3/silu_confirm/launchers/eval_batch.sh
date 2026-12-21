@@ -3,7 +3,7 @@
 # ao_check, panel_valid (with the batch's seeds), finalize_panel and the --summary-only readout. STAGED (prereg:
 # notes/decisions/v3/silu_confirm/prereg.md). No BALATRO_* switch is set: the exact-FP32 evaluation route.
 # usage: eval_batch.sh BATCH        (a noao_* batch of batches.tsv; the canary is read by canary_check.py instead)
-#   -> eval/v3_silucf_<ARM>_s<first>-<last>_100M_dev, e.g. eval/v3_silucf_noao_silu_s4-6_100M_dev
+#   -> eval/v3_silucf_<ARM>_s<first>-<last>_100M_dev, e.g. eval/v3_silucf_noao_silu_s10-12_100M_dev, plus a .VALID marker when every check passed
 set -u
 B=$1
 J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm
@@ -29,4 +29,10 @@ $PY scripts/panel_valid.py "$OUT" --run "$RUN" --seeds $SEEDS > "${E}_panel_vali
 $PY scripts/finalize_panel.py "$OUT" > "${E}_finalize.txt" 2>&1; fz=$?
 $PY scripts/v3_eval.py --summary-only "$OUT" > "${E}_summary.txt" 2>&1; sm=$?
 echo "$(date -u +%FT%TZ) EVAL_DONE $B ao_check=$ao panel_valid=$pv finalize=$fz summary=$sm" | tee -a logs/supervisor.log
-[ $ao -eq 0 ] && [ $pv -eq 0 ] && [ $fz -eq 0 ] && [ $sm -eq 0 ]
+rm -f "$OUT.VALID"
+if [ $ao -eq 0 ] && [ $pv -eq 0 ] && [ $fz -eq 0 ] && [ $sm -eq 0 ]; then
+  # readout.py scores only panels with this marker: every check above passed for these seeds.
+  echo "seeds=$SEEDS ao_check=0 panel_valid=0 finalize=0 summary=0 $(date -u +%FT%TZ)" > "$OUT.VALID"
+  exit 0
+fi
+exit 1

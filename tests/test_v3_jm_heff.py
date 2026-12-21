@@ -375,5 +375,15 @@ def test_manifest_records_mode_and_resume_refuses_fix_a(monkeypatch, tmp_path, c
         assert "entropy mode" in capsys.readouterr().err
         man_path.write_text(json.dumps(man))
 
+    # A checkpoint another run saved is refused before its manifest could be checked against the wrong one (Astra
+    # review, 21 Dec): the zip must be a row of this run's artifacts.jsonl.
+    monkeypatch.setattr(sys, "argv", [*base[:-2], "--run-name", "jm2", "--timesteps", "64"])
+    tpb.main()
+    (other,) = list((tmp_path / "runs").glob("*/jm2/ckpt/ppo_*_steps.zip"))
+    monkeypatch.setattr(sys, "argv", [*base, "--timesteps", "192", "--resume", str(other)])
+    with pytest.raises(SystemExit):
+        tpb.main()
+    assert "is not a checkpoint run jm saved" in capsys.readouterr().err
+
     p = tpb.build_parser()
     tpb.check_resume_jm_ent_mode(p, p.parse_args(["--policy", "v3"]), {"v3": {}})       # No-AO runs are untouched

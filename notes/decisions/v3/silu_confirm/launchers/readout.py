@@ -1,10 +1,12 @@
 """Readout of the SiLU confirmation (prereg: notes/decisions/v3/silu_confirm/prereg.md, primary test frozen there).
 
 usage: python3 readout.py OUT.json [JOB]
-Reads the four V3_DEV panels (noao_tanh and noao_silu, copies s1-s3 and s4-s6) from each output's ckpt/*.jsonl[.gz]
-`row` lines (seed, won, blinds). Primary: two-sided Welch t-test on the 6 vs 6 per-copy win rates, alpha 0.05.
-Secondary: the deal-level difference (copies paired by seed index, mean over the 6 pairs per deal, 95% normal
-interval over the 1,000 deals), blinds beaten, and each arm's copy sd. The screen's copies are not pooled in."""
+Reads the four V3_DEV panels (noao_tanh and noao_silu, the training seeds of JOB/batches.tsv: 7-9 and 10-12) from
+each output's ckpt/*.jsonl[.gz] `row` lines (seed, won, blinds). A panel counts only with the `.VALID` marker that
+eval_batch.sh writes when ao_check, panel_valid, finalize_panel and the summary all passed; otherwise this refuses.
+Primary: two-sided Welch t-test on the 6 vs 6 per-copy win rates, alpha 0.05. Secondary: the deal-level difference
+(copies paired by seed position, mean over the 6 pairs per deal, 95% normal interval over the 1,000 deals), blinds
+beaten, the boss pass rate by ante, and each arm's copy sd. The screen's copies are not pooled in."""
 import gzip
 import json
 import math
@@ -17,27 +19,54 @@ J = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home() / "personal_projects
 ARMS = ("noao_tanh", "noao_silu")
 
 
-def student_t_sf(t: float, df: float) -> float:
-    """Two-sided Student t p-value (regularised incomplete beta, continued fraction)."""
-    x, a, b = df / (df + t * t), df / 2, 0.5
+def arm_seeds(arm: str) -> list[int]:
+    """The arm's training seeds in batches.tsv order (column 3 = arm, column 4 = seeds)."""
+    rows = [r.split("\t") for r in (J / "batches.tsv").read_text().splitlines() if r.strip()]
+    return [int(k) for r in rows if r[2] == arm for k in r[3].split()]
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction of the regularised incomplete beta (Numerical Recipes betacf)."""
     qab, qap, qam = a + b, a + 1, a - 1
-    c, d = 1.0, 1 / (1 - qab * x / qap)
+    c, d = 1.0, 1 - qab * x / qap
+    d = 1 / (d if abs(d) > 1e-300 else 1e-300)
     h = d
     for m in range(1, 300):
         m2 = 2 * m
         for aa in (m * (b - m) * x / ((qam + m2) * (a + m2)), -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))):
-            d = 1 / (1 + aa * d)
+            d = 1 + aa * d
+            d = 1 / (d if abs(d) > 1e-300 else 1e-300)
             c = 1 + aa / c
+            c = c if abs(c) > 1e-300 else 1e-300
             h *= d * c
-    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x)) / a
-    return min(1.0, front * h)
+    return h
 
 
-def load(arm: str) -> dict[int, dict[int, tuple[int, float]]]:
+def _betai(a: float, b: float, x: float) -> float:
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return 1.0
+    bt = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log(1 - x))
+    if x < (a + 1) / (a + b + 2):
+        return bt * _betacf(a, b, x) / a
+    return 1.0 - bt * _betacf(b, a, 1 - x) / b
+
+
+def student_t_sf(t: float, df: float) -> float:
+    """Two-sided Student t p-value: I_x(df/2, 1/2) with x = df / (df + t^2); 1.0 at t = 0."""
+    return min(1.0, _betai(df / 2, 0.5, df / (df + t * t)))
+
+
+def load(arm: str, seeds: list[int]) -> dict[int, dict[int, tuple[int, float]]]:
     games: dict[int, dict[int, tuple[int, float]]] = {}
-    for out in sorted((J / "run/eval").glob(f"v3_silucf_{arm}_s*_100M_dev")):
+    outs = sorted((J / "run/eval").glob(f"v3_silucf_{arm}_s*_100M_dev"))
+    bad = [o.name for o in outs if not Path(f"{o}.VALID").is_file()]
+    if bad or len(outs) != 2:
+        raise SystemExit(f"refused: {arm} needs 2 validated panels, found {[o.name for o in outs]}, without .VALID {bad}")
+    for out in outs:
         for f in sorted((out / "ckpt").iterdir()):
-            m = re.match(rf"v3_silucf_{arm}_s(\d)_V3", f.name)
+            m = re.match(rf"v3_silucf_{arm}_s(\d+)_V3", f.name)
             if not m:
                 continue
             with (gzip.open if f.suffix == ".gz" else open)(f, "rt") as fh:
@@ -45,27 +74,41 @@ def load(arm: str) -> dict[int, dict[int, tuple[int, float]]]:
                     r = json.loads(line).get("row")
                     if r is not None:
                         games.setdefault(int(m.group(1)), {})[r["seed"]] = (int(r["won"]), r["blinds"])
-    assert sorted(games) == [1, 2, 3, 4, 5, 6], (arm, sorted(games))
+    assert sorted(games) == sorted(seeds), (arm, sorted(games), seeds)
     for k, g in games.items():
         assert len(g) == 1000, (arm, k, len(g))
     return games
 
 
+def boss_pass(g: dict[int, tuple[int, float]]) -> list[float | None]:
+    """Per ante 1-8: games that beat the boss (blinds >= 3a) over games that reached it (blinds >= 3a - 1)."""
+    out = []
+    for a in range(1, 9):
+        reached = sum(1 for _, b in g.values() if b >= 3 * a - 1)
+        out.append(sum(1 for _, b in g.values() if b >= 3 * a) / reached if reached else None)
+    return out
+
+
 def main() -> None:
-    g = {a: load(a) for a in ARMS}
-    wr = {a: [sum(w for w, _ in g[a][k].values()) / 1000 for k in range(1, 7)] for a in ARMS}
-    bl = {a: [sum(b for _, b in g[a][k].values()) / 1000 for k in range(1, 7)] for a in ARMS}
+    seeds = {a: arm_seeds(a) for a in ARMS}
+    assert len(seeds["noao_tanh"]) == len(seeds["noao_silu"]) == 6, seeds
+    g = {a: load(a, seeds[a]) for a in ARMS}
+    wr = {a: [sum(w for w, _ in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
+    bl = {a: [sum(b for _, b in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
+    boss = {a: [mean(x) if (x := [v for k in seeds[a] if (v := boss_pass(g[a][k])[i]) is not None]) else None
+                for i in range(8)] for a in ARMS}
     s, t = wr["noao_silu"], wr["noao_tanh"]
     v1, v2 = stdev(s) ** 2 / 6, stdev(t) ** 2 / 6
     tt = (mean(s) - mean(t)) / math.sqrt(v1 + v2)
     df = (v1 + v2) ** 2 / (v1 ** 2 / 5 + v2 ** 2 / 5)
     p = student_t_sf(abs(tt), df)
-    seeds = sorted(g["noao_tanh"][1])
-    d = [mean(g["noao_silu"][k][x][0] - g["noao_tanh"][k][x][0] for k in range(1, 7)) for x in seeds]
+    pairs = list(zip(seeds["noao_silu"], seeds["noao_tanh"]))         # paired by seed position (same seed here)
+    deals = sorted(g["noao_tanh"][seeds["noao_tanh"][0]])
+    d = [mean(g["noao_silu"][ks][x][0] - g["noao_tanh"][kt][x][0] for ks, kt in pairs) for x in deals]
     se = stdev(d) / math.sqrt(len(d))
-    bd = [mean(g["noao_silu"][k][x][1] - g["noao_tanh"][k][x][1] for k in range(1, 7)) for x in seeds]
+    bd = [mean(g["noao_silu"][ks][x][1] - g["noao_tanh"][kt][x][1] for ks, kt in pairs) for x in deals]
     bse = stdev(bd) / math.sqrt(len(bd))
-    collapsed = {a: [k + 1 for k, w in enumerate(wr[a]) if w < 0.16] for a in ARMS}
+    collapsed = {a: [k for k, w in zip(seeds[a], wr[a]) if w < 0.16] for a in ARMS}
     diff = mean(s) - mean(t)
     if any(collapsed.values()):
         verdict = "CHECK: a copy under the 16% collapse line; owner decides"
@@ -75,7 +118,7 @@ def main() -> None:
         verdict = "TANH_BETTER"
     else:
         verdict = "NOT_SEPARATED"
-    res = {"win_rate_per_copy": wr, "blinds_per_copy": bl,
+    res = {"seeds": seeds, "win_rate_per_copy": wr, "blinds_per_copy": bl, "boss_pass_by_ante_mean_of_copies": boss,
            "win_rate_mean": {a: mean(wr[a]) for a in ARMS}, "win_rate_sd": {a: stdev(wr[a]) for a in ARMS},
            "primary": {"diff_points": 100 * diff, "welch_t": tt, "welch_df": df, "p_two_sided": p},
            "deal_level": {"diff_points": 100 * mean(d), "ci95_points": [100 * (mean(d) - 1.96 * se), 100 * (mean(d) + 1.96 * se)]},

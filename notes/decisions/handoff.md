@@ -5,10 +5,14 @@
   SiLU in the slot head 23.37% on V3_DEV against 22.04% for nine `tanh` copies (not significant; 6-copy confirmation
   staged in `notes/decisions/v3/silu_confirm/`). Hardtanh not advanced. Joker moves collapsed to 2.03% because Fix A's
   entropy bonus could be farmed by moving; the branch replaces it with H_eff = (1 - p_M) * H_real and refuses to resume
-  a Fix A run. Waiting on the owner: (1) the Neon performance findings, then one Astra blocker review; (2) push and
-  merge of the branch; (3) tonight's canary and confirmation launches (job copies need the pushed head); (4) the
-  deletion path list in `notes/decisions/v3/act_jm_sweep/retention.md` (kept files are already copied to
-  `archive/v3_act_jm_sweep/`).
+  a Fix A run. The Neon perf review is folded in (`976f9183`: sub-step NaN-gradient fix, single-pass Metal H_eff,
+  opt-in fast SiLU, off by default and pinned off in the launchers). Astra round 1 found 5 blockers in the staged
+  night and the resume path (`notes/decisions/advisor/v3_jm_heff_silu_astra_review.md`), all fixed in the next commit
+  (fresh confirmation seeds 7-12, per-batch disk count, canary PASS needs complete copies, readout only on validated
+  panels, resume checkpoint must be in the run's ledger); round 2 verdict in the same folder. Waiting on the owner:
+  (1) push and merge of the branch; (2) tonight's canary and confirmation launches (job copies need the pushed head;
+  the staging smoke must rerun at that head); (3) 6 vs 6 or 9 vs 9; (4) the deletion path list in
+  `notes/decisions/v3/act_jm_sweep/retention.md` (kept files are already copied to `archive/v3_act_jm_sweep/`).
 - **Default training stack for new campaigns (owner, 21 Dec 2026):** Run B of the No-AO Metal NA validation
   (`notes/decisions/v3/noao100m_metal_na/readout.md`): `.venvs/py-j130-fast` with
   `BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PINGPONG=1 BALATRO_AMX_THREADS=2

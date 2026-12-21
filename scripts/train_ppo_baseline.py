@@ -695,6 +695,22 @@ def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
                 f"started on")
 
 
+def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
+    """v3 --resume: the zip and its resume bundle must be files this run saved, rows of the run's artifacts.jsonl with
+    the same name and sha256. The manifest checks read the --run-name folder's manifest, so without this a checkpoint
+    from another run (a Fix A run, or exact vs fast SiLU) would load under the wrong manifest (Astra review, 21 Dec)."""
+    import v3_train as v3t
+    ledger = out / ARTIFACT_LEDGER
+    if not ledger.is_file():
+        p.error(f"--resume of a --policy v3 run needs its {ledger}")
+    rows = {(Path(r["file"]).name, r["sha256"]) for r in map(json.loads, ledger.read_text().splitlines())
+            if r.get("run") == out.name}
+    zp = Path(resume)
+    for f in (zp, v3t.bundle_path(zp)):
+        if not f.is_file() or (f.name, zip_sha256(f)) not in rows:
+            p.error(f"--resume: {f} is not a checkpoint run {out.name} saved (no matching row in {ledger})")
+
+
 FAST_SILU_FLAGS = (("metal_fast_silu", "BALATRO_METAL_FAST_SILU"), ("amx_fast_silu", "BALATRO_AMX_FAST_SILU"))
 
 
@@ -1082,6 +1098,7 @@ def main() -> None:
             if not (out / "manifest.json").exists():
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
             v3_resume_manifest = json.loads((out / "manifest.json").read_text())
+            check_resume_ckpt_in_ledger(p, out, args.resume)
             check_resume_v3(p, args, v3_resume_manifest)
             check_resume_jm_ent_mode(p, args, v3_resume_manifest)
             bundle = v3t.load_bundle(args.resume)
