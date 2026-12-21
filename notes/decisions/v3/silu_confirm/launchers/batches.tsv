@@ -1,0 +1,5 @@
+0	canary_jm_tanh	canary_jm_tanh	1 2 3	15000000	--joker-moves --slot-act tanh
+1	noao_tanh_a	noao_tanh	7 8 9	100000000	--slot-act tanh
+2	noao_silu_a	noao_silu	7 8 9	100000000	--slot-act silu
+3	noao_tanh_b	noao_tanh	10 11 12	100000000	--slot-act tanh
+4	noao_silu_b	noao_silu	10 11 12	100000000	--slot-act silu

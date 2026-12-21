@@ -1733,3 +1733,218 @@ def test_metal_minibatch_lock_releases_on_failure(monkeypatch, tmp_path):
     monkeypatch.setenv("BALATRO_GPU_FLOCK", "1")
     with pytest.raises(OSError):
         v3_metal_train._run_minibatches(lambda: 1)
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+@pytest.mark.parametrize("mode", ["all_shop", "all_shop_with_neg_legal", "zero_shop"])
+def test_metal_compaction_edge_cases_match_cpu(mode):
+    """Tier A A1/A2/A3/A4 regression: n_nonshop==0, legal non-shop NEG slot in shop, and n_sh_dec==0 match CPU & check_kl."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(101)
+    pol_cpu = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol_cpu.slot_head[2].weight.normal_(0.0, 0.1)
+        pol_cpu.shop_out.weight.normal_(0.0, 0.1)
+        pol_cpu.menu_weights.fill_(12.0)
+
+    rng = np.random.default_rng(202)
+    buf = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    for t in range(4):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        mk = np.zeros((2, 2304), dtype=bool)
+        acts = np.zeros((2, 1), dtype=np.int64)
+        for e in range(2):
+            if mode == "zero_shop":
+                o["global"][e, slot_head.G_PHASE_HAND] = 1.0
+                o["global"][e, slot_head.G_HANDS] = 0.25
+                o["global"][e, slot_head.G_DISCARDS] = 0.25
+                o["global"][e, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+                o["entity_counts"][e, 0] = 6.0
+                o["v3"][e, slot_head.V3_HAND] = 6.0 / 16.0
+                o["hand_card"][e, :6] = rng.uniform(0.0, 1.0, size=(6, 15)).astype(np.float32)
+                for km in pol_cpu.menu_keys:
+                    o[km][e, :436] = rng.uniform(-0.4, 0.4, size=436).astype(np.float32)
+                mk[e, :64] = True
+                acts[e, 0] = int(rng.integers(0, 64))
+            else:
+                o["global"][e, v3_policy.G_PHASE_SHOP] = 1.0
+                o["entity_counts"][e, 1] = 2.0
+                o["entity_counts"][e, 3] = 3.0
+                o["joker"][e, :2, 0] = np.array([5.0 / pol_cpu.n_keys, 11.0 / pol_cpu.n_keys], dtype=np.float32)
+                for i, key in enumerate((7, 9, 4)):
+                    o["shop_item"][e, i] = rng.uniform(0.0, 1.0, size=9).astype(np.float32)
+                    o["shop_item"][e, i, 0] = key / pol_cpu.n_keys
+                o["shop_base"][e, 0] = rng.uniform(0.0, 1.0, size=63).astype(np.float32)
+                o["shop_base"][e, 0, v3_policy.KEY] = 11.0
+                o["shop_base"][e, 1] = rng.uniform(0.0, 1.0, size=63).astype(np.float32)
+                o["shop_base"][e, 1, v3_policy.KEY] = 6.0
+                o["shop_cards"][e, 0] = rng.uniform(0.0, 1.0, size=15).astype(np.float32)
+                o["shop_refs"][e, 0] = (1.0, 1.0, 0.0, 0.0)
+                o["shop_refs"][e, 5] = (2.0, 0.0, 0.0, 0.0)
+                mk[e, [0, 5]] = True
+                if mode == "all_shop_with_neg_legal":
+                    mk[e, 77] = True  # legal action NOT present in shop_refs -> logit = NEG (-1e8)
+                acts[e, 0] = 5 if (t + e) % 2 == 0 else 0
+        buf.add(o, acts, np.array([0.2, -0.3], dtype=np.float32), np.array([False, False], dtype=bool),
+                th.zeros(2), th.full((2,), -1.2), action_masks=mk, _menu_tail_zero=True)
+    buf.returns[:] = rng.normal(0.0, 1.0, size=buf.returns.shape).astype(np.float32)
+    buf.advantages[:] = rng.normal(0.0, 1.0, size=buf.advantages.shape).astype(np.float32)
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    pol_mtl = copy.deepcopy(pol_cpu)
+    pol_kl = copy.deepcopy(pol_cpu)
+    pol_cpu.train(True)
+    total = 8
+    np.random.seed(17)
+    for _ in range(2):
+        perm = np.random.permutation(total)
+        for start in range(0, total, 4):
+            rd = buf._get_samples(perm[start : start + 4])
+            pol_cpu.optimizer.zero_grad(set_to_none=True)
+            v, lp, ent = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+            adv = (rd.advantages - rd.advantages.mean()) / (rd.advantages.std() + 1e-8)
+            ratio = th.exp(lp - rd.old_log_prob)
+            pg = -th.min(adv * ratio, adv * th.clamp(ratio, 0.8, 1.2)).mean()
+            vf = F.mse_loss(rd.returns, v.flatten())
+            loss = pg - 0.03 * ent.mean() + 0.5 * vf
+            loss.backward()
+            th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
+            pol_cpu.optimizer.step()
+
+    tr = v3_metal_train.V3MetalTrainer(pol_mtl)
+    tr_kl = v3_metal_train.V3MetalTrainer(pol_kl)
+    kw = dict(batch_size=4, n_epochs=2, clip_range=0.2, clip_range_vf=None, ent_coef=0.03,
+              vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True)
+    np.random.seed(17)
+    tr.train_epochs(buf, target_kl=None, **kw)
+    np.random.seed(17)
+    tr_kl.train_epochs(buf, target_kl=1e6, **kw)
+
+    # check_kl=0 and check_kl=1 must be 0.0 ULP identical
+    for attr in ("_param_buf", "_grad_buf", "_exp_a_buf", "_exp_s_buf"):
+        np.testing.assert_array_equal(getattr(tr, attr), getattr(tr_kl, attr))
+    # CPU parity <= 1e-6
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_mtl.parameters()))
+    assert max_w < 1e-6, f"{mode}: max param diff {max_w}"
+    # Check grad presence parity
+    for name, p in pol_cpu.named_parameters():
+        assert (p.grad is not None) == tr.get_last_grad_presence()[name], f"{mode}: grad presence mismatch on {name}"
+
+
+@pytest.mark.skipif(not v3_mps.mps_hybrid_available(), reason="requires Apple Silicon MPS")
+def test_metal_fully_masked_populated_shop_row_matches_cpu():
+    """Regression for Astra Blocker 3: fully masked shop row with populated refs uses uniform 2304 normalizer (no exp overflow)."""
+    import v3_metal_train
+    if not v3_metal_train.metal_train_available():
+        pytest.skip("native metal trainer unavailable")
+
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(303)
+    pol_cpu = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        # Zero shop_out so z_shop == 0.0 (exact trigger from Astra Blocker 3: exp(0 - (-1e8)) -> +inf if masked row enters LSE)
+        pol_cpu.shop_out.weight.zero_()
+        pol_cpu.shop_out.bias.zero_()
+
+    buf = v3_buffer.V3RolloutBuffer(2, obs_sp, act_sp, "cpu", n_envs=2)
+    buf.reset()
+    unif_lp = float(-np.log(2304.0))
+    for _ in range(2):
+        o = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        o["global"][:, v3_policy.G_PHASE_SHOP] = 1.0
+        o["shop_base"][:, 0] = 0.25
+        o["shop_base"][:, 0, v3_policy.KEY] = 3.0
+        o["shop_refs"][:, 0, 0] = 1.0
+        o["shop_refs"][:, 5, 0] = 1.0
+        mk = np.zeros((2, 2304), dtype=bool)  # ALL actions masked (n_leg == 0) despite populated shop_refs!
+        buf.add(
+            o, np.zeros((2, 1), dtype=np.int64), np.zeros(2, dtype=np.float32),
+            np.zeros(2, dtype=bool), th.zeros(2), th.full((2,), unif_lp),
+            action_masks=mk, _menu_tail_zero=True,
+        )
+    buf.returns[:] = 0.5
+    buf.advantages[:] = np.array([[0.3, -0.3], [0.2, -0.2]], dtype=np.float32)
+    for t in ("actions", "values", "log_probs", "advantages", "returns"):
+        buf.__dict__[t] = buf.swap_and_flatten(buf.__dict__[t])
+    buf.generator_ready = True
+
+    # Exact base v3_metal_train.mm uniform-2304 normalizer reference:
+    # When n_leg == 0, every action is masked to -1e8 -> max_v = -1e8, log_sum = log(2304), lp = -log(2304),
+    # entropy = 0, and policy gradients are identically 0 (only critic weights update).
+    adv_t = th.from_numpy(buf.advantages.copy())
+    adv_norm = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-8)
+    ratio_ref = th.exp(th.full_like(adv_norm, unif_lp) - th.from_numpy(buf.log_probs.copy()))
+    pg_ref = float(-th.min(adv_norm * ratio_ref, adv_norm * th.clamp(ratio_ref, 0.8, 1.2)).mean().item())
+    kl_ref = float(((ratio_ref - 1.0) - (unif_lp - th.from_numpy(buf.log_probs.copy()))).mean().item())
+
+    # CPU reference for critic update & zero policy gradients on fully masked shop rows
+    pol_cpu.train(True)
+    np.random.seed(23)
+    rd = buf._get_samples(np.random.permutation(4))
+    pol_cpu.optimizer.zero_grad(set_to_none=True)
+    v, lp, ent = pol_cpu.evaluate_actions(rd.observations, rd.actions.long().flatten(), action_masks=rd.action_masks)
+    assert th.isfinite(lp).all() and float(ent.abs().max().item()) == 0.0
+    loss_ref = (0.0 * lp.mean()) - 0.01 * ent.mean() + 0.5 * F.mse_loss(rd.returns, v.flatten())
+    loss_ref.backward()
+    for name, p in pol_cpu.named_parameters():
+        if name.startswith("shop_") and p.grad is not None:
+            assert float(p.grad.abs().max().item()) == 0.0
+    th.nn.utils.clip_grad_norm_(pol_cpu.parameters(), 0.5)
+    pol_cpu.optimizer.step()
+
+    # Metal check_kl=0 (fused) AND check_kl=1 (target_kl separate) from pre-step weights
+    th.manual_seed(303)
+    pol_base = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol_base.shop_out.weight.zero_()
+        pol_base.shop_out.bias.zero_()
+    pol_mtl = copy.deepcopy(pol_base)
+    pol_kl = copy.deepcopy(pol_base)
+
+    tr = v3_metal_train.V3MetalTrainer(pol_mtl)
+    tr_kl = v3_metal_train.V3MetalTrainer(pol_kl)
+    kw = dict(batch_size=4, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.01,
+              vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True)
+    np.random.seed(23)
+    res = tr.train_epochs(buf, target_kl=None, **kw)
+    np.random.seed(23)
+    res_kl = tr_kl.train_epochs(buf, target_kl=1e6, **kw)
+
+    assert not tr._poisoned and not tr_kl._poisoned
+    assert np.isfinite(res["pg_losses"]).all() and np.isfinite(res["approx_kl_divs"]).all()
+    assert abs(res["pg_losses"][0] - pg_ref) < 1e-5
+    assert abs(res["approx_kl_divs"][0] - kl_ref) < 1e-5
+    # Zero policy gradients on shop head (since n_leg == 0)
+    for sl in (v3_metal_train.P_SHOP_OUT_W, v3_metal_train.P_SHOP_OUT_B, v3_metal_train.P_SHOP_MID_W,
+               v3_metal_train.P_SHOP_ROW_W, v3_metal_train.P_SHOP_CTX_W):
+        off, cnt = int(tr._off[sl]), int(tr._cnt[sl])
+        assert float(np.abs(tr._grad_buf[off : off + cnt]).max()) == 0.0
+    # check_kl=0 and check_kl=1 must remain 0.0 ULP bit-identical and match CPU
+    for attr in ("_param_buf", "_grad_buf", "_exp_a_buf", "_exp_s_buf"):
+        np.testing.assert_array_equal(getattr(tr, attr), getattr(tr_kl, attr))
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_mtl.parameters()))
+    assert max_w < 1e-5, f"fully-masked shop max param diff {max_w}"
+
+    # Verify non-finite LEGAL shop score still trips the NaN guard (never silently replaced with 2304!)
+    pol_nan = copy.deepcopy(pol_base)
+    with th.no_grad():
+        pol_nan.shop_out.weight.normal_(0.0, 0.1)
+    pol_nan_before = {k: v.clone() for k, v in pol_nan.state_dict().items()}
+    buf_leg = copy.deepcopy(buf)
+    buf_leg.action_masks[:, 0] = True
+    buf_leg.observations["shop_base"][0, 0, 0, 0] = float("nan")
+    tr_nan = v3_metal_train.V3MetalTrainer(pol_nan)
+    with pytest.raises(FloatingPointError):
+        tr_nan.train_epochs(buf_leg, target_kl=None, **kw)
+    assert np.isfinite(tr_nan._param_buf).all()
+    for k, v0 in pol_nan_before.items():
+        assert th.equal(v0, pol_nan.state_dict()[k]), f"NaN legal score leaked into {k}"

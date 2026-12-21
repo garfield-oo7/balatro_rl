@@ -1,0 +1,87 @@
+{
+  "arm": "V3",
+  "block": "V3_DEV",
+  "code": {
+    "joker_order_check.py": "6ccb82b557da03959e037eb9c1631a3a9406135c6928be1d42896d44ecbd762f",
+    "native_eval.py": "bfd5239ab1302f84a99e8dbed800351e79c9040f10a52726c35daae3748e4732"
+  },
+  "copies": {
+    "v3_actjm_noao_leaky_relu_s1": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "a2d8a91108f7bbf0e3413a86d310869f703627a27415dd2fe458c1f73204f91a",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_noao_leaky_relu_s1/final.zip",
+      "model_sha256": "12e718a472fd5556c973863d0f5fc48b239da2a9603f23e33a4219781eed5bb3",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    },
+    "v3_actjm_noao_leaky_relu_s2": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "51050179e7ebc20e3df7ce31aa70a1fb742a8d25d51d66fb849d3003fd050e32",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_noao_leaky_relu_s2/final.zip",
+      "model_sha256": "bdfe9979641f3fd97c57dbc00d6d415323a2fdb8a48a5baeacfecedafba84825",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    },
+    "v3_actjm_noao_leaky_relu_s3": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "43b850715910c10eefa910c621b0cc95937163781e1cf99a52b9ba345886709a",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_act_jm_sweep/run/runs/jackdaw_1.3.0/v3_actjm_noao_leaky_relu_s3/final.zip",
+      "model_sha256": "bfa44b5d45f1b45569bb0a7bca9f5ba4e25c9e86f2f78e0d0dd13c6bf2799ed1",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    }
+  },
+  "engine": {
+    "jackdaw_source_commit": "8eb474efd23f21eb12bc4f68648512a808fdfdcd",
+    "module_sha256": "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+    "module_version": "0.1.0",
+    "route": "native"
+  },
+  "fast_amx": true,
+  "joker_order": {
+    "allowlist_sha256": "dbe3d6f0ba204b712fea7e47703f8cd8ce669921a7ffc6ae4468f5c4b02eecd3",
+    "full_max": 6,
+    "max_orders": 40320,
+    "on": true,
+    "version": 2
+  },
+  "mech": {
+    "version": 2
+  },
+  "n": 1000,
+  "route": "native",
+  "seed_offset": 1100000
+}

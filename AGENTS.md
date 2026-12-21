@@ -193,18 +193,15 @@ following `notes/campaign_protocol.md`: pick-up, pre-registration, launchd launc
 an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
 starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
 
-**New threads run on Opus 5.5 at high reasoning effort (owner, 19 Nov 2026).** Every thread spun up for this project
-(`t3_thread_launch`, `create_threads`, or a hand-off at protocol step 8) launches on `claude-opus-5-5` with reasoning
-effort **high**, unless the owner names another model or effort for that thread. This replaces the global default of
-medium effort for this project.
+**Gemini 4 Neon is the main driver; Claude and Astra are reviewers only (owner, 21 Dec 2026; replaces the 19 Nov Opus-5.5-threads rule).** Every build, fix, coding pass, and campaign thread in this project is driven by **Gemini 4 Neon** (`gemini-4-neon-high`). Do NOT use Claude (`claude-opus-5-5`) for building or writing code; Claude (`claudeAgent`) and **GPT-6.3-Astra** (`codex`, `gpt-6.3-astra`, `reasoningEffort: "high"`) are for **read-only reviews** only (always routed to their native providers `claudeAgent` / `codex`, never Antigravity quota).
 
 **No Sol reviews (owner, 12 Dec 2026; replaces the 19 Nov Sol + Opus council).** Do not use GPT-6.2-Sol as a
 reviewer or council member: its reviews fixated on edge cases and pushed the project the wrong way. Reviews now follow
-Gemini Neon's process (`notes/decisions/v3/ADVICE.md`): the automated invariant checks before every launch, then one
-fresh review each from Gemini 4 Neon and GPT-6.3-Astra (owner, 17 Dec 2026; effort high, read-only) that reports blockers only (a problem that would waste a night of compute
-or make a result untrustworthy), plus the advisor tool. A second round only when a fix rewrites core logic. Plan
-decisions go to the owner. Still the owner's alone: removing or deleting any file (path list first), launches (see
-Compute), and moving to Blue Deck (tell the owner first).
+Gemini Neon's process (`notes/decisions/v3/ADVICE.md`): the automated invariant checks before every launch, then fresh
+read-only blocker reviews (from GPT-6.3-Astra on `codex` high and/or Claude Opus 5.5 on `claudeAgent` high, reporting
+blockers only — a problem that would waste a night of compute or make a result untrustworthy). A second round only when
+a fix rewrites core logic. Plan decisions go to the owner. Still the owner's alone: removing or deleting any file (path
+list first), launches (see Compute), and moving to Blue Deck (tell the owner first).
 
 **Owner examples are examples (owner, 17 Dec 2026).** When the owner describes a game situation (for example a
 Ceremonial Dagger play), treat it as an illustration of why the agent needs a freedom, never as a behaviour to script.

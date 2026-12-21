@@ -991,7 +991,7 @@ def test_astra_blocker_regressions(monkeypatch):
 
 
 @pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
-@pytest.mark.parametrize("n_envs", [1, 2, 8])
+@pytest.mark.parametrize("n_envs", [1, 2, 8, 16])
 def test_batched_rewards_and_gae_match_sb3(n_envs):
     from stable_baselines3.common.buffers import RolloutBuffer
     from stable_baselines3.common.running_mean_std import RunningMeanStd
@@ -1331,3 +1331,274 @@ def test_amx_fast_tanh_manifest_and_resume_enforcement(monkeypatch, tmp_path, ca
     with pytest.raises(SystemExit):
         tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "128", "--resume", str(root_e / "ckpt" / "ppo_64_steps.zip"), "--run-name", "E"])
     assert "v3.amx_fast_tanh=False" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_tier_a_amx_edge_cases_sparse_act_large_offset_ln_and_pyext():
+    """Phase 2 Tier A regressions: METH_FASTCALL py_ext active, A-AMX1 n_hand==0 & n_leg==1 NaN guards,
+    A-AMX3 large-offset dense LayerNorm stability, A-AMX6 Exact O-2 parity, and C++ predict_values parity."""
+    import copy
+    import slot_head
+
+    lib = v3_amx._load_amx_lib()
+    assert lib is not None
+    assert getattr(lib, "_py_ext", None) is not None, "v3_amx_ext METH_FASTCALL module failed to load"
+
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(314)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    with th.no_grad():
+        pol.slot_head[2].weight.normal_(0.0, 0.2)
+        pol.slot_head[2].bias.fill_(0.03)
+        pol.shop_out.weight.normal_(0.0, 0.2)
+        pol.menu_weights.normal_(0.0, 0.4)
+    pol.train(False)
+
+    rng = np.random.default_rng(2026)
+
+    for B in (1, 4, 8):
+        obs = {k: np.zeros((B, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        mk = np.zeros((B, 2304), dtype=bool)
+        # Case A: n_hand == 0 (all Other / Blind+CashOut with legal actions across <436 and >=436, plus n_leg==1)
+        obs["global"] = rng.uniform(-0.2, 0.2, size=(B, 235)).astype(np.float32)
+        obs["global"][:, 1] = 0.0
+        obs["global"][:, 3] = 0.0
+        obs["global"][:, 4] = 0.0
+        # Large constant offset on dense vf input to verify shifted single-pass fp64 LayerNorm has zero cancellation
+        obs["hand_summary"][:] = 1e4 + rng.uniform(-1e-2, 1e-2, size=obs["hand_summary"].shape).astype(np.float32)
+        for b in range(B):
+            if b == 0:
+                mk[b, 777] = True  # n_leg == 1 and >= 436
+            else:
+                mk[b, [0, 12, 435, 436, 1500, 2303]] = True
+                obs[pol.menu_keys[0]][b, 12] = 0.35  # nonzero menu on non-hand step
+
+        for fast_tanh in (False, True):
+            act_g1 = v3_amx.AMXRolloutActor(pol, use_gcd=1, fast_tanh=fast_tanh)
+            act_g0 = v3_amx.AMXRolloutActor(pol, use_gcd=0, fast_tanh=fast_tanh)
+            th.manual_seed(55)
+            a1, v1, lp1 = (x.copy() for x in act_g1.forward_rollout_np(obs, mk))
+            lg1 = act_g1.out_logits[:B].copy()
+            th.manual_seed(55)
+            a0, v0, lp0 = (x.copy() for x in act_g0.forward_rollout_np(obs, mk))
+            assert np.array_equal(a1, a0) and np.array_equal(v1, v0) and np.array_equal(lp1, lp0)
+
+            pv = act_g1.predict_values(obs).flatten().numpy()
+            assert np.array_equal(pv, v1), f"predict_values diverged from forward_rollout on B={B}"
+
+            obs_t = {k: th.from_numpy(v) for k, v in obs.items()}
+            with th.no_grad():
+                dist = pol.get_distribution(obs_t, action_masks=th.from_numpy(mk))
+                v_ref = pol.predict_values(obs_t).flatten().numpy()
+                lp_ref = dist.log_prob(th.from_numpy(a1)).numpy()
+                lg_ref = dist.distribution.logits.numpy()
+            assert float(np.max(np.abs(v1 - v_ref))) < 1e-5, f"B={B} val diff {np.max(np.abs(v1 - v_ref))}"
+            assert float(np.max(np.abs(lp1 - lp_ref))) < 1e-5, f"B={B} lp diff {np.max(np.abs(lp1 - lp_ref))}"
+            # Compare centered legal logits (MaskedCategorical subtracts logsumexp)
+            for b in range(B):
+                idx = np.flatnonzero(mk[b])
+                d1 = lg1[b, idx] - np.max(lg1[b, idx])
+                dr = lg_ref[b, idx] - np.max(lg_ref[b, idx])
+                assert float(np.max(np.abs(d1 - dr))) < 1e-5
+
+        # n_leg == 1 NaN guard on sparse action >= 436 MUST raise ValueError
+        pol_nan = copy.deepcopy(pol)
+        with th.no_grad():
+            pol_nan.action_net.weight[777, 13] = float("nan")
+        act_nan = v3_amx.AMXRolloutActor(pol_nan, fast_tanh=False)
+        with pytest.raises(ValueError, match="non-finite"):
+            act_nan.forward_rollout_np(obs, mk)
+
+        # Case B: n_hand == 0 all-shop batch (including nr == 0 env 0)
+        obs_sh = {k: np.zeros((B, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        obs_sh["global"][:, 3] = 1.0
+        obs_sh["shop_base"] = rng.uniform(0, 1, size=(B, 64, 63)).astype(np.float32)
+        obs_sh["shop_cards"] = rng.uniform(0, 1, size=(B, 32, 15)).astype(np.float32)
+        mk_sh = np.zeros((B, 2304), dtype=bool)
+        mk_sh[0, 5] = True  # nr == 0 with 1 legal action
+        for b in range(1, B):
+            obs_sh["shop_refs"][b, 10] = (1.0, 1.0, 0.0, 0.0)
+            obs_sh["shop_refs"][b, 900] = (2.0, 0.0, 0.0, 0.0)
+            mk_sh[b, [10, 900]] = True
+        act_sh = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+        th.manual_seed(77)
+        a_s, v_s, lp_s = (x.copy() for x in act_sh.forward_rollout_np(obs_sh, mk_sh))
+        pv_s = act_sh.predict_values(obs_sh).flatten().numpy()
+        assert np.array_equal(pv_s, v_s)
+        obs_sh_t = {k: th.from_numpy(v) for k, v in obs_sh.items()}
+        with th.no_grad():
+            v_ref_s, lp_ref_s, _ = pol.evaluate_actions(obs_sh_t, th.from_numpy(a_s), action_masks=th.from_numpy(mk_sh))
+        assert float(np.max(np.abs(v_s - v_ref_s.flatten().numpy()))) < 1e-5
+        assert float(np.max(np.abs(lp_s - lp_ref_s.numpy()))) < 1e-5
+
+    # Case C: Verify in-place refresh_weights reflects mutated policy weights immediately
+    act_rw = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+    obs_h = {k: np.zeros((4, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    obs_h["global"][:, slot_head.G_PHASE_HAND] = 1.0
+    obs_h["global"][:, slot_head.G_HANDS] = 0.25
+    obs_h["global"][:, slot_head.G_DISCARDS] = 0.25
+    obs_h["global"][:, slot_head.G_HAND_SIZE] = 8.0 / 15.0
+    obs_h["entity_counts"][:, 0] = 6.0
+    obs_h["v3"][:, slot_head.V3_HAND] = 6.0 / 16.0
+    obs_h["hand_card"] = rng.uniform(0, 1, size=(4, 8, 15)).astype(np.float32)
+    mk_h = np.zeros((4, 2304), dtype=bool)
+    mk_h[:, :100] = True
+    mk_h[:, 500] = True
+    _, v_before, _ = (x.copy() for x in act_rw.forward_rollout_np(obs_h, mk_h))
+    with th.no_grad():
+        pol.value_net.bias.add_(2.5)
+        pol.mlp_extractor.policy_net[1].weight.mul_(1.2)
+        pol.action_net.weight.mul_(1.1)
+    act_rw.refresh_weights()
+    th.manual_seed(88)
+    a_after, v_after, lp_after = (x.copy() for x in act_rw.forward_rollout_np(obs_h, mk_h))
+    assert float(np.max(np.abs((v_after - v_before) - 2.5))) < 1e-4
+    obs_ht = {k: th.from_numpy(v) for k, v in obs_h.items()}
+    with th.no_grad():
+        v_ref_a, lp_ref_a, _ = pol.evaluate_actions(obs_ht, th.from_numpy(a_after), action_masks=th.from_numpy(mk_h))
+    assert float(np.max(np.abs(v_after - v_ref_a.flatten().numpy()))) < 1e-5
+    assert float(np.max(np.abs(lp_after - lp_ref_a.numpy()))) < 1e-5
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_predict_values_validates_obs_shapes():
+    """Astra Blocker 1 regression: predict_values validates batch and trailing shapes before native dispatch."""
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(101)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    pol.train(False)
+    actor = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+
+    def _base_obs(B: int = 1) -> dict[str, np.ndarray]:
+        o = {k: np.zeros((B, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+        o["global"][:, 3] = 1.0  # shop phase so C++ critic would scan shop_refs/shop_base/shop_cards
+        return o
+
+    # Valid empty batch returns (0, 1) float32 tensor cleanly
+    empty_v = actor.predict_values(_base_obs(0))
+    assert empty_v.shape == (0, 1) and empty_v.dtype == th.float32
+
+    bad_cases = [
+        ("shop_refs", np.zeros((1, 1, 4), dtype=np.float32)),
+        ("shop_base", np.zeros((1, 1, 63), dtype=np.float32)),
+        ("shop_cards", np.zeros((1, 1, 15), dtype=np.float32)),
+        ("global", np.zeros((1, 200), dtype=np.float32)),
+        ("joker", np.zeros((1, 4, 15), dtype=np.float32)),
+        ("entity_counts", np.zeros((1, 3), dtype=np.float32)),
+        ("hand_summary", np.zeros((1, 1), dtype=np.float32)),
+        ("shop_refs", np.zeros((2, 2304, 4), dtype=np.float32)),  # batch mismatch
+    ]
+    for key, bad_arr in bad_cases:
+        obs = _base_obs(1)
+        obs[key] = bad_arr
+        with pytest.raises(ValueError):
+            actor.predict_values(obs)
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_binding_lifecycle_and_bounds_guards():
+    """Astra Blocker 2 regression: unbound / failed-rebind actor clears all slab pointers and raises TypeError;
+    out-of-bounds pos/env ranges raise ValueError; C-API rejects null slab pointers."""
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(102)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    pol.train(False)
+    actor = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+
+    u = th.full((2,), 0.5, dtype=th.float32)
+    out_v = np.zeros(2, dtype=np.float32)
+    out_a = np.zeros(2, dtype=np.int64)
+    out_lp = np.zeros(2, dtype=np.float32)
+
+    # Unbound actor must raise TypeError on both dispatch methods (matching base)
+    assert actor._S_ptr == 0 and actor._S_ref is None and actor._bound_dims is None
+    with pytest.raises(TypeError):
+        actor.forward_rollout_buf_row(1, 0, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data)
+    with pytest.raises(TypeError):
+        actor.forward_rollout_buf_range(0, 1, 0, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data)
+
+    # Bind valid buffer, then fail rebind -> must clear cached _S_ptr / _S_ref / keepalive and raise TypeError
+    buf_ok = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, n_envs=2)
+    assert actor.bind_buffer(buf_ok) is True
+    assert actor._S_ptr != 0 and actor._S_ref is not None and actor._bound_dims == (4, 2)
+
+    buf_bad = v3_buffer.V3RolloutBuffer(4, obs_sp, act_sp, n_envs=2)
+    buf_bad.action_masks = buf_bad.action_masks.astype(np.int8)
+    assert actor.bind_buffer(buf_bad) is False
+    assert actor._bound_slabs is None and actor._S_ptr == 0 and actor._S_ref is None
+    assert actor._bound_dims is None and actor._bound_keepalive == []
+    with pytest.raises(TypeError):
+        actor.forward_rollout_buf_row(1, 0, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data)
+    with pytest.raises(TypeError):
+        actor.forward_rollout_buf_range(0, 1, 0, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data)
+
+    # Re-bind valid buffer and verify bounds checks on pos, B, env_start, env_count
+    assert actor.bind_buffer(buf_ok) is True
+    for bad_B, bad_pos in [(-1, 0), (3, 0), (1, -1), (1, 4)]:
+        with pytest.raises(ValueError):
+            actor.forward_rollout_buf_row(
+                bad_B, bad_pos, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data
+            )
+    for bad_s, bad_c, bad_pos in [(-1, 1, 0), (0, -1, 0), (1, 2, 0), (2, 1, 0), (0, 1, -1), (0, 1, 4)]:
+        with pytest.raises(ValueError):
+            actor.forward_rollout_buf_range(
+                bad_s, bad_c, bad_pos, u.data_ptr(), out_v.ctypes.data, out_a.ctypes.data, out_lp.ctypes.data
+            )
+
+    # C-API direct null-pointer check never segfaults
+    ext = getattr(actor.lib, "_py_ext", None)
+    if ext is not None:
+        with pytest.raises(TypeError):
+            ext.forward_row(
+                actor._W_ptr, 0, 1, 0,
+                actor._x_pi_ptr, actor._vf_flat_ptr, u.data_ptr(), actor.use_gcd,
+                out_v.ctypes.data, actor._out_lat_ptr, actor._out_lg_ptr, out_a.ctypes.data, out_lp.ctypes.data,
+            )
+        with pytest.raises(TypeError):
+            ext.forward_range(
+                actor._W_ptr, 0, 0, 1, 0,
+                actor._x_pi_ptr, actor._vf_flat_ptr, u.data_ptr(), actor.use_gcd,
+                out_v.ctypes.data, actor._out_lat_ptr, actor._out_lg_ptr, out_a.ctypes.data, out_lp.ctypes.data,
+            )
+
+
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
+def test_amx_predict_values_nan_guard():
+    """Astra Blocker 4 regression: predict_values_amx rejects non-finite critic outputs via _check_status."""
+    obs_sp = native_env.observation_space(2304, True, None, False, "v3", True, 8)
+    act_sp = gym.spaces.Discrete(2304)
+    th.manual_seed(103)
+    pol = v3_policy.V3Policy(obs_sp, act_sp, lambda _: 3e-4)
+    pol.train(False)
+    actor = v3_amx.AMXRolloutActor(pol, fast_tanh=False)
+
+    obs = {k: np.zeros((2, *sp.shape), dtype=np.float32) for k, sp in obs_sp.spaces.items()}
+    assert th.isfinite(actor.predict_values(obs)).all()
+
+    # Case 1: NaN in flat critic feature of final observation
+    obs_flat_nan = {k: v.copy() for k, v in obs.items()}
+    obs_flat_nan["hand_summary"][1, 0] = np.nan
+    with pytest.raises(ValueError, match="non-finite"):
+        actor.predict_values(obs_flat_nan)
+
+    # Case 2: NaN in shop critic input during shop phase
+    obs_shop_nan = {k: v.copy() for k, v in obs.items()}
+    obs_shop_nan["global"][0, 3] = 1.0
+    obs_shop_nan["shop_refs"][0, 5] = (1.0, 0.0, 0.0, 0.0)
+    obs_shop_nan["shop_base"][0, 0, 0] = np.nan
+    with pytest.raises(ValueError, match="non-finite"):
+        actor.predict_values(obs_shop_nan)
+
+    # Case 3: NaN in value-head bias
+    import copy
+
+    pol_nan = copy.deepcopy(pol)
+    with th.no_grad():
+        pol_nan.value_net.bias.fill_(float("nan"))
+    actor_nan = v3_amx.AMXRolloutActor(pol_nan, fast_tanh=False)
+    with pytest.raises(ValueError, match="non-finite"):
+        actor_nan.predict_values(obs)
+

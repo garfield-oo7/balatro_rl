@@ -828,6 +828,15 @@ def valid_tiny(tiny_run_v3, tmp_path, monkeypatch):
     return panel_valid, shutil.copytree(tiny_run_v3["out"], tmp_path / "out")
 
 
+def test_panel_valid_seeds_name_the_copies(valid_tiny):
+    """--seeds (a second batch of copies, such as s4-s6): the gate wants exactly those copies, and the default stays
+    the module's SEEDS."""
+    pv, out = valid_tiny
+    assert pv.problems(out) == [] and pv.problems(out, seeds=(1, 2)) == []
+    bad = pv.problems(out, seeds=(4, 5))
+    assert any(x.startswith("copies:") and "_s4, _s5" in x for x in bad), bad
+
+
 def _edit_results(out: Path, change) -> None:
     d = json.loads((out / "results.json").read_text())
     change(d["results"])

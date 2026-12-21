@@ -235,6 +235,14 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_lr.restype = None
         lib.metal_trainer_set_fast_tanh.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_fast_tanh.restype = None
+        lib.metal_trainer_set_slot_act.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_slot_act.restype = None
+        lib.metal_trainer_set_fast_silu.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_fast_silu.restype = None
+        lib.metal_trainer_set_na_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_na_mode.restype = None
+        lib.metal_trainer_get_na_active.argtypes = [ctypes.c_void_p]
+        lib.metal_trainer_get_na_active.restype = ctypes.c_int
         lib.metal_trainer_get_layout.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
@@ -251,6 +259,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_nonfinite_grads.restype = ctypes.c_int
         lib.metal_trainer_stage_rollout.argtypes = [ctypes.c_void_p, ctypes.POINTER(_RolloutObsPtrsC)]
         lib.metal_trainer_stage_rollout.restype = None
+        lib.metal_trainer_prep_minibatches.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+        lib.metal_trainer_prep_minibatches.restype = None
         lib.metal_trainer_run_minibatches.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
@@ -278,6 +288,26 @@ def metal_train_available(*, check_env: bool = True) -> bool:
 def metal_fast_tanh_enabled() -> bool:
     """True when opt-in clamped fast::tanh in slot_fwd_paired_f2 (+ parallel reductions) is requested (default OFF)."""
     return os.environ.get("BALATRO_METAL_FAST_TANH", "0") not in ("", "0", "false", "False")
+
+
+def metal_fast_silu_enabled() -> bool:
+    """True when the opt-in fast::exp / fast::divide SiLU slot kernels are requested for --slot-act silu (default OFF)."""
+    raw = os.environ.get("BALATRO_METAL_FAST_SILU")
+    if raw is None or raw == "0":
+        return False
+    if raw == "1":
+        return True
+    raise ValueError(f"Unsupported BALATRO_METAL_FAST_SILU={raw!r}; expected '0' or '1'")
+
+
+def metal_na_enabled() -> bool:
+    """True when opt-in Metal 4 Neural Accelerators (FP16-fwd / BF16-bwd, FP32 accum) is requested (default OFF)."""
+    raw = os.environ.get("BALATRO_METAL_NA")
+    if raw is None or raw == "0":
+        return False
+    if raw == "1":
+        return True
+    raise ValueError(f"Unsupported BALATRO_METAL_NA={raw!r}; expected '0' or '1'")
 
 
 @functools.lru_cache(maxsize=1)
@@ -427,7 +457,7 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         return False
     if not (
         isinstance(policy.slot_head[0], nn.Linear) and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
-        and isinstance(policy.slot_head[1], nn.Tanh)
+        and slot_head.is_supported_slot_act(policy.slot_head[1])
         and isinstance(policy.slot_head[2], nn.Linear) and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
     ):
         return False
@@ -513,7 +543,14 @@ def _run_minibatches(run, *args) -> int:
 class V3MetalTrainer:
     """Direct Objective-C++ / Metal 4 exact-float32 PPO trainer for canonical V3Policy."""
 
-    def __init__(self, cpu_policy: v3_policy.V3Policy, *, fast_tanh: bool | None = None) -> None:
+    def __init__(
+        self,
+        cpu_policy: v3_policy.V3Policy,
+        *,
+        fast_tanh: bool | None = None,
+        metal_na: bool | None = None,
+        fast_silu: bool | None = None,
+    ) -> None:
         lib = _load_metal_train_lib()
         if lib is None:
             raise RuntimeError("v3_metal_train native library is unavailable on this host")
@@ -527,6 +564,13 @@ class V3MetalTrainer:
             self.fast_tanh = bool(fast_tanh)
         else:
             self.fast_tanh = metal_fast_tanh_enabled()
+        forced_na = getattr(cpu_policy, "_balatro_force_metal_na", None)
+        if forced_na is not None:
+            self.metal_na = bool(forced_na)
+        elif metal_na is not None:
+            self.metal_na = bool(metal_na)
+        else:
+            self.metal_na = metal_na_enabled()
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
         self._vf_perm_np, self._vf_inv_perm_np, self._vf_is_ident = _metal_vf_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
@@ -550,6 +594,20 @@ class V3MetalTrainer:
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
         lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
+        self.slot_act_id = slot_head.slot_act_id(cpu_policy)
+        lib.metal_trainer_set_slot_act(self._handle, self.slot_act_id)
+        forced_silu = getattr(cpu_policy, "_balatro_force_metal_fast_silu", None)
+        want_silu = forced_silu if forced_silu is not None else (fast_silu if fast_silu is not None else metal_fast_silu_enabled())
+        self.fast_silu = bool(want_silu) and self.slot_act_id == slot_head.SLOT_ACT_IDS["silu"]
+        lib.metal_trainer_set_fast_silu(self._handle, 1 if self.fast_silu else 0)
+        if self.metal_na:
+            lib.metal_trainer_set_na_mode(self._handle, 1)
+            if int(lib.metal_trainer_get_na_active(self._handle)) != 1:
+                lib.metal_trainer_destroy(self._handle)
+                self._handle = None
+                raise RuntimeError(
+                    "Requested BALATRO_METAL_NA=1, but Metal 4 Neural Accelerator pipelines failed to initialize on this host"
+                )
 
         # Retrieve zero-copy pointers to unified-memory parameter, grad, and Adam moment buffers
         self._off = np.zeros(P_NUM_SLICES, dtype=np.uint32)
@@ -863,6 +921,7 @@ class V3MetalTrainer:
                 all_bi[ep * n_mb_ep : (ep + 1) * n_mb_ep] = perm.reshape(n_mb_ep, batch_size)
             n_mb_tot = n_epochs * n_mb_ep
             res_arr = (_MinibatchResultC * n_mb_tot)()
+            self.lib.metal_trainer_prep_minibatches(self._handle, all_bi.ctypes.data, n_mb_tot, batch_size)
             ran = _run_minibatches(
                 self.lib.metal_trainer_run_minibatches,
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
@@ -892,6 +951,7 @@ class V3MetalTrainer:
                     n_mb_ep = total // batch_size
                     ep_bi = np.ascontiguousarray(perm.reshape(n_mb_ep, batch_size))
                     res_arr = (_MinibatchResultC * n_mb_ep)()
+                    self.lib.metal_trainer_prep_minibatches(self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size)
                     ran = _run_minibatches(
                         self.lib.metal_trainer_run_minibatches,
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
@@ -921,6 +981,7 @@ class V3MetalTrainer:
                         bi = np.ascontiguousarray(perm[start : start + batch_size])
                         B = len(bi)
                         res_one = (_MinibatchResultC * 1)()
+                        self.lib.metal_trainer_prep_minibatches(self._handle, bi.ctypes.data, 1, B)
                         ran_one = _run_minibatches(
                             self.lib.metal_trainer_run_minibatches,
                             self._handle, bi.ctypes.data, 1, B,

@@ -1052,8 +1052,8 @@ def test_fast_vecnorm_cpp_substep_aliasing_parity():
 
 
 def test_real_action_entropy_excludes_move_and_substeps_zero_grad():
-    """Fix A: PPO entropy bonus covers legal real committing actions only — exact 0 entropy & 0 grad on
-    PickFrom/PickTo substeps, and exact 0 entropy grad into move_head on top-level MoveJoker states."""
+    """H_eff = (1 - p_M) * H_real: exact 0 entropy & 0 grad on PickFrom/PickTo substeps; on top-level MoveJoker states
+    the bonus equals (1 - p_M) * H_real and its gradient pushes every move logit DOWN (Fix A gave it exactly 0)."""
     env = _make_env(joker_moves=True)
     _, pol = _make_nonzero_jm_policy(env, seed=404)
     buf, samples_obs, samples_mask = _collect_diverse_rollout(n_steps=48, n_envs=2)
@@ -1079,18 +1079,49 @@ def test_real_action_entropy_excludes_move_and_substeps_zero_grad():
             assert th.isfinite(p.grad).all(), f"Non-finite grad on {n}"
             assert float(p.grad.abs().max().item()) == 0.0, f"Non-zero substep entropy grad on {n}"
 
-    # 2. Top-level MoveJoker batch: entropy > 0 for real actions, exact 0 entropy grad into move_* weights!
+    # 2. Top-level MoveJoker batch: entropy == (1 - p_M) * H_real, and d(-H_eff)/d z_move > 0 on every legal move
     obs_top, mk_top, act_top = _stack(top_mv_idx[:8])
-    pol.zero_grad(set_to_none=True)
+    pol._capture_raw_logits = True
+    try:
+        logits = pol.get_distribution(obs_top, action_masks=mk_top).distribution.logits.detach()
+    finally:
+        pol._capture_raw_logits = False
+        pol._last_raw_logits = None
+    move = th.zeros_like(mk_top)
+    rows, refs = (obs_top["move_refs"][:, :, 0] > 0.5).nonzero(as_tuple=True)
+    move[rows, obs_top["move_refs"][rows, refs, 1].round().long()] = True
+    move &= mk_top
+    real = mk_top & ~move
+    p_full = th.softmax(logits, dim=-1)
+    p_m = (p_full * move).sum(-1)
+    q = th.softmax(logits.masked_fill(~real, -float("inf")), dim=-1)
+    h_real = -(q * th.where(real, q.log(), th.zeros_like(q))).sum(-1)
     _, _, ent_top = pol.evaluate_actions(obs_top, act_top, action_masks=mk_top)
+    assert th.allclose(ent_top, (1.0 - p_m) * h_real, atol=1e-5), (ent_top, (1.0 - p_m) * h_real)
     assert (ent_top > 0.0).any(), "Expected positive real-action entropy on top-level states"
-    (-ent_top.mean()).backward()
-    for n, p in pol.named_parameters():
-        if n.startswith("move_"):
-            if p.grad is not None:
-                assert float(p.grad.abs().max().item()) == 0.0, f"Entropy leaked gradient into {n}!"
-    # Non-move head still receives non-zero entropy gradients
-    assert pol.action_net.weight.grad is not None or pol.shop_out.weight.grad is not None
+
+    raw = pol._logits_from_latent  # gradient wrt the move logits themselves, through the same evaluate_actions path
+    captured = {}
+
+    def _hook(latent):
+        out = raw(latent)
+        out.retain_grad()
+        captured["z"] = out
+        return out
+
+    pol._logits_from_latent = _hook
+    try:
+        pol.zero_grad(set_to_none=True)
+        _, _, ent_top = pol.evaluate_actions(obs_top, act_top, action_masks=mk_top)
+        (-ent_top.sum()).backward()
+    finally:
+        del pol._logits_from_latent
+    g = captured["z"].grad
+    assert th.isfinite(g).all()
+    want_move = p_full * (1.0 - p_m).unsqueeze(-1) * h_real.unsqueeze(-1)   # d(-H_eff)/dz_k = p_k (1 - p_M) H_real
+    assert th.allclose(g[move], want_move[move], atol=1e-6), (g[move], want_move[move])
+    assert (g[move] > 0.0).all(), "-H_eff must push every legal move logit down"
+    assert float(pol.move_out.weight.grad.abs().max()) > 0.0, "H_eff must reach the move head"
 
     # 3. Flag-OFF policy keeps exact standard MaskableCategorical entropy
     env_off = _make_env(joker_moves=False)

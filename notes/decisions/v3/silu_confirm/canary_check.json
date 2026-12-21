@@ -1,0 +1,88 @@
+{
+ "guard_stopped": null,
+ "s1": {
+  "real_steps": 14967650.0,
+  "substep_share": 0.3896,
+  "cap_hits": 1.0859999999999999,
+  "moves": 18.84,
+  "reroll_share": 0.03984613927969174,
+  "win_rate": 0.004,
+  "mean_ante_reached": 4.316,
+  "run_b_reroll_share": 0.03305999999999999,
+  "final_zip": true,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s1/final.zip",
+   "rows_move_offered": 2115,
+   "rows_no_move": 751,
+   "p_move_offered": 0.26890275294543803,
+   "h_real_move_offered": 1.6139149738528888,
+   "h_real_no_move": 0.99261710251626
+  },
+  "gates": {
+   "G1_substep_share": false,
+   "G2_cap_hits": false,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.2052673708315713,
+   "h_real_gap": 0.6212978713366288
+  }
+ },
+ "s2": {
+  "real_steps": 14933382.0,
+  "substep_share": 0.07712,
+  "cap_hits": 0.10600000000000001,
+  "moves": 2.23,
+  "reroll_share": 0.040104749963262507,
+  "win_rate": 0.005,
+  "mean_ante_reached": 3.8260000000000005,
+  "run_b_reroll_share": 0.033639999999999996,
+  "final_zip": true,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s2/final.zip",
+   "rows_move_offered": 2586,
+   "rows_no_move": 1300,
+   "p_move_offered": 0.021924074317313715,
+   "h_real_move_offered": 2.195983870628678,
+   "h_real_no_move": 1.368076539686396
+  },
+  "gates": {
+   "G1_substep_share": true,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.1921744935571497,
+   "h_real_gap": 0.827907330942282
+  }
+ },
+ "s3": {
+  "real_steps": 14941800.0,
+  "substep_share": 0.04778,
+  "cap_hits": 0.016,
+  "moves": 1.394,
+  "reroll_share": 0.038500952734760355,
+  "win_rate": 0.001,
+  "mean_ante_reached": 3.96,
+  "run_b_reroll_share": 0.03542,
+  "final_zip": true,
+  "probe": {
+   "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s3/final.zip",
+   "rows_move_offered": 2690,
+   "rows_no_move": 1132,
+   "p_move_offered": 0.03814943847099851,
+   "h_real_move_offered": 2.0703664991843227,
+   "h_real_no_move": 1.1156995661932942
+  },
+  "gates": {
+   "G1_substep_share": true,
+   "G2_cap_hits": true,
+   "G4_p_move": true
+  },
+  "diagnostics": {
+   "reroll_vs_run_b": 1.0869834199537085,
+   "h_real_gap": 0.9546669329910284
+  }
+ },
+ "verdict": "FAIL"
+}

@@ -1,0 +1,46 @@
+# Everything under /Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm after the archive copy: 12682 files, 38819197513 bytes.
+# Kept (cloned to /Users/garfield007/personal_projects/balatro_rl/archive/v3_silu_confirm, sha256 in archive_manifest.tsv): 385 files, 1640850589 bytes.
+# Not kept (listed below): 12297 files, 37178346924 bytes. Deleting the whole job folder frees about
+# these bytes; the kept files' blocks stay in use by their archive clones.
+# One line per path: bytes, files, path (a directory line covers everything under it; none of it is kept).
+754490534	603	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/.git/
+214	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/.gitattributes
+149	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/.gitignore
+54	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/.venvs
+26360	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/01_rl_primer.md
+704324	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/01_rl_primer.pdf
+23440	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/02_research_survey.md
+20045	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/03_github_projects.md
+18316	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/04_game_interface_and_platforms.md
+9580	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/05_recommended_roadmap.md
+23590	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/AGENTS.md
+108353	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/README.md
+487950767	4181	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/data/
+107910	4	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/eval/smoke_silucf_noao_silu_s7_dev/
+8273960	64	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/native/
+167281344	4686	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/notes/
+27	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/pytest.ini
+1545	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/requirements-rust-023.txt
+1165	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/requirements-rust.txt
+57656253	7	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/smoke_silucf_canary_jm_tanh_s1/
+57312166	7	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/smoke_silucf_noao_silu_s7/
+433983641	30	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s1/ckpt/
+433995143	30	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s2/ckpt/
+433976752	30	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_canary_jm_tanh_s3/ckpt/
+2860972858	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s10/ckpt/
+2860939862	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s11/ckpt/
+2860978257	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s12/ckpt/
+2860980308	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s7/ckpt/
+2860988208	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s8/ckpt/
+287	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s8/dead_ends.jsonl
+2860987439	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_silu_s9/ckpt/
+2860952881	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s10/ckpt/
+2860986576	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s11/ckpt/
+2860979077	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s12/ckpt/
+2860943008	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s7/ckpt/
+2860988107	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s8/ckpt/
+286	1	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s8/dead_ends.jsonl
+2860942161	200	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/runs/jackdaw_1.3.0/v3_silucf_noao_tanh_s9/ckpt/
+3329730	114	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/scripts/
+3657082	7	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/site/
+3755165	118	/Users/garfield007/personal_projects/balatro_rl/jobs/v3_silu_confirm/run/tests/

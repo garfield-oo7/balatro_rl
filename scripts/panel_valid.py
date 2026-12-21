@@ -2,12 +2,13 @@
 and 5; checkpoint 3 review, notes/decisions/advisor/upgrade130_cp3_astra.md). `notes/decisions/v3/ablation_a/
 export_rows.py` runs it before it prints or appends a row, and the No-AO supervisor runs it after the evaluation:
 
-    python scripts/panel_valid.py EVAL_OUT [--run RUN]        # exit 0 = VALID
+    python scripts/panel_valid.py EVAL_OUT [--run RUN] [--seeds K ...]   # exit 0 = VALID
 
 It reads EVAL_OUT/v3_eval.json and EVAL_OUT/results.json (or its finalized .gz), never summary.json alone:
 - the deals: the pin and results.json both on block `BLOCK`, its offset (`v3_eval.BLOCKS`) and `N_DEALS` deals, the
   deals every v3 recipe is recorded on;
-- the copies: exactly `<run>_s1`, `_s2`, `_s3` (`SEEDS`; with --run, that run), the same in the pin and in
+- the copies: exactly `<run>_s1`, `_s2`, `_s3` (`SEEDS`; with --run, that run; --seeds names other training seeds,
+  such as 4 5 6 for a second batch of three), the same in the pin and in
   results.json, one result each; each model is its own run folder's final.zip (`<run>_sK/final.zip`), and the file's
   sha256 equals the pin's model_sha256 and the final.zip line of that run folder's artifacts.jsonl; each result
   played its own pinned copy (model path and sha256) on the pin's arm (checkpoint 3 re-check,
@@ -49,8 +50,11 @@ def _ledger_sha(run: Path, name: str) -> str | None:
     found = None
     if (run / "artifacts.jsonl").is_file():
         for line in (run / "artifacts.jsonl").read_text().splitlines():
-            r = json.loads(line)
-            if r.get("file") == name:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(r, dict) and r.get("file") == name:
                 found = r.get("sha256")
     return found
 
@@ -71,23 +75,24 @@ def model_problems(name: str, copy: dict) -> list[str]:
     return out
 
 
-def problems(out: Path, run: str | None = None) -> list[str]:
+def problems(out: Path, run: str | None = None, seeds: tuple[int, ...] | None = None) -> list[str]:
     """Every reason the panel at `out` is not a result (module docstring); empty when it is valid. `run`: the run
-    whose copies the panel must hold (any one run when None)."""
-    return check(out, run)[0]
+    whose copies the panel must hold (any one run when None); `seeds`: their training seeds."""
+    return check(out, run, seeds)[0]
 
 
-def validated_summary(out: Path, run: str | None = None) -> dict:
+def validated_summary(out: Path, run: str | None = None, seeds: tuple[int, ...] | None = None) -> dict:
     """The readout recomputed from results.json, rounded and keyed as v3_eval writes summary.json; refuses an invalid
     panel. Exports read this, never the saved summary.json, which a later or stale write could have changed."""
-    bad, s = check(out, run)
+    bad, s = check(out, run, seeds)
     if bad:
         raise SystemExit(f"{out}: the panel is not valid, so no row is exported:\n  " + "\n  ".join(bad))
     return s
 
 
-def check(out: Path, run: str | None = None) -> tuple[list[str], dict | None]:
-    """(problems, the rounded readout or None) for the panel at `out`."""
+def check(out: Path, run: str | None = None, seeds: tuple[int, ...] | None = None) -> tuple[list[str], dict | None]:
+    """(problems, the rounded readout or None) for the panel at `out`; `seeds` None means `SEEDS`."""
+    seeds = SEEDS if seeds is None else seeds
     import ao_check
     import v3_eval as ve
     from raw_files import read_bytes
@@ -104,8 +109,8 @@ def check(out: Path, run: str | None = None) -> tuple[list[str], dict | None]:
     runs = {n.rsplit("_s", 1)[0] for n in names}
     agents = sorted(r["agent"] for r in data["results"])
     want = run or (next(iter(runs)) if len(runs) == 1 else None)
-    if want is None or names != [f"{want}_s{k}" for k in SEEDS]:
-        bad.append(f"copies: {names}; want {want or 'one run'}'s _s{', _s'.join(map(str, SEEDS))}")
+    if want is None or names != sorted(f"{want}_s{k}" for k in seeds):
+        bad.append(f"copies: {names}; want {want or 'one run'}'s _s{', _s'.join(map(str, seeds))}")
     if agents != names:
         bad.append(f"results.json holds {agents}, the pin {names}: one result per pinned copy")
     for name in names:
@@ -149,9 +154,10 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("out", type=Path)
     p.add_argument("--run", help="the run whose copies the panel must hold, e.g. v3_noao")
+    p.add_argument("--seeds", type=int, nargs="+", help="their training seeds (default 1 2 3)")
     a = p.parse_args()
     out = a.out
-    bad = problems(out, a.run)
+    bad = problems(out, a.run, tuple(a.seeds) if a.seeds else None)
     for line in bad:
         print(f"FAIL {line}")
     print(f"{out}: PANEL {'VALID' if not bad else 'INVALID'}")

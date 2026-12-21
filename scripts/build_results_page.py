@@ -776,6 +776,7 @@ UPGRADE_READ_42404f6 = ("<b>How to read it.</b> From run07 on, every agent score
                         "<code>notes/decisions/reevaluate_42404f6_paired.txt</code> has every row.")
 
 TEMPLATE = r"""<title>Balatro RL Results</title>
+<meta name="claude:search" content="Results page of a reinforcement-learning project that trains agents to play the card game Balatro. It shows training curves, diagnostics and win rates on a fixed evaluation panel as charts and tables. Also called the results dashboard.">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">

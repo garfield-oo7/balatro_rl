@@ -1,0 +1,8 @@
+{
+ "model": "/Users/garfield007/personal_projects/balatro_rl/archive/v3_act_jm_sweep/runs/jackdaw_1.3.0/v3_actjm_jm_tanh_s1/ckpt/ppo_35002048_steps.zip",
+ "rows_move_offered": 1724,
+ "rows_no_move": 372,
+ "p_move_offered": 0.557208561042904,
+ "h_real_move_offered": 1.6163479273273456,
+ "h_real_no_move": 0.5895373255772745
+}

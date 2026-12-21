@@ -253,8 +253,13 @@ def record_artifact(run_dir: Path, rel: str, run: str, sha256: str | None = None
     they read against these lines, so a file put in the folder after its save is refused, also before lane_done."""
     import os
     line = json.dumps({"run": run, "file": rel, "sha256": sha256 or zip_sha256(run_dir / rel)}, sort_keys=True)
-    with open(run_dir / ARTIFACT_LEDGER, "a") as f:
-        f.write(line + "\n")
+    with open(run_dir / ARTIFACT_LEDGER, "a+b") as f:
+        f.seek(0, os.SEEK_END)
+        if f.tell() > 0:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                f.write(b"\n")
+        f.write((line + "\n").encode("utf-8"))
         f.flush()
         os.fsync(f.fileno())
 
@@ -422,9 +427,16 @@ def ckpt_prune_callback(save_dir: Path, keep_latest: int, keep_every: int, ancho
                 run = save_dir.parent
                 try:
                     rows = (run / ARTIFACT_LEDGER).read_text().splitlines()
-                    ledger = {r["file"]: r["sha256"] for r in map(json.loads, rows) if r["run"] == run.name}
-                except (OSError, ValueError, TypeError, KeyError):
-                    return True  # Preserve every recovery if the ledger is missing or torn.
+                except OSError:
+                    return True  # Preserve every recovery if the ledger is missing.
+                ledger = {}
+                for row in rows:
+                    try:
+                        r = json.loads(row)
+                    except ValueError:
+                        continue
+                    if isinstance(r, dict) and r.get("run") == run.name and "file" in r and "sha256" in r:
+                        ledger[r["file"]] = r["sha256"]
             for st in saves:
                 if not self.checked.get(st):
                     self.checked[st] = ckpt_complete(save_dir / f"ppo_{st}_steps.zip", sidecar, ledger)
@@ -554,6 +566,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "stays as before")
     p.add_argument("--joker-moves", action="store_true", default=argparse.SUPPRESS, help="arm J: 3-step network-learned "
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
+    p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
+                   help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
+    p.add_argument("--log-interval", type=int, default=argparse.SUPPRESS,
+                   help="rollouts between SB3 stdout/TensorBoard dumps (absent: 10 for --policy v3/v31, 1 for legacy)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
     p.add_argument("--lr-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS, help="v3: --lr to --lr-final over "
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
@@ -581,7 +597,7 @@ def build_parser() -> argparse.ArgumentParser:
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves")
+           "hand_cap", "joker_moves", "slot_act")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -589,7 +605,7 @@ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_sw
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "torch_threads", "native_threads", "keep_ckpt",
-                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates"})
+                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
 
 
 def is_v3(args) -> bool:
@@ -635,6 +651,8 @@ def check_v3_args(p, args) -> None:
                 f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
     if joker_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
+    if hasattr(args, "slot_act") and args.policy != "v3":
+        p.error(f"--slot-act is only supported with --policy v3 (not --policy {args.policy})")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
@@ -675,6 +693,78 @@ def check_resume_v3(p, args, old_manifest: dict) -> None:
                     f"commit and module the run started on")
 
 
+def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
+    """--joker-moves: a --resume keeps the entropy bonus the run started with. A manifest with `joker_moves_ent_mask`
+    and no `joker_moves_ent_mode` trained with Fix A's unweighted H_real ("real"), which this code no longer computes."""
+    if not joker_moves_on(args):
+        return
+    import v3_policy
+    old_v3 = old_manifest.get("v3") or {}
+    was = old_v3.get("joker_moves_ent_mode") or ("real" if old_v3.get("joker_moves_ent_mask") else "full")
+    if was != v3_policy.JM_ENT_MODE:
+        p.error(f"--resume: this run trained with joker-moves entropy mode {was!r}; this code trains with "
+                f"{v3_policy.JM_ENT_MODE!r} (H_eff = (1 - p_M) * H_real). Start a new run, or resume on the commit it "
+                f"started on")
+
+
+def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
+    """v3 --resume: the zip and its resume bundle must be files this run saved, rows of the run's artifacts.jsonl with
+    the same name and sha256. The manifest checks read the --run-name folder's manifest, so without this a checkpoint
+    from another run (a Fix A run, or exact vs fast SiLU) would load under the wrong manifest (Astra review, 21 Dec)."""
+    import v3_train as v3t
+    ledger = out / ARTIFACT_LEDGER
+    if not ledger.is_file():
+        p.error(f"--resume of a --policy v3 run needs its {ledger}")
+    rows = set()
+    for line in ledger.read_text().splitlines():      # a torn last line (a save cut by a crash) names no usable file
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and r.get("run") == out.name and "file" in r and "sha256" in r:
+            rows.add((Path(r["file"]).name, r["sha256"]))
+    zp = Path(resume)
+    for f in (zp, v3t.bundle_path(zp)):
+        if not f.is_file() or (f.name, zip_sha256(f)) not in rows:
+            p.error(f"--resume: {f} is not a checkpoint run {out.name} saved (no matching row in {ledger})")
+
+
+FAST_SILU_FLAGS = (("metal_fast_silu", "BALATRO_METAL_FAST_SILU"), ("amx_fast_silu", "BALATRO_AMX_FAST_SILU"))
+
+
+def want_fast_silu(p, args, old_v3: dict | None) -> dict[str, bool]:
+    """BALATRO_METAL_FAST_SILU / BALATRO_AMX_FAST_SILU ('0' or '1', default 0): the opt-in fast SiLU kernels of the
+    --slot-act silu slot head in the Metal trainer and the AMX rollout actor. A new run may set them only with
+    --slot-act silu. A --resume must set them as its first manifest recorded them; a manifest without the keys (before
+    21 Dec 2026) trained with exact SiLU."""
+    import v3_amx
+    import v3_metal_train
+    env = {"metal_fast_silu": v3_metal_train.metal_fast_silu_enabled(), "amx_fast_silu": v3_amx.amx_fast_silu_enabled()}
+    want = {}
+    for key, var in FAST_SILU_FLAGS:
+        if old_v3 is not None:
+            was = bool(old_v3.get(key, False))
+            if was != env[key]:
+                p.error(f"--resume: this run trained with v3.{key}={was}; {'set' if was else 'unset'} {var}=1 to resume it")
+            want[key] = was
+        else:
+            if env[key] and getattr(args, "slot_act", "tanh") != "silu":
+                p.error(f"{var}=1 requires --slot-act silu")
+            want[key] = env[key]
+    return want
+
+
+def apply_fast_silu(p, model, manifest: dict, want: dict[str, bool], actual_metal: bool, actual_amx: bool) -> None:
+    """Hand the resolved fast-SiLU flags to the Metal trainer and AMX actor and record them in manifest['v3']."""
+    have = {"metal_fast_silu": actual_metal, "amx_fast_silu": actual_amx}
+    for key, var in FAST_SILU_FLAGS:
+        if want[key] and not have[key]:
+            backend = "native Metal trainer" if key.startswith("metal") else "AMX rollout actor"
+            p.error(f"{var}=1 (v3.{key}) needs the {backend}, which this run does not use")
+        setattr(model.policy, f"_balatro_force_{key}", bool(want[key]))
+        manifest["v3"][key] = bool(want[key])
+
+
 def check_effective_v3(model, args, sched) -> dict:
     """v3: what the built or loaded model and env will actually use, against the flags (which a --resume has already
     matched to the first manifest); any difference stops the run. Returns the effective values for the manifest."""
@@ -705,6 +795,12 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [args.max_steps] * n}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         want["joker_moves"] = [joker_moves_on(args)] * n
+        import v3_policy
+        have["joker_moves_ent_mode"] = want["joker_moves_ent_mode"] = v3_policy.JM_ENT_MODE
+    if args.policy == "v3":
+        import slot_head
+        have["slot_act"] = slot_head.slot_act_name(model.policy)
+        want["slot_act"] = getattr(args, "slot_act", "tanh")
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
@@ -752,6 +848,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--keep-ckpt-every and --keep-ckpt-at need --keep-ckpt")
     if getattr(args, "keep_ckpt", 1) < 1:
         p.error("--keep-ckpt needs N >= 1 (leave it out to keep every checkpoint)")
+    if getattr(args, "log_interval", 1) < 1:
+        p.error("--log-interval needs N >= 1")
     if hasattr(args, "deal_seed") and not args.seed_in_prefix:
         p.error("--deal-seed needs --seed-in-prefix (it sets the TRAIN<n>x prefix)")
     if reseeded(args) and not (args.resume or args.init_from):
@@ -857,6 +955,8 @@ def policy_kwargs_of(args) -> dict:
         if not (args.scored_menu or args.honest_menu):
             raise SystemExit("--menu-init needs a scored-menu recipe (--scored-menu or --honest-menu)")
         kw["menu_w_init"] = float(args.menu_init)
+    if hasattr(args, "slot_act"):
+        kw["slot_act"] = args.slot_act
     return kw
 
 
@@ -999,19 +1099,26 @@ def main() -> None:
     v3_want_amx = False
     v3_want_metal = False
     v3_want_metal_fast_tanh = False
+    v3_want_metal_na = False
     v3_want_amx_fast_tanh = False
+    v3_want_fast_silu = {key: False for key, _ in FAST_SILU_FLAGS}
     v3_resume_manifest = None
+    import v3_metal_train
+    metal_na_env = v3_metal_train.metal_na_enabled()
+    if metal_na_env and not is_v3(args):
+        p.error("BALATRO_METAL_NA=1 requires --policy v3 with the native Metal trainer")
     if is_v3(args):
         import v3_train as v3t
         import v3_mps
         import v3_amx
-        import v3_metal_train
         sched = v3t.schedules_of(args)
         if args.resume:                            # refused before the env is built or anything is written
             if not (out / "manifest.json").exists():
                 p.error(f"--resume of a --policy v3 run needs its first manifest {out / 'manifest.json'}")
             v3_resume_manifest = json.loads((out / "manifest.json").read_text())
+            check_resume_ckpt_in_ledger(p, out, args.resume)
             check_resume_v3(p, args, v3_resume_manifest)
+            check_resume_jm_ent_mode(p, args, v3_resume_manifest)
             bundle = v3t.load_bundle(args.resume)
             if bundle["schedules"] != sched.config():
                 p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
@@ -1026,6 +1133,7 @@ def main() -> None:
             v3_want_amx = bool(old_v3.get("amx_actor", False))
             v3_want_metal = bool(old_v3.get("metal_train", False))
             v3_want_metal_fast_tanh = bool(old_v3.get("metal_fast_tanh", False))
+            v3_want_metal_na = bool(old_v3.get("metal_na", False))
             v3_want_amx_fast_tanh = bool(old_v3.get("amx_fast_tanh", False))
             if v3_want_mps:
                 if not mps_env:
@@ -1053,6 +1161,13 @@ def main() -> None:
                     p.error("--resume: this run trained with v3.metal_fast_tanh=True; set BALATRO_METAL_FAST_TANH=1 to resume it")
             elif metal_fast_tanh_env and v3_want_metal:
                 p.error("--resume: this run trained with v3.metal_fast_tanh=False; unset BALATRO_METAL_FAST_TANH=1 to resume it")
+            if v3_want_metal_na:
+                if not v3_want_metal:
+                    p.error("--resume: manifest recorded v3.metal_na=True without v3.metal_train=True")
+                if not metal_na_env:
+                    p.error("--resume: this run trained with v3.metal_na=True; set BALATRO_METAL_NA=1 to resume it")
+            elif metal_na_env:
+                p.error("--resume: this run trained with v3.metal_na=False; unset BALATRO_METAL_NA=1 to resume it")
             if v3_want_amx_fast_tanh:
                 if not v3_want_amx:
                     p.error("--resume: manifest recorded v3.amx_fast_tanh=True without v3.amx_actor=True")
@@ -1071,7 +1186,16 @@ def main() -> None:
             v3_want_amx = v3_want_mps and amx_env and v3_amx.amx_actor_available()
             v3_want_metal = v3_want_mps and metal_env and v3_metal_train.metal_train_available(check_env=False)
             v3_want_metal_fast_tanh = v3_want_metal and metal_fast_tanh_env
+            if metal_na_env and not v3_want_metal:
+                p.error("BALATRO_METAL_NA=1 requires the native Metal trainer (BALATRO_MPS_HYBRID=1, BALATRO_METAL_TRAIN=1, --policy v3, --obs-version v3, --device cpu)")
+            v3_want_metal_na = v3_want_metal and metal_na_env
             v3_want_amx_fast_tanh = v3_want_amx and amx_fast_tanh_env
+        v3_want_fast_silu = want_fast_silu(
+            p, args, (v3_resume_manifest.get("v3") or {}) if v3_resume_manifest is not None else None)
+    else:
+        import v3_amx
+        if v3_metal_train.metal_fast_silu_enabled() or v3_amx.amx_fast_silu_enabled():
+            p.error("BALATRO_METAL_FAST_SILU / BALATRO_AMX_FAST_SILU require --policy v3 with --slot-act silu")
     fns = [make_env(i, not args.no_shaping, args.max_steps, wrapped=not args.raw, full_combos=not args.legacy_encoding, hand_features=args.hand_features,
                     scored_menu=args.scored_menu, honest_menu=args.honest_menu,
                     discard_menu=args.discard_menu, discard_draws=args.discard_draws, actions=args.actions,
@@ -1126,13 +1250,16 @@ def main() -> None:
                                           if getattr(args, "norm_reward", False) else None),
                           "bundle_version": v3t.BUNDLE_VERSION, "microbatch_size": v3_mb,
                           "mps_hybrid": False, "amx_actor": False, "metal_train": False,
-                          "metal_fast_tanh": False, "amx_fast_tanh": False,
+                          "metal_fast_tanh": False, "metal_na": False, "amx_fast_tanh": False,
+                          "metal_fast_silu": False, "amx_fast_silu": False,
                           "module_sha256": {m.__name__: zip_sha256(Path(m.__file__))
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
             manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
         if joker_moves_on(args):
-            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True)
+            import v3_policy
+            manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True,
+                                  joker_moves_ent_mode=v3_policy.JM_ENT_MODE)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):
@@ -1167,23 +1294,32 @@ def main() -> None:
                 actual_amx = bool(v3_want_amx and not retired)
                 actual_metal = bool(v3_want_metal and not retired)
                 actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+                if v3_want_metal_na and not actual_metal:
+                    p.error("--resume: this run trained with v3.metal_na=True, but the loaded policy/buffer cannot use the native Metal trainer")
+                actual_metal_na = bool(actual_metal and v3_want_metal_na)
                 actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             else:
                 actual_mps = bool(v3_want_mps and not retired and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
                 actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
                 actual_metal = bool(actual_mps and v3_want_metal and v3_metal_train.can_use_metal_train(model.policy, model.rollout_buffer, check_env=False))
+                if v3_want_metal_na and not actual_metal:
+                    p.error("BALATRO_METAL_NA=1 was requested, but the loaded policy/buffer cannot use the native Metal trainer")
                 actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+                actual_metal_na = bool(actual_metal and v3_want_metal_na)
                 actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             model.mps_hybrid = actual_mps
             model.amx_actor = actual_amx
             model.policy._balatro_force_metal_train = actual_metal
             model.policy._balatro_force_metal_fast_tanh = actual_metal_fast_tanh
+            model.policy._balatro_force_metal_na = actual_metal_na
             model.policy._balatro_force_amx_fast_tanh = actual_amx_fast_tanh
             manifest["v3"]["mps_hybrid"] = actual_mps
             manifest["v3"]["amx_actor"] = actual_amx
             manifest["v3"]["metal_train"] = actual_metal
             manifest["v3"]["metal_fast_tanh"] = actual_metal_fast_tanh
+            manifest["v3"]["metal_na"] = actual_metal_na
             manifest["v3"]["amx_fast_tanh"] = actual_amx_fast_tanh
+            apply_fast_silu(p, model, manifest, v3_want_fast_silu, actual_metal, actual_amx)
         remaining = args.timesteps - model.num_timesteps
         manifest["effective"] = {"learning_rate": model.lr_schedule(1.0), "ent_coef": model.ent_coef, "freeze_trunk": args.freeze_trunk,
                                  "trainable": [n for n, q in model.policy.named_parameters() if q.requires_grad]}
@@ -1237,19 +1373,25 @@ def main() -> None:
             actual_mps = bool(v3_want_mps and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
             actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
             actual_metal = bool(actual_mps and v3_want_metal and v3_metal_train.can_use_metal_train(model.policy, model.rollout_buffer, check_env=False))
+            if v3_want_metal_na and not actual_metal:
+                p.error("BALATRO_METAL_NA=1 was requested, but this policy/buffer cannot use the native Metal trainer")
             actual_metal_fast_tanh = bool(actual_metal and v3_want_metal_fast_tanh)
+            actual_metal_na = bool(actual_metal and v3_want_metal_na)
             actual_amx_fast_tanh = bool(actual_amx and v3_want_amx_fast_tanh)
             model.mps_hybrid = actual_mps
             model.amx_actor = actual_amx
             model.policy._balatro_force_metal_train = actual_metal
             model.policy._balatro_force_metal_fast_tanh = actual_metal_fast_tanh
+            model.policy._balatro_force_metal_na = actual_metal_na
             model.policy._balatro_force_amx_fast_tanh = actual_amx_fast_tanh
+            apply_fast_silu(p, model, manifest, v3_want_fast_silu, actual_metal, actual_amx)
             if actual_mps:
                 model._ensure_mps_hybrid()         # verify backend initializes cleanly before writing manifest.json
             manifest["v3"]["mps_hybrid"] = actual_mps
             manifest["v3"]["amx_actor"] = actual_amx
             manifest["v3"]["metal_train"] = actual_metal
             manifest["v3"]["metal_fast_tanh"] = actual_metal_fast_tanh
+            manifest["v3"]["metal_na"] = actual_metal_na
             manifest["v3"]["amx_fast_tanh"] = actual_amx_fast_tanh
             v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
             v3t.apply_schedules(model, sched)
@@ -1295,10 +1437,12 @@ def main() -> None:
     if bundle is not None:                                   # last: building and loading drew from them
         v3t.restore_rng(model, bundle)
     stop_at_boundary = v3t.StopAtBoundary if is_v3(args) else ()   # () catches nothing
+    log_interval = getattr(args, "log_interval", 10 if is_v3(args) else 1)
     t0 = time.perf_counter()
     try:
         try:
-            model.learn(total_timesteps=remaining, callback=callbacks, tb_log_name="ppo", reset_num_timesteps=not start)
+            model.learn(total_timesteps=remaining, callback=callbacks, log_interval=log_interval, tb_log_name="ppo",
+                        reset_num_timesteps=not start)
         except stop_at_boundary as stop:       # --stop-at: the bundle of this boundary is written; no final.zip
             print(f"--stop-at {args.stop_at}: stopped at the update boundary {stop.args[0]}; resume from "
                   f"{out / 'ckpt' / f'ppo_{stop.args[0]}_steps.zip'}")

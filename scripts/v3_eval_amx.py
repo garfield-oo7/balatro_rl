@@ -86,6 +86,7 @@ class _NonShopWeightsC(ctypes.Structure):
         ("slot_c_lat", ctypes.c_float), ("slot_c_b1", ctypes.c_float),
         ("slot_w2_l1", ctypes.c_float), ("slot_b2_abs", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
+        ("slot_act", ctypes.c_int),
     ]
 
 
@@ -200,7 +201,11 @@ def can_use_eval_amx(model: Any) -> bool:
         return False
     if not (isinstance(pol.action_net, nn.Linear) and pol.action_net.in_features == 128 and pol.action_net.out_features == 2304):
         return False
-    if not (pol.slot_head[0].in_features == 200 and pol.slot_head[0].out_features == 64):
+    if not (
+        isinstance(pol.slot_head[0], nn.Linear) and pol.slot_head[0].in_features == 200 and pol.slot_head[0].out_features == 64
+        and slot_head.is_supported_slot_act(pol.slot_head[1])
+        and isinstance(pol.slot_head[2], nn.Linear) and pol.slot_head[2].in_features == 64 and pol.slot_head[2].out_features == 1
+    ):
         return False
     if not (
         pol.shop_ctx.in_features == 551 and pol.shop_ctx.out_features == 64 and pol.shop_ctx.bias is None
@@ -390,6 +395,7 @@ class AMXEvalActor:
         W.card_idx = self.card_idx_u8.data_ptr()
         W.card_cnt = self.card_cnt_u8.data_ptr()
         W.lay_nslots = self.lay_nslots.data_ptr()
+        W.slot_act = slot_head.slot_act_id(pol)
 
         if self.fast_amx:
             pnet = pol.mlp_extractor.policy_net

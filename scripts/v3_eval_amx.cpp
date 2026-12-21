@@ -95,6 +95,7 @@ struct NonShopWeights {
     const uint8_t* card_idx;    // (36, 436, 5)
     const uint8_t* card_cnt;    // (36, 436)
     const int32_t* lay_nslots;  // (36,)
+    int            slot_act;    // 0 = tanh, 1 = softsign, 2 = leaky_relu(0.1), 3 = hardtanh, 4 = silu
 };
 
 static constexpr int N_SLOTS = 436;
@@ -247,7 +248,9 @@ extern "C" void eval_nonshop_exact_amx(
 
     // 2. Slot head (ONLY on legal slots s < n_valid) + exact block-wise Higham error bound
     double max_slot_err = 0.0;
-    if (slot_on && n_leg_lt > 0) {
+    const bool slot_unbounded = (W->slot_act == 2 || W->slot_act == 4);
+    double max_slot_raw_ub = slot_on ? ((double)W->slot_w2_l1 + (double)W->slot_b2_abs) : 0.0;
+    if (slot_on) {
         int lay = h_cnt * 4 + (global_obs[13] > 0.0f ? 2 : 0) + (global_obs[14] > 0.0f ? 1 : 0);
         int n_valid = std::min(W->lay_nslots[lay], N_SLOTS);
         int slot_idx[N_SLOTS], n_leg_slots = 0;
@@ -263,7 +266,23 @@ extern "C" void eval_nonshop_exact_amx(
         }
         max_menu_l2 = std::sqrt(max_menu_l2);
 
-        if (n_leg_slots > 0) {
+        // For unbounded activations (leaky_relu, silu), SB3's pre-mask logsumexp sees ALL valid slots
+        // (including masked slots, e.g. Cerulean Bell forced card), so bound ||menu[s]||_2 over 0..n_valid.
+        double max_menu_l2_all = max_menu_l2;
+        if (slot_unbounded) {
+            double ms_all = 0.0;
+            for (int s = 0; s < n_valid; ++s) {
+                float v0 = m0[s], v1 = m1[s], v2 = m2[s], v3 = m3[s], v4 = m4[s];
+                if (!std::isfinite(v0) || !std::isfinite(v1) || !std::isfinite(v2) || !std::isfinite(v3) || !std::isfinite(v4)) {
+                    *out_action = 0; *out_margin = -1.0f; *out_err_bound = 1e30f; return;
+                }
+                double ms = (double)v0*v0 + (double)v1*v1 + (double)v2*v2 + (double)v3*v3 + (double)v4*v4;
+                if (ms > ms_all) ms_all = ms;
+            }
+            max_menu_l2_all = std::sqrt(ms_all);
+        }
+
+        if (n_leg_slots > 0 || (slot_unbounded && n_valid > 0)) {
             alignas(64) float oh[8 * 17];
             alignas(64) float oh_sum[17];
             std::memset(oh, 0, sizeof(oh));
@@ -311,18 +330,25 @@ extern "C" void eval_nonshop_exact_amx(
             double sel_oh_ub = std::min(oh_sum_l2, std::sqrt(50.0)); // <= 5 cards, 2 hot bits each
             double lay_l2_ub = std::sqrt(26.0); // cnt <= 5, kind_oh = 1
 
-            // Proven Higham Theorem 3.1 upper bound on |fl_AMX(slot[s]) - fl_PyTorch(slot[s])|
-            double g_s1 = 3.0 * gamma_n(212);
-            double inner_mag = top5_hc_l2 * (double)W->slot_c_sum
-                             + max_hc_l2  * (double)W->slot_c_max
-                             + sel_oh_ub  * (double)W->slot_c_sel
-                             + oh_sum_l2  * (double)W->slot_c_kept
-                             + lay_l2_ub  * (double)W->slot_c_lay
-                             + max_menu_l2 * (double)W->slot_c_menu
-                             + lat_l2     * (double)W->slot_c_lat
-                             + (double)W->slot_c_b1;
-            max_slot_err = g_s1 * inner_mag
-                         + (8.0 * U32 + 2.0 * gamma_n(68)) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs);
+            double base_inner = top5_hc_l2 * (double)W->slot_c_sum
+                              + max_hc_l2  * (double)W->slot_c_max
+                              + sel_oh_ub  * (double)W->slot_c_sel
+                              + oh_sum_l2  * (double)W->slot_c_kept
+                              + lay_l2_ub  * (double)W->slot_c_lay
+                              + lat_l2     * (double)W->slot_c_lat
+                              + (double)W->slot_c_b1;
+            if (slot_unbounded) {
+                // Both leaky_relu(0.1) and silu satisfy |h(x)| <= |x| for all real x, so Cauchy-Schwarz
+                // bounds |w2 . h(s) + b2| across EVERY valid slot (legal AND masked) in O(1)!
+                double inner_mag_all = base_inner + max_menu_l2_all * (double)W->slot_c_menu;
+                max_slot_raw_ub = inner_mag_all + (double)W->slot_b2_abs;
+            }
+            if (n_leg_slots > 0) {
+                // Proven Higham Theorem 3.1 upper bound on |fl_AMX(slot[s]) - fl_PyTorch(slot[s])|
+                double g_s1 = 3.0 * gamma_n(212);
+                double inner_mag = base_inner + max_menu_l2 * (double)W->slot_c_menu;
+                max_slot_err = g_s1 * inner_mag
+                             + (8.0 * U32 + 2.0 * gamma_n(68)) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs);
 
             alignas(64) float cp_b[8 * 64];
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, 64, 15, 1.0f, hand_card, 15, W->s_w_sum, 15, 0.0f, cp_b, 64);
@@ -380,7 +406,44 @@ extern "C" void eval_nonshop_exact_amx(
             }
 
             int total_elems = n_leg_slots * 64;
-            vvtanhf(h_buf, h_buf, &total_elems);
+            double max_abs_h = 1.0;
+            double lip = 1.0;
+            if (W->slot_act == 0) {
+                vvtanhf(h_buf, h_buf, &total_elems);
+            } else if (W->slot_act == 1) {
+                for (int i = 0; i < total_elems; ++i) {
+                    float v = h_buf[i];
+                    h_buf[i] = v / (1.0f + std::fabs(v));
+                }
+            } else if (W->slot_act == 2) {
+                for (int i = 0; i < total_elems; ++i) {
+                    float v = h_buf[i];
+                    float h = (v > 0.0f) ? v : (0.1f * v);
+                    h_buf[i] = h;
+                    double ah = std::fabs((double)h);
+                    if (ah > max_abs_h) max_abs_h = ah;
+                }
+            } else if (W->slot_act == 3) {
+                for (int i = 0; i < total_elems; ++i) {
+                    float v = h_buf[i];
+                    h_buf[i] = std::isnan(v) ? v : (v < -1.0f ? -1.0f : (v > 1.0f ? 1.0f : v));
+                }
+            } else {
+                // slot_act == 4: SiLU(x) = x / (1 + exp(-x)), Lipschitz <= 1.09984 < 1.11
+                lip = 1.11;
+                alignas(64) float neg_buf[2048];
+                for (int off = 0; off < total_elems; off += 2048) {
+                    int c = std::min(2048, total_elems - off);
+                    for (int i = 0; i < c; ++i) neg_buf[i] = -h_buf[off + i];
+                    vvexpf(neg_buf, neg_buf, &c);
+                    for (int i = 0; i < c; ++i) {
+                        float h = h_buf[off + i] / (1.0f + neg_buf[i]);
+                        h_buf[off + i] = h;
+                        double ah = std::fabs((double)h);
+                        if (ah > max_abs_h) max_abs_h = ah;
+                    }
+                }
+            }
 
             for (int li = 0; li < n_leg_slots; ++li) {
                 int s = slot_idx[li];
@@ -390,10 +453,13 @@ extern "C" void eval_nonshop_exact_amx(
                 for (int j = 0; j < 64; ++j) dot += hs[j] * W->s_w2[j];
                 lg_lt[s] += dot + W->s_b2;
             }
-            // Account for final addition rounding (lg_lt[s] += acc) across all slots
+            // Higham Theorem 3.1 upper bound scaled by activation Lipschitz constant & actual ||h||_inf
             double max_base_ub = (double)W->max_act_w_l2 * lat_l2 + (double)W->max_act_b_abs + max_menu_bias_all;
-            double max_slot_ub = (double)W->slot_w2_l1 + (double)W->slot_b2_abs;
-            max_slot_err += 2.0 * U32 * (max_base_ub + max_slot_ub);
+            double max_slot_ub = max_abs_h * (double)W->slot_w2_l1 + (double)W->slot_b2_abs;
+            max_slot_err = lip * g_s1 * inner_mag
+                         + (8.0 * U32 + 2.0 * gamma_n(68)) * max_slot_ub
+                         + 2.0 * U32 * (max_base_ub + max_slot_ub);
+            }
         }
     }
 
@@ -445,7 +511,7 @@ extern "C" void eval_nonshop_exact_amx(
     double max_raw_all_ub = (double)W->max_act_w_l2 * lat_l2
                           + (double)W->max_act_b_abs
                           + max_menu_bias_all
-                          + (slot_on ? ((double)W->slot_w2_l1 + (double)W->slot_b2_abs) : 0.0);
+                          + max_slot_raw_ub;
     if (override_a >= 0) {
         if (!std::isfinite(override_z)) bad = true;
         double oz = std::fabs((double)override_z);

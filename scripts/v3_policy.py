@@ -154,6 +154,11 @@ class V3ActorExtractor(CombinedExtractor):
 
 def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
     """Exact Shannon entropy over `ent_mask`, returning 0 with exact zero gradient on rows with no legal entries."""
+    return _masked_entropy_lse(logits, ent_mask)[0]
+
+
+def _masked_entropy_lse(logits: th.Tensor, ent_mask: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+    """(entropy, log-sum-exp) over `ent_mask`; both 0 with exact zero gradient on rows with no legal entries."""
     any_legal = ent_mask.any(dim=-1, keepdim=True)
     with th.no_grad():
         max_v = logits.masked_fill(~ent_mask, -float("inf")).amax(dim=-1, keepdim=True)
@@ -166,7 +171,39 @@ def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
     lsm = th.where(ent_mask, shifted - log_sum, th.zeros_like(logits))
     p = th.where(ent_mask, exp_s / safe_sum, th.zeros_like(logits))
     ent = -(p * lsm).sum(dim=-1)
-    return th.where(any_legal.squeeze(-1), ent, th.zeros_like(ent))
+    any_row = any_legal.squeeze(-1)
+    return th.where(any_row, ent, th.zeros_like(ent)), (max_v + log_sum).squeeze(-1)
+
+
+def _masked_lse(logits: th.Tensor, mask: th.Tensor) -> th.Tensor:
+    """Log-sum-exp over `mask`; 0 with exact zero gradient on rows with no entry."""
+    any_legal = mask.any(dim=-1, keepdim=True)
+    with th.no_grad():
+        max_v = logits.masked_fill(~mask, -float("inf")).amax(dim=-1, keepdim=True)
+        max_v = th.where(any_legal, max_v, th.zeros_like(max_v))
+    exp_s = th.where(mask, th.exp(th.where(mask, logits - max_v, th.zeros_like(logits))), th.zeros_like(logits))
+    sum_e = exp_s.sum(dim=-1, keepdim=True)
+    return (max_v + th.log(th.where(any_legal, sum_e, th.ones_like(sum_e)))).squeeze(-1)
+
+
+# The joker-moves entropy bonus this code trains with, recorded in the manifest and checked on --resume: "real" was Fix A
+# (4704d762, unweighted H_real, 21 Dec 2026), "weighted_real" is H_eff below.
+JM_ENT_MODE = "weighted_real"
+
+
+def _jm_effective_entropy(logits: th.Tensor, legal: th.Tensor, real: th.Tensor) -> th.Tensor:
+    """H_eff = (1 - p_M) * H_real(q) = H_full - H_2(p_M), the joker-moves entropy bonus.
+
+    p_M is the probability of the legal move actions (`legal & ~real`), q the policy renormalised over the legal real
+    actions. 1 - p_M = exp(lse_real - lse_legal) stays exact in log space as p_M -> 1 and underflows to 0, never NaN.
+    Rows without a legal move keep H_real exactly (weight 1.0); rows without a legal real action (move sub-steps) get 0.
+    """
+    h_real, lse_real = _masked_entropy_lse(logits, real)
+    weighted = (legal & ~real).any(dim=-1) & real.any(dim=-1)
+    # Mask the exponent, not exp's output: on an unweighted row lse_real - lse_legal can exceed 88 (a sub-step whose
+    # legal logits sit below -88), exp overflows to inf and where()'s zero upstream gradient times inf is NaN.
+    log_s = th.where(weighted, lse_real - _masked_lse(logits, legal), th.zeros_like(h_real))
+    return h_real * th.exp(log_s)
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):
@@ -305,6 +342,7 @@ class V3Policy(ShopHeadPolicy):
                 else:
                     ent_mask = th.ones_like(raw_logits, dtype=th.bool)
                 substep = obs["pending"][:, 0] <= 0.5
+                legal = ent_mask.clone()
                 if substep.any():
                     ent_mask[substep] = False
                 mr_kind = obs["move_refs"][:, :, 0]
@@ -313,7 +351,7 @@ class V3Policy(ShopHeadPolicy):
                     bm_e, rm_e = has_mv.nonzero(as_tuple=True)
                     am_e = obs["move_refs"][bm_e, rm_e, 1].round().long()
                     ent_mask[bm_e, am_e] = False
-                entropy = _masked_real_entropy(raw_logits, ent_mask)
+                entropy = _jm_effective_entropy(raw_logits, legal, ent_mask)
             return values, log_prob, entropy
         finally:
             self._cache_shop_rows = False

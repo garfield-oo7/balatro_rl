@@ -143,41 +143,44 @@ def _fast_native_rollout_stack(env):
     n_envs = base.num_envs
     n_act = base._n_actions
     expected_step_wait = _ORIG_REC_STEP_WAIT if is_rec else _ORIG_NATIVE_STEP_WAIT
+    vn_blocked = frozenset({"env_method", "step", "step_wait", "step_async", "normalize_obs", "normalize_reward", "_update_reward"})
+    base_blocked = frozenset({"env_method", "action_masks", "_get_indices", "step", "step_wait", "step_async"})
+    vn_type = type(vn) if vn is not None else None
+    vn_dict = vn.__dict__ if vn is not None else None
+    exp_no = (_ORIG_FAST_VEC_NORM_NORM_OBS if vn_type is FastVecNormalize else _ORIG_VEC_NORM_NORM_OBS) if vn is not None else None
+    exp_sw = (_ORIG_FAST_VEC_NORM_STEP_WAIT if vn_type is FastVecNormalize else _ORIG_VEC_NORM_STEP_WAIT) if vn is not None else None
+    base_type = type(base)
+    base_dict = base.__dict__
+    g_ns = globals()
 
     def _is_unmodified() -> bool:
-        if get_action_masks is not _ORIG_GET_ACTION_MASKS:
+        if g_ns["get_action_masks"] is not _ORIG_GET_ACTION_MASKS:
             return False
         if vn is not None:
-            vt = type(vn)
-            vd = vn.__dict__
-            exp_no = _ORIG_FAST_VEC_NORM_NORM_OBS if vt is FastVecNormalize else _ORIG_VEC_NORM_NORM_OBS
-            exp_sw = _ORIG_FAST_VEC_NORM_STEP_WAIT if vt is FastVecNormalize else _ORIG_VEC_NORM_STEP_WAIT
             if (
-                vt not in (FastVecNormalize, VecNormalize)
+                type(vn) is not vn_type
+                or vn_type not in (FastVecNormalize, VecNormalize)
                 or vn.venv is not base
                 or vn.norm_obs
-                or "env_method" in vd or "step" in vd or "step_wait" in vd or "step_async" in vd
-                or "normalize_obs" in vd or "normalize_reward" in vd or "_update_reward" in vd
-                or vt.env_method is not _ORIG_VEC_ENV_WRAPPER_ENV_METHOD
-                or vt.step_wait is not exp_sw
-                or vt.step_async is not _ORIG_VEC_NORM_STEP_ASYNC
-                or vt.step is not _ORIG_VEC_NORM_STEP
-                or vt.normalize_obs is not exp_no
-                or vt.normalize_reward is not _ORIG_VEC_NORM_NORM_REW
-                or vt._update_reward is not _ORIG_VEC_NORM_UPD_REW
+                or not vn_blocked.isdisjoint(vn_dict)
+                or vn_type.env_method is not _ORIG_VEC_ENV_WRAPPER_ENV_METHOD
+                or vn_type.step_wait is not exp_sw
+                or vn_type.step_async is not _ORIG_VEC_NORM_STEP_ASYNC
+                or vn_type.step is not _ORIG_VEC_NORM_STEP
+                or vn_type.normalize_obs is not exp_no
+                or vn_type.normalize_reward is not _ORIG_VEC_NORM_NORM_REW
+                or vn_type._update_reward is not _ORIG_VEC_NORM_UPD_REW
             ):
                 return False
-        bt = type(base)
-        bd = base.__dict__
         if (
-            "env_method" in bd or "action_masks" in bd or "_get_indices" in bd
-            or "step" in bd or "step_wait" in bd or "step_async" in bd
-            or bt.env_method is not _ORIG_NATIVE_ENV_METHOD
-            or bt.action_masks is not _ORIG_NATIVE_ACTION_MASKS
-            or bt._get_indices is not _ORIG_NATIVE_GET_INDICES
-            or bt.step_wait is not expected_step_wait
-            or bt.step_async is not _ORIG_NATIVE_STEP_ASYNC
-            or bt.step is not _ORIG_NATIVE_STEP
+            type(base) is not base_type
+            or not base_blocked.isdisjoint(base_dict)
+            or base_type.env_method is not _ORIG_NATIVE_ENV_METHOD
+            or base_type.action_masks is not _ORIG_NATIVE_ACTION_MASKS
+            or base_type._get_indices is not _ORIG_NATIVE_GET_INDICES
+            or base_type.step_wait is not expected_step_wait
+            or base_type.step_async is not _ORIG_NATIVE_STEP_ASYNC
+            or base_type.step is not _ORIG_NATIVE_STEP
             or base._vec is not vec
             or base.num_envs != n_envs
             or base._n_actions != n_act
@@ -947,7 +950,18 @@ class V3MaskablePPO(MaskablePPO):
                     dones_u8_ptr = int(dones_buf.ctypes.data)
 
                     infos_only = _infos_only(callback)
-                    use_cpp_vn = vn is not None and n_envs in (1, 2, 8)
+                    noop_empty_cbs = ()
+                    active_empty_cbs = ()
+                    if infos_only:
+                        _ne, _ae = [], []
+                        for _cb in callback.callbacks:
+                            if type(_cb).__name__ in ("Boundary", "BalatroStatsCallback"):
+                                _ne.append(_cb)
+                            else:
+                                _ae.append(_cb)
+                        noop_empty_cbs = tuple(_ne)
+                        active_empty_cbs = tuple(_ae)
+                    use_cpp_vn = vn is not None and n_envs in (1, 2, 8, 16)
                     batch_vn = infos_only and use_cpp_vn and not bool(getattr(self.policy, "joker_moves", False))
                     vn_steps = 0
                     if batch_vn:
@@ -971,10 +985,21 @@ class V3MaskablePPO(MaskablePPO):
                         vn_norm_rew = int(bool(vn.norm_reward))
 
                     shared_empty_infos = tuple({"TimeLimit.truncated": False} for _ in range(n_envs))
+                    if infos_only:
+                        callback.update_locals({"infos": shared_empty_infos})
                     pending_deals: list[str] = []
                     rec_moves = base.moves if is_rec else None
+                    rec_appends = [m.append for m in rec_moves] if is_rec else None
                     rec_has_deal_log = bool(is_rec and base.deal_log is not None)
                     ep_starts = np.asarray(self._last_episode_starts, dtype=np.float32)
+                    actor_fwd_range = actor.forward_rollout_buf_range
+                    actor_fwd_row = actor.forward_rollout_buf_row
+                    vec_start_range = vec.start_step_compact_range if hasattr(vec, "start_step_compact_range") else None
+                    vec_finish_range = vec.finish_step_compact_range if hasattr(vec, "finish_step_compact_range") else None
+                    buf_vals = rollout_buffer.values
+                    buf_acts = rollout_buffer.actions
+                    buf_lps = rollout_buffer.log_probs
+                    buf_ep_starts = rollout_buffer.episode_starts
 
                     def _flush_deals_and_vn(sync_obs=None) -> None:
                         nonlocal vn_steps
@@ -1050,32 +1075,32 @@ class V3MaskablePPO(MaskablePPO):
                                 a_t = act_base + t * act_step
                                 lp_t = lp_base + t * lp_step
                                 if has_prefetched_a:
-                                    rollout_buffer.values[t, :half] = pref_val_a
-                                    rollout_buffer.actions[t, :half, 0] = pref_act_a
-                                    rollout_buffer.log_probs[t, :half] = pref_lp_a
+                                    buf_vals[t, :half] = pref_val_a
+                                    buf_acts[t, :half, 0] = pref_act_a
+                                    buf_lps[t, :half] = pref_lp_a
                                     acts_a = pref_act_a.tolist()
                                     has_prefetched_a = False
                                 else:
-                                    actor.forward_rollout_buf_range(0, half, t, u_t, v_t, a_t, lp_t)
-                                    acts_a = rollout_buffer.actions[t, :half, 0].tolist()
+                                    actor_fwd_range(0, half, t, u_t, v_t, a_t, lp_t)
+                                    acts_a = buf_acts[t, :half, 0].tolist()
 
-                                vec.start_step_compact_range(acts_a, binding, dst_pos, 0, half)
+                                vec_start_range(acts_a, binding, dst_pos, 0, half)
                                 range_in_flight = True
                                 try:
-                                    actor.forward_rollout_buf_range(
+                                    actor_fwd_range(
                                         half, half, t,
                                         u_t + half * 4, v_t + half * 4, a_t + half * 8, lp_t + half * 4,
                                     )
-                                    acts_b = rollout_buffer.actions[t, half:, 0].tolist()
+                                    acts_b = buf_acts[t, half:, 0].tolist()
                                 except BaseException:
                                     try:
-                                        vec.finish_step_compact_range()
+                                        vec_finish_range()
                                     except BaseException:
                                         pass
                                     range_in_flight = False
                                     raise
                                 try:
-                                    tz_a, re_a, ev_a = vec.finish_step_compact_range()
+                                    tz_a, re_a, ev_a = vec_finish_range()
                                     range_in_flight = False
                                 except Exception as exc:
                                     range_in_flight = False
@@ -1085,11 +1110,11 @@ class V3MaskablePPO(MaskablePPO):
                                     crash_capture.capture_native(vec, pre, exc, "V3MaskablePPO.step_compact_range_a")
                                     raise
 
-                                vec.start_step_compact_range(acts_b, binding, dst_pos, half, n_envs)
+                                vec_start_range(acts_b, binding, dst_pos, half, n_envs)
                                 range_in_flight = True
                                 try:
                                     if dst_pos is not None and tz_a and re_a:
-                                        actor.forward_rollout_buf_range(
+                                        actor_fwd_range(
                                             0, half, dst_pos,
                                             u_rand_base + dst_pos * u_rand_step,
                                             pref_val_a_ptr, pref_act_a_ptr, pref_lp_a_ptr,
@@ -1098,13 +1123,13 @@ class V3MaskablePPO(MaskablePPO):
                                 except BaseException:
                                     has_prefetched_a = False
                                     try:
-                                        vec.finish_step_compact_range()
+                                        vec_finish_range()
                                     except BaseException:
                                         pass
                                     range_in_flight = False
                                     raise
                                 try:
-                                    tz_b, re_b, ev_b = vec.finish_step_compact_range()
+                                    tz_b, re_b, ev_b = vec_finish_range()
                                     range_in_flight = False
                                 except Exception as exc:
                                     range_in_flight = False
@@ -1118,10 +1143,9 @@ class V3MaskablePPO(MaskablePPO):
                                 next_tail_zero = tz_a and tz_b
                                 next_refs_exact = re_a and re_b
                                 done_events = ev_a + ev_b if (ev_a or ev_b) else ev_a
-                                acts_list = acts_a + acts_b
                                 full_obs_raw = vec.current_obs() if dst_pos is None else None
                             else:
-                                actor.forward_rollout_buf_row(
+                                actor_fwd_row(
                                     n_envs,
                                     t,
                                     u_rand_base + t * u_rand_step,
@@ -1129,8 +1153,7 @@ class V3MaskablePPO(MaskablePPO):
                                     act_base + t * act_step,
                                     lp_base + t * lp_step,
                                 )
-                                acts_row = rollout_buffer.actions[t, :, 0]
-                                acts_list = acts_row.tolist()
+                                acts_list = buf_acts[t, :, 0].tolist()
                                 try:
                                     next_tail_zero, next_refs_exact, done_events, full_obs_raw = vec.step_compact_into(
                                         acts_list, binding, dst_pos
@@ -1144,22 +1167,31 @@ class V3MaskablePPO(MaskablePPO):
 
                             if is_rec:
                                 if not done_events:
-                                    for i_e in range(n_envs):
-                                        rec_moves[i_e].append(acts_list[i_e])
+                                    if use_pingpong:
+                                        for i_e in range(half):
+                                            rec_appends[i_e](acts_a[i_e])
+                                        for i_e in range(half):
+                                            rec_appends[half + i_e](acts_b[i_e])
+                                    else:
+                                        for i_e in range(n_envs):
+                                            rec_appends[i_e](acts_list[i_e])
                                 else:
+                                    acts_full = (acts_a + acts_b) if use_pingpong else acts_list
                                     done_set = set()
                                     for ev in done_events:
                                         if ev[1] or ev[2]:
                                             ei = ev[0]
                                             done_set.add(ei)
-                                            rec_moves[ei] = []
+                                            new_m: list = []
+                                            rec_moves[ei] = new_m
+                                            rec_appends[ei] = new_m.append
                                             if rec_has_deal_log:
                                                 pending_deals.append(
                                                     json.dumps({"env": ei, "deal": ev[5], "episode_count": ev[6], "event": "autoreset"}) + "\n"
                                                 )
                                     for i_e in range(n_envs):
                                         if i_e not in done_set:
-                                            rec_moves[i_e].append(acts_list[i_e])
+                                            rec_appends[i_e](acts_full[i_e])
 
                             rollout_buffer.substeps[t] = substeps_buf
                             if batch_vn:
@@ -1208,51 +1240,64 @@ class V3MaskablePPO(MaskablePPO):
                             else:
                                 rollout_buffer.rewards[t] = raw_rewards_buf
 
-                            rollout_buffer.episode_starts[t] = ep_starts
+                            buf_ep_starts[t] = ep_starts
                             dones = dones_slab[t] if batch_vn else dones_buf.copy()
                             ep_starts = dones if batch_vn else dones.astype(np.float32)
                             self._last_episode_starts = dones
-
-                            if not done_events:
-                                infos = shared_empty_infos
-                            else:
-                                infos = list(shared_empty_infos)
-                                for ev in done_events:
-                                    ei, term, trunc, info_d, tobs_raw, _, _ = ev
-                                    info = bn.as_info(info_d)
-                                    info["TimeLimit.truncated"] = bool(trunc and not term)
-                                    if tobs_raw is not None:
-                                        info["terminal_observation"] = bn.as_arrays(tobs_raw, base.envs[ei]._shapes)
-                                        terminal_obs = self.policy.obs_to_tensor(info["terminal_observation"])[0]
-                                        with th.no_grad():
-                                            terminal_value = self.policy.predict_values(terminal_obs)[0]
-                                        if batch_vn:
-                                            # SB3 adds the terminal value after normalizing the raw reward.
-                                            bootstraps.append((t, ei, self.gamma * terminal_value))
-                                        else:
-                                            rollout_buffer.rewards[t, ei] += self.gamma * terminal_value
-                                    infos[ei] = info
 
                             self._total_env_steps += n_envs
                             if jm_on:
                                 self.num_timesteps += int(n_envs - int(substeps_buf.sum()))
                             else:
                                 self.num_timesteps += n_envs
-                            if infos_only:
-                                callback.update_locals({"infos": infos})
+                            if not done_events and infos_only:
+                                ts_now = self.num_timesteps
+                                callback.n_calls += 1
+                                callback.num_timesteps = ts_now
+                                for _cb in noop_empty_cbs:
+                                    _cb.n_calls += 1
+                                    _cb.num_timesteps = ts_now
+                                for _cb in active_empty_cbs:
+                                    if not _cb.on_step():
+                                        _flush_deals_and_vn()
+                                        _restore_rng_to_step(t + 1)
+                                        return False
                             else:
-                                actions = rollout_buffer.actions[t]
-                                rewards = rollout_buffer.rewards[t]
-                                values = rollout_buffer.values[t]
-                                log_probs = rollout_buffer.log_probs[t]
-                                callback.update_locals(locals())
-                            if not callback.on_step():
-                                _flush_deals_and_vn()
-                                _restore_rng_to_step(t + 1)
-                                return False
+                                if not done_events:
+                                    infos = shared_empty_infos
+                                else:
+                                    infos = list(shared_empty_infos)
+                                    for ev in done_events:
+                                        ei, term, trunc, info_d, tobs_raw, _, _ = ev
+                                        info = bn.as_info(info_d)
+                                        info["TimeLimit.truncated"] = bool(trunc and not term)
+                                        if tobs_raw is not None:
+                                            info["terminal_observation"] = bn.as_arrays(tobs_raw, base.envs[ei]._shapes)
+                                            terminal_obs = self.policy.obs_to_tensor(info["terminal_observation"])[0]
+                                            with th.no_grad():
+                                                terminal_value = self.policy.predict_values(terminal_obs)[0]
+                                            if batch_vn:
+                                                # SB3 adds the terminal value after normalizing the raw reward.
+                                                bootstraps.append((t, ei, self.gamma * terminal_value))
+                                            else:
+                                                rollout_buffer.rewards[t, ei] += self.gamma * terminal_value
+                                        infos[ei] = info
 
-                            if done_events:
-                                self._update_info_buffer(infos, dones)
+                                if infos_only:
+                                    callback.update_locals({"infos": infos})
+                                else:
+                                    actions = buf_acts[t]
+                                    rewards = rollout_buffer.rewards[t]
+                                    values = buf_vals[t]
+                                    log_probs = buf_lps[t]
+                                    callback.update_locals(locals())
+                                if not callback.on_step():
+                                    _flush_deals_and_vn()
+                                    _restore_rng_to_step(t + 1)
+                                    return False
+
+                                if done_events:
+                                    self._update_info_buffer(infos, dones)
 
                             n_steps = t + 1
                             rollout_buffer.pos = n_steps

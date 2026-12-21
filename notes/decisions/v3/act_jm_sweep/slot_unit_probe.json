@@ -1,0 +1,186 @@
+{
+ "steps_per_copy": 3000,
+ "first_deal": 1098950,
+ "batches": {
+  "tanh (Run B)": {
+   "copies": [
+    {
+     "copy": "v3_noao100m_na_b1b2_s1",
+     "act": "tanh",
+     "samples": 384470,
+     "pinned_share": 0.08172561228275299,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.20944465696811676,
+     "preact_abs_mean": 3.601440906524658
+    },
+    {
+     "copy": "v3_noao100m_na_b1b2_s2",
+     "act": "tanh",
+     "samples": 383507,
+     "pinned_share": 0.07649436593055725,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.20889049768447876,
+     "preact_abs_mean": 3.559593439102173
+    },
+    {
+     "copy": "v3_noao100m_na_b1b2_s3",
+     "act": "tanh",
+     "samples": 404345,
+     "pinned_share": 0.06700265407562256,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.20970404148101807,
+     "preact_abs_mean": 3.4656729698181152
+    }
+   ],
+   "pinned_share": 0.0750742107629776,
+   "dead_units": 0.0,
+   "mean_abs_deriv": 0.20934639871120453,
+   "preact_abs_mean": 3.542235771814982,
+   "grad_flow_vs_tanh": 1.0
+  },
+  "silu": {
+   "copies": [
+    {
+     "copy": "v3_actjm_noao_silu_s1",
+     "act": "silu",
+     "samples": 394870,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.44322144985198975,
+     "preact_abs_mean": 3.5455713272094727
+    },
+    {
+     "copy": "v3_actjm_noao_silu_s2",
+     "act": "silu",
+     "samples": 401921,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.49431777000427246,
+     "preact_abs_mean": 3.4271798133850098
+    },
+    {
+     "copy": "v3_actjm_noao_silu_s3",
+     "act": "silu",
+     "samples": 393459,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.45724061131477356,
+     "preact_abs_mean": 4.102998733520508
+    }
+   ],
+   "pinned_share": 0.0,
+   "dead_units": 0.0,
+   "mean_abs_deriv": 0.4649266103903453,
+   "preact_abs_mean": 3.6919166247049966,
+   "grad_flow_vs_tanh": 2.220848379778991
+  },
+  "softsign": {
+   "copies": [
+    {
+     "copy": "v3_actjm_noao_softsign_s1",
+     "act": "softsign",
+     "samples": 392621,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.16294975578784943,
+     "preact_abs_mean": 3.966665744781494
+    },
+    {
+     "copy": "v3_actjm_noao_softsign_s2",
+     "act": "softsign",
+     "samples": 380346,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.1700877696275711,
+     "preact_abs_mean": 3.6004040241241455
+    },
+    {
+     "copy": "v3_actjm_noao_softsign_s3",
+     "act": "softsign",
+     "samples": 409250,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.1582992523908615,
+     "preact_abs_mean": 3.97812557220459
+    }
+   ],
+   "pinned_share": 0.0,
+   "dead_units": 0.0,
+   "mean_abs_deriv": 0.16377892593542734,
+   "preact_abs_mean": 3.848398447036743,
+   "grad_flow_vs_tanh": 0.7823345753435291
+  },
+  "leaky_relu": {
+   "copies": [
+    {
+     "copy": "v3_actjm_noao_leaky_relu_s1",
+     "act": "leaky_relu",
+     "samples": 394630,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.4378056526184082,
+     "preact_abs_mean": 4.852114200592041
+    },
+    {
+     "copy": "v3_actjm_noao_leaky_relu_s2",
+     "act": "leaky_relu",
+     "samples": 426396,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.4985215961933136,
+     "preact_abs_mean": 4.021737575531006
+    },
+    {
+     "copy": "v3_actjm_noao_leaky_relu_s3",
+     "act": "leaky_relu",
+     "samples": 396917,
+     "pinned_share": 0.0,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.4892668128013611,
+     "preact_abs_mean": 4.457148551940918
+    }
+   ],
+   "pinned_share": 0.0,
+   "dead_units": 0.0,
+   "mean_abs_deriv": 0.4751980205376943,
+   "preact_abs_mean": 4.443666776021321,
+   "grad_flow_vs_tanh": 2.269912563402797
+  },
+  "hardtanh": {
+   "copies": [
+    {
+     "copy": "v3_actjm_noao_hardtanh_s1",
+     "act": "hardtanh",
+     "samples": 387878,
+     "pinned_share": 0.8252744674682617,
+     "dead_units": 2,
+     "mean_abs_deriv": 0.1747254878282547,
+     "preact_abs_mean": 4.210015773773193
+    },
+    {
+     "copy": "v3_actjm_noao_hardtanh_s2",
+     "act": "hardtanh",
+     "samples": 406395,
+     "pinned_share": 0.8227126598358154,
+     "dead_units": 2,
+     "mean_abs_deriv": 0.17728734016418457,
+     "preact_abs_mean": 4.0240654945373535
+    },
+    {
+     "copy": "v3_actjm_noao_hardtanh_s3",
+     "act": "hardtanh",
+     "samples": 397011,
+     "pinned_share": 0.805406928062439,
+     "dead_units": 0,
+     "mean_abs_deriv": 0.19459308683872223,
+     "preact_abs_mean": 3.681227445602417
+    }
+   ],
+   "pinned_share": 0.8177980184555054,
+   "dead_units": 1.3333333333333333,
+   "mean_abs_deriv": 0.18220197161038718,
+   "preact_abs_mean": 3.9717695713043213,
+   "grad_flow_vs_tanh": 0.8703372626998788
+  }
+ }
+}

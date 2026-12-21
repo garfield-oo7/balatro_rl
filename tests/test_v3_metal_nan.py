@@ -615,3 +615,181 @@ def test_metal_fast_tanh_manifest_and_resume_enforcement(monkeypatch, tmp_path, 
     with pytest.raises(SystemExit):
         tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "128", "--resume", str(root_e / "ckpt" / "ppo_64_steps.zip"), "--run-name", "E"])
     assert "v3.metal_fast_tanh=False" in capsys.readouterr().err
+
+
+# --- 7. Opt-in Tier B (B-NA1 v2): Metal 4 Neural Accelerators (FP16-fwd / BF16-bwd, FP32 accum) ----------------------
+
+def test_metal_na_env_validation(monkeypatch):
+    """BALATRO_METAL_NA defaults OFF when unset, accepts only '0' or '1', and rejects aliases or other values."""
+    v3_metal_train = _metal_train()
+    monkeypatch.delenv("BALATRO_METAL_NA", raising=False)
+    assert v3_metal_train.metal_na_enabled() is False
+    monkeypatch.setenv("BALATRO_METAL_NA", "0")
+    assert v3_metal_train.metal_na_enabled() is False
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    assert v3_metal_train.metal_na_enabled() is True
+    for bad in ("", "false", "False", "true", "True", "2", "bf16", "yes"):
+        monkeypatch.setenv("BALATRO_METAL_NA", bad)
+        with pytest.raises(ValueError, match="BALATRO_METAL_NA"):
+            v3_metal_train.metal_na_enabled()
+
+
+@needs_mps
+def test_metal_na_parity_nan_kl_and_determinism():
+    """B-NA1 v2 preserves finite saturation, NaN fail-fast, 0.0 ULP check_kl=0/1 & determinism, and tight CPU parity."""
+    v3_metal_train = _metal_train()
+    pol_cpu = _policy(83)
+    buf = _flatten(_make_buf(pol_cpu, seed=11, n_steps=8))
+    total = buf.buffer_size * buf.n_envs
+
+    pol_na1 = copy.deepcopy(pol_cpu)
+    pol_na2 = copy.deepcopy(pol_cpu)
+    pol_kl = copy.deepcopy(pol_cpu)
+
+    np.random.seed(23)
+    ref = _cpu_ppo_step(pol_cpu, buf, np.random.permutation(total))
+
+    tr1 = v3_metal_train.V3MetalTrainer(pol_na1, fast_tanh=False, metal_na=True)
+    np.random.seed(23)
+    res1 = tr1.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+
+    tr2 = v3_metal_train.V3MetalTrainer(pol_na2, fast_tanh=False, metal_na=True)
+    np.random.seed(23)
+    res2 = tr2.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+
+    tr_kl = v3_metal_train.V3MetalTrainer(pol_kl, fast_tanh=False, metal_na=True)
+    np.random.seed(23)
+    res_kl = tr_kl.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs(target_kl=1e6))
+
+    assert _all_finite(pol_na1) == []
+    assert abs(res1["loss_val"] - ref["loss"]) < 2e-3
+    max_w = max((a.detach() - b.detach()).abs().max().item() for a, b in zip(pol_cpu.parameters(), pol_na1.parameters()))
+    assert max_w < 5e-4, f"B-NA1 max weight diff {max_w}"
+    # 0.0 ULP intra-branch determinism & check_kl=0 == check_kl=1 bit-identity
+    assert res1["loss_val"] == res2["loss_val"] == res_kl["loss_val"]
+    for k, a in pol_na1.state_dict().items():
+        assert th.equal(a, pol_na2.state_dict()[k]), f"B-NA1 nondeterministic on {k}"
+        assert th.equal(a, pol_kl.state_dict()[k]), f"B-NA1 check_kl mismatch on {k}"
+
+    # NaN injected into rollout advantages MUST fail fast & poison without mutating CPU weights
+    buf_nan = copy.deepcopy(buf)
+    buf_nan.advantages[0] = np.nan
+    snap = {k: v.detach().clone() for k, v in pol_na1.state_dict().items()}
+    with pytest.raises(FloatingPointError):
+        tr1.train_epochs(buf_nan, batch_size=total, n_epochs=1, **_train_kwargs())
+    assert tr1._poisoned
+    for k, v in snap.items():
+        assert np.array_equal(v.numpy(), pol_na1.state_dict()[k].numpy(), equal_nan=True)
+
+    # Saturated tanh (+-50 / 44.0) stays strictly finite on B-NA1
+    pol_sat = _policy(89)
+    for lin in (pol_sat.shop_row, pol_sat.shop_mid, pol_sat.shop_offer, pol_sat.slot_head[0]):
+        _saturate(lin)
+    tr_sat = v3_metal_train.V3MetalTrainer(pol_sat, fast_tanh=False, metal_na=True)
+    np.random.seed(29)
+    res_sat = tr_sat.train_epochs(buf, batch_size=total, n_epochs=1, **_train_kwargs())
+    assert not tr_sat._poisoned
+    assert np.isfinite(res_sat["loss_val"])
+    assert _all_finite(pol_sat) == []
+
+
+@needs_mps
+def test_metal_na_manifest_and_resume_enforcement(monkeypatch, tmp_path, capsys):
+    """manifest['v3']['metal_na'] is recorded and enforced strictly in both directions on --resume."""
+    import json
+    import test_v3_trainer as tvt
+
+    pytest.importorskip("balatro_native")
+    base_argv = [
+        "--policy", "v3", "--native", "--discard-menu", "--shop-actions",
+        "--obs-version", "v3", "--actions", "2304", "--max-steps", "200",
+        "--shop-visit-cap", "30", "--reward", "v3", "--n-envs", "2", "--n-steps", "32",
+        "--batch-size", "32", "--n-epochs", "1", "--seed", "17", "--seed-in-prefix",
+        "--native-threads", "1", "--torch-threads", "1", "--ckpt-updates", "1",
+    ]
+    monkeypatch.setenv("BALATRO_MPS_HYBRID", "1")
+    monkeypatch.setenv("BALATRO_AMX_ACTOR", "1")
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+    monkeypatch.setenv("BALATRO_METAL_FAST_TANH", "0")
+    monkeypatch.setenv("BALATRO_AMX_FAST_TANH", "0")
+
+    # 1. Straight vs split resume with BALATRO_METAL_NA=1 matches bit-for-bit
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    d_str = tmp_path / "na_str"
+    d_str.mkdir()
+    tvt.run_main(monkeypatch, d_str, [*base_argv, "--timesteps", "128", "--run-name", "S"])
+    d_res = tmp_path / "na_res"
+    d_res.mkdir()
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "64", "--run-name", "R"])
+    root_r = d_res / "runs" / "jackdaw_1.3.0" / "R"
+    man_r = json.loads((root_r / "manifest.json").read_text())
+    assert man_r["v3"]["metal_na"] is True
+    ckpt_r = root_r / "ckpt" / "ppo_64_steps.zip"
+
+    # Refuses resume when BALATRO_METAL_NA=0
+    monkeypatch.setenv("BALATRO_METAL_NA", "0")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    assert "v3.metal_na=True" in capsys.readouterr().err
+
+    # Resumes cleanly with BALATRO_METAL_NA=1 and matches straight run 0.0 ULP
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    tvt.run_main(monkeypatch, d_res, [*base_argv, "--timesteps", "128", "--resume", str(ckpt_r), "--run-name", "R"])
+    s_pol = v3_buffer.V3MaskablePPO.load(d_str / "runs" / "jackdaw_1.3.0" / "S" / "final.zip", device="cpu").policy
+    r_pol = v3_buffer.V3MaskablePPO.load(root_r / "final.zip", device="cpu").policy
+    for k, vs in s_pol.state_dict().items():
+        assert th.equal(vs, r_pol.state_dict()[k]), f"B-NA1 resume drifted on {k}"
+
+    # 2. Default exact run records metal_na=False and refuses resume when BALATRO_METAL_NA=1
+    monkeypatch.setenv("BALATRO_METAL_NA", "0")
+    d_ex = tmp_path / "na_ex"
+    d_ex.mkdir()
+    tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "64", "--run-name", "E"])
+    root_e = d_ex / "runs" / "jackdaw_1.3.0" / "E"
+    man_e = json.loads((root_e / "manifest.json").read_text())
+    assert man_e["v3"]["metal_na"] is False
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_ex, [*base_argv, "--timesteps", "128", "--resume", str(root_e / "ckpt" / "ppo_64_steps.zip"), "--run-name", "E"])
+    assert "v3.metal_na=False" in capsys.readouterr().err
+
+    # 3. Non-Metal run (no metal_na key in manifest) refuses resume with BALATRO_METAL_NA=1 (no silent FP32 fallback)
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "0")
+    monkeypatch.setenv("BALATRO_METAL_NA", "0")
+    d_nom = tmp_path / "na_nometal"
+    d_nom.mkdir()
+    tvt.run_main(monkeypatch, d_nom, [*base_argv, "--timesteps", "64", "--run-name", "NM"])
+    root_nm = d_nom / "runs" / "jackdaw_1.3.0" / "NM"
+    man_nm_path = root_nm / "manifest.json"
+    man_nm = json.loads(man_nm_path.read_text())
+    man_nm["v3"].pop("metal_na", None)
+    man_nm_path.write_text(json.dumps(man_nm, indent=2))
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_nom, [*base_argv, "--timesteps", "128", "--resume", str(root_nm / "ckpt" / "ppo_64_steps.zip"), "--run-name", "NM"])
+    assert "v3.metal_na=False" in capsys.readouterr().err
+
+    # 4. Fresh launch with BALATRO_METAL_NA=1 refuses when native Metal trainer is disabled/unavailable
+    d_fail = tmp_path / "na_fail"
+    d_fail.mkdir()
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "0")
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_fail, [*base_argv, "--timesteps", "64", "--run-name", "F"])
+    assert "BALATRO_METAL_NA=1 requires the native Metal trainer" in capsys.readouterr().err
+
+    # 5. Omitting --policy with BALATRO_METAL_NA=1 refuses before writing manifest or selecting CPU training
+    d_nonv3 = tmp_path / "na_nonv3"
+    d_nonv3.mkdir()
+    monkeypatch.setenv("BALATRO_METAL_TRAIN", "1")
+    monkeypatch.setenv("BALATRO_METAL_NA", "1")
+    non_v3_argv = [
+        "--native", "--discard-menu", "--shop-actions", "--obs-version", "v3",
+        "--actions", "2304", "--max-steps", "200", "--shop-visit-cap", "30",
+        "--n-envs", "2", "--n-steps", "32", "--batch-size", "32", "--n-epochs", "1",
+        "--seed", "17", "--seed-in-prefix", "--native-threads", "1", "--torch-threads", "1",
+    ]
+    with pytest.raises(SystemExit):
+        tvt.run_main(monkeypatch, d_nonv3, [*non_v3_argv, "--timesteps", "64", "--run-name", "NV3"])
+    assert "BALATRO_METAL_NA=1 requires --policy v3" in capsys.readouterr().err
+    assert not (d_nonv3 / "runs" / "jackdaw_1.3.0" / "NV3" / "manifest.json").exists()

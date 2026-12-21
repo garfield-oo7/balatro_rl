@@ -43,6 +43,34 @@ using namespace metal;
 constant int N_SLOTS = 436;
 constant int HIDDEN = 64;
 
+static inline float slot_act_eval(float x, int slot_act) {
+    if (slot_act == 1) return metal::precise::divide(x, 1.0f + fabs(x));
+    if (slot_act == 2) return (x > 0.0f) ? x : (0.1f * x);
+    if (slot_act == 3) return isnan(x) ? x : clamp(x, -1.0f, 1.0f);
+    if (slot_act == 4) return metal::precise::divide(x, 1.0f + metal::precise::exp(-x));
+    return metal::precise::tanh(x);  // fast tanh returns 0 / NaN past 43.67 (v3_noao_s1)
+}
+
+static inline void slot_act_bwd_eval(float saved, int slot_act, thread float& h_out, thread float& d_out) {
+    if (slot_act == 4) {
+        float sig = metal::precise::divide(1.0f, 1.0f + metal::precise::exp(-saved));
+        h_out = saved * sig;
+        d_out = sig * (1.0f + saved * (1.0f - sig));
+        return;
+    }
+    h_out = saved;
+    if (slot_act == 1) {
+        float sp = 1.0f - fabs(saved);
+        d_out = sp * sp;
+    } else if (slot_act == 2) {
+        d_out = isnan(saved) ? saved : ((saved > 0.0f) ? 1.0f : 0.1f);
+    } else if (slot_act == 3) {
+        d_out = isnan(saved) ? saved : ((fabs(saved) < 1.0f) ? 1.0f : 0.0f);
+    } else {
+        d_out = 1.0f - saved * saved;
+    }
+}
+
 kernel void slot_fwd_fused(
     device const float* hc           [[buffer(0)]],  // (N, 8, 15)
     device const float* card_proj    [[buffer(1)]],  // (N, 8, 64)
@@ -60,6 +88,7 @@ kernel void slot_fwd_fused(
     device float*       h_out        [[buffer(13)]], // (N, 436, 64)
     device float*       out          [[buffer(14)]], // (N, 436)
     constant int&       chunks       [[buffer(15)]],
+    constant int&       slot_act     [[buffer(16)]], // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     uint2 tgp [[threadgroup_position_in_grid]],
     uint tid [[thread_index_in_threadgroup]],
     uint simd_lane [[thread_index_in_simdgroup]],
@@ -138,8 +167,8 @@ kernel void slot_fwd_fused(
         for (int k = 0; k < 15; k++) acc = fma(tg_pm[k], wm[k], acc);
         for (int k = 0; k < 5; k++) acc = fma(tg_menu[k], wmn[k], acc);
 
-        float hj = metal::precise::tanh(acc);  // fast tanh returns 0 / NaN past 43.67 (v3_noao_s1)
-        h_out[b_base_h + s * 64 + j] = hj;
+        float hj = slot_act_eval(acc, slot_act);
+        h_out[b_base_h + s * 64 + j] = (slot_act == 4) ? acc : hj;
 
         float ssum = simd_sum(hj * w2_j);
         if (simd_lane == 0) tg_simd_sums[simd_id] = ssum;
@@ -165,6 +194,7 @@ kernel void slot_bwd_fused(
     device float*       part_gb2     [[buffer(13)]], // (NUM_BUCKETS,)
     constant int&       N            [[buffer(14)]],
     constant int&       n_buckets    [[buffer(15)]],
+    constant int&       slot_act     [[buffer(16)]], // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     uint tgp_x [[threadgroup_position_in_grid]],
     uint tid [[thread_index_in_threadgroup]])
 {
@@ -230,9 +260,10 @@ kernel void slot_bwd_fused(
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
 
-            float hj = h_in[b_base_h + s * 64 + j];
+            float hj, dact;
+            slot_act_bwd_eval(h_in[b_base_h + s * 64 + j], slot_act, hj, dact);
             acc_w2 = fma(go_s, hj, acc_w2);
-            float dh = go_s * w2_j * (1.0f - hj * hj);
+            float dh = go_s * w2_j * dact;
 
             g_dec_j += dh;
             acc_b1 += dh;
@@ -624,6 +655,34 @@ kernel void slot_oh_prep(
     }
 }
 
+static inline float slot_act_eval_t(float x, int slot_act) {
+    if (slot_act == 1) return metal::precise::divide(x, 1.0f + fabs(x));
+    if (slot_act == 2) return (x > 0.0f) ? x : (0.1f * x);
+    if (slot_act == 3) return isnan(x) ? x : clamp(x, -1.0f, 1.0f);
+    if (slot_act == 4) return metal::precise::divide(x, 1.0f + metal::precise::exp(-x));
+    return metal::precise::tanh(x);
+}
+
+static inline void slot_act_bwd_eval_t(float saved, int slot_act, thread float& h_out, thread float& d_out) {
+    if (slot_act == 4) {
+        float sig = metal::precise::divide(1.0f, 1.0f + metal::precise::exp(-saved));
+        h_out = saved * sig;
+        d_out = sig * (1.0f + saved * (1.0f - sig));
+        return;
+    }
+    h_out = saved;
+    if (slot_act == 1) {
+        float sp = 1.0f - fabs(saved);
+        d_out = sp * sp;
+    } else if (slot_act == 2) {
+        d_out = isnan(saved) ? saved : ((saved > 0.0f) ? 1.0f : 0.1f);
+    } else if (slot_act == 3) {
+        d_out = isnan(saved) ? saved : ((fabs(saved) < 1.0f) ? 1.0f : 0.0f);
+    } else {
+        d_out = 1.0f - saved * saved;
+    }
+}
+
 // 4. Barrier-free 32-lane SIMDgroup Slot Forward (2 hidden dims/lane, simd_shuffle for pm/menu, 0 barriers in loop!).
 kernel void slot_fwd_simd(
     device const float* hc_all       [[buffer(0)]],  // (Total, 8, 15)
@@ -643,6 +702,7 @@ kernel void slot_fwd_simd(
     device float*       h_out        [[buffer(14)]], // (N_pad, 436, 64)
     device float*       out          [[buffer(15)]], // (N_pad, 436)
     constant int&       chunks       [[buffer(16)]],
+    constant int&       slot_act     [[buffer(17)]], // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     uint2 tgp [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]])
 {
@@ -735,10 +795,10 @@ kernel void slot_fwd_simd(
             acc1 = fma(mnk, wmn1[k], acc1);
         }
 
-        float h0 = metal::precise::tanh(acc0);  // fast tanh returns 0 / NaN past 43.67 (v3_noao_s1)
-        float h1 = metal::precise::tanh(acc1);
-        h_out[b_base_h + s * 64 + j0] = h0;
-        h_out[b_base_h + s * 64 + j1] = h1;
+        float h0 = slot_act_eval_t(acc0, slot_act);
+        float h1 = slot_act_eval_t(acc1, slot_act);
+        h_out[b_base_h + s * 64 + j0] = (slot_act == 4) ? acc0 : h0;
+        h_out[b_base_h + s * 64 + j1] = (slot_act == 4) ? acc1 : h1;
 
         float ssum = simd_sum(fma(h0, w2_0, h1 * w2_1));
         if (j0 == 0) out[b_base_out + s] = ssum + b2_val;
@@ -764,6 +824,7 @@ kernel void slot_bwd_simd(
     device float*       part_gb2     [[buffer(14)]], // (NUM_BUCKETS,)
     constant int&       N_real       [[buffer(15)]],
     constant int&       n_buckets    [[buffer(16)]],
+    constant int&       slot_act     [[buffer(17)]], // 0=tanh, 1=softsign, 2=leaky_relu, 3=hardtanh, 4=silu
     uint tgp_x [[threadgroup_position_in_grid]],
     uint lane [[thread_index_in_simdgroup]])
 {
@@ -829,12 +890,13 @@ kernel void slot_bwd_simd(
                 my_val = lay_static[lay_base_stat + s * 3 + (j0 - 20)];
             }
 
-            float h0 = h_in[b_base_h + s * 64 + j0];
-            float h1 = h_in[b_base_h + s * 64 + j1];
+            float h0, d0, h1, d1;
+            slot_act_bwd_eval_t(h_in[b_base_h + s * 64 + j0], slot_act, h0, d0);
+            slot_act_bwd_eval_t(h_in[b_base_h + s * 64 + j1], slot_act, h1, d1);
             acc_w2_0 = fma(go_s, h0, acc_w2_0);
             acc_w2_1 = fma(go_s, h1, acc_w2_1);
-            float dh0 = go_s * w2_0 * (1.0f - h0 * h0);
-            float dh1 = go_s * w2_1 * (1.0f - h1 * h1);
+            float dh0 = go_s * w2_0 * d0;
+            float dh1 = go_s * w2_1 * d1;
 
             g_dec0 += dh0; g_dec1 += dh1;
             acc_b1_0 += dh0; acc_b1_1 += dh1;
@@ -1401,7 +1463,13 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
         return False
     if policy.mlp_extractor.latent_dim_pi != 128:
         return False
-    if policy.slot_head[0].in_features != 200 or policy.slot_head[0].out_features != 64:
+    if not (
+        isinstance(policy.slot_head[0], th.nn.Linear)
+        and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
+        and slot_head.is_supported_slot_act(policy.slot_head[1])
+        and isinstance(policy.slot_head[2], th.nn.Linear)
+        and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
+    ):
         return False
     if not all(p.requires_grad for p in policy.parameters()):
         return False
@@ -1577,7 +1645,10 @@ class _TurboSlotHead(th.autograd.Function):
     """Barrier-free 32-lane SIMDgroup Metal 4 slot head reading `hc_all`/`menu_all` directly via `bi_hand`."""
 
     @staticmethod
-    def forward(ctx, hc_a, inh_a, lay_a, menu_a, bi_hand_i32, latent_h, w1, b1, w2, b2, scratch: _SlotScratch, n_real: int):
+    def forward(
+        ctx, hc_a, inh_a, lay_a, menu_a, bi_hand_i32, latent_h, w1, b1, w2, b2,
+        scratch: _SlotScratch, n_real: int, slot_act_id: int = 0,
+    ):
         lib = _turbo_shader_lib()
         tbl = _mps_slot_tables()
         n_pad = bi_hand_i32.shape[0]
@@ -1598,16 +1669,18 @@ class _TurboSlotHead(th.autograd.Function):
         h_out = scratch.h_out[:n_pad]
         out = scratch.out[:n_pad]
         chunks = 8
+        act_i = int(slot_act_id)
         lib.slot_fwd_simd(
             hc_a, card_proj, dec_proj, lay_proj, menu_a,
             tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_a, tbl["lay_nslots"], bi_hand_i32,
             w_max.contiguous(), w_menu.contiguous(), w2.reshape(-1).contiguous(), b2.reshape(-1).contiguous(),
-            h_out, out, chunks,
+            h_out, out, chunks, act_i,
             threads=(chunks * 32, n_real, 1), group_size=(32, 1, 1),
         )
         ctx.save_for_backward(hc_a, menu_a, lay_a, bi_hand_i32, hc_h, oh, oh_sum, latent_h, h_out, w1, w2)
         ctx.scratch = scratch
         ctx.n_real = n_real
+        ctx.slot_act_i = act_i
         return out
 
     @staticmethod
@@ -1630,7 +1703,7 @@ class _TurboSlotHead(th.autograd.Function):
         lib.slot_bwd_simd(
             grad_out.contiguous(), h_out, hc_a, menu_a, tbl["lay_static"],
             tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_a, tbl["lay_nslots"], bi_hand_i32,
-            w2.reshape(-1).contiguous(), g_dec, g_card, part_gw, part_gb2, n_real, n_buckets,
+            w2.reshape(-1).contiguous(), g_dec, g_card, part_gw, part_gb2, n_real, n_buckets, ctx.slot_act_i,
             threads=(n_buckets * 32, 1, 1), group_size=(32, 1, 1),
         )
         sum_gw = part_gw.sum(dim=0)
@@ -1647,7 +1720,7 @@ class _TurboSlotHead(th.autograd.Function):
         gw_sel = gc_flat.t() @ oh.reshape(-1, 17)
         gw_kept = g_dec.t() @ oh_sum - gw_sel
         gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
-        return None, None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None, None
+        return None, None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None, None, None
 
 
 class _DetCSRSegSumMax(th.autograd.Function):
@@ -1749,7 +1822,7 @@ class PooledMetalSlotHead(th.autograd.Function):
     """Fused Metal 4 forward + backward for `SlotHeadPolicy.slot_head` on MPS (float32)."""
 
     @staticmethod
-    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2, scratch: _SlotScratch):
+    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2, scratch: _SlotScratch, slot_act_id: int = 0):
         lib = _slot_shader_lib()
         tbl = _mps_slot_tables()
         n = hc.shape[0]
@@ -1778,16 +1851,18 @@ class PooledMetalSlotHead(th.autograd.Function):
         out = scratch.out[:n]
 
         chunks = 4
+        act_i = int(slot_act_id)
         lib.slot_fwd_fused(
             hc_c, card_proj, dec_proj, lay_proj, menu_c,
             tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_i32, tbl["lay_nslots"],
             w_max.contiguous(), w_menu.contiguous(), w2.reshape(-1).contiguous(), b2.reshape(-1).contiguous(),
-            h_out, out, chunks,
+            h_out, out, chunks, act_i,
             threads=(chunks * 64, n, 1),
             group_size=(64, 1, 1),
         )
         ctx.save_for_backward(hc_c, oh, oh_sum, menu_c, lay_i32, latent, h_out, w1, w2)
         ctx.scratch = scratch
+        ctx.slot_act_i = act_i
         return out
 
     @staticmethod
@@ -1807,7 +1882,7 @@ class PooledMetalSlotHead(th.autograd.Function):
         lib.slot_bwd_fused(
             grad_out.contiguous(), h_out, hc_c, menu_c, tbl["lay_static"],
             tbl["card_idx_u8"], tbl["card_cnt_u8"], lay_i32, tbl["lay_nslots"],
-            w2.reshape(-1).contiguous(), g_dec, g_card, part_gw, part_gb2, n, n_buckets,
+            w2.reshape(-1).contiguous(), g_dec, g_card, part_gw, part_gb2, n, n_buckets, ctx.slot_act_i,
             threads=(n_buckets * 64, 1, 1),
             group_size=(64, 1, 1),
         )
@@ -1827,7 +1902,7 @@ class PooledMetalSlotHead(th.autograd.Function):
         gw_kept = g_dec.t() @ oh_sum - gw_sel
 
         gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
-        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None
+        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None, None
 
 
 class MetalMaskedCat(th.autograd.Function):
@@ -1983,6 +2058,7 @@ class FastCPURolloutActor:
         self.card_idx_t, _, _ = slot_head._fast_layout_tables()
         self.lay_static, self.valid_mask_t = slot_head._dense_preproj_tables()
         self.arange8 = th.arange(8)
+        self.slot_act = slot_head.slot_act_name(pol)
         self.refresh_weights()
 
     @th.no_grad()
@@ -2121,7 +2197,15 @@ class FastCPURolloutActor:
             h.add_(self.lay_proj[lay_i])
             h.add_(F.linear(pm, self.w_max))
             h.add_(F.linear(menu_436[idx], self.w_menu))
-            if self.vvtanhf is not None and h.is_contiguous():
+            if self.slot_act == "softsign":
+                h.div_(h.abs().add_(1.0))
+            elif self.slot_act == "leaky_relu":
+                h = F.leaky_relu(h, negative_slope=slot_head.LEAKY_RELU_SLOPE)
+            elif self.slot_act == "hardtanh":
+                h = F.hardtanh(h, -1.0, 1.0)
+            elif self.slot_act == "silu":
+                h = F.silu(h)
+            elif self.vvtanhf is not None and h.is_contiguous():
                 cnt = ctypes.c_int(h.numel())
                 self.vvtanhf(h.data_ptr(), h.data_ptr(), ctypes.byref(cnt))
             else:
@@ -2229,6 +2313,10 @@ class V3MPSHybridTrainer:
         if self._torch_mps_ready:
             return
         cpu_policy = self.cpu_policy
+        if getattr(cpu_policy, "joker_moves", False):
+            # The torch-MPS mirror has no move head and no H_eff entropy; joker moves train on Metal or the CPU only.
+            raise RuntimeError("--joker-moves needs the native Metal trainer (or the CPU policy); the torch-MPS mirror "
+                               "has no move head")
         # Fork CPU RNG so constructing the MPS mirror never perturbs PyTorch's global RNG stream on --resume!
         with th.random.fork_rng(devices=[]):
             self._mps_policy_obj = v3_policy.V3Policy(
@@ -2237,6 +2325,7 @@ class V3MPSHybridTrainer:
                 lambda _: float(cpu_policy.optimizer.param_groups[0]["lr"]),
                 net_arch=cpu_policy.net_arch,
                 activation_fn=cpu_policy.activation_fn,
+                slot_act=slot_head.slot_act_name(cpu_policy),
                 ortho_init=False,
             ).to("mps")
         self._mps_policy_obj.train(True)
@@ -2736,7 +2825,8 @@ class V3MPSHybridTrainer:
                         bi_hand_i32 = th.from_numpy(bi_np[idx_np].astype(np.int32)).to("mps")
                     slot_out = _TurboSlotHead.apply(
                         hc_all, inh_all, lay_i32_all, menu_all, bi_hand_i32, latent_pi[idx_m],
-                        lin1_s.weight, lin1_s.bias, lin2_s.weight, lin2_s.bias, self.scratch, n_h_real,
+                        lin1_s.weight, lin1_s.bias, lin2_s.weight, lin2_s.bias,
+                        self.scratch, n_h_real, slot_head.slot_act_id(pol),
                     )
                 else:
                     slot_out = self.scratch.dummy_slot1

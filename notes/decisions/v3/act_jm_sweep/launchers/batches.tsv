@@ -1,0 +1,9 @@
+1	jm_tanh	--joker-moves --slot-act tanh
+2	noao_softsign	--slot-act softsign
+3	noao_leaky_relu	--slot-act leaky_relu
+4	noao_hardtanh	--slot-act hardtanh
+5	noao_silu	--slot-act silu
+6	jm_softsign	--joker-moves --slot-act softsign
+7	jm_leaky_relu	--joker-moves --slot-act leaky_relu
+8	jm_hardtanh	--joker-moves --slot-act hardtanh
+9	jm_silu	--joker-moves --slot-act silu

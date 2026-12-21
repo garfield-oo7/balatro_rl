@@ -251,27 +251,33 @@ struct ActorWeights {
     float vf_ln_eps;
 
     // Actor trunk (pre-folded active/zero, pre-transposed for fast AMX CblasNoTrans)
-    const float* pi_ln_w_act;   // (d_pi_act,)
-    const float* pi_ln_b_act;   // (d_pi_act,)
+    const float* pi_ln_w_act;     // (d_pi_act,)
+    const float* pi_ln_b_act;     // (d_pi_act,)
     const float* pi_lin1_w_act_T; // (d_pi_act, 128) row-major
-    const float* pi_lin1_b_eff; // (128,) = lin1.bias + W_zero @ ln_b_zero
-    const float* pi_wz_gamma;   // (128,) = W_zero @ ln_w_zero
-    const float* pi_lin2_w_T;   // (128, 128) row-major
-    const float* pi_lin2_b;     // (128,)
+    const float* pi_lin1_w_act_T0;// (d_pi_act, 64) row-major (cols 0..63 for balanced pool2)
+    const float* pi_lin1_w_act_T1;// (d_pi_act, 64) row-major (cols 64..127 for balanced pool2)
+    const float* pi_lin1_b_eff;   // (128,) = lin1.bias + W_zero @ ln_b_zero
+    const float* pi_wz_gamma;     // (128,) = W_zero @ ln_w_zero
+    const float* pi_lin2_w_T;     // (128, 128) row-major
+    const float* pi_lin2_b;       // (128,)
 
     // Critic trunk (pre-transposed for fast AMX CblasNoTrans)
     const float* vf_key_emb;    // (n_keys + 1, 8)
     const float* vf_ln_w;       // (d_vf,)
     const float* vf_ln_b;       // (d_vf,)
     const float* vf_lin1_w_T;   // (d_vf, 128) row-major
+    const float* vf_lin1_w_T0;  // (d_vf, 64) row-major
+    const float* vf_lin1_w_T1;  // (d_vf, 64) row-major
     const float* vf_lin1_b;     // (128,)
     const float* vf_lin2_w_T;   // (128, 128) row-major
     const float* vf_lin2_b;     // (128,)
     const float* val_w;         // (128,)
     float        val_b;
 
-    // Action net + menu (act_w_T is (128, 2304) row-major so [:436] is contiguous prefix of each row!)
-    const float* act_w_T;       // (128, 2304) row-major
+    // Action net + menu (A-AMX1: compact 436-col Hand GEMM + row-major sparse dot for >=436 & Other)
+    const float* act_w_T;       // (128, 2304) row-major (kept for compatibility)
+    const float* act_w_436_T;   // (128, 436) row-major
+    const float* act_w_row;     // (2304, 128) row-major
     const float* act_b;         // (2304,)
     const float* menu_w;        // (5,)
 
@@ -295,6 +301,8 @@ struct ActorWeights {
     const uint8_t* combo_added;   // (9, 218) added card index 0..7 for tree-DP
     int            fast_tanh;     // 0 = exact vvtanhf + stock slot_head; 1 = B2 NEON fast_tanhf + O-2 paired slot_head
     int            w_menu_nonfinite; // 1 if any element of slot_head[0].weight[:, 67:72] is non-finite (disables 0-skip)
+    int            slot_act;      // 0 = tanh, 1 = softsign, 2 = leaky_relu(0.1), 3 = hardtanh, 4 = silu
+    int            fast_silu;     // 1 = opt-in NEON fast_silu_vec in the fused slot head (slot_act == 4 only)
 
     // Shop critic + Shop head (exact float32, obs_version=v3)
     int shop_key_col;           // 58
@@ -307,17 +315,20 @@ struct ActorWeights {
     int shop_item_w;            // 9
     int consumable_dim;         // 28
     int shop_ctx_dim;           // 551
-    const float* vf_shop_row_w; // (64, 115)
-    const float* vf_shop_row_b; // (64,)
-    const float* pi_key_emb;    // (n_keys + 1, 8)
-    const float* shop_offer_w;  // (16, 16)
-    const float* shop_offer_b;  // (16,)
-    const float* shop_ctx_w;    // (64, 551)
-    const float* shop_row_w;    // (64, 115)
-    const float* shop_row_b;    // (64,)
-    const float* shop_mid_w;    // (64, 64)
-    const float* shop_mid_b;    // (64,)
-    const float* shop_out_w;    // (64,)
+    const float* vf_shop_row_w;   // (64, 115)
+    const float* vf_shop_row_w_T; // (115, 64) row-major (A-AMX4 CblasNoTrans)
+    const float* vf_shop_row_b;   // (64,)
+    const float* pi_key_emb;      // (n_keys + 1, 8)
+    const float* shop_offer_w;    // (16, 16)
+    const float* shop_offer_b;    // (16,)
+    const float* shop_ctx_w;      // (64, 551)
+    const float* shop_row_w;      // (64, 115)
+    const float* shop_row_w_T;    // (115, 64) row-major (A-AMX4 CblasNoTrans)
+    const float* shop_row_b;      // (64,)
+    const float* shop_mid_w;      // (64, 64)
+    const float* shop_mid_w_T;    // (64, 64) row-major (A-AMX4 CblasNoTrans)
+    const float* shop_mid_b;      // (64,)
+    const float* shop_out_w;      // (64,)
     float        shop_out_b;
 
     // Move head (--joker-moves, optional: has_move_head == 0 leaves everything as before)
@@ -340,6 +351,49 @@ static constexpr int MOVE_JOKERS_N = 16;
 static constexpr int MOVE_REFS_N = 32;
 static constexpr int MOVE_REFS_W = 5;
 static constexpr int MOVE_ROW_IN_W = 83;
+
+static inline float32x4_t softsign_vec(float32x4_t x) {
+    // Exact IEEE-754 float32 softsign: x / (1 + |x|). Propagates NaN -> NaN and +-Inf -> NaN.
+    return vdivq_f32(x, vaddq_f32(vdupq_n_f32(1.0f), vabsq_f32(x)));
+}
+
+static inline float32x4_t leaky_relu_vec(float32x4_t x) {
+    // Exact IEEE-754 LeakyReLU(0.1). NaN > 0 is false -> 0.1f * NaN = NaN.
+    return vbslq_f32(vcgtq_f32(x, vdupq_n_f32(0.0f)), x, vmulq_f32(x, vdupq_n_f32(0.1f)));
+}
+
+static inline float32x4_t hardtanh_vec(float32x4_t x) {
+    // Exact IEEE-754 Hardtanh(-1, 1) with explicit NaN preservation.
+    float32x4_t c = vminq_f32(vmaxq_f32(x, vdupq_n_f32(-1.0f)), vdupq_n_f32(1.0f));
+    return vbslq_f32(vceqq_f32(x, x), c, x);
+}
+
+static inline float32x4_t fast_silu_vec(float32x4_t x) {
+    // Opt-in (BALATRO_AMX_FAST_SILU=1) SiLU: x / (1 + 2^y), y = -x log2(e), with 2^y from a degree-5 minimax
+    // polynomial on the fractional part and the exponent bits. y is clamped to [-30, 126], so x > 20.8 gives x
+    // within float rounding and x < -88 gives 0. NaN stays NaN, +Inf gives +Inf, -Inf gives 0.
+    const float32x4_t v_nlog2e = vdupq_n_f32(-1.44269504088896341f);
+    const float32x4_t v_ylo    = vdupq_n_f32(-30.0f);
+    const float32x4_t v_yhi    = vdupq_n_f32(126.0f);
+    const float32x4_t v_one    = vdupq_n_f32(1.0f);
+    const float32x4_t v_zero   = vdupq_n_f32(0.0f);
+    const float32x4_t v_xlo    = vdupq_n_f32(-88.0f);
+    const float32x4_t c1 = vdupq_n_f32(0.6931471166f);
+    const float32x4_t c2 = vdupq_n_f32(0.2402233684f);
+    const float32x4_t c3 = vdupq_n_f32(0.05550512847f);
+    const float32x4_t c4 = vdupq_n_f32(0.009666246926f);
+    const float32x4_t c5 = vdupq_n_f32(0.001333200887f);
+    float32x4_t yc = vminq_f32(vmaxq_f32(vmulq_f32(x, v_nlog2e), v_ylo), v_yhi);
+    float32x4_t kf = vrndnq_f32(yc);
+    float32x4_t r  = vsubq_f32(yc, kf);
+    float32x4_t p  = vfmaq_f32(c4, c5, r);
+    p = vfmaq_f32(c3, p, r);
+    p = vfmaq_f32(c2, p, r);
+    p = vfmaq_f32(c1, p, r);
+    p = vfmaq_f32(v_one, p, r);
+    float32x4_t sc = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(vcvtq_s32_f32(kf), vdupq_n_s32(127)), 23));
+    return vbslq_f32(vcltq_f32(x, v_xlo), v_zero, vdivq_f32(x, vfmaq_f32(v_one, p, sc)));
+}
 
 static inline float32x4_t fast_tanhf_vec(float32x4_t x) {
     // Exact Gauss continued-fraction Pade [13/12] (all strictly positive coefficients -> zero cancellation),
@@ -440,7 +494,107 @@ static inline void silu_inplace(float* x, int n) {
     }
 }
 
-// Vectorized NEON LayerNorm with fp64 sum & variance accumulation (supports in-place y == x with no aliasing UB).
+static inline float neon_dot64(const float* __restrict__ a, const float* __restrict__ b) {
+    float32x4_t acc0 = vmulq_f32(vld1q_f32(a +  0), vld1q_f32(b +  0));
+    float32x4_t acc1 = vmulq_f32(vld1q_f32(a +  4), vld1q_f32(b +  4));
+    float32x4_t acc2 = vmulq_f32(vld1q_f32(a +  8), vld1q_f32(b +  8));
+    float32x4_t acc3 = vmulq_f32(vld1q_f32(a + 12), vld1q_f32(b + 12));
+    for (int j = 16; j < 64; j += 16) {
+        acc0 = vfmaq_f32(acc0, vld1q_f32(a + j +  0), vld1q_f32(b + j +  0));
+        acc1 = vfmaq_f32(acc1, vld1q_f32(a + j +  4), vld1q_f32(b + j +  4));
+        acc2 = vfmaq_f32(acc2, vld1q_f32(a + j +  8), vld1q_f32(b + j +  8));
+        acc3 = vfmaq_f32(acc3, vld1q_f32(a + j + 12), vld1q_f32(b + j + 12));
+    }
+    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3)));
+}
+
+static inline float neon_dot128(const float* __restrict__ a, const float* __restrict__ b) {
+    float32x4_t acc0 = vmulq_f32(vld1q_f32(a +  0), vld1q_f32(b +  0));
+    float32x4_t acc1 = vmulq_f32(vld1q_f32(a +  4), vld1q_f32(b +  4));
+    float32x4_t acc2 = vmulq_f32(vld1q_f32(a +  8), vld1q_f32(b +  8));
+    float32x4_t acc3 = vmulq_f32(vld1q_f32(a + 12), vld1q_f32(b + 12));
+    for (int j = 16; j < 128; j += 16) {
+        acc0 = vfmaq_f32(acc0, vld1q_f32(a + j +  0), vld1q_f32(b + j +  0));
+        acc1 = vfmaq_f32(acc1, vld1q_f32(a + j +  4), vld1q_f32(b + j +  4));
+        acc2 = vfmaq_f32(acc2, vld1q_f32(a + j +  8), vld1q_f32(b + j +  8));
+        acc3 = vfmaq_f32(acc3, vld1q_f32(a + j + 12), vld1q_f32(b + j + 12));
+    }
+    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3)));
+}
+
+// A-AMX3: Single-pass NEON fp64-accum LayerNorm (eliminates separate variance pass!).
+// - When d_act < d_total (sparse actor LN: 3099/12439 <= 0.25), Cauchy-Schwarz guarantees E[x^2] >= 4*mean^2,
+//   so E[x^2] - mean^2 in fp64 has zero catastrophic cancellation.
+// - When d_act == d_total (dense critic LN: 1055), shifts by anchor c = x[0] so even huge-offset inputs have zero cancellation.
+// - Preserves NaN/Inf propagation faithfully.
+static inline void neon_ln_normalize(
+    const float* x,
+    const float* __restrict__ lw,
+    const float* __restrict__ lb,
+    float* y,
+    int d_act, float mean, float rstd
+) {
+    float32x4_t vmean = vdupq_n_f32(mean);
+    float32x4_t vrstd = vdupq_n_f32(rstd);
+    int i = 0;
+    for (; i + 16 <= d_act; i += 16) {
+        float32x4_t x0 = vmulq_f32(vsubq_f32(vld1q_f32(x + i +  0), vmean), vrstd);
+        float32x4_t x1 = vmulq_f32(vsubq_f32(vld1q_f32(x + i +  4), vmean), vrstd);
+        float32x4_t x2 = vmulq_f32(vsubq_f32(vld1q_f32(x + i +  8), vmean), vrstd);
+        float32x4_t x3 = vmulq_f32(vsubq_f32(vld1q_f32(x + i + 12), vmean), vrstd);
+        vst1q_f32(y + i +  0, vfmaq_f32(vld1q_f32(lb + i +  0), x0, vld1q_f32(lw + i +  0)));
+        vst1q_f32(y + i +  4, vfmaq_f32(vld1q_f32(lb + i +  4), x1, vld1q_f32(lw + i +  4)));
+        vst1q_f32(y + i +  8, vfmaq_f32(vld1q_f32(lb + i +  8), x2, vld1q_f32(lw + i +  8)));
+        vst1q_f32(y + i + 12, vfmaq_f32(vld1q_f32(lb + i + 12), x3, vld1q_f32(lw + i + 12)));
+    }
+    for (; i + 4 <= d_act; i += 4) {
+        float32x4_t xh = vmulq_f32(vsubq_f32(vld1q_f32(x + i), vmean), vrstd);
+        vst1q_f32(y + i, vfmaq_f32(vld1q_f32(lb + i), xh, vld1q_f32(lw + i)));
+    }
+    for (; i < d_act; ++i) {
+        y[i] = (x[i] - mean) * rstd * lw[i] + lb[i];
+    }
+}
+
+static inline void neon_copy_accum_f64(
+    const float* __restrict__ src,
+    float* __restrict__ dst,
+    int n,
+    double& sum_out,
+    double& sum2_out
+) {
+    float64x2_t s0 = vdupq_n_f64(0.0), s1 = vdupq_n_f64(0.0);
+    float64x2_t s2 = vdupq_n_f64(0.0), s3 = vdupq_n_f64(0.0);
+    float64x2_t q0 = vdupq_n_f64(0.0), q1 = vdupq_n_f64(0.0);
+    float64x2_t q2 = vdupq_n_f64(0.0), q3 = vdupq_n_f64(0.0);
+    int i = 0;
+    for (; i + 8 <= n; i += 8) {
+        float32x4_t v0 = vld1q_f32(src + i);
+        float32x4_t v1 = vld1q_f32(src + i + 4);
+        vst1q_f32(dst + i, v0);
+        vst1q_f32(dst + i + 4, v1);
+        float64x2_t d0 = vcvt_f64_f32(vget_low_f32(v0));
+        float64x2_t d1 = vcvt_high_f64_f32(v0);
+        float64x2_t d2 = vcvt_f64_f32(vget_low_f32(v1));
+        float64x2_t d3 = vcvt_high_f64_f32(v1);
+        s0 = vaddq_f64(s0, d0); q0 = vfmaq_f64(q0, d0, d0);
+        s1 = vaddq_f64(s1, d1); q1 = vfmaq_f64(q1, d1, d1);
+        s2 = vaddq_f64(s2, d2); q2 = vfmaq_f64(q2, d2, d2);
+        s3 = vaddq_f64(s3, d3); q3 = vfmaq_f64(q3, d3, d3);
+    }
+    double sum = vaddvq_f64(vaddq_f64(vaddq_f64(s0, s1), vaddq_f64(s2, s3)));
+    double sq  = vaddvq_f64(vaddq_f64(vaddq_f64(q0, q1), vaddq_f64(q2, q3)));
+    for (; i < n; ++i) {
+        float f = src[i];
+        dst[i] = f;
+        double d = (double)f;
+        sum += d;
+        sq += d * d;
+    }
+    sum_out += sum;
+    sum2_out += sq;
+}
+
 static inline void neon_sparse_ln_row(
     const float* x,
     const float* __restrict__ lw,
@@ -449,54 +603,76 @@ static inline void neon_sparse_ln_row(
     int d_act, int d_total, float eps,
     float* __restrict__ out_zscale
 ) {
-    float64x2_t s0 = vdupq_n_f64(0.0);
-    float64x2_t s1 = vdupq_n_f64(0.0);
-    int i = 0;
-    for (; i + 4 <= d_act; i += 4) {
-        float32x4_t v = vld1q_f32(x + i);
-        s0 = vaddq_f64(s0, vcvt_f64_f32(vget_low_f32(v)));
-        s1 = vaddq_f64(s1, vcvt_high_f64_f32(v));
-    }
-    double sum = vaddvq_f64(vaddq_f64(s0, s1));
-    for (; i < d_act; ++i) sum += (double)x[i];
-
     const double inv_D = 1.0 / (double)d_total;
-    float mean = (float)(sum * inv_D);
-    double mean_d = (double)mean;
-    float64x2_t vmean_d = vdupq_n_f64(mean_d);
-
-    float64x2_t v0 = vdupq_n_f64(0.0);
-    float64x2_t v1 = vdupq_n_f64(0.0);
-    i = 0;
-    for (; i + 4 <= d_act; i += 4) {
-        float32x4_t v = vld1q_f32(x + i);
-        float64x2_t d0 = vsubq_f64(vcvt_f64_f32(vget_low_f32(v)), vmean_d);
-        float64x2_t d1 = vsubq_f64(vcvt_high_f64_f32(v), vmean_d);
-        v0 = vfmaq_f64(v0, d0, d0);
-        v1 = vfmaq_f64(v1, d1, d1);
+    if (d_act == d_total && d_act > 0) {
+        // Dense shifted single-pass fp64 (zero catastrophic cancellation even for huge constant offset).
+        const double c = (double)x[0];
+        const float64x2_t vc = vdupq_n_f64(c);
+        float64x2_t s0 = vdupq_n_f64(0.0), s1 = vdupq_n_f64(0.0);
+        float64x2_t s2 = vdupq_n_f64(0.0), s3 = vdupq_n_f64(0.0);
+        float64x2_t q0 = vdupq_n_f64(0.0), q1 = vdupq_n_f64(0.0);
+        float64x2_t q2 = vdupq_n_f64(0.0), q3 = vdupq_n_f64(0.0);
+        int i = 0;
+        for (; i + 8 <= d_act; i += 8) {
+            float32x4_t v0 = vld1q_f32(x + i);
+            float32x4_t v1 = vld1q_f32(x + i + 4);
+            float64x2_t d0 = vsubq_f64(vcvt_f64_f32(vget_low_f32(v0)), vc);
+            float64x2_t d1 = vsubq_f64(vcvt_high_f64_f32(v0), vc);
+            float64x2_t d2 = vsubq_f64(vcvt_f64_f32(vget_low_f32(v1)), vc);
+            float64x2_t d3 = vsubq_f64(vcvt_high_f64_f32(v1), vc);
+            s0 = vaddq_f64(s0, d0); q0 = vfmaq_f64(q0, d0, d0);
+            s1 = vaddq_f64(s1, d1); q1 = vfmaq_f64(q1, d1, d1);
+            s2 = vaddq_f64(s2, d2); q2 = vfmaq_f64(q2, d2, d2);
+            s3 = vaddq_f64(s3, d3); q3 = vfmaq_f64(q3, d3, d3);
+        }
+        double s1_tot = vaddvq_f64(vaddq_f64(vaddq_f64(s0, s1), vaddq_f64(s2, s3)));
+        double s2_tot = vaddvq_f64(vaddq_f64(vaddq_f64(q0, q1), vaddq_f64(q2, q3)));
+        for (; i < d_act; ++i) {
+            double d = (double)x[i] - c;
+            s1_tot += d;
+            s2_tot += d * d;
+        }
+        double dm = s1_tot * inv_D;
+        double var_d = s2_tot * inv_D - dm * dm;
+        if (var_d < 0.0 && std::isfinite(var_d)) var_d = 0.0;
+        float mean = (float)(c + dm);
+        float rstd = 1.0f / std::sqrt((float)var_d + eps);
+        if (out_zscale) *out_zscale = -mean * rstd;
+        neon_ln_normalize(x, lw, lb, y, d_act, mean, rstd);
+        return;
     }
-    double var_acc = (double)(d_total - d_act) * mean_d * mean_d + vaddvq_f64(vaddq_f64(v0, v1));
+
+    float64x2_t s0 = vdupq_n_f64(0.0), s1 = vdupq_n_f64(0.0);
+    float64x2_t s2 = vdupq_n_f64(0.0), s3 = vdupq_n_f64(0.0);
+    float64x2_t q0 = vdupq_n_f64(0.0), q1 = vdupq_n_f64(0.0);
+    float64x2_t q2 = vdupq_n_f64(0.0), q3 = vdupq_n_f64(0.0);
+    int i = 0;
+    for (; i + 8 <= d_act; i += 8) {
+        float32x4_t v0 = vld1q_f32(x + i);
+        float32x4_t v1 = vld1q_f32(x + i + 4);
+        float64x2_t d0 = vcvt_f64_f32(vget_low_f32(v0));
+        float64x2_t d1 = vcvt_high_f64_f32(v0);
+        float64x2_t d2 = vcvt_f64_f32(vget_low_f32(v1));
+        float64x2_t d3 = vcvt_high_f64_f32(v1);
+        s0 = vaddq_f64(s0, d0); q0 = vfmaq_f64(q0, d0, d0);
+        s1 = vaddq_f64(s1, d1); q1 = vfmaq_f64(q1, d1, d1);
+        s2 = vaddq_f64(s2, d2); q2 = vfmaq_f64(q2, d2, d2);
+        s3 = vaddq_f64(s3, d3); q3 = vfmaq_f64(q3, d3, d3);
+    }
+    double sum = vaddvq_f64(vaddq_f64(vaddq_f64(s0, s1), vaddq_f64(s2, s3)));
+    double sq  = vaddvq_f64(vaddq_f64(vaddq_f64(q0, q1), vaddq_f64(q2, q3)));
     for (; i < d_act; ++i) {
-        double d = (double)x[i] - mean_d;
-        var_acc += d * d;
+        double d = (double)x[i];
+        sum += d;
+        sq += d * d;
     }
-
-    float rstd = 1.0f / std::sqrt((float)(var_acc * inv_D) + eps);
+    double mean_d = sum * inv_D;
+    double var_d = sq * inv_D - mean_d * mean_d;
+    if (var_d < 0.0 && std::isfinite(var_d)) var_d = 0.0;
+    float mean = (float)mean_d;
+    float rstd = 1.0f / std::sqrt((float)var_d + eps);
     if (out_zscale) *out_zscale = -mean * rstd;
-
-    float32x4_t vmean = vdupq_n_f32(mean);
-    float32x4_t vrstd = vdupq_n_f32(rstd);
-    i = 0;
-    for (; i + 4 <= d_act; i += 4) {
-        float32x4_t vx = vld1q_f32(x + i);
-        float32x4_t vlw = vld1q_f32(lw + i);
-        float32x4_t vlb = vld1q_f32(lb + i);
-        float32x4_t xh = vmulq_f32(vsubq_f32(vx, vmean), vrstd);
-        vst1q_f32(y + i, vfmaq_f32(vlb, xh, vlw));
-    }
-    for (; i < d_act; ++i) {
-        y[i] = (x[i] - mean) * rstd * lw[i] + lb[i];
-    }
+    neon_ln_normalize(x, lw, lb, y, d_act, mean, rstd);
 }
 
 // Both passes use these rows in action order. The caller owns the storage across
@@ -569,8 +745,8 @@ static void shop_critic(const ActorWeights* W, ShopEnvRows& rows, float* tail) {
         std::memset(tail, 0, 128 * sizeof(float));
         return;
     }
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
-                rows.x, ROW_IN_W, W->vf_shop_row_w, ROW_IN_W, 0.0f, rows.h1, 64);
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, ROW_IN_W, 1.0f,
+                rows.x, ROW_IN_W, W->vf_shop_row_w_T, 64, 0.0f, rows.h1, 64);
     for (int r = 0; r < nr; ++r) {
         float* h = rows.h1 + r * 64;
         for (int j = 0; j < 64; j += 4)
@@ -605,6 +781,7 @@ struct BufferSlabsC {
     const int*      vf_src_strides;
     const int*      vf_dst_offs;
     const int*      vf_copy_ws;
+    const int*      vf_to_pi_idx; // precomputed matching pi_slice index or -1 (A-AMX3)
 
     uint64_t joker_base;       int64_t joker_step;
     uint64_t ec_base;          int64_t ec_step;
@@ -635,13 +812,7 @@ static constexpr int AMX_NONFINITE = 1;
 
 // Four-row ping-pong batches otherwise make Accelerate allocate packing space
 // for each trunk. Interleave the inputs once and leave weight and FMA order intact.
-static inline void trunk_gemm(int rows, int cols, int width, const float* x, const float* w, float* y, int stride) {
-    if (rows != 4 || width > 4096) {
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                    rows, cols, width, 1.0f, x, width, w, stride, 0.0f, y, stride);
-        return;
-    }
-    alignas(64) static thread_local float packed[4096 * 4];
+static inline void interleave4(int width, const float* __restrict__ x, float* __restrict__ packed) {
     int k = 0;
     for (; k + 4 <= width; k += 4) {
         float32x4x4_t tile;
@@ -651,6 +822,16 @@ static inline void trunk_gemm(int rows, int cols, int width, const float* x, con
     for (; k < width; ++k) {
         for (int i = 0; i < 4; ++i) packed[k * 4 + i] = x[i * width + k];
     }
+}
+
+static inline void trunk_gemm(int rows, int cols, int width, const float* x, const float* w, float* y, int stride) {
+    if (rows != 4 || width > 4096) {
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                    rows, cols, width, 1.0f, x, width, w, stride, 0.0f, y, stride);
+        return;
+    }
+    alignas(64) static thread_local float packed[4096 * 4];
+    interleave4(width, x, packed);
     cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
                 4, cols, width, 1.0f, packed, 4, w, stride, 0.0f, y, stride);
 }
@@ -688,19 +869,40 @@ static int rollout_forward_amx_chunk(
     int64_t* __restrict__ out_actions,     // (B,)
     float* __restrict__ out_log_probs      // (B,)
 ) {
-    // Detect substep & shop phase per env
+    // Detect substep, shop, hand, and other phases per env up front (needed by A-AMX1 sparse act_net & A-AMX5 merged pool).
     uint8_t substep_mask[MAX_CHUNK];
     uint8_t shop_mask[MAX_CHUNK];
+    uint8_t hand_mask[MAX_CHUNK];
     int env_order[MAX_CHUNK];
-    int n_shop = 0, tail = B;
+    int hand_b[MAX_CHUNK];
+    int hand_lay[MAX_CHUNK];
+    int n_shop = 0, tail = B, n_hand = 0;
     for (int b = 0; b < B; ++b) {
         uint8_t is_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
         substep_mask[b] = is_sub;
         const float* g = global_obs + (size_t)b * 235;
         uint8_t is_sh = (!is_sub && (g[3] > 0.5f || g[4] > 0.5f)) ? 1 : 0;
         shop_mask[b] = is_sh;
-        if (is_sh) env_order[n_shop++] = b;
-        else env_order[--tail] = b;
+        if (is_sh) {
+            env_order[n_shop++] = b;
+            hand_mask[b] = 0;
+        } else {
+            env_order[--tail] = b;
+            int on = 0;
+            if (!is_sub) {
+                int h = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 0]), 0), 8);
+                on = (g[1] > 0.5f)
+                    && (std::lrintf(g[15] * 15.0f) <= 8)
+                    && (h > 0)
+                    && (std::lrintf(v3_obs[(size_t)b * 185 + 184] * 16.0f) <= 8);
+                if (on) {
+                    hand_b[n_hand] = b;
+                    hand_lay[n_hand] = h * 4 + (g[13] > 0.0f ? 2 : 0) + (g[14] > 0.0f ? 1 : 0);
+                    ++n_hand;
+                }
+            }
+            hand_mask[b] = (uint8_t)on;
+        }
     }
     ShopEnvRows* shop_rows_b = nullptr;
     if (n_shop) {
@@ -709,34 +911,24 @@ static int rollout_forward_amx_chunk(
         shop_rows_b = cache.get();
     }
 
-    // 1+2. Actor + Critic input prep & LayerNorm in parallel across B envs, then Actor & Critic GEMMs in parallel!
+    // 1. A-AMX3: Fused single-pass pack + fp64 LayerNorm + shop_critic in parallel across B envs
     const int D = W->d_pi;
     const int D_act = W->d_pi_act;
     const int d_vf = W->d_vf;
     const int d_vff = W->d_vf_flat;
+    const double inv_D = 1.0 / (double)D;
 
     alignas(64) float y_act_stack[MAX_CHUNK * 4096];
-    float* y_act = (D_act <= 4096) ? y_act_stack : new float[(size_t)B * (size_t)D_act];
+    std::vector<float> y_act_heap;
+    float* y_act = (D_act <= 4096) ? y_act_stack : (y_act_heap.resize((size_t)B * (size_t)D_act), y_act_heap.data());
     alignas(64) float z_scale[MAX_CHUNK];
     alignas(64) float h_pi[MAX_CHUNK * 128];
 
     alignas(64) float vf_in_stack[MAX_CHUNK * 2048];
-    float* vf_in = (d_vf <= 2048) ? vf_in_stack : new float[(size_t)B * (size_t)d_vf];
+    std::vector<float> vf_in_heap;
+    float* vf_in = (d_vf <= 2048) ? vf_in_stack : (vf_in_heap.resize((size_t)B * (size_t)d_vf), vf_in_heap.data());
     alignas(64) float h_vf1[MAX_CHUNK * 128];
     alignas(64) float h_vf2[MAX_CHUNK * 128];
-
-    // Check if any non-shop non-substep env has a legal action >= 436 (cheap NEON scan)
-    int need_full_act = 0;
-    for (int b = 0; b < B && !need_full_act; ++b) {
-        if (shop_mask[b] || substep_mask[b]) continue;
-        const uint8_t* mk = masks + (size_t)b * A_DIM;
-        int a = N_SLOTS;
-        uint8x16_t acc = vdupq_n_u8(0);
-        for (; a + 16 <= A_DIM; a += 16) acc = vorrq_u8(acc, vld1q_u8(mk + a));
-        if (vmaxvq_u8(acc) != 0) { need_full_act = 1; break; }
-        for (; a < A_DIM; ++a) if (mk[a]) { need_full_act = 1; break; }
-    }
-    const int act_cols = need_full_act ? A_DIM : N_SLOTS;
 
     // Start the longer shop jobs first so the other worker can pack the shorter rows.
     pool_for(B, use_gcd, [&](int task) {
@@ -745,29 +937,23 @@ static int rollout_forward_amx_chunk(
         float* dst = vf_in + (size_t)b * d_vf;
         if (S != nullptr) {
             const int gb = slab_env_start + b;
+            double pi_sum = 0.0, pi_sq = 0.0;
             for (int s = 0; s < S->n_pi_slices; ++s) {
                 const float* sp = reinterpret_cast<const float*>(S->pi_base_ptrs[s] + (uint64_t)(slab_pos * S->pi_step_bytes[s]));
-                std::memcpy(
-                    y_row + S->pi_dst_offs[s],
+                neon_copy_accum_f64(
                     sp + (size_t)gb * S->pi_src_strides[s],
-                    (size_t)S->pi_copy_ws[s] * sizeof(float)
+                    y_row + S->pi_dst_offs[s],
+                    S->pi_copy_ws[s],
+                    pi_sum, pi_sq
                 );
             }
             for (int s = 0; s < S->n_vf_slices; ++s) {
-                int pi_match = -1;
-                const uint64_t vp = S->vf_base_ptrs[s];
+                int pi_match = S->vf_to_pi_idx ? S->vf_to_pi_idx[s] : -1;
                 const int vw = S->vf_copy_ws[s];
-                for (int p = 0; p < S->n_pi_slices; ++p) {
-                    if (S->pi_base_ptrs[p] == vp && S->pi_step_bytes[p] == S->vf_step_bytes[s]
-                        && S->pi_src_strides[p] == S->vf_src_strides[s] && S->pi_copy_ws[p] == vw) {
-                        pi_match = p;
-                        break;
-                    }
-                }
                 if (pi_match >= 0) {
                     std::memcpy(dst + S->vf_dst_offs[s], y_row + S->pi_dst_offs[pi_match], (size_t)vw * sizeof(float));
                 } else {
-                    const float* sp = reinterpret_cast<const float*>(vp + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
+                    const float* sp = reinterpret_cast<const float*>(S->vf_base_ptrs[s] + (uint64_t)(slab_pos * S->vf_step_bytes[s]));
                     std::memcpy(
                         dst + S->vf_dst_offs[s],
                         sp + (size_t)gb * S->vf_src_strides[s],
@@ -775,7 +961,17 @@ static int rollout_forward_amx_chunk(
                     );
                 }
             }
-            neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
+            if (D_act < D) {
+                double mean_d = pi_sum * inv_D;
+                double var_d = pi_sq * inv_D - mean_d * mean_d;
+                if (var_d < 0.0 && std::isfinite(var_d)) var_d = 0.0;
+                float mean = (float)mean_d;
+                float rstd = 1.0f / std::sqrt((float)var_d + W->pi_ln_eps);
+                z_scale[b] = -mean * rstd;
+                neon_ln_normalize(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, mean, rstd);
+            } else {
+                neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
+            }
         } else {
             neon_sparse_ln_row(
                 x_pi_act + (size_t)b * D_act,
@@ -808,21 +1004,62 @@ static int rollout_forward_amx_chunk(
         neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
     });
 
-    // Run Actor trunk + Action net GEMM (task 0) and Critic trunk + value dot (task 1) in parallel!
-    pool_for(2, use_gcd, [&](int branch) {
-        if (branch == 0) {
-            trunk_gemm(B, 128, D_act, y_act, W->pi_lin1_w_act_T, h_pi, 128);
+    // 2. A-AMX2: Balanced 4-task trunk Layer 1 (pi_lin1 split 64+64, vf_lin1 split 64+64) -> eliminates 19.5 ms worker idle!
+    alignas(64) static thread_local float packed_pi4_buf[4096 * 4];
+    alignas(64) static thread_local float packed_vf4_buf[2048 * 4];
+    const float* p_pi4 = packed_pi4_buf;
+    const float* p_vf4 = packed_vf4_buf;
+    const bool use_pack_pi4 = (B == 4 && D_act <= 4096);
+    const bool use_pack_vf4 = (B == 4 && d_vf <= 2048);
+    if (use_pack_pi4) interleave4(D_act, y_act, packed_pi4_buf);
+    if (use_pack_vf4) interleave4(d_vf, vf_in, packed_vf4_buf);
+
+    pool_for(4, use_gcd, [&](int task) {
+        if (task < 2) {
+            const int col_off = task * 64;
+            const float* w_half = (task == 0) ? W->pi_lin1_w_act_T0 : W->pi_lin1_w_act_T1;
+            if (use_pack_pi4) {
+                cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
+                            4, 64, D_act, 1.0f, p_pi4, 4, w_half, 64, 0.0f, h_pi + col_off, 128);
+            } else {
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                            B, 64, D_act, 1.0f, y_act, D_act, w_half, 64, 0.0f, h_pi + col_off, 128);
+            }
             for (int b = 0; b < B; ++b) {
                 float32x4_t vzs = vdupq_n_f32(z_scale[b]);
-                float* h = h_pi + b * 128;
-                for (int j = 0; j < 128; j += 4) {
+                float* h = h_pi + b * 128 + col_off;
+                for (int j = 0; j < 64; j += 4) {
                     float32x4_t vh = vld1q_f32(h + j);
-                    float32x4_t vb = vld1q_f32(W->pi_lin1_b_eff + j);
-                    float32x4_t vg = vld1q_f32(W->pi_wz_gamma + j);
+                    float32x4_t vb = vld1q_f32(W->pi_lin1_b_eff + col_off + j);
+                    float32x4_t vg = vld1q_f32(W->pi_wz_gamma + col_off + j);
                     vst1q_f32(h + j, vfmaq_f32(vaddq_f32(vh, vb), vzs, vg));
                 }
+                silu_inplace(h, 64);
             }
-            silu_inplace(h_pi, B * 128);
+        } else {
+            const int half_i = task - 2;
+            const int col_off = half_i * 64;
+            const float* w_half = (half_i == 0) ? W->vf_lin1_w_T0 : W->vf_lin1_w_T1;
+            if (use_pack_vf4) {
+                cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
+                            4, 64, d_vf, 1.0f, p_vf4, 4, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+            } else {
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                            B, 64, d_vf, 1.0f, vf_in, d_vf, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+            }
+            for (int b = 0; b < B; ++b) {
+                float* h = h_vf1 + b * 128 + col_off;
+                for (int j = 0; j < 64; j += 4) {
+                    vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + col_off + j)));
+                }
+                silu_inplace(h, 64);
+            }
+        }
+    });
+
+    // 2b + 3. Trunk Layer 2 + A-AMX1 Sparse / Hand-only act_net & fused act_bias_menu (branch 0) vs Critic Layer 2 + val (branch 1)
+    pool_for(2, use_gcd, [&](int branch) {
+        if (branch == 0) {
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
                         B, 128, 128, 1.0f, h_pi, 128, W->pi_lin2_w_T, 128, 0.0f, out_latent_pi, 128);
             for (int b = 0; b < B; ++b) {
@@ -832,14 +1069,94 @@ static int rollout_forward_amx_chunk(
                 }
             }
             silu_inplace(out_latent_pi, B * 128);
-            trunk_gemm(B, act_cols, 128, out_latent_pi, W->act_w_T, out_logits, A_DIM);
-        } else {
-            trunk_gemm(B, 128, d_vf, vf_in, W->vf_lin1_w_T, h_vf1, 128);
-            for (int b = 0; b < B; ++b) {
-                float* h = h_vf1 + b * 128;
-                for (int j = 0; j < 128; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + j)));
+
+            // A-AMX1: Hand envs get compact (n_hand, 436) GEMM + fused act_bias_menu + sparse dot128 for legal >= 436.
+            // Other (Blind/CashOut) envs get sparse dot128 for legal actions only. Shop envs skip act_net completely!
+            if (n_hand > 0) {
+                alignas(64) float hand_lat[MAX_CHUNK * 128];
+                alignas(64) float hand_lg436[MAX_CHUNK * N_SLOTS];
+                for (int hi = 0; hi < n_hand; ++hi) {
+                    std::memcpy(hand_lat + (size_t)hi * 128, out_latent_pi + (size_t)hand_b[hi] * 128, 128 * sizeof(float));
+                }
+                int m_gemm = n_hand;
+                if (m_gemm == 1) {
+                    // Pad M=1 -> M=2 so Accelerate always selects the identical AMX sgemm kernel across B=4 and B=8.
+                    std::memset(hand_lat + 128, 0, 128 * sizeof(float));
+                    m_gemm = 2;
+                }
+                trunk_gemm(m_gemm, N_SLOTS, 128, hand_lat, W->act_w_436_T, hand_lg436, N_SLOTS);
+
+                const float32x4_t vmw0 = vdupq_n_f32(W->menu_w[0]);
+                const float32x4_t vmw1 = vdupq_n_f32(W->menu_w[1]);
+                const float32x4_t vmw2 = vdupq_n_f32(W->menu_w[2]);
+                const float32x4_t vmw3 = vdupq_n_f32(W->menu_w[3]);
+                const float32x4_t vmw4 = vdupq_n_f32(W->menu_w[4]);
+                for (int hi = 0; hi < n_hand; ++hi) {
+                    const int b = hand_b[hi];
+                    float* lg = out_logits + (size_t)b * A_DIM;
+                    const float* src = hand_lg436 + (size_t)hi * N_SLOTS;
+                    const float* p0 = m0 + (size_t)b * menu_stride;
+                    const float* p1 = m1 + (size_t)b * menu_stride;
+                    const float* p2 = m2 + (size_t)b * menu_stride;
+                    const float* p3 = m3 + (size_t)b * menu_stride;
+                    const float* p4 = m4 + (size_t)b * menu_stride;
+                    for (int s = 0; s < N_SLOTS; s += 4) {
+                        float32x4_t v = vaddq_f32(vld1q_f32(src + s), vld1q_f32(W->act_b + s));
+                        v = vfmaq_f32(v, vmw0, vld1q_f32(p0 + s));
+                        v = vfmaq_f32(v, vmw1, vld1q_f32(p1 + s));
+                        v = vfmaq_f32(v, vmw2, vld1q_f32(p2 + s));
+                        v = vfmaq_f32(v, vmw3, vld1q_f32(p3 + s));
+                        v = vfmaq_f32(v, vmw4, vld1q_f32(p4 + s));
+                        vst1q_f32(lg + s, v);
+                    }
+                    // Sparse exact dot128 for any legal action >= 436 (avg 5.82 actions at 100M)
+                    const uint8_t* mk = masks + (size_t)b * A_DIM;
+                    const float* lpi = out_latent_pi + (size_t)b * 128;
+                    int a = N_SLOTS;
+                    for (; a + 16 <= A_DIM; a += 16) {
+                        if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
+                        for (int k = 0; k < 16; ++k) {
+                            int idx = a + k;
+                            if (mk[idx]) {
+                                lg[idx] = neon_dot128(lpi, W->act_w_row + (size_t)idx * 128) + W->act_b[idx];
+                            }
+                        }
+                    }
+                    for (; a < A_DIM; ++a) {
+                        if (mk[a]) {
+                            lg[a] = neon_dot128(lpi, W->act_w_row + (size_t)a * 128) + W->act_b[a];
+                        }
+                    }
+                }
             }
-            silu_inplace(h_vf1, B * 128);
+
+            // Sparse exact dot128 for Other (Blind/CashOut) envs (avg 5.08 legal actions, 40.2% have n_leg==1)
+            const float mw0 = W->menu_w[0], mw1 = W->menu_w[1], mw2 = W->menu_w[2], mw3 = W->menu_w[3], mw4 = W->menu_w[4];
+            for (int b = 0; b < B; ++b) {
+                if (shop_mask[b] || hand_mask[b] || substep_mask[b]) continue;
+                float* lg = out_logits + (size_t)b * A_DIM;
+                const uint8_t* mk = masks + (size_t)b * A_DIM;
+                const float* lpi = out_latent_pi + (size_t)b * 128;
+                const float* p0 = m0 + (size_t)b * menu_stride;
+                const float* p1 = m1 + (size_t)b * menu_stride;
+                const float* p2 = m2 + (size_t)b * menu_stride;
+                const float* p3 = m3 + (size_t)b * menu_stride;
+                const float* p4 = m4 + (size_t)b * menu_stride;
+                for (int a = 0; a < A_DIM; a += 16) {
+                    if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
+                    for (int k = 0; k < 16; ++k) {
+                        int idx = a + k;
+                        if (mk[idx]) {
+                            float v = neon_dot128(lpi, W->act_w_row + (size_t)idx * 128) + W->act_b[idx];
+                            if (idx < N_SLOTS) {
+                                v += mw0 * p0[idx] + mw1 * p1[idx] + mw2 * p2[idx] + mw3 * p3[idx] + mw4 * p4[idx];
+                            }
+                            lg[idx] = v;
+                        }
+                    }
+                }
+            }
+        } else {
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
                         B, 128, 128, 1.0f, h_vf1, 128, W->vf_lin2_w_T, 128, 0.0f, h_vf2, 128);
             for (int b = 0; b < B; ++b) {
@@ -848,52 +1165,24 @@ static int rollout_forward_amx_chunk(
             }
             silu_inplace(h_vf2, B * 128);
             for (int b = 0; b < B; ++b) {
-                const float* h = h_vf2 + b * 128;
-                float32x4_t acc = vdupq_n_f32(0.0f);
-                for (int j = 0; j < 128; j += 4) acc = vfmaq_f32(acc, vld1q_f32(h + j), vld1q_f32(W->val_w + j));
-                out_values[b] = W->val_b + vaddvq_f32(acc);
+                out_values[b] = W->val_b + neon_dot128(h_vf2 + b * 128, W->val_w);
             }
         }
     });
-    if (y_act != y_act_stack) delete[] y_act;
-    if (vf_in != vf_in_stack) delete[] vf_in;
 
-    // 3. Action bias + menu linear term
-    const float32x4_t vmw0 = vdupq_n_f32(W->menu_w[0]);
-    const float32x4_t vmw1 = vdupq_n_f32(W->menu_w[1]);
-    const float32x4_t vmw2 = vdupq_n_f32(W->menu_w[2]);
-    const float32x4_t vmw3 = vdupq_n_f32(W->menu_w[3]);
-    const float32x4_t vmw4 = vdupq_n_f32(W->menu_w[4]);
-
-    for (int b = 0; b < B; ++b) {
-        if (shop_mask[b] || substep_mask[b]) continue;
-        float* lg = out_logits + (size_t)b * A_DIM;
-        const float* p0 = m0 + (size_t)b * menu_stride;
-        const float* p1 = m1 + (size_t)b * menu_stride;
-        const float* p2 = m2 + (size_t)b * menu_stride;
-        const float* p3 = m3 + (size_t)b * menu_stride;
-        const float* p4 = m4 + (size_t)b * menu_stride;
-        for (int s = 0; s < N_SLOTS; s += 4) {
-            float32x4_t v = vaddq_f32(vld1q_f32(lg + s), vld1q_f32(W->act_b + s));
-            v = vfmaq_f32(v, vmw0, vld1q_f32(p0 + s));
-            v = vfmaq_f32(v, vmw1, vld1q_f32(p1 + s));
-            v = vfmaq_f32(v, vmw2, vld1q_f32(p2 + s));
-            v = vfmaq_f32(v, vmw3, vld1q_f32(p3 + s));
-            v = vfmaq_f32(v, vmw4, vld1q_f32(p4 + s));
-            vst1q_f32(lg + s, v);
-        }
-        for (int a = N_SLOTS; a < act_cols; a += 4) {
-            vst1q_f32(lg + a, vaddq_f32(vld1q_f32(lg + a), vld1q_f32(W->act_b + a)));
-        }
-    }
-
-    // One independent shop or pack per task. Reuse the critic's packed inputs.
+    // One independent shop or pack per task. Reuse the critic's packed inputs + A-AMX4 CblasNoTrans & legal-only -1e8f init.
     auto shop_head = [&](int i_shop) {
         const int b = env_order[i_shop];
         ShopEnvRows& rows = shop_rows_b[b];
         float* lg = out_logits + (size_t)b * A_DIM;
-        const float32x4_t vneg = vdupq_n_f32(-1e8f);
-        for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
+        const uint8_t* mk = masks + (size_t)b * A_DIM;
+        // Initialize ONLY legal mask entries to -1e8f (preserves exact -1e8f on nr==0 or unreferenced legal actions without 9.2 KB fill!)
+        for (int a = 0; a < A_DIM; a += 16) {
+            if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
+            for (int k = 0; k < 16; ++k) {
+                if (mk[a + k]) lg[a + k] = -1e8f;
+            }
+        }
 
         const int nr = rows.count;
         if (nr == 0) return;
@@ -916,7 +1205,7 @@ static int rollout_forward_amx_chunk(
         }
         std::memcpy(ctx_in + off, pj, 8 * sizeof(float)); off += 8;
 
-        // offer_pool: up to shop_item_n valid offers
+        // offer_pool: inline NEON FMA for small (n_it x 16 x offer_in_w) avoiding BLAS dispatch overhead
         float off_tot[16] = {0};
         float off_top[16] = {0};
         int n_it = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 3]), 0), W->shop_item_n);
@@ -932,10 +1221,26 @@ static int rollout_forward_amx_chunk(
                 std::memcpy(o_in + i * offer_in_w, W->pi_key_emb + kid * 8, 8 * sizeof(float));
                 std::memcpy(o_in + i * offer_in_w + 8, row_it + 1, (size_t)(it_w - 1) * sizeof(float));
             }
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_it, 16, offer_in_w, 1.0f,
-                        o_in, offer_in_w, W->shop_offer_w, offer_in_w, 0.0f, o_out, 16);
-            for (int i = 0; i < n_it; ++i) {
-                for (int j = 0; j < 16; ++j) o_out[i * 16 + j] += W->shop_offer_b[j];
+            if (offer_in_w == 16) {
+                for (int i = 0; i < n_it; ++i) {
+                    const float* oi = o_in + i * 16;
+                    float32x4_t x0 = vld1q_f32(oi + 0), x1 = vld1q_f32(oi + 4),
+                                x2 = vld1q_f32(oi + 8), x3 = vld1q_f32(oi + 12);
+                    for (int j = 0; j < 16; ++j) {
+                        const float* wj = W->shop_offer_w + j * 16;
+                        float32x4_t acc = vmulq_f32(x0, vld1q_f32(wj + 0));
+                        acc = vfmaq_f32(acc, x1, vld1q_f32(wj + 4));
+                        acc = vfmaq_f32(acc, x2, vld1q_f32(wj + 8));
+                        acc = vfmaq_f32(acc, x3, vld1q_f32(wj + 12));
+                        o_out[i * 16 + j] = vaddvq_f32(acc) + W->shop_offer_b[j];
+                    }
+                }
+            } else {
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_it, 16, offer_in_w, 1.0f,
+                            o_in, offer_in_w, W->shop_offer_w, offer_in_w, 0.0f, o_out, 16);
+                for (int i = 0; i < n_it; ++i) {
+                    for (int j = 0; j < 16; ++j) o_out[i * 16 + j] += W->shop_offer_b[j];
+                }
             }
             int n_oe = n_it * 16;
             if (W->fast_tanh) fast_tanhf_inplace(o_out, n_oe);
@@ -961,56 +1266,45 @@ static int rollout_forward_amx_chunk(
             float* dst = rows.x + (size_t)r * ROW_IN_W + ROW_W - 1;
             std::memcpy(dst, W->pi_key_emb + (size_t)rows.key_ids[r] * 8, 8 * sizeof(float));
         }
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, ROW_IN_W, 1.0f,
-                    rows.x, ROW_IN_W, W->shop_row_w, ROW_IN_W, 0.0f, rows.h1, 64);
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, ROW_IN_W, 1.0f,
+                    rows.x, ROW_IN_W, W->shop_row_w_T, 64, 0.0f, rows.h1, 64);
+        alignas(64) float row_b_ctx[64];
+        for (int j = 0; j < 64; j += 4) {
+            vst1q_f32(row_b_ctx + j, vaddq_f32(vld1q_f32(W->shop_row_b + j), vld1q_f32(ctx_proj + j)));
+        }
         for (int r = 0; r < nr; ++r) {
             float* hr = rows.h1 + (size_t)r * 64;
             for (int j = 0; j < 64; j += 4) {
-                float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->shop_row_b + j), vld1q_f32(ctx_proj + j)));
-                vst1q_f32(hr + j, v);
+                vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(row_b_ctx + j)));
             }
         }
         int n64 = nr * 64;
         if (W->fast_tanh) fast_tanhf_inplace(rows.h1, n64);
         else vvtanhf(rows.h1, rows.h1, &n64);
 
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nr, 64, 64, 1.0f,
-                    rows.h1, 64, W->shop_mid_w, 64, 0.0f, rows.h2, 64);
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, 64, 1.0f,
+                    rows.h1, 64, W->shop_mid_w_T, 64, 0.0f, rows.h2, 64);
         for (int r = 0; r < nr; ++r) {
             float* hr = rows.h2 + (size_t)r * 64;
             for (int j = 0; j < 64; j += 4) {
                 vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->shop_mid_b + j)));
             }
         }
-        if (W->fast_tanh) fast_tanhf_inplace(rows.h2, n64);
-        else vvtanhf(rows.h2, rows.h2, &n64);
-
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, nr, 64, 1.0f, rows.h2, 64, W->shop_out_w, 1, 0.0f, rows.z, 1);
-        const float ob = W->shop_out_b;
-        for (int r = 0; r < nr; ++r) {
-            lg[rows.act_idx[r]] = rows.z[r] + ob;
+        if (W->fast_tanh) {
+            const float ob = W->shop_out_b;
+            for (int r = 0; r < nr; ++r) {
+                lg[rows.act_idx[r]] = fast_tanh_dot64(rows.h2 + (size_t)r * 64, W->shop_out_w) + ob;
+            }
+        } else {
+            vvtanhf(rows.h2, rows.h2, &n64);
+            const float ob = W->shop_out_b;
+            for (int r = 0; r < nr; ++r) {
+                lg[rows.act_idx[r]] = neon_dot64(rows.h2 + (size_t)r * 64, W->shop_out_w) + ob;
+            }
         }
     };
 
-    // 4. Slot head for hand-play decisions: L1-resident lay_bias + deduplicated pm + chunked AMXPool
-    int hand_b[MAX_CHUNK];
-    int hand_lay[MAX_CHUNK];
-    int n_hand = 0;
-    for (int b = 0; b < B; ++b) {
-        if (shop_mask[b] || substep_mask[b]) continue;
-        const float* g = global_obs + (size_t)b * 235;
-        int h = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 0]), 0), 8);
-        int on = (g[1] > 0.5f)
-            && (std::lrintf(g[15] * 15.0f) <= 8)
-            && (h > 0)
-            && (std::lrintf(v3_obs[(size_t)b * 185 + 184] * 16.0f) <= 8);
-        if (on) {
-            hand_b[n_hand] = b;
-            hand_lay[n_hand] = h * 4 + (g[13] > 0.0f ? 2 : 0) + (g[14] > 0.0f ? 1 : 0);
-            ++n_hand;
-        }
-    }
-
+    // 4. A-AMX5 (Merged HandPrep + SlotHead + ShopHead in ONE pool_for!) & A-AMX6 (Exact unbiased Tree-DP + single pm@W_max + L1 vvtanhf strips!)
     if (n_hand > 0) {
         struct alignas(64) HandPrep {
             int b;
@@ -1024,8 +1318,7 @@ static int rollout_forward_amx_chunk(
         static thread_local std::unique_ptr<HandPrep[]> prep_cache(new HandPrep[MAX_CHUNK]);
         HandPrep* preps = prep_cache.get();
 
-        // Phase 4a: per-hand prep + deduplicated pm in parallel across hands (no card_sum bloat blocking shops!)
-        pool_for(n_hand, use_gcd, [&](int hi) {
+        auto prep_hand = [&](int hi) {
             HandPrep& hp = preps[hi];
             int b = hand_b[hi];
             int lay = hand_lay[hi];
@@ -1073,7 +1366,6 @@ static int rollout_forward_amx_chunk(
             cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 128, 1.0f, W->s_w_lat, 128, lpi, 1, 0.0f, dp_b, 1);
             cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 17, 1.0f, W->s_w_kept, 17, oh_sum, 1, 1.0f, dp_b, 1);
 
-            // Pre-add dp_b + s_lay_bias[k] for all 10 (kind, cnt) pairs (0.0 ULP exact match to dp_b + s_lay_proj[s])
             for (int k = 0; k < 10; ++k) {
                 const float* lb = W->s_lay_bias + k * 64;
                 float* dst = hp.dp_lp + k * 64;
@@ -1082,7 +1374,6 @@ static int rollout_forward_amx_chunk(
                 }
             }
 
-            // Deduplicated NEON 5-card max over unique card subsets [0..half)
             const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
             for (int s = 0; s < half; ++s) {
                 const uint8_t* ci = cidx_l + s * 5;
@@ -1097,55 +1388,16 @@ static int rollout_forward_amx_chunk(
                 vst1q_f32(dst +  8, vmaxq_f32(vmaxq_f32(vmaxq_f32(vld1q_f32(r0 +  8), vld1q_f32(r1 +  8)), vmaxq_f32(vld1q_f32(r2 +  8), vld1q_f32(r3 +  8))), vld1q_f32(r4 +  8)));
                 vst1q_f32(dst + 12, vmaxq_f32(vmaxq_f32(vmaxq_f32(vld1q_f32(r0 + 12), vld1q_f32(r1 + 12)), vmaxq_f32(vld1q_f32(r2 + 12), vld1q_f32(r3 + 12))), vld1q_f32(r4 + 12)));
             }
-        });
+        };
 
-        // Build balanced L1-resident chunks
         static constexpr int MAX_SLOT_CHUNK = 220;
-        struct SlotChunk { int hi; int s0; int len; };
-        SlotChunk chunks[MAX_CHUNK * 4];
-        int n_chunks = 0;
-        if (W->fast_tanh) {
-            // Paired O-2 path: 1 whole-hand chunk (enables in-place tree-DP in base_buf with 0 extra memory!)
-            // Split only when a single hand is alone (n_hand == 1 && n_shop == 0) so both AMX threads work.
-            const bool split_solo = (n_hand == 1 && n_shop == 0);
-            for (int hi = 0; hi < n_hand; ++hi) {
-                int half = preps[hi].half;
-                if (half <= 0) continue;
-                if (split_solo && half >= 64) {
-                    int mid = half / 2;
-                    chunks[n_chunks++] = {hi, 0, mid};
-                    chunks[n_chunks++] = {hi, mid, half - mid};
-                } else {
-                    chunks[n_chunks++] = {hi, 0, half};
-                }
-            }
-        } else {
-            for (int hi = 0; hi < n_hand; ++hi) {
-                int nv = preps[hi].n_valid;
-                if (nv <= 0) continue;
-                int half = preps[hi].half;
-                if (half < nv) {
-                    chunks[n_chunks++] = {hi, 0, half};
-                    chunks[n_chunks++] = {hi, half, nv - half};
-                } else {
-                    chunks[n_chunks++] = {hi, 0, nv};
-                }
-            }
-        }
-
-        // The hands and shops own disjoint output rows. Schedule them together.
-        pool_for(n_chunks + n_shop, use_gcd, [&](int ci_idx) {
-            if (ci_idx >= n_chunks) {
-                shop_head(ci_idx - n_chunks);
-                return;
-            }
-            const SlotChunk& ch = chunks[ci_idx];
-            const HandPrep& hp = preps[ch.hi];
+        auto run_slot_chunk = [&](int hi, int s0, int len) {
+            const HandPrep& hp = preps[hi];
+            if (len <= 0 || hp.n_valid <= 0) return;
             const int b = hp.b;
             const int lay = hp.lay;
-            const int s0 = ch.s0;
-            const int len = ch.len;
             const int half = hp.half;
+            const bool both = (half < hp.n_valid);
 
             const uint8_t* bidx_l = W->slot_bias_idx + (size_t)lay * N_SLOTS;
             const float* p0 = m0 + (size_t)b * menu_stride;
@@ -1154,237 +1406,271 @@ static int rollout_forward_amx_chunk(
             const float* p3 = m3 + (size_t)b * menu_stride;
             const float* p4 = m4 + (size_t)b * menu_stride;
 
-            if (W->fast_tanh) {
-                // B2 + O-2: in-place tree-DP card_sum (whole-hand) + single pm @ W_max GEMM + sparse menu + fused Pade [13/12] + dot(w2)
-                const bool both = (half < hp.n_valid);
-                alignas(64) float base_buf[MAX_SLOT_CHUNK * 64];
-                if (s0 == 0 && len == half) {
-                    // Whole hand: tree-DP computes all `half` card sums with 1 vector add each (210 vs 1,498!)
-                    const int h = lay >> 2;
-                    const int16_t* par = W->combo_parent + (size_t)h * 218;
-                    const uint8_t* add = W->combo_added + (size_t)h * 218;
-                    for (int s = 0; s < half; ++s) {
-                        const float* cpa = hp.cp_b + (size_t)add[s] * 64;
-                        float* dst = base_buf + (size_t)s * 64;
-                        int p = par[s];
-                        if (p < 0) {
-                            std::memcpy(dst, cpa, 64 * sizeof(float));
-                        } else {
-                            const float* ps = base_buf + (size_t)p * 64;
-                            for (int j = 0; j < 64; j += 16) {
-                                vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(ps + j +  0), vld1q_f32(cpa + j +  0)));
-                                vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(ps + j +  4), vld1q_f32(cpa + j +  4)));
-                                vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(ps + j +  8), vld1q_f32(cpa + j +  8)));
-                                vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(ps + j + 12), vld1q_f32(cpa + j + 12)));
-                            }
-                        }
-                    }
-                    for (int s = 0; s < half; ++s) {
-                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
-                        float* dst = base_buf + (size_t)s * 64;
+            // Unbiased Tree-DP card_sum (whole hand) or direct unbiased card_sum (split solo), shared by both Exact & B2!
+            alignas(64) float base_buf[MAX_SLOT_CHUNK * 64];
+            if (s0 == 0 && len == half) {
+                const int h = lay >> 2;
+                const int16_t* par = W->combo_parent + (size_t)h * 218;
+                const uint8_t* add = W->combo_added + (size_t)h * 218;
+                for (int s = 0; s < half; ++s) {
+                    const float* cpa = hp.cp_b + (size_t)add[s] * 64;
+                    float* dst = base_buf + (size_t)s * 64;
+                    int p = par[s];
+                    if (p < 0) {
+                        std::memcpy(dst, cpa, 64 * sizeof(float));
+                    } else {
+                        const float* ps = base_buf + (size_t)p * 64;
                         for (int j = 0; j < 64; j += 16) {
-                            vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(dst + j +  0), vld1q_f32(dp + j +  0)));
-                            vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(dst + j +  4), vld1q_f32(dp + j +  4)));
-                            vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(dst + j +  8), vld1q_f32(dp + j +  8)));
-                            vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(dst + j + 12), vld1q_f32(dp + j + 12)));
-                        }
-                    }
-                } else {
-                    // Split solo hand fallback: direct card sum over [s0..s0+len)
-                    const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
-                    const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
-                    for (int k = 0; k < len; ++k) {
-                        const int s = s0 + k;
-                        const int cnt = ccnt_l[s];
-                        const uint8_t* ci = cidx_l + s * 5;
-                        const float* dp = hp.dp_lp + (size_t)bidx_l[s] * 64;
-                        const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
-                        float* dst = base_buf + (size_t)k * 64;
-                        for (int j = 0; j < 64; j += 16) {
-                            float32x4_t a0 = vaddq_f32(vld1q_f32(dp + j +  0), vld1q_f32(cp0 + j +  0));
-                            float32x4_t a1 = vaddq_f32(vld1q_f32(dp + j +  4), vld1q_f32(cp0 + j +  4));
-                            float32x4_t a2 = vaddq_f32(vld1q_f32(dp + j +  8), vld1q_f32(cp0 + j +  8));
-                            float32x4_t a3 = vaddq_f32(vld1q_f32(dp + j + 12), vld1q_f32(cp0 + j + 12));
-                            for (int m = 1; m < cnt; ++m) {
-                                const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
-                                a0 = vaddq_f32(a0, vld1q_f32(cpm + j +  0));
-                                a1 = vaddq_f32(a1, vld1q_f32(cpm + j +  4));
-                                a2 = vaddq_f32(a2, vld1q_f32(cpm + j +  8));
-                                a3 = vaddq_f32(a3, vld1q_f32(cpm + j + 12));
-                            }
-                            vst1q_f32(dst + j +  0, a0);
-                            vst1q_f32(dst + j +  4, a1);
-                            vst1q_f32(dst + j +  8, a2);
-                            vst1q_f32(dst + j + 12, a3);
+                            vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(ps + j +  0), vld1q_f32(cpa + j +  0)));
+                            vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(ps + j +  4), vld1q_f32(cpa + j +  4)));
+                            vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(ps + j +  8), vld1q_f32(cpa + j +  8)));
+                            vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(ps + j + 12), vld1q_f32(cpa + j + 12)));
                         }
                     }
                 }
-                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                            len, 64, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
-                            W->s_w_pm_menu_T, 64, 1.0f, base_buf, 64);
-
-                const float* w_menu = W->s_w_pm_menu_T + 15 * 64; // (5, 64)
-                const float* w2 = W->s_w2;
-                alignas(64) float delta_dp[64];
-                if (both) {
-                    for (int j = 0; j < 64; j += 4) {
-                        vst1q_f32(delta_dp + j, vsubq_f32(vld1q_f32(hp.dp_lp + 5 * 64 + j), vld1q_f32(hp.dp_lp + j)));
-                    }
-                }
-                const float sb2 = W->s_b2;
-                float* lg = out_logits + (size_t)b * A_DIM;
-                alignas(64) float tmp_h[64];
-
-                const bool w_menu_nf = (W->w_menu_nonfinite != 0);
-                auto eval_with_menu = [&](const float* src, int slot_idx) -> float {
-                    const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
-                    if (!w_menu_nf && mv0 == 0.0f && mv1 == 0.0f && mv2 == 0.0f && mv3 == 0.0f && mv4 == 0.0f) {
-                        return fast_tanh_dot64(src, w2) + sb2;
-                    }
-                    float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
-                    float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
-                    const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
-                                      vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
-                    const bool do0 = w_menu_nf || (mv0 != 0.0f);
-                    const bool do1 = w_menu_nf || (mv1 != 0.0f);
-                    const bool do2 = w_menu_nf || (mv2 != 0.0f);
-                    const bool do3 = w_menu_nf || (mv3 != 0.0f);
-                    const bool do4 = w_menu_nf || (mv4 != 0.0f);
-                    for (int j = 0; j < 64; j += 16) {
-                        float32x4_t r0 = vld1q_f32(src + j +  0);
-                        float32x4_t r1 = vld1q_f32(src + j +  4);
-                        float32x4_t r2 = vld1q_f32(src + j +  8);
-                        float32x4_t r3 = vld1q_f32(src + j + 12);
-                        if (do0) {
-                            r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
-                        }
-                        if (do1) {
-                            r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
-                        }
-                        if (do2) {
-                            r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
-                        }
-                        if (do3) {
-                            r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
-                        }
-                        if (do4) {
-                            r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
-                            r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
-                            r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
-                            r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
-                        }
-                        acc0 = vfmaq_f32(acc0, fast_tanhf_vec(r0), vld1q_f32(w2 + j +  0));
-                        acc1 = vfmaq_f32(acc1, fast_tanhf_vec(r1), vld1q_f32(w2 + j +  4));
-                        acc2 = vfmaq_f32(acc2, fast_tanhf_vec(r2), vld1q_f32(w2 + j +  8));
-                        acc3 = vfmaq_f32(acc3, fast_tanhf_vec(r3), vld1q_f32(w2 + j + 12));
-                    }
-                    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
-                };
-
+            } else {
+                const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
+                const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
                 for (int k = 0; k < len; ++k) {
                     const int s = s0 + k;
-                    const float* br = base_buf + (size_t)k * 64;
-                    lg[s] += eval_with_menu(br, s);
-                    if (both) {
-                        const int sd = s + half;
-                        for (int j = 0; j < 64; j += 16) {
-                            vst1q_f32(tmp_h + j +  0, vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(delta_dp + j +  0)));
-                            vst1q_f32(tmp_h + j +  4, vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(delta_dp + j +  4)));
-                            vst1q_f32(tmp_h + j +  8, vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(delta_dp + j +  8)));
-                            vst1q_f32(tmp_h + j + 12, vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(delta_dp + j + 12)));
+                    const int cnt = ccnt_l[s];
+                    const uint8_t* ci = cidx_l + s * 5;
+                    const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
+                    float* dst = base_buf + (size_t)k * 64;
+                    for (int j = 0; j < 64; j += 16) {
+                        float32x4_t a0 = vld1q_f32(cp0 + j +  0);
+                        float32x4_t a1 = vld1q_f32(cp0 + j +  4);
+                        float32x4_t a2 = vld1q_f32(cp0 + j +  8);
+                        float32x4_t a3 = vld1q_f32(cp0 + j + 12);
+                        for (int m = 1; m < cnt; ++m) {
+                            const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
+                            a0 = vaddq_f32(a0, vld1q_f32(cpm + j +  0));
+                            a1 = vaddq_f32(a1, vld1q_f32(cpm + j +  4));
+                            a2 = vaddq_f32(a2, vld1q_f32(cpm + j +  8));
+                            a3 = vaddq_f32(a3, vld1q_f32(cpm + j + 12));
                         }
-                        lg[sd] += eval_with_menu(tmp_h, sd);
+                        vst1q_f32(dst + j +  0, a0);
+                        vst1q_f32(dst + j +  4, a1);
+                        vst1q_f32(dst + j +  8, a2);
+                        vst1q_f32(dst + j + 12, a3);
                     }
+                }
+            }
+
+            // Single shared pm @ W_max GEMM for Play & Discard!
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                        len, 64, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
+                        W->s_w_pm_menu_T, 64, 1.0f, base_buf, 64);
+
+            const float* w_menu = W->s_w_pm_menu_T + 15 * 64; // (5, 64)
+            const float* w2 = W->s_w2;
+            const float sb2 = W->s_b2;
+            float* lg = out_logits + (size_t)b * A_DIM;
+            const bool w_menu_nf = (W->w_menu_nonfinite != 0);
+
+            if (W->slot_act == 1 || W->slot_act == 2 || W->slot_act == 3 || (W->slot_act == 0 && W->fast_tanh) ||
+                (W->slot_act == 4 && W->fast_silu)) {
+                auto run_fused = [&](auto act_fn) {
+                    auto eval_fused = [&](const float* br, const float* dp, int slot_idx) -> float {
+                        const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
+                        const bool any_m = w_menu_nf || (mv0 != 0.0f) || (mv1 != 0.0f) || (mv2 != 0.0f) || (mv3 != 0.0f) || (mv4 != 0.0f);
+                        float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
+                        float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
+                        if (!any_m) {
+                            for (int j = 0; j < 64; j += 16) {
+                                float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
+                                float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
+                                float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
+                                float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
+                                acc0 = vfmaq_f32(acc0, act_fn(r0), vld1q_f32(w2 + j +  0));
+                                acc1 = vfmaq_f32(acc1, act_fn(r1), vld1q_f32(w2 + j +  4));
+                                acc2 = vfmaq_f32(acc2, act_fn(r2), vld1q_f32(w2 + j +  8));
+                                acc3 = vfmaq_f32(acc3, act_fn(r3), vld1q_f32(w2 + j + 12));
+                            }
+                            return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                        }
+                        const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
+                                          vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                        const bool do0 = w_menu_nf || (mv0 != 0.0f);
+                        const bool do1 = w_menu_nf || (mv1 != 0.0f);
+                        const bool do2 = w_menu_nf || (mv2 != 0.0f);
+                        const bool do3 = w_menu_nf || (mv3 != 0.0f);
+                        const bool do4 = w_menu_nf || (mv4 != 0.0f);
+                        for (int j = 0; j < 64; j += 16) {
+                            float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
+                            float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
+                            float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
+                            float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
+                            if (do0) {
+                                r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                            }
+                            if (do1) {
+                                r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                            }
+                            if (do2) {
+                                r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                            }
+                            if (do3) {
+                                r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                            }
+                            if (do4) {
+                                r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
+                                r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
+                                r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
+                                r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                            }
+                            acc0 = vfmaq_f32(acc0, act_fn(r0), vld1q_f32(w2 + j +  0));
+                            acc1 = vfmaq_f32(acc1, act_fn(r1), vld1q_f32(w2 + j +  4));
+                            acc2 = vfmaq_f32(acc2, act_fn(r2), vld1q_f32(w2 + j +  8));
+                            acc3 = vfmaq_f32(acc3, act_fn(r3), vld1q_f32(w2 + j + 12));
+                        }
+                        return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3))) + sb2;
+                    };
+                    for (int k = 0; k < len; ++k) {
+                        const int s = s0 + k;
+                        const float* br = base_buf + (size_t)k * 64;
+                        lg[s] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * 64, s);
+                        if (both) {
+                            const int sd = s + half;
+                            lg[sd] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * 64, sd);
+                        }
+                    }
+                };
+                if (W->slot_act == 1) {
+                    run_fused([](float32x4_t v) { return softsign_vec(v); });
+                } else if (W->slot_act == 2) {
+                    run_fused([](float32x4_t v) { return leaky_relu_vec(v); });
+                } else if (W->slot_act == 3) {
+                    run_fused([](float32x4_t v) { return hardtanh_vec(v); });
+                } else if (W->slot_act == 4) {
+                    run_fused([](float32x4_t v) { return fast_silu_vec(v); });
+                } else {
+                    run_fused([](float32x4_t v) { return fast_tanhf_vec(v); });
                 }
                 return;
             }
 
-            alignas(64) float h_buf[MAX_SLOT_CHUNK * 64];
-            alignas(64) float pm_menu[MAX_SLOT_CHUNK * 20];
-            const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
-            const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
-
-            for (int k = 0; k < len; ++k) {
-                const int s = s0 + k;
-                const int pm_idx = (s >= half) ? (s - half) : s;
-                const float* pm_src = hp.pm_half + pm_idx * 16;
-                float* pmm = pm_menu + k * 20;
-                vst1q_f32(pmm +  0, vld1q_f32(pm_src +  0));
-                vst1q_f32(pmm +  4, vld1q_f32(pm_src +  4));
-                vst1q_f32(pmm +  8, vld1q_f32(pm_src +  8));
-                vst1q_f32(pmm + 12, vld1q_f32(pm_src + 12));
-                pmm[15] = p0[s]; pmm[16] = p1[s]; pmm[17] = p2[s]; pmm[18] = p3[s]; pmm[19] = p4[s];
-
-                const int cnt = ccnt_l[s];
-                const uint8_t* ci = cidx_l + s * 5;
-                const float* base = hp.dp_lp + (size_t)bidx_l[s] * 64;
-                const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
-
-                float32x4_t a00 = vaddq_f32(vld1q_f32(base +  0), vld1q_f32(cp0 +  0));
-                float32x4_t a01 = vaddq_f32(vld1q_f32(base +  4), vld1q_f32(cp0 +  4));
-                float32x4_t a02 = vaddq_f32(vld1q_f32(base +  8), vld1q_f32(cp0 +  8));
-                float32x4_t a03 = vaddq_f32(vld1q_f32(base + 12), vld1q_f32(cp0 + 12));
-                float32x4_t a04 = vaddq_f32(vld1q_f32(base + 16), vld1q_f32(cp0 + 16));
-                float32x4_t a05 = vaddq_f32(vld1q_f32(base + 20), vld1q_f32(cp0 + 20));
-                float32x4_t a06 = vaddq_f32(vld1q_f32(base + 24), vld1q_f32(cp0 + 24));
-                float32x4_t a07 = vaddq_f32(vld1q_f32(base + 28), vld1q_f32(cp0 + 28));
-                float32x4_t a08 = vaddq_f32(vld1q_f32(base + 32), vld1q_f32(cp0 + 32));
-                float32x4_t a09 = vaddq_f32(vld1q_f32(base + 36), vld1q_f32(cp0 + 36));
-                float32x4_t a10 = vaddq_f32(vld1q_f32(base + 40), vld1q_f32(cp0 + 40));
-                float32x4_t a11 = vaddq_f32(vld1q_f32(base + 44), vld1q_f32(cp0 + 44));
-                float32x4_t a12 = vaddq_f32(vld1q_f32(base + 48), vld1q_f32(cp0 + 48));
-                float32x4_t a13 = vaddq_f32(vld1q_f32(base + 52), vld1q_f32(cp0 + 52));
-                float32x4_t a14 = vaddq_f32(vld1q_f32(base + 56), vld1q_f32(cp0 + 56));
-                float32x4_t a15 = vaddq_f32(vld1q_f32(base + 60), vld1q_f32(cp0 + 60));
-
-                for (int m = 1; m < cnt; ++m) {
-                    const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
-                    a00 = vaddq_f32(a00, vld1q_f32(cpm +  0)); a01 = vaddq_f32(a01, vld1q_f32(cpm +  4));
-                    a02 = vaddq_f32(a02, vld1q_f32(cpm +  8)); a03 = vaddq_f32(a03, vld1q_f32(cpm + 12));
-                    a04 = vaddq_f32(a04, vld1q_f32(cpm + 16)); a05 = vaddq_f32(a05, vld1q_f32(cpm + 20));
-                    a06 = vaddq_f32(a06, vld1q_f32(cpm + 24)); a07 = vaddq_f32(a07, vld1q_f32(cpm + 28));
-                    a08 = vaddq_f32(a08, vld1q_f32(cpm + 32)); a09 = vaddq_f32(a09, vld1q_f32(cpm + 36));
-                    a10 = vaddq_f32(a10, vld1q_f32(cpm + 40)); a11 = vaddq_f32(a11, vld1q_f32(cpm + 44));
-                    a12 = vaddq_f32(a12, vld1q_f32(cpm + 48)); a13 = vaddq_f32(a13, vld1q_f32(cpm + 52));
-                    a14 = vaddq_f32(a14, vld1q_f32(cpm + 56)); a15 = vaddq_f32(a15, vld1q_f32(cpm + 60));
+            // A-AMX6: Exact vvtanhf over L1-resident 32-slot strips (8 KB), separate exact dp_lp + sparse menu (Blocker 2 safe!)
+            static constexpr int STRIP = 32;
+            alignas(64) float h_strip[STRIP * 64];
+            auto eval_exact_side = [&](int slot_offset) {
+                for (int st = 0; st < len; st += STRIP) {
+                    const int sl = std::min(STRIP, len - st);
+                    for (int i = 0; i < sl; ++i) {
+                        const int k = st + i;
+                        const int slot_idx = s0 + k + slot_offset;
+                        const float* br = base_buf + (size_t)k * 64;
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[slot_idx] * 64;
+                        float* dst = h_strip + (size_t)i * 64;
+                        const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
+                        const bool any_m = w_menu_nf || (mv0 != 0.0f) || (mv1 != 0.0f) || (mv2 != 0.0f) || (mv3 != 0.0f) || (mv4 != 0.0f);
+                        if (!any_m) {
+                            for (int j = 0; j < 64; j += 16) {
+                                vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0)));
+                                vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4)));
+                                vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8)));
+                                vst1q_f32(dst + j + 12, vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12)));
+                            }
+                        } else {
+                            const float32x4_t vm0 = vdupq_n_f32(mv0), vm1 = vdupq_n_f32(mv1), vm2 = vdupq_n_f32(mv2),
+                                              vm3 = vdupq_n_f32(mv3), vm4 = vdupq_n_f32(mv4);
+                            const bool do0 = w_menu_nf || (mv0 != 0.0f);
+                            const bool do1 = w_menu_nf || (mv1 != 0.0f);
+                            const bool do2 = w_menu_nf || (mv2 != 0.0f);
+                            const bool do3 = w_menu_nf || (mv3 != 0.0f);
+                            const bool do4 = w_menu_nf || (mv4 != 0.0f);
+                            for (int j = 0; j < 64; j += 16) {
+                                float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
+                                float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
+                                float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
+                                float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
+                                if (do0) {
+                                    r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
+                                    r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
+                                    r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
+                                    r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                                }
+                                if (do1) {
+                                    r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
+                                    r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
+                                    r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
+                                    r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                                }
+                                if (do2) {
+                                    r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
+                                    r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
+                                    r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
+                                    r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                                }
+                                if (do3) {
+                                    r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
+                                    r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
+                                    r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
+                                    r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                                }
+                                if (do4) {
+                                    r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
+                                    r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
+                                    r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
+                                    r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                                }
+                                vst1q_f32(dst + j +  0, r0);
+                                vst1q_f32(dst + j +  4, r1);
+                                vst1q_f32(dst + j +  8, r2);
+                                vst1q_f32(dst + j + 12, r3);
+                            }
+                        }
+                    }
+                    int n_el = sl * 64;
+                    if (W->slot_act == 4) silu_inplace(h_strip, n_el);
+                    else vvtanhf(h_strip, h_strip, &n_el);
+                    for (int i = 0; i < sl; ++i) {
+                        const int slot_idx = s0 + st + i + slot_offset;
+                        lg[slot_idx] += neon_dot64(h_strip + (size_t)i * 64, w2) + sb2;
+                    }
                 }
-                float* hs = h_buf + k * 64;
-                vst1q_f32(hs +  0, a00); vst1q_f32(hs +  4, a01); vst1q_f32(hs +  8, a02); vst1q_f32(hs + 12, a03);
-                vst1q_f32(hs + 16, a04); vst1q_f32(hs + 20, a05); vst1q_f32(hs + 24, a06); vst1q_f32(hs + 28, a07);
-                vst1q_f32(hs + 32, a08); vst1q_f32(hs + 36, a09); vst1q_f32(hs + 40, a10); vst1q_f32(hs + 44, a11);
-                vst1q_f32(hs + 48, a12); vst1q_f32(hs + 52, a13); vst1q_f32(hs + 56, a14); vst1q_f32(hs + 60, a15);
+            };
+            eval_exact_side(0);
+            if (both) eval_exact_side(half);
+        };
+
+        // A-AMX5: Zero pool3 barrier! Only split a solo hand (n_hand==1 && n_shop==0) when parallel.
+        if (n_hand == 1 && n_shop == 0 && use_gcd && global_amx_pool().threads() > 1) {
+            prep_hand(0);
+            int half = preps[0].half;
+            if (half >= 64) {
+                int mid = half / 2;
+                pool_for(2, use_gcd, [&](int ci) {
+                    if (ci == 0) run_slot_chunk(0, 0, mid);
+                    else run_slot_chunk(0, mid, half - mid);
+                });
+            } else {
+                run_slot_chunk(0, 0, half);
             }
-
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        len, 64, 20, 1.0f, pm_menu, 20, W->s_w_pm_menu_T, 64, 1.0f, h_buf, 64);
-
-            int total_elems = len * 64;
-            vvtanhf(h_buf, h_buf, &total_elems);
-
-            alignas(64) float slot_out[MAX_SLOT_CHUNK];
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, len, 64, 1.0f, h_buf, 64, W->s_w2, 1, 0.0f, slot_out, 1);
-            float* lg = out_logits + (size_t)b * A_DIM + s0;
-            const float sb2 = W->s_b2;
-            const float32x4_t vsb2 = vdupq_n_f32(sb2);
-            int k = 0;
-            for (; k + 4 <= len; k += 4) {
-                vst1q_f32(lg + k, vaddq_f32(vld1q_f32(lg + k), vaddq_f32(vld1q_f32(slot_out + k), vsb2)));
-            }
-            for (; k < len; ++k) lg[k] += slot_out[k] + sb2;
-        });
-    } else {
+        } else {
+            // Merged single pool_for across all hands (prep + slot) and all shops!
+            pool_for(n_hand + n_shop, use_gcd, [&](int ti) {
+                if (ti < n_hand) {
+                    prep_hand(ti);
+                    run_slot_chunk(ti, 0, preps[ti].half);
+                } else {
+                    shop_head(ti - n_hand);
+                }
+            });
+        }
+    } else if (n_shop > 0) {
         pool_for(n_shop, use_gcd, [&](int i) { shop_head(i); });
     }
 
@@ -1476,13 +1762,11 @@ static int rollout_forward_amx_chunk(
         int legal_idx[A_DIM];
         float legal_val[A_DIM];
         float legal_exp[A_DIM];
-        int scan_lim = (shop_mask[b] || substep_mask[b] || need_full_act) ? A_DIM : N_SLOTS;
         const float* lg = out_logits + (size_t)b * A_DIM;
         const uint8_t* mk = masks + (size_t)b * A_DIM;
         int n_leg = 0;
         float max_l = -1e30f;
-        int a = 0;
-        for (; a + 16 <= scan_lim; a += 16) {
+        for (int a = 0; a < A_DIM; a += 16) {
             uint8x16_t v = vld1q_u8(mk + a);
             if (vmaxvq_u8(v) == 0) continue;
             for (int k = 0; k < 16; ++k) {
@@ -1494,15 +1778,6 @@ static int rollout_forward_amx_chunk(
                     if (val > max_l) max_l = val;
                     ++n_leg;
                 }
-            }
-        }
-        for (; a < scan_lim; ++a) {
-            if (mk[a]) {
-                float val = lg[a];
-                legal_idx[n_leg] = a;
-                legal_val[n_leg] = val;
-                if (val > max_l) max_l = val;
-                ++n_leg;
             }
         }
         bool finite = std::isfinite(out_values[b]);
@@ -1824,7 +2099,8 @@ extern "C" int rollout_forward_amx_from_slabs_range(
     int64_t* __restrict__ out_actions,
     float* __restrict__ out_log_probs
 ) {
-    if (env_count <= 0) return 0;
+    if (W == nullptr || S == nullptr || pos < 0 || env_start < 0 || env_count < 0) return AMX_NONFINITE;
+    if (env_count == 0) return 0;
     int status = 0;
     const int64_t p = (int64_t)pos;
 
@@ -1916,6 +2192,12 @@ static double pairwise_sum_f64(const double* x, int n) {
     if (n <= 0) return 0.0;
     if (n == 1) return x[0];
     if (n == 2) return x[0] + x[1];
+    if (n == 16) {
+        // Matches NumPy's 8-element SIMD block accumulator + pairwise fold to 0.0 ULP.
+        double tmp[8];
+        for (int i = 0; i < 8; ++i) tmp[i] = x[i] + x[i + 8];
+        return pairwise_sum_f64(tmp, 8);
+    }
     if (n <= 8) {
         double tmp[8];
         for (int i = 0; i < n; ++i) tmp[i] = x[i];
@@ -2022,6 +2304,17 @@ extern "C" void vecnorm_rollout_reward(
     }
 }
 
+extern "C" void amx_fast_silu_test(const float* in, float* out, int n) {
+    int i = 0;
+    for (; i + 4 <= n; i += 4) vst1q_f32(out + i, fast_silu_vec(vld1q_f32(in + i)));
+    if (i < n) {
+        alignas(16) float tmp[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        for (int j = 0; i + j < n; ++j) tmp[j] = in[i + j];
+        vst1q_f32(tmp, fast_silu_vec(vld1q_f32(tmp)));
+        for (int j = 0; i + j < n; ++j) out[i + j] = tmp[j];
+    }
+}
+
 extern "C" void amx_fast_tanh_test(const float* in, float* out, int n) {
     if (in != out) std::memcpy(out, in, (size_t)n * sizeof(float));
     fast_tanhf_inplace(out, n);
@@ -2047,3 +2340,196 @@ extern "C" void cpp_gae_f32(
         }
     }
 }
+
+// A-PY1: C++ AMX critic-only forward pass for end-of-rollout predict_values(self._last_obs) (replaces PyTorch CPU fallback).
+extern "C" int predict_values_amx(
+    const ActorWeights* __restrict__ W,
+    int B,
+    const float* __restrict__ vf_flat,
+    const float* __restrict__ joker,
+    const float* __restrict__ entity_cnt,
+    const float* __restrict__ global_obs,
+    const float* __restrict__ shop_base,
+    const float* __restrict__ shop_cards,
+    const float* __restrict__ shop_refs,
+    int use_gcd,
+    float* __restrict__ out_values
+) {
+    if (B <= 0) return 0;
+    if (W == nullptr || vf_flat == nullptr || joker == nullptr || entity_cnt == nullptr ||
+        global_obs == nullptr || shop_base == nullptr || shop_cards == nullptr ||
+        shop_refs == nullptr || out_values == nullptr) {
+        return AMX_NONFINITE;
+    }
+    const int d_vf = W->d_vf;
+    const int d_vff = W->d_vf_flat;
+    for (int off = 0; off < B; off += MAX_CHUNK) {
+        int cb = std::min(MAX_CHUNK, B - off);
+        alignas(64) float vf_in_stack[MAX_CHUNK * 2048];
+        std::vector<float> vf_in_heap;
+        float* vf_in = (d_vf <= 2048) ? vf_in_stack : (vf_in_heap.resize((size_t)cb * (size_t)d_vf), vf_in_heap.data());
+        alignas(64) float h_vf1[MAX_CHUNK * 128];
+        alignas(64) float h_vf2[MAX_CHUNK * 128];
+
+        uint8_t shop_mask[MAX_CHUNK];
+        int n_shop = 0;
+        for (int b = 0; b < cb; ++b) {
+            const float* g = global_obs + (size_t)(off + b) * 235;
+            shop_mask[b] = g[3] > 0.5f || g[4] > 0.5f;
+            if (shop_mask[b]) ++n_shop;
+        }
+        ShopEnvRows* shop_rows_b = nullptr;
+        if (n_shop) {
+            static thread_local std::unique_ptr<ShopEnvRows[]> pv_cache(new ShopEnvRows[MAX_CHUNK]);
+            shop_rows_b = pv_cache.get();
+        }
+        pool_for(cb, use_gcd, [&](int b) {
+            const int gb = off + b;
+            float* dst = vf_in + (size_t)b * d_vf;
+            std::memcpy(dst, vf_flat + (size_t)gb * d_vff, (size_t)d_vff * sizeof(float));
+            if (shop_mask[b]) {
+                ShopEnvRows& rows = shop_rows_b[b];
+                extract_shop_rows_env(
+                    W, shop_refs + (size_t)gb * A_DIM * 4, nullptr,
+                    shop_base + (size_t)gb * W->shop_base_n * W->shop_base_w,
+                    shop_cards + (size_t)gb * W->shop_cards_n * W->shop_cards_w, rows
+                );
+                shop_critic(W, rows, dst + d_vff);
+            } else {
+                std::memset(dst + d_vff, 0, 128 * sizeof(float));
+            }
+            float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            int n_j = std::min(std::max((int)std::lrintf(entity_cnt[gb * 5 + 1]), 0), 8);
+            const float* jk_b = joker + (size_t)gb * 120;
+            for (int c = 0; c < n_j; ++c) {
+                int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                const float* e = W->vf_key_emb + kid * 8;
+                for (int k = 0; k < 8; ++k) jemb[k] += e[k];
+            }
+            std::memcpy(dst + d_vff + 128, jemb, 8 * sizeof(float));
+            neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
+        });
+
+        alignas(64) static thread_local float pv_packed_vf4[2048 * 4];
+        const float* p_vf4 = pv_packed_vf4;
+        const bool use_pack4 = (cb == 4 && d_vf <= 2048);
+        if (use_pack4) interleave4(d_vf, vf_in, pv_packed_vf4);
+        pool_for(2, use_gcd, [&](int half_i) {
+            const int col_off = half_i * 64;
+            const float* w_half = (half_i == 0) ? W->vf_lin1_w_T0 : W->vf_lin1_w_T1;
+            if (use_pack4) {
+                cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
+                            4, 64, d_vf, 1.0f, p_vf4, 4, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+            } else {
+                cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                            cb, 64, d_vf, 1.0f, vf_in, d_vf, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+            }
+            for (int b = 0; b < cb; ++b) {
+                float* h = h_vf1 + b * 128 + col_off;
+                for (int j = 0; j < 64; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + col_off + j)));
+                silu_inplace(h, 64);
+            }
+        });
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
+                    cb, 128, 128, 1.0f, h_vf1, 128, W->vf_lin2_w_T, 128, 0.0f, h_vf2, 128);
+        for (int b = 0; b < cb; ++b) {
+            float* h = h_vf2 + b * 128;
+            for (int j = 0; j < 128; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin2_b + j)));
+        }
+        silu_inplace(h_vf2, cb * 128);
+        int status = 0;
+        for (int b = 0; b < cb; ++b) {
+            float v = W->val_b + neon_dot128(h_vf2 + b * 128, W->val_w);
+            out_values[off + b] = v;
+            if (!std::isfinite(v)) status = AMX_NONFINITE;
+        }
+        if (status != 0) return status;
+    }
+    return 0;
+}
+
+// A-PY1: Optional zero-overhead Python C-API METH_FASTCALL wrapper compiled into the same dylib when
+// -DBALATRO_PY_EXT is defined (keeps standalone clang++ -fsyntax-only clean without Python.h!).
+#ifdef BALATRO_PY_EXT
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
+static PyObject* py_forward_range(PyObject* /*self*/, PyObject* const* args, Py_ssize_t nargs) {
+    if (nargs != 14) {
+        PyErr_SetString(PyExc_TypeError, "forward_range expects 14 arguments");
+        return nullptr;
+    }
+    const auto* W = reinterpret_cast<const ActorWeights*>(PyLong_AsVoidPtr(args[0]));
+    const auto* S = reinterpret_cast<const BufferSlabsC*>(PyLong_AsVoidPtr(args[1]));
+    int env_start = (int)PyLong_AsLong(args[2]);
+    int env_count = (int)PyLong_AsLong(args[3]);
+    int pos = (int)PyLong_AsLong(args[4]);
+    auto* x_pi = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[5]));
+    auto* vf_f = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[6]));
+    const auto* u_rand = reinterpret_cast<const float*>(PyLong_AsVoidPtr(args[7]));
+    int use_gcd = (int)PyLong_AsLong(args[8]);
+    auto* out_v = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[9]));
+    auto* out_lat = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[10]));
+    auto* out_lg = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[11]));
+    auto* out_a = reinterpret_cast<int64_t*>(PyLong_AsVoidPtr(args[12]));
+    auto* out_lp = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[13]));
+    if (PyErr_Occurred()) return nullptr;
+    if (W == nullptr || S == nullptr || u_rand == nullptr || out_v == nullptr ||
+        out_lat == nullptr || out_lg == nullptr || out_a == nullptr || out_lp == nullptr) {
+        PyErr_SetString(PyExc_TypeError, "null pointer passed to v3_amx_ext.forward_range");
+        return nullptr;
+    }
+    int rc = rollout_forward_amx_from_slabs_range(
+        W, S, env_start, env_count, pos, x_pi, vf_f, u_rand, use_gcd, out_v, out_lat, out_lg, out_a, out_lp
+    );
+    return PyLong_FromLong(rc);
+}
+
+static PyObject* py_forward_row(PyObject* /*self*/, PyObject* const* args, Py_ssize_t nargs) {
+    if (nargs != 13) {
+        PyErr_SetString(PyExc_TypeError, "forward_row expects 13 arguments");
+        return nullptr;
+    }
+    const auto* W = reinterpret_cast<const ActorWeights*>(PyLong_AsVoidPtr(args[0]));
+    const auto* S = reinterpret_cast<const BufferSlabsC*>(PyLong_AsVoidPtr(args[1]));
+    int B = (int)PyLong_AsLong(args[2]);
+    int pos = (int)PyLong_AsLong(args[3]);
+    auto* x_pi = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[4]));
+    auto* vf_f = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[5]));
+    const auto* u_rand = reinterpret_cast<const float*>(PyLong_AsVoidPtr(args[6]));
+    int use_gcd = (int)PyLong_AsLong(args[7]);
+    auto* out_v = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[8]));
+    auto* out_lat = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[9]));
+    auto* out_lg = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[10]));
+    auto* out_a = reinterpret_cast<int64_t*>(PyLong_AsVoidPtr(args[11]));
+    auto* out_lp = reinterpret_cast<float*>(PyLong_AsVoidPtr(args[12]));
+    if (PyErr_Occurred()) return nullptr;
+    if (W == nullptr || S == nullptr || u_rand == nullptr || out_v == nullptr ||
+        out_lat == nullptr || out_lg == nullptr || out_a == nullptr || out_lp == nullptr) {
+        PyErr_SetString(PyExc_TypeError, "null pointer passed to v3_amx_ext.forward_row");
+        return nullptr;
+    }
+    int rc = rollout_forward_amx_from_slabs_range(
+        W, S, 0, B, pos, x_pi, vf_f, u_rand, use_gcd, out_v, out_lat, out_lg, out_a, out_lp
+    );
+    return PyLong_FromLong(rc);
+}
+
+static PyMethodDef g_v3_amx_ext_methods[] = {
+    {"forward_range", (PyCFunction)py_forward_range, METH_FASTCALL, "Zero-ctypes AMX forward_range"},
+    {"forward_row", (PyCFunction)py_forward_row, METH_FASTCALL, "Zero-ctypes AMX forward_row"},
+    {nullptr, nullptr, 0, nullptr},
+};
+
+static struct PyModuleDef g_v3_amx_ext_module = {
+    PyModuleDef_HEAD_INIT,
+    "v3_amx_ext",
+    nullptr,
+    -1,
+    g_v3_amx_ext_methods,
+};
+
+PyMODINIT_FUNC PyInit_v3_amx_ext(void) {
+    return PyModule_Create(&g_v3_amx_ext_module);
+}
+#endif
