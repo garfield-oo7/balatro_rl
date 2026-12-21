@@ -5,7 +5,8 @@ Pre-registration: `prereg.md` (with amendments 1-3). Every run, check and decisi
 and copy index, 95% interval clustered by deal). Machine: MacBook M5 Pro, AC power, 21 Dec 2026 03:01-13:20 SGT.
 
 **Status:** final for the No-AO batches, `jm_tanh` and `jm_softsign`. `jm_leaky_relu` started at 12:13 SGT under the agreed
-12:45 start cutoff and stops at 13:20 SGT without a 100M result; its partial curve is appended to `launch_log.tsv`.
+12:45 start cutoff and stopped at 13:20 SGT at 31.0M / 34.1M / 39.9M real steps, with the same fidgeting (sub-step
+share .86-.91, 133-206 moves per episode at 13:03 SGT); no 100M result. `jm_hardtanh` and `jm_silu` were not started.
 
 ## Result in one paragraph
 
