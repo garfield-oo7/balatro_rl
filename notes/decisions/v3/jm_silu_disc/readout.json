@@ -1,0 +1,490 @@
+{
+ "experiment": "v3_jm_silu_disc",
+ "code_head": "1416f548",
+ "native_sha256": "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+ "canary_verdict": "PASS",
+ "jm_silu_100m_v3_dev": {
+  "copies": {
+   "s1": {
+    "wins": 339,
+    "win_rate": 0.339,
+    "mean_blinds": 15.116,
+    "skip_blind": 4.65,
+    "joker_moves": {
+     "moves_per_game": 4.976,
+     "undos_per_game": 0.12,
+     "cap_hits_total": 10,
+     "ref_overflow_total": 0
+    },
+    "joker_order": {
+     "hands": 37754,
+     "searched": 34596,
+     "blinds_lost_after_rescue": 47,
+     "rescues": 752,
+     "on_best_order_share": 0.7541,
+     "points_lost_mean": 1094.4872,
+     "points_lost_total": 37864878.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 851,
+      "full": 33745,
+      "one": 3158
+     },
+     "incomplete": 0,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 0,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    }
+   },
+   "s2": {
+    "wins": 295,
+    "win_rate": 0.295,
+    "mean_blinds": 13.825,
+    "skip_blind": 5.655,
+    "joker_moves": {
+     "moves_per_game": 8.361,
+     "undos_per_game": 0.562,
+     "cap_hits_total": 33,
+     "ref_overflow_total": 0
+    },
+    "joker_order": {
+     "hands": 35176,
+     "searched": 32175,
+     "blinds_lost_after_rescue": 39,
+     "rescues": 625,
+     "on_best_order_share": 0.7537,
+     "points_lost_mean": 997.5628,
+     "points_lost_total": 32096582.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 1037,
+      "full": 31138,
+      "one": 3001
+     },
+     "incomplete": 0,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 0,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    }
+   },
+   "s3": {
+    "wins": 316,
+    "win_rate": 0.316,
+    "mean_blinds": 14.875,
+    "skip_blind": 4.641,
+    "joker_moves": {
+     "moves_per_game": 4.716,
+     "undos_per_game": 0.088,
+     "cap_hits_total": 3,
+     "ref_overflow_total": 0
+    },
+    "joker_order": {
+     "hands": 36780,
+     "searched": 33728,
+     "blinds_lost_after_rescue": 43,
+     "rescues": 731,
+     "on_best_order_share": 0.7425,
+     "points_lost_mean": 1147.6353,
+     "points_lost_total": 38707445.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 1273,
+      "full": 32455,
+      "one": 3052
+     },
+     "incomplete": 0,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 0,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    }
+   }
+  },
+  "pooled": {
+   "games": 3000,
+   "wins": 950,
+   "win_rate": 0.3167,
+   "copy_sd": 0.022,
+   "wilson95": [
+    0.3003,
+    0.3335
+   ],
+   "mean_blinds": 14.6053,
+   "skip_blind": 4.982,
+   "ante_boss_beaten": {
+    "1": 0.9767,
+    "2": 0.9567,
+    "3": 0.9417,
+    "4": 0.9107,
+    "5": 0.8167,
+    "6": 0.6903,
+    "7": 0.5153,
+    "8": 0.3167
+   },
+   "joker_moves": {
+    "moves_per_game": 6.0177,
+    "undos_per_game": 0.2567,
+    "cap_hits_total": 46,
+    "ref_overflow_total": 0
+   },
+   "joker_order": {
+    "hands": 109710,
+    "searched": 100499,
+    "blinds_lost_after_rescue": 129,
+    "rescues": 2108,
+    "on_best_order_share": 0.7501,
+    "points_lost_mean": 1081.2934,
+    "points_lost_total": 108668905.0,
+    "points_lost_non_finite": 0,
+    "methods": {
+     "block": 3161,
+     "full": 97338,
+     "one": 9211
+    },
+    "incomplete": 0,
+    "lost_blinds_with_incomplete": 0,
+    "skipped": 0,
+    "premise_fail": 0,
+    "premise_untested": 0,
+    "selfcheck_mismatch": 0,
+    "order_errors": 0
+   }
+  }
+ },
+ "vs_noao_silu_100m_6copies": {
+  "welch": {
+   "diff_pp": 8.3,
+   "t": 5.7788,
+   "df": 3.168,
+   "p": 0.008856
+  },
+  "deal_clustered": {
+   "diff_pp": 8.3,
+   "se_pp": 0.905,
+   "boot_95ci_pp": [
+    6.517,
+    10.083
+   ]
+  }
+ },
+ "vs_v3_noao200m_200m_tanh": {
+  "welch": {
+   "diff_pp": 4.567,
+   "t": 3.2806,
+   "df": 2.77,
+   "p": 0.052025
+  },
+  "deal_clustered": {
+   "diff_pp": 4.567,
+   "se_pp": 1.098,
+   "boot_95ci_pp": [
+    2.4,
+    6.733
+   ]
+  },
+  "matched_seeds": {
+   "s1": {
+    "jm_100m": 339,
+    "noao_200m": 274,
+    "diff_pp": 6.5,
+    "jm_only": 166,
+    "noao200_only": 101,
+    "sign_p": 8.332096982484311e-05
+   },
+   "s2": {
+    "jm_100m": 295,
+    "noao_200m": 279,
+    "diff_pp": 1.6,
+    "jm_only": 159,
+    "noao200_only": 143,
+    "sign_p": 0.388087340273229
+   },
+   "s3": {
+    "jm_100m": 316,
+    "noao_200m": 260,
+    "diff_pp": 5.6,
+    "jm_only": 179,
+    "noao200_only": 123,
+    "sign_p": 0.001509435816397222
+   }
+  },
+  "pooled_sign_test": {
+   "jm_only": 504,
+   "noao200_only": 367,
+   "p": 3.889798561224917e-06
+  }
+ },
+ "trajectories_10m": {
+  "s1": {
+   "final_steps": 99953742,
+   "max_substep_share": 0.2,
+   "buckets": [
+    {
+     "bucket_M": "0-10M",
+     "substep_share": 0.0113,
+     "moves": 0.267,
+     "cap_hits": 0.0019,
+     "train_win_rate": 0.0007,
+     "mean_ante": 3.48
+    },
+    {
+     "bucket_M": "10-20M",
+     "substep_share": 0.003,
+     "moves": 0.087,
+     "cap_hits": 0.0004,
+     "train_win_rate": 0.0071,
+     "mean_ante": 3.84
+    },
+    {
+     "bucket_M": "20-30M",
+     "substep_share": 0.016,
+     "moves": 0.553,
+     "cap_hits": 0.0212,
+     "train_win_rate": 0.0285,
+     "mean_ante": 4.77
+    },
+    {
+     "bucket_M": "30-40M",
+     "substep_share": 0.0523,
+     "moves": 2.149,
+     "cap_hits": 0.0457,
+     "train_win_rate": 0.0662,
+     "mean_ante": 5.27
+    },
+    {
+     "bucket_M": "40-50M",
+     "substep_share": 0.1058,
+     "moves": 4.656,
+     "cap_hits": 0.0755,
+     "train_win_rate": 0.11,
+     "mean_ante": 5.67
+    },
+    {
+     "bucket_M": "50-60M",
+     "substep_share": 0.0846,
+     "moves": 3.813,
+     "cap_hits": 0.0286,
+     "train_win_rate": 0.1549,
+     "mean_ante": 6.04
+    },
+    {
+     "bucket_M": "60-70M",
+     "substep_share": 0.0956,
+     "moves": 4.547,
+     "cap_hits": 0.0246,
+     "train_win_rate": 0.2061,
+     "mean_ante": 6.4
+    },
+    {
+     "bucket_M": "70-80M",
+     "substep_share": 0.0843,
+     "moves": 4.046,
+     "cap_hits": 0.0129,
+     "train_win_rate": 0.2582,
+     "mean_ante": 6.73
+    },
+    {
+     "bucket_M": "80-90M",
+     "substep_share": 0.0771,
+     "moves": 3.739,
+     "cap_hits": 0.0145,
+     "train_win_rate": 0.2882,
+     "mean_ante": 6.88
+    },
+    {
+     "bucket_M": "90-100M",
+     "substep_share": 0.0719,
+     "moves": 3.53,
+     "cap_hits": 0.0189,
+     "train_win_rate": 0.3212,
+     "mean_ante": 7.06
+    }
+   ]
+  },
+  "s2": {
+   "final_steps": 100002929,
+   "max_substep_share": 0.271,
+   "buckets": [
+    {
+     "bucket_M": "0-10M",
+     "substep_share": 0.016,
+     "moves": 0.37,
+     "cap_hits": 0.0018,
+     "train_win_rate": 0.0001,
+     "mean_ante": 3.33
+    },
+    {
+     "bucket_M": "10-20M",
+     "substep_share": 0.022,
+     "moves": 0.633,
+     "cap_hits": 0.0083,
+     "train_win_rate": 0.0067,
+     "mean_ante": 4.16
+    },
+    {
+     "bucket_M": "20-30M",
+     "substep_share": 0.0684,
+     "moves": 2.597,
+     "cap_hits": 0.0366,
+     "train_win_rate": 0.0292,
+     "mean_ante": 4.87
+    },
+    {
+     "bucket_M": "30-40M",
+     "substep_share": 0.1061,
+     "moves": 4.458,
+     "cap_hits": 0.0706,
+     "train_win_rate": 0.0589,
+     "mean_ante": 5.26
+    },
+    {
+     "bucket_M": "40-50M",
+     "substep_share": 0.0982,
+     "moves": 4.147,
+     "cap_hits": 0.0072,
+     "train_win_rate": 0.0896,
+     "mean_ante": 5.58
+    },
+    {
+     "bucket_M": "50-60M",
+     "substep_share": 0.1112,
+     "moves": 5.242,
+     "cap_hits": 0.0194,
+     "train_win_rate": 0.121,
+     "mean_ante": 5.97
+    },
+    {
+     "bucket_M": "60-70M",
+     "substep_share": 0.1054,
+     "moves": 4.976,
+     "cap_hits": 0.0128,
+     "train_win_rate": 0.1667,
+     "mean_ante": 6.31
+    },
+    {
+     "bucket_M": "70-80M",
+     "substep_share": 0.1235,
+     "moves": 6.13,
+     "cap_hits": 0.0114,
+     "train_win_rate": 0.2107,
+     "mean_ante": 6.6
+    },
+    {
+     "bucket_M": "80-90M",
+     "substep_share": 0.1127,
+     "moves": 5.622,
+     "cap_hits": 0.01,
+     "train_win_rate": 0.2455,
+     "mean_ante": 6.77
+    },
+    {
+     "bucket_M": "90-100M",
+     "substep_share": 0.1241,
+     "moves": 6.5,
+     "cap_hits": 0.0114,
+     "train_win_rate": 0.2725,
+     "mean_ante": 6.95
+    }
+   ]
+  },
+  "s3": {
+   "final_steps": 99996110,
+   "max_substep_share": 0.256,
+   "buckets": [
+    {
+     "bucket_M": "0-10M",
+     "substep_share": 0.0111,
+     "moves": 0.252,
+     "cap_hits": 0.0012,
+     "train_win_rate": 0.0007,
+     "mean_ante": 3.49
+    },
+    {
+     "bucket_M": "10-20M",
+     "substep_share": 0.0021,
+     "moves": 0.063,
+     "cap_hits": 0.0002,
+     "train_win_rate": 0.0073,
+     "mean_ante": 4.12
+    },
+    {
+     "bucket_M": "20-30M",
+     "substep_share": 0.0052,
+     "moves": 0.166,
+     "cap_hits": 0.0045,
+     "train_win_rate": 0.0214,
+     "mean_ante": 4.71
+    },
+    {
+     "bucket_M": "30-40M",
+     "substep_share": 0.0839,
+     "moves": 3.636,
+     "cap_hits": 0.1321,
+     "train_win_rate": 0.0479,
+     "mean_ante": 5.19
+    },
+    {
+     "bucket_M": "40-50M",
+     "substep_share": 0.1267,
+     "moves": 5.752,
+     "cap_hits": 0.1308,
+     "train_win_rate": 0.088,
+     "mean_ante": 5.61
+    },
+    {
+     "bucket_M": "50-60M",
+     "substep_share": 0.1099,
+     "moves": 5.136,
+     "cap_hits": 0.0406,
+     "train_win_rate": 0.1377,
+     "mean_ante": 6.05
+    },
+    {
+     "bucket_M": "60-70M",
+     "substep_share": 0.0883,
+     "moves": 4.183,
+     "cap_hits": 0.0172,
+     "train_win_rate": 0.1787,
+     "mean_ante": 6.35
+    },
+    {
+     "bucket_M": "70-80M",
+     "substep_share": 0.1354,
+     "moves": 7.073,
+     "cap_hits": 0.0577,
+     "train_win_rate": 0.2228,
+     "mean_ante": 6.67
+    },
+    {
+     "bucket_M": "80-90M",
+     "substep_share": 0.1096,
+     "moves": 5.5,
+     "cap_hits": 0.01,
+     "train_win_rate": 0.2388,
+     "mean_ante": 6.78
+    },
+    {
+     "bucket_M": "90-100M",
+     "substep_share": 0.1037,
+     "moves": 5.166,
+     "cap_hits": 0.0011,
+     "train_win_rate": 0.275,
+     "mean_ante": 6.95
+    }
+   ]
+  }
+ },
+ "training_deals_duplicates": {
+  "s1": 0,
+  "s2": 0,
+  "s3": 0
+ }
+}
