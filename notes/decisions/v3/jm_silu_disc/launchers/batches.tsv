@@ -1,0 +1,2 @@
+0	canary_jm_silu	canary_jm_silu	1 2 3	15000000	--joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95
+1	jm_silu_100m	jm_silu	1 2 3	100000000	--joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95
