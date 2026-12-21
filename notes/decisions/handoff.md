@@ -9,7 +9,9 @@
   opt-in fast SiLU, off by default and pinned off in the launchers). Astra round 1 found 5 blockers in the staged
   night and the resume path (`notes/decisions/advisor/v3_jm_heff_silu_astra_review.md`), all fixed in the next commit
   (fresh confirmation seeds 7-12, per-batch disk count, canary PASS needs complete copies, readout only on validated
-  panels, resume checkpoint must be in the run's ledger); round 2 verdict in the same folder. Waiting on the owner:
+  panels, resume checkpoint must be in the run's ledger). Round 2 found one more (the readout read stale `ckpt/` part
+  files), fixed in `178fefa7`; round 3: **PASS, 0 blockers** (`advisor/v3_jm_heff_silu_astra_review_r3.md`). Not
+  pushed. Waiting on the owner:
   (1) push and merge of the branch; (2) tonight's canary and confirmation launches (job copies need the pushed head;
   the staging smoke must rerun at that head); (3) 6 vs 6 or 9 vs 9; (4) the deletion path list in
   `notes/decisions/v3/act_jm_sweep/retention.md` (kept files are already copied to `archive/v3_act_jm_sweep/`).
