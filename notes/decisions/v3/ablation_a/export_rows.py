@@ -1,6 +1,7 @@
 """Turn a finished scripts/v3_eval.py output into data/v3/v3_dev_eval.csv rows (one per copy, then pooled).
 
-Usage: PY -I export_rows.py EVAL_OUT RECIPE TRAIN_STEPS CODE [--append data/v3/v3_dev_eval.csv], with PY the job
+Usage: PY -I export_rows.py EVAL_OUT RECIPE TRAIN_STEPS CODE [--append data/v3/v3_dev_eval.csv] [--seeds K ...]
+(--seeds: the copies' training seeds when they are not 1 2 3, passed to the panel gate), with PY the job
 copy's Python (the panel gate imports v3_eval, which needs the job's packages; a bare python3 has none).
 Without --append, prints the rows. Neither happens unless `scripts/panel_valid.py` finds the panel valid (three
 expected models with pinned identities, 1,000 V3_DEV deals each, no masked action, dead end or truncation, the
@@ -37,8 +38,8 @@ HEADER = ("recipe,copy,train_steps,block,deal_first,n,arm,wins,win_rate,win_lo95
           "median_dollars_a8_shop,model_sha256,code,evaluated_utc").split(",")
 
 
-def rows(out: Path, recipe: str, steps: int, code: str) -> list[list]:
-    s = panel_valid.validated_summary(out)   # recomputed from results.json; a stale summary.json is never read
+def rows(out: Path, recipe: str, steps: int, code: str, seeds: tuple[int, ...] | None = None) -> list[list]:
+    s = panel_valid.validated_summary(out, seeds=seeds)   # recomputed from results.json; a stale summary.json is never read
     meta = json.loads((out / "v3_eval.json").read_text())
     when = dt.datetime.fromtimestamp((out / "summary.json").stat().st_mtime, dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     res = []
@@ -80,17 +81,24 @@ def append_rows(out: Path, path: Path, new: list[list]) -> None:
 
 def main() -> None:
     a = sys.argv[1:]
-    append = None
+    append, seeds = None, None
+    if "--seeds" in a:
+        i = a.index("--seeds")
+        j = i + 1
+        while j < len(a) and a[j].isdigit():
+            j += 1
+        seeds = tuple(int(x) for x in a[i + 1:j])
+        del a[i:j]
     if "--append" in a:
         i = a.index("--append")
         append = Path(a[i + 1])
         del a[i:i + 2]
     out, recipe, steps, code = Path(a[0]), a[1], int(a[2]), a[3]
     if append:
-        append_rows(out, append, rows(out, recipe, steps, code))
+        append_rows(out, append, rows(out, recipe, steps, code, seeds))
     else:
         buf = io.StringIO()
-        csv.writer(buf).writerows(rows(out, recipe, steps, code))
+        csv.writer(buf).writerows(rows(out, recipe, steps, code, seeds))
         sys.stdout.write(buf.getvalue())
 
 

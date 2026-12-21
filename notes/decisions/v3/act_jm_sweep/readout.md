@@ -186,3 +186,21 @@ pre-fix run's log shows the same (0 and 0.155), so this is most likely how move 
    sub-step share at 10M already separated the copies tonight (`jm_tanh` s2 0.63, `jm_softsign` s1 and s3 0.77-0.79).
 4. **Not advanced:** hardtanh (-1.60 points at 100M, and behind `tanh` at every milestone) and leaky ReLU (level on
    win rate, but no better than softsign and slower).
+
+## Close-out (21 Dec 2026, about 20:15 SGT; entry 82)
+
+- **Against all nine `tanh` copies** (FP32 baseline, Run A, Run B: 22.04%, sd 1.37), `closeout_stats.json`
+  (`launchers/closeout_stats.py`): SiLU +1.32 points (copy-level Welch p 0.21, Holm 0.63; deal-level 95% CI -0.07 to
+  +2.72), softsign -0.58, leaky ReLU -0.84, hardtanh -1.91 (copy-level p 0.061, Holm 0.25; deal-level CI -3.30 to
+  -0.52, Holm 0.029).
+- **Slot-head units** (`slot_unit_probe.json`, `launchers/slot_unit_probe.py`, 3,000 steps of each copy's own play):
+  hardtanh has 81.8% of unit readings at zero gradient (`tanh` 7.5%); SiLU 0 of 64 dead units and 2.22x `tanh`'s mean
+  gradient; leaky ReLU 2.27x with no win-rate gain.
+- **Joker-moves cause.** Candidate 1 holds: Fix A's entropy bonus did not depend on how often the agent moved. A probe
+  of `jm_tanh` s1 at 35.0M (`../silu_confirm/canary_baseline_fix_a.json`) gives P(move) 0.56 where a move is offered and
+  real-action entropy 1.62 nats there against 0.59 where none is; most moves were outside the shop. The parity tests
+  that would catch candidate 2 pass at `d05902b1`. Fix: H_eff = (1 - p_M) * H_real on branch
+  `v3-jm-heff-and-silu-build` (`tests/test_v3_jm_heff.py`). Recommendation 3's pre-merge discriminating run is replaced
+  by the H_eff canary in `../silu_confirm/prereg.md`.
+- Records: rows `v3-actjm-*` in `data/jackdaw_1.3.0/v3_dev_eval.csv`; kept files in `archive/v3_act_jm_sweep/`
+  (`retention.md`).

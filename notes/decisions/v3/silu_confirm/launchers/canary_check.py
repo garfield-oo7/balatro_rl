@@ -1,0 +1,143 @@
+"""Pass/fail gates of the joker-moves H_eff canary (prereg: notes/decisions/v3/silu_confirm/prereg.md). STAGED.
+
+usage: PYTHONPATH=<job>/run/native/python <job>/run/.venvs/py-j130-fast/bin/python canary_check.py JOB OUT.json [probe_steps]
+Reads each canary copy's training log (last 5 log windows) and probes its newest model (final.zip, else its newest
+checkpoint) on its own sampled play from deals 1098950.. (outside every V3_* block). Gates, every copy:
+  G1 move/substep_share < 0.15                    (Fix A's jm_tanh: 0.27-0.63 at 7.8-12.3M real steps on s2, s3)
+  G2 move/cap_hits < 1 per episode                (Fix A: 3-14)
+  G3 Reroll share of committing actions >= 0.5 x the same copy index of Run B (No-AO tanh) at the nearest step
+  G4 probe, over every top-level decision (any phase): mean P(MoveJoker) where a move is offered < 0.5, and H_real
+     there minus H_real where none is offered < 0.5 nats. Fix A's jm_tanh s1 at 35.0M (canary_baseline_fix_a.json):
+     P(move) 0.56 and a gap of 1.0 nats, from non-shop decisions (P(move) 0.68, H_real 1.86 against 0.61).
+usage for the baseline: canary_check.py --probe-only MODEL OUT.json [probe_steps]
+Exit 0 when every gate passes for every copy, 1 otherwise; OUT.json holds every number."""
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+import torch as th
+
+JOB = Path(sys.argv[1])
+sys.path.insert(0, str(JOB / "run/scripts") if sys.argv[1] != "--probe-only" else str(Path(__file__).resolve().parents[5] / "scripts"))
+import native_env  # noqa: E402
+import v3_policy  # noqa: E402
+from sb3_contrib import MaskablePPO  # noqa: E402
+
+RUN = "v3_silucf_canary_jm_tanh"
+SEEDS = (1, 2, 3)
+RUNB_LOGS = Path.home() / "personal_projects/balatro_rl/jobs/v3noao100m_na_b1b2/run/logs"
+V3_BASE = dict(obs_version="v3", actions=2304, honest_menu=True, discard_menu=True, shop_actions=True, max_steps=1000,
+               reward_mode="v3", shop_visit_cap=30)
+KEYS = ("total_timesteps", "substep_share", "cap_hits", "moves", "Reroll", "SwapJokersLeft", "SwapJokersRight",
+        "win_rate", "mean_ante_reached")
+
+
+def windows(log: Path) -> list[dict]:
+    """One dict per SB3 log window (rows `| key | value |`)."""
+    out, cur = [], {}
+    for line in log.read_text(errors="replace").splitlines():
+        m = re.match(r"^\|\s+([A-Za-z_/]+)\s+\|\s+([-+0-9.e]+)\s+\|$", line)
+        if m and m.group(1) in KEYS:
+            cur[m.group(1)] = float(m.group(2))
+        elif line.startswith("---") and cur.get("total_timesteps") is not None:
+            out.append(cur)
+            cur = {}
+    return out
+
+
+def reroll_share(w: dict) -> float:
+    return w.get("Reroll", 0.0) / max(1e-9, 1.0 - w.get("SwapJokersLeft", 0.0) - w.get("SwapJokersRight", 0.0))
+
+
+def last5(ws: list[dict], key: str, f=None) -> float:
+    vals = [(f(w) if f else w.get(key, 0.0)) for w in ws[-5:]]
+    return float(np.mean(vals)) if vals else float("nan")
+
+
+def run_b_reroll(k: int, step: float) -> float | None:
+    logs = sorted(RUNB_LOGS.rglob(f"v3_noao100m_na_b1b2_s{k}.log"))
+    if not logs:
+        return None
+    ws = [w for w in windows(logs[0]) if "Reroll" in w]
+    near = sorted(ws, key=lambda w: abs(w["total_timesteps"] - step))[:5]
+    return float(np.mean([reroll_share(w) for w in near])) if near else None
+
+
+def newest_model(rd: Path) -> Path:
+    if (rd / "final.zip").is_file():
+        return rd / "final.zip"
+    return max((rd / "ckpt").glob("ppo_*_steps.zip"), key=lambda p: int(p.name.split("_")[1]))
+
+
+def probe(model_path: Path, steps: int) -> dict:
+    model = MaskablePPO.load(str(model_path), device="cpu")
+    pol = model.policy
+    pol.set_training_mode(False)
+    env = native_env.NativeEnv(**V3_BASE, joker_moves=True)
+    deal = 1098950
+    obs, _ = env.reset(seed=deal)
+    on, off = [], []
+    with th.no_grad():
+        for _ in range(steps):
+            mask = env.action_masks()
+            ot, _ = pol.obs_to_tensor(obs)
+            mk = th.from_numpy(mask[None]).bool()
+            if float(ot["pending"][0, 0]) > 0.5:
+                logits = pol.get_distribution(ot, action_masks=mk).distribution.logits
+                move = th.zeros_like(mk)
+                refs = ot["move_refs"][0]
+                for r in refs[refs[:, 0] > 0.5]:
+                    move[0, int(round(float(r[1])))] = True
+                move &= mk
+                real = mk & ~move
+                if real.any():
+                    h = float(v3_policy._masked_real_entropy(logits, real))
+                    p_m = float((th.softmax(logits, -1) * move).sum())
+                    (on if move.any() else off).append((p_m, h))
+            act, _ = model.predict(obs, action_masks=mask, deterministic=False)
+            obs, _, term, trunc, _ = env.step(int(act))
+            if term or trunc:
+                deal += 1
+                obs, _ = env.reset(seed=deal)
+    env.close()
+    mean = lambda xs, i: float(np.mean([x[i] for x in xs])) if xs else float("nan")  # noqa: E731
+    return {"model": str(model_path), "rows_move_offered": len(on), "rows_no_move": len(off),
+            "p_move_offered": mean(on, 0), "h_real_move_offered": mean(on, 1), "h_real_no_move": mean(off, 1)}
+
+
+def main() -> int:
+    if sys.argv[1] == "--probe-only":
+        r = probe(Path(sys.argv[2]), int(sys.argv[4]) if len(sys.argv) > 4 else 4000)
+        Path(sys.argv[3]).write_text(json.dumps(r, indent=1))
+        print(r)
+        return 0
+    out, steps = Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 4000
+    th.set_num_threads(2)
+    res, ok = {}, True
+    for k in SEEDS:
+        log = next((JOB / "run/logs/canary_jm_tanh").glob(f"{RUN}_s{k}.log"))
+        ws = windows(log)
+        step = ws[-1]["total_timesteps"]
+        c = {"real_steps": step, "substep_share": last5(ws, "substep_share"), "cap_hits": last5(ws, "cap_hits"),
+             "moves": last5(ws, "moves"), "reroll_share": last5(ws, "", reroll_share), "win_rate": last5(ws, "win_rate"),
+             "mean_ante_reached": last5(ws, "mean_ante_reached")}
+        c["run_b_reroll_share"] = run_b_reroll(k, step)
+        c["probe"] = probe(newest_model(JOB / f"run/runs/jackdaw_1.3.0/{RUN}_s{k}"), steps)
+        p = c["probe"]
+        c["gates"] = {"G1_substep_share": c["substep_share"] < 0.15,
+                      "G2_cap_hits": c["cap_hits"] < 1.0,
+                      "G3_reroll": c["run_b_reroll_share"] is not None and c["reroll_share"] >= 0.5 * c["run_b_reroll_share"],
+                      "G4_probe": p["p_move_offered"] < 0.5 and p["h_real_move_offered"] - p["h_real_no_move"] < 0.5}
+        ok &= all(c["gates"].values())
+        res[f"s{k}"] = c
+        print(f"s{k}: {json.dumps(c)}", flush=True)
+    res["verdict"] = "PASS" if ok else "FAIL"
+    out.write_text(json.dumps(res, indent=1))
+    print(f"canary {res['verdict']}")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,6 +1,14 @@
 # Handoff (updated 17 Dec 2026 by the main clean-up thread)
 
 ## Current
+- **Activation and joker-moves sweep closed (21 Dec 2026, entry 82; branch `v3-jm-heff-and-silu-build`, not pushed).**
+  SiLU in the slot head 23.37% on V3_DEV against 22.04% for nine `tanh` copies (not significant; 6-copy confirmation
+  staged in `notes/decisions/v3/silu_confirm/`). Hardtanh not advanced. Joker moves collapsed to 2.03% because Fix A's
+  entropy bonus could be farmed by moving; the branch replaces it with H_eff = (1 - p_M) * H_real and refuses to resume
+  a Fix A run. Waiting on the owner: (1) the Neon performance findings, then one Astra blocker review; (2) push and
+  merge of the branch; (3) tonight's canary and confirmation launches (job copies need the pushed head); (4) the
+  deletion path list in `notes/decisions/v3/act_jm_sweep/retention.md` (kept files are already copied to
+  `archive/v3_act_jm_sweep/`).
 - **Default training stack for new campaigns (owner, 21 Dec 2026):** Run B of the No-AO Metal NA validation
   (`notes/decisions/v3/noao100m_metal_na/readout.md`): `.venvs/py-j130-fast` with
   `BALATRO_MPS_HYBRID=1 BALATRO_AMX_ACTOR=1 BALATRO_METAL_TRAIN=1 BALATRO_PINGPONG=1 BALATRO_AMX_THREADS=2
