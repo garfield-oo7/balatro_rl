@@ -2,12 +2,13 @@
 
 usage: python3 readout.py OUT.json [JOB]
 Reads the four V3_DEV panels (noao_tanh and noao_silu, the training seeds of JOB/batches.tsv: 7-9 and 10-12) from
-each output's ckpt/*.jsonl[.gz] `row` lines (seed, won, blinds). A panel counts only with the `.VALID` marker that
-eval_batch.sh writes when ao_check, panel_valid, finalize_panel and the summary all passed; otherwise this refuses.
+each output's merged results.json[.gz], through v3_eval.game_records: the file panel_valid validated, never the
+ckpt/ part files (a restarted evaluation can leave stale parts there). A panel counts only with the `.VALID` marker
+that eval_batch.sh writes when ao_check, panel_valid, finalize_panel and the summary all passed; otherwise this
+refuses.
 Primary: two-sided Welch t-test on the 6 vs 6 per-copy win rates, alpha 0.05. Secondary: the deal-level difference
 (copies paired by seed position, mean over the 6 pairs per deal, 95% normal interval over the 1,000 deals), blinds
 beaten, the boss pass rate by ante, and each arm's copy sd. The screen's copies are not pooled in."""
-import gzip
 import json
 import math
 import re
@@ -17,6 +18,7 @@ from statistics import mean, stdev
 
 J = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home() / "personal_projects/balatro_rl/jobs/v3_silu_confirm"
 ARMS = ("noao_tanh", "noao_silu")
+sys.path.insert(0, str(J / "run/scripts"))
 
 
 def arm_seeds(arm: str) -> list[int]:
@@ -58,45 +60,44 @@ def student_t_sf(t: float, df: float) -> float:
     return min(1.0, _betai(df / 2, 0.5, df / (df + t * t)))
 
 
-def load(arm: str, seeds: list[int]) -> dict[int, dict[int, tuple[int, float]]]:
-    games: dict[int, dict[int, tuple[int, float]]] = {}
+def load(arm: str, seeds: list[int]) -> dict[int, dict[int, tuple[int, float, set]]]:
+    """{seed: {deal: (won, blinds, bosses beaten)}} from the arm's two validated results.json files."""
+    import v3_eval as ve
+    from raw_files import read_bytes
+    games: dict[int, dict[int, tuple[int, float, set]]] = {}
     outs = sorted((J / "run/eval").glob(f"v3_silucf_{arm}_s*_100M_dev"))
     bad = [o.name for o in outs if not Path(f"{o}.VALID").is_file()]
     if bad or len(outs) != 2:
         raise SystemExit(f"refused: {arm} needs 2 validated panels, found {[o.name for o in outs]}, without .VALID {bad}")
     for out in outs:
-        for f in sorted((out / "ckpt").iterdir()):
-            m = re.match(rf"v3_silucf_{arm}_s(\d+)_V3", f.name)
-            if not m:
-                continue
-            with (gzip.open if f.suffix == ".gz" else open)(f, "rt") as fh:
-                for line in fh:
-                    r = json.loads(line).get("row")
-                    if r is not None:
-                        games.setdefault(int(m.group(1)), {})[r["seed"]] = (int(r["won"]), r["blinds"])
+        data = json.loads(read_bytes(out / "results.json"))
+        want = ve.results_arm(data)
+        for r in data["results"]:
+            m = re.fullmatch(rf"v3_silucf_{arm}_s(\d+)", r["agent"])
+            assert m and r["arm"] == want, (out.name, r["agent"], r["arm"])
+            k = int(m.group(1))
+            assert k not in games, (arm, k, "in two panels")
+            recs = ve.game_records(r)
+            assert all(g["outcome"] is not None for g in recs.values()), (arm, k, "a game without game_end")
+            games[k] = {d: (int(g["row"]["won"]), g["row"]["blinds"], set(g["bosses"])) for d, g in recs.items()}
     assert sorted(games) == sorted(seeds), (arm, sorted(games), seeds)
     for k, g in games.items():
         assert len(g) == 1000, (arm, k, len(g))
     return games
 
 
-def boss_pass(g: dict[int, tuple[int, float]]) -> list[float | None]:
-    """Per ante 1-8: games that beat the boss (blinds >= 3a) over games that reached it (blinds >= 3a - 1)."""
-    out = []
-    for a in range(1, 9):
-        reached = sum(1 for _, b in g.values() if b >= 3 * a - 1)
-        out.append(sum(1 for _, b in g.values() if b >= 3 * a) / reached if reached else None)
-    return out
+def boss_pass(g: dict[int, tuple[int, float, set]]) -> list[float]:
+    """Per ante 1-8: the share of games that beat that ante's boss (v3_eval's ante_boss_beaten)."""
+    return [sum(a in b for _, _, b in g.values()) / len(g) for a in range(1, 9)]
 
 
 def main() -> None:
     seeds = {a: arm_seeds(a) for a in ARMS}
     assert len(seeds["noao_tanh"]) == len(seeds["noao_silu"]) == 6, seeds
     g = {a: load(a, seeds[a]) for a in ARMS}
-    wr = {a: [sum(w for w, _ in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
-    bl = {a: [sum(b for _, b in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
-    boss = {a: [mean(x) if (x := [v for k in seeds[a] if (v := boss_pass(g[a][k])[i]) is not None]) else None
-                for i in range(8)] for a in ARMS}
+    wr = {a: [sum(x[0] for x in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
+    bl = {a: [sum(x[1] for x in g[a][k].values()) / 1000 for k in seeds[a]] for a in ARMS}
+    boss = {a: [mean(boss_pass(g[a][k])[i] for k in seeds[a]) for i in range(8)] for a in ARMS}
     s, t = wr["noao_silu"], wr["noao_tanh"]
     v1, v2 = stdev(s) ** 2 / 6, stdev(t) ** 2 / 6
     tt = (mean(s) - mean(t)) / math.sqrt(v1 + v2)

@@ -22,6 +22,7 @@ set -- $SEEDS; OUT="eval/${RUN}_s$1-${!#}_100M_dev"
 N=$($PY scripts/machine.py | sed -n 's/.*-> \([0-9]*\) workers.*/\1/p'); N=${N:-9}; [ "$N" -gt 12 ] && N=12
 W=$(( N / 3 * 3 )); [ "$W" -lt 3 ] && W=3; C=$(( W / 3 ))
 E="$L/eval_${RUN}_$(echo $SEEDS | tr -d ' ')"
+rm -f "$OUT.VALID"   # an attempt that fails at any step below leaves no marker from an earlier attempt
 echo "$(date -u +%FT%TZ) EVAL $B block=V3_DEV models=[$MODELS] workers=$W chunks=$C $(pmset -g batt | head -1)" | tee -a logs/supervisor.log
 $PY scripts/v3_eval.py --models $MODELS --block V3_DEV --out "$OUT" --workers "$W" --chunks "$C" --fast-amx > "$E.log" 2>&1 || { echo "EVAL_FAIL $B" | tee -a logs/supervisor.log; exit 1; }
 $PY scripts/ao_check.py "$OUT" > "${E}_ao_check.txt" 2>&1; ao=$?

@@ -703,8 +703,14 @@ def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
     ledger = out / ARTIFACT_LEDGER
     if not ledger.is_file():
         p.error(f"--resume of a --policy v3 run needs its {ledger}")
-    rows = {(Path(r["file"]).name, r["sha256"]) for r in map(json.loads, ledger.read_text().splitlines())
-            if r.get("run") == out.name}
+    rows = set()
+    for line in ledger.read_text().splitlines():      # a torn last line (a save cut by a crash) names no usable file
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if r.get("run") == out.name:
+            rows.add((Path(r["file"]).name, r["sha256"]))
     zp = Path(resume)
     for f in (zp, v3t.bundle_path(zp)):
         if not f.is_file() or (f.name, zip_sha256(f)) not in rows:
