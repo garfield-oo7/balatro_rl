@@ -1,0 +1,1 @@
+0	jm_silu_200m	jm_silu	1 2 3	200000000	--joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95
