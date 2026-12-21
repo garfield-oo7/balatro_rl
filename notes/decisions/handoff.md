@@ -1,7 +1,20 @@
-# Handoff (updated 17 Dec 2026 by the main clean-up thread)
+# Handoff (updated 22 Dec 2026 after `v3_silu_confirm` close-out)
 
 ## Current
-- **Activation and joker-moves sweep closed (21 Dec 2026, entry 82; branch `v3-jm-heff-and-silu-build`, not pushed).**
+- **`v3_silu_confirm` closed and merged to `main` (22 Dec 2026, entry 83).**
+  - **6v6 SiLU vs `tanh` confirmation (`s7-s12`, 100M steps, commit `1892563d`, exact SiLU):** `noao_silu` **23.37%**
+    (1,402/6,000, sd 1.64 pp) vs `noao_tanh` **22.15%** (1,329/6,000, sd 2.17 pp) -> **+1.22 pp**, Welch `t = 1.096`,
+    `p = 0.3005` (`NOT_SEPARATED`), leading at all 8 antes. Owner adopted **`--slot-act silu`** as the default slot
+    activation for future campaigns (zero speed penalty, 9 copies averaging 23.37%, zero collapses; 80% power for
+    +1.22 pp would require 30-40 copies/arm). All 12 copies exported to `data/jackdaw_1.3.0/v3_dev_eval.csv`, entry 83
+    added, `site/results_dashboard.html` rebuilt, 385 kept files (1.64 GB) archived with SHA-256 verification to
+    `archive/v3_silu_confirm/` (`retention.md`, `delete_paths.txt` awaiting owner approval for 37.18 GB cleanup).
+  - **Joker-moves `H_eff` canary (`s1-s3`, 15M real steps): `FAIL`.** `s2` (0.077) and `s3` (0.048) passed all gates,
+    but `s1` spiked to 0.390 sub-step share / 1.086 cap hits/ep at 15M. Root cause identified in
+    `scripts/v3_buffer.py:381-385`: move sub-steps still override discounting to `gamma = 1.0, gae_lambda = 1.0`
+    (17 Dec decision). Waiting on owner decision on restoring standard discounting (`gamma = 0.99, gae_lambda = 0.95`)
+    for move sub-steps + Astra review + gated canary/100M run.
+- **Activation and joker-moves sweep closed (21 Dec 2026, entry 82; merged via `v3-jm-heff-and-silu-build`).**
   SiLU in the slot head 23.37% on V3_DEV against 22.04% for nine `tanh` copies (not significant; 6-copy confirmation
   staged in `notes/decisions/v3/silu_confirm/`). Hardtanh not advanced. Joker moves collapsed to 2.03% because Fix A's
   entropy bonus could be farmed by moving; the branch replaces it with H_eff = (1 - p_M) * H_real and refuses to resume
