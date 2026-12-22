@@ -583,6 +583,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ent-final", type=float, default=argparse.SUPPRESS)
     p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
                    "run over, the same on every nightly resume")
+    p.add_argument("--ent-schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: optional separate step "
+                   "horizon for --ent-schedule (absent: uses --schedule-steps)")
     p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
                    "False, norm_reward=True, clip_reward=10, gamma=--gamma)")
     p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
@@ -600,7 +602,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
-V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
+V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "ent_schedule_steps",
+           "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -675,11 +678,17 @@ def check_v3_args(p, args) -> None:
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
+    if hasattr(args, "ent_schedule_steps"):
+        if getattr(args, "ent_schedule", "constant") == "constant":
+            p.error("--ent-schedule-steps goes with a non-constant --ent-schedule")
+        if args.ent_schedule_steps <= 0:
+            p.error("--ent-schedule-steps must be > 0")
     for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
         moving = getattr(args, kind, "constant") != "constant"
         if moving != hasattr(args, final):
             p.error(f"--{final.replace('_', '-')} goes with a non-constant --{kind.replace('_', '-')} (and only then)")
-        if moving and getattr(args, "schedule_steps", 0) <= 0:
+        horizon = getattr(args, "ent_schedule_steps", getattr(args, "schedule_steps", 0)) if kind == "ent_schedule" else getattr(args, "schedule_steps", 0)
+        if moving and horizon <= 0:
             p.error(f"--{kind.replace('_', '-')} {getattr(args, kind)} needs --schedule-steps > 0")
     if getattr(args, "ckpt_updates", 1) < 1:
         p.error("--ckpt-updates needs N >= 1")

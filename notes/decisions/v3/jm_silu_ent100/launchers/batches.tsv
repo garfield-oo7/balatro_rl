@@ -1,0 +1,2 @@
+0	jm_silu_200m_ent100	jm200	1 2 3	200000000	--schedule-steps 200000000 --ent-schedule-steps 100000000 --keep-ckpt-at 100000000 150000000 --joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95
+1	jm_silu_300m_ent100	jm300	1 2 3	300000000	--schedule-steps 300000000 --ent-schedule-steps 100000000 --keep-ckpt-at 100000000 200000000 250000000 --joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95

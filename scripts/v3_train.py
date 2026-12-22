@@ -3,7 +3,7 @@ bundle saved at update boundaries, the exact replay on --resume, and the --stop-
 
 Data shapes:
 
-    Schedules(lr, lr_kind, lr_final, ent, ent_kind, ent_final, steps)   lr and ent_coef as functions of num_timesteps
+    Schedules(lr, lr_kind, lr_final, ent, ent_kind, ent_final, steps, ent_steps)   lr and ent_coef as functions of num_timesteps
     moves[i]: list[int]                env i's in-flight game since its reset: the agent's actions, in order
     bundle (ppo_<T>_steps.resume.pkl beside ppo_<T>_steps.zip): see `save_bundle`
 
@@ -56,22 +56,28 @@ class Schedules:
     ent_kind: str
     ent_final: float | None
     steps: int | None
+    ent_steps: int | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
 
     def ent_at(self, t: int) -> float:
-        return _value(self.ent_kind, self.ent, self.ent_final, t, self.steps)
+        horizon = self.ent_steps if self.ent_steps is not None else self.steps
+        return _value(self.ent_kind, self.ent, self.ent_final, t, horizon)
 
     def config(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if self.ent_steps is None:
+            d.pop("ent_steps", None)
+        return d
 
 
 def schedules_of(args) -> Schedules:
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
-                     steps=getattr(args, "schedule_steps", None))
+                     steps=getattr(args, "schedule_steps", None),
+                     ent_steps=getattr(args, "ent_schedule_steps", None))
 
 
 def apply_schedules(model, s: Schedules) -> None:
