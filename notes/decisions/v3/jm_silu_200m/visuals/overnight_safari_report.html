@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balatro RL · Overnight Visual Report (21–22 Dec 2026)</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --surface: #121c2e;
+    --surface-2: #18253d;
+    --border: #263652;
+    --ink: #eef4ff;
+    --muted: #a6b7d0;
+    --mint: #52e5bf;
+    --gold: #f2d36f;
+    --blue: #71baff;
+    --lilac: #c19dff;
+    --orange: #ffab76;
+    --pink: #fc859c;
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, rgba(82,229,191,0.09), transparent 60%),
+                radial-gradient(900px 500px at 85% 0%, rgba(113,186,255,0.09), transparent 60%),
+                var(--bg);
+    color: var(--ink);
+    font: 16px/1.62 var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 36px 24px 80px; }
+  header.hero {
+    background: linear-gradient(135deg, #132037 0%, #0f1a2d 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 34px 36px 30px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    margin-bottom: 28px;
+  }
+  .kicker {
+    display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    font: 600 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--mint); margin-bottom: 12px;
+  }
+  .pill {
+    background: rgba(82,229,191,0.12); border: 1px solid rgba(82,229,191,0.3);
+    color: var(--mint); padding: 3px 10px; border-radius: 999px; font-size: 11px;
+  }
+  .pill.gold { background: rgba(242,211,111,0.12); border-color: rgba(242,211,111,0.35); color: var(--gold); }
+  .pill.blue { background: rgba(113,186,255,0.12); border-color: rgba(113,186,255,0.35); color: var(--blue); }
+  .pill.pink { background: rgba(252,133,156,0.12); border-color: rgba(252,133,156,0.35); color: var(--pink); }
+  h1 { margin: 0 0 12px; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; letter-spacing: -0.025em; }
+  .subtitle { color: var(--muted); font-size: 17px; margin: 0 0 22px; max-width: 820px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+  .kpi {
+    background: rgba(11,18,32,0.55); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .kpi .label { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .kpi .val { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 2px; }
+  .kpi .sub { font-size: 13px; color: var(--muted); }
+  nav.toc {
+    display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px;
+    position: sticky; top: 10px; z-index: 20;
+    background: rgba(11,18,32,0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px;
+  }
+  nav.toc a {
+    color: var(--muted); text-decoration: none; font: 600 13px var(--sans);
+    padding: 6px 12px; border-radius: 8px; transition: all .15s;
+  }
+  nav.toc a:hover { color: var(--ink); background: var(--surface-2); }
+  section.card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    padding: 28px 30px; margin-bottom: 24px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.22);
+  }
+  .sec-num { font: 700 12px var(--mono); color: var(--mint); letter-spacing: 0.1em; text-transform: uppercase; }
+  h2 { margin: 4px 0 12px; font-size: 25px; letter-spacing: -0.02em; line-height: 1.25; }
+  h3 { margin: 18px 0 8px; font-size: 18px; color: var(--ink); }
+  p { margin: 0 0 12px; color: #c7d5ea; }
+  p strong, li strong { color: var(--ink); }
+  code {
+    font: 600 13px var(--mono); background: rgba(113,186,255,0.1);
+    border: 1px solid rgba(113,186,255,0.22); color: #cde6ff;
+    padding: 1px 6px; border-radius: 6px;
+  }
+  .callout {
+    background: var(--surface-2); border-left: 4px solid var(--mint);
+    border-radius: 10px; padding: 14px 18px; margin: 14px 0;
+  }
+  .callout.warn { border-left-color: var(--gold); }
+  .callout.pink { border-left-color: var(--pink); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .box {
+    background: rgba(11,18,32,0.52); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px 20px;
+  }
+  figure {
+    margin: 18px 0; background: #0c1424; border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px; overflow: hidden;
+  }
+  figure img { width: 100%; height: auto; display: block; border-radius: 8px; }
+  figcaption {
+    font-size: 13px; color: var(--muted); padding: 10px 6px 2px; line-height: 1.48;
+  }
+  .iframe-wrap {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: #0d1624; padding: 16px; overflow: hidden;
+  }
+  iframe.dash { width: 100%; height: 1840px; border: 0; display: block; background: transparent; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+  th, td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .scroll { overflow-x: auto; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  button.ctrl {
+    background: var(--surface-2); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 14px; font: 600 13px var(--sans); cursor: pointer;
+    transition: all .15s;
+  }
+  button.ctrl:hover, button.ctrl.active {
+    background: rgba(82,229,191,0.16); border-color: var(--mint); color: var(--mint);
+  }
+  .starve-stage {
+    background: #0c1424; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; margin-top: 12px;
+  }
+  .meter-track {
+    height: 16px; background: #1a2740; border-radius: 999px; overflow: hidden; margin: 6px 0 4px;
+    border: 1px solid var(--border);
+  }
+  .meter-fill { height: 100%; border-radius: 999px; transition: width 0.55s cubic-bezier(.22,.9,.32,1); }
+  .timeline-list { display: grid; gap: 12px; margin-top: 12px; }
+  .tl-item {
+    display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: start;
+    background: rgba(11,18,32,0.5); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+  }
+  .tl-time { font: 700 13px var(--mono); color: var(--blue); }
+  .tl-item.sleep-mark {
+    border-color: rgba(242,211,111,0.55); background: rgba(242,211,111,0.08);
+    grid-template-columns: 1fr; text-align: center; padding: 10px 14px;
+    font: 700 13px var(--mono); color: var(--gold); letter-spacing: 0.04em;
+  }
+  footer {
+    text-align: center; color: var(--muted); font-size: 13px; margin-top: 32px;
+    padding-top: 20px; border-top: 1px solid var(--border);
+  }
+  @media (max-width: 680px) {
+    .tl-item { grid-template-columns: 1fr; gap: 6px; }
+    section.card { padding: 20px 18px; }
+    header.hero { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">
+      <span>Balatro RL · Red Deck / White Stake</span>
+      <span class="pill">Report: Gemini 4 Neon</span>
+      <span class="pill blue">Visuals &amp; Animations: GPT-6.3-Astra</span>
+      <span class="pill gold">21–22 Dec 2026 (SGT)</span>
+    </div>
+    <h1>Sub-Step Discounting Unlocked Learned Joker Ordering — 31.67% at 100M, 35.93% at 200M (s1: 46.3%)</h1>
+    <p class="subtitle">
+      Everything that ran while you slept, why joker moves suddenly worked without fidgeting, a plain-language animated
+      guide to <strong>early move starvation</strong> (why <code>s2</code> and <code>s3</code> went silent at 200M),
+      and the concrete next experiments to push all three seeds toward the 50% Blue Deck bar.
+    </p>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Canary (15M · 3 copies)</div>
+        <div class="val" style="color:var(--mint)">PASS</div>
+        <div class="sub">All 3 copies &lt; 0.032 move share (old s1 failed at 0.390)</div>
+      </div>
+      <div class="kpi">
+        <div class="label">jm_silu · 100M (3 copies)</div>
+        <div class="val" style="color:var(--gold)">31.67%</div>
+        <div class="sub">+8.30 pp over 100M SiLU (p = 0.0089) · 3 of 3 moved</div>
+      </div>
+      <div class="kpi">
+        <div class="label">jm_silu · 200M Pooled</div>
+        <div class="val" style="color:var(--blue)">35.93%</div>
+        <div class="sub">1,078 / 3,000 V3_DEV wins · +8.83 pp vs 200M tanh</div>
+      </div>
+      <div class="kpi">
+        <div class="label">200M s1 (Moves Active)</div>
+        <div class="val" style="color:var(--mint)">46.3%</div>
+        <div class="sub">463 / 1,000 wins · 0 cap hits · 4.20 moves/game</div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#decisions">Decisions Needed</a>
+    <a href="#timeline">Overnight Timeline</a>
+    <a href="#scoreboard">Scoreboard &amp; Animations</a>
+    <a href="#starvation">What Is Move Starvation?</a>
+    <a href="#interactive">Interactive Dashboard</a>
+    <a href="#next">Next Steps</a>
+  </nav>
+
+  <!-- SECTION 0: DECISIONS -->
+  <section class="card" id="decisions">
+    <div class="sec-num">00 · Action Items</div>
+    <h2>Decisions Needed From You</h2>
+    <div class="grid-3">
+      <div class="box">
+        <span class="pill">Recommended: Option A</span>
+        <h3>1. Next 200M / 300M Run</h3>
+        <p><strong>Option A:</strong> Decouple entropy decay (<code>--ent-schedule-steps 100M</code>) from learning-rate decay (200M or 300M) so all 3 seeds wake up joker moves like <code>s1</code> did (~2 h 15 m for 200M).</p>
+        <p><strong>Option B:</strong> Continue the 3 already-unlocked <code>jm_silu_100m</code> copies for +100–200M steps.</p>
+        <p><strong>Option C:</strong> Pause training and close out first.</p>
+      </div>
+      <div class="box">
+        <span class="pill blue">Recommended: Option A</span>
+        <h3>2. Default Recipe &amp; Merge</h3>
+        <p><strong>Option A:</strong> Adopt <code>jm_silu</code> (<code>--joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95</code>) as the new v3 default, export both runs to CSV + lab notebook + results page, and merge into <code>main</code>.</p>
+        <p><strong>Option B:</strong> Wait to merge until the decoupled-entropy 200M run finishes.</p>
+      </div>
+      <div class="box">
+        <span class="pill gold">192 GiB Free on SSD</span>
+        <h3>3. Disk Housekeeping</h3>
+        <p>Both overnight job folders (<code>jobs/v3_jm_silu_disc</code> ~10 GB and <code>jobs/v3_jm_silu_200m</code> ~18.6 GB) are untouched and waiting on your approval. Recommended: keep them until close-out exports are verified, then archive finals and clean up.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1: OVERNIGHT TIMELINE -->
+  <section class="card" id="timeline">
+    <div class="sec-num">01 · Full Night Chronology</div>
+    <h2>What Ran Yesterday Night (Before &amp; After You Slept)</h2>
+    <p>Every run executed natively on the MacBook M5 Pro on AC power (77–80%), with zero crashes, zero guard stops, zero scripted play, and <code>.VALID</code> exact-FP32 <code>V3_DEV</code> evaluations.</p>
+    <div class="timeline-list">
+      <div class="tl-item">
+        <div class="tl-time">23:16 – 03:17 SGT<br><span style="color:var(--muted);font-weight:500">Before sleep</span></div>
+        <div><strong>1. <code>v3_silu_confirm</code> (6v6 SiLU vs tanh + old H_eff canary):</strong> Old joker-move canary <code>canary_jm_tanh</code> <strong>FAILED</strong> on <code>s1</code> (0.390 fidgeting share). Meanwhile 6 fresh SiLU copies scored <strong>23.37%</strong> vs 6 tanh copies at <strong>22.15%</strong> (+1.22 pp, consistent across all 8 antes). You adopted SiLU and approved testing sub-step discounting.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-time">04:51 – 05:02 SGT<br><span style="color:var(--muted);font-weight:500">Before sleep</span></div>
+        <div><strong>2. <code>canary_jm_silu</code> (3 × 15M, sub-step discounting γ=0.997, λ=0.95):</strong> Clean <strong>PASS</strong> on every gate and every seed in 10 minutes (<code>substep_share</code> 0.0013 / 0.0317 / 0.0036 vs 0.15 limit; 0–0.003 cap hits/ep). Automatically unlocked Batch 1.</div>
+      </div>
+      <div class="tl-item sleep-mark">🌙 &nbsp; YOU WENT TO SLEEP (~05:15 SGT) — OVERNIGHT AUTONOMOUS WATCH BEGAN &nbsp; 🌙</div>
+      <div class="tl-item">
+        <div class="tl-time">05:02 – 06:07 SGT<br><span style="color:var(--mint);font-weight:700">While asleep</span></div>
+        <div><strong>3. <code>jm_silu_100m</code> (3 × 100M real steps + V3_DEV eval):</strong> Finished in 64 min + 1 min eval. All 3 seeds kept moves cleanly active (4.7–8.4 moves/game) and scored <strong>31.67%</strong> (<code>s1</code> 33.9%, <code>s2</code> 29.5%, <code>s3</code> 31.6%) — crushing 100M SiLU by <strong>+8.30 pp</strong> (<code>p = 0.0089</code>) and beating 200M tanh (27.10%) in half the steps.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-time">06:12 – 08:29 SGT<br><span style="color:var(--mint);font-weight:700">While asleep</span></div>
+        <div><strong>4. <code>jm_silu_200m</code> (Optional 3 × 200M + 100M/150M/200M evals):</strong> Triggered automatically because 100M cleared every sharpened gate and was still climbing +3 pp per 10M steps. Finished in 125 min (eval done 08:19 SGT; 100M &amp; 150M milestones + readout committed 08:29 SGT). Pooled <strong>35.93%</strong>: <strong><code>s1</code> hit 46.3%</strong> (0 cap hits!), while <code>s2</code> (31.1%) and <code>s3</code> (30.4%) hit <em>early move starvation</em>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: SCOREBOARD & ANIMATIONS -->
+  <section class="card" id="scoreboard">
+    <div class="sec-num">02 · Visual Results &amp; Animations (GPT-6.3-Astra)</div>
+    <h2>The Big Picture: Scoreboard, Joker-Swap Mechanics &amp; Learning Race</h2>
+
+    <figure>
+      <img src="fig1_overnight_scoreboard.png" alt="V3_DEV win rate scoreboard across recipes">
+      <figcaption><strong>Figure 1 (Scoreboard):</strong> Every dot is one independently trained copy evaluated on the exact same 1,000 <code>V3_DEV</code> deals. Notice how <code>JM SiLU · 100M</code> jumped +8.30 pp with tight agreement across all 3 seeds, while <code>JM SiLU · 200M</code> split cleanly into <code>s1</code> (46.3%, moves active) vs <code>s2</code>/<code>s3</code> (31.1% / 30.4%, moves starved). The 50% Blue Deck bar requires two consecutive runs on the separate 300-deal panel.</figcaption>
+    </figure>
+
+    <div class="grid-2">
+      <figure>
+        <img src="anim2_joker_discount_explainer.gif" alt="Animated Balatro joker reordering under gamma 1.0 vs gamma 0.997">
+        <figcaption><strong>Animation 1 (Why <code>γ = 0.997</code> stops fidgeting):</strong> Under old <code>γ = 1.0</code>, shuffling jokers back and forth kept 100% of the next action's reward — creating pointless fidget loops. A tiny 0.3% discount per sub-step (<code>γ = 0.997</code>) makes useless loops lose value while rewarding one crisp move that puts <code>+Mult</code> left of <code>×Mult</code> and <code>Blueprint</code> next to <code>Cavendish</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="anim1_learning_curve_race.gif" alt="Animated 0 to 200M learning curve and move share race">
+        <figcaption><strong>Animation 2 (0 → 200M live race):</strong> Watch the shaded <strong>20–40M window</strong> in the lower panel. All three 100M copies wake up joker moves there; on the 200M schedule, only <code>s1</code> breaks through (and rockets to 46.3% V3_DEV!) while <code>s2</code> and <code>s3</code> flatline near 0%.</figcaption>
+      </figure>
+    </div>
+
+    <figure>
+      <img src="fig2_ante_survival_and_joker_order.png" alt="Ante 1 to 8 survival funnel and joker decision metrics">
+      <figcaption><strong>Figure 2 (Where the wins come from):</strong> Through Ante 4, every agent survives ~91–93% of runs. The gap explodes at <strong>Antes 6, 7, and 8</strong> — right where multiplicative joker scaling decides the run. Active joker reordering cut blinds lost to bad order nearly in half (<code>43–48</code> per 1,000 games vs <code>75–88</code>) and slashed jokers accidentally eaten by Ceremonial Dagger on <code>s1</code> down to just <strong>2 in 1,000 games</strong>.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 3: MOVE STARVATION DEEP DIVE -->
+  <section class="card" id="starvation">
+    <div class="sec-num">03 · Deep Dive (Requested Explainer)</div>
+    <h2>What Is Move Starvation? How It Happens &amp; What It Does to the Model</h2>
+    <p>
+      The single most important scientific discovery from the 200M run was why <code>s1</code> soared to <strong>46.3%</strong>
+      while <code>s2</code> (<strong>31.1%</strong>) and <code>s3</code> (<strong>30.4%</strong>) stopped moving jokers almost
+      entirely. This phenomenon is called <strong>early action starvation</strong> (or <em>move starvation</em>).
+    </p>
+
+    <div class="grid-3">
+      <div class="box">
+        <span class="pill pink">1. What is it?</span>
+        <h3>An Action Head Goes Permanently Asleep</h3>
+        <p>In PPO, the neural network outputs a probability for every legal action. <strong>Starvation</strong> happens when the probability of picking a joker move (<code>P(MoveJoker)</code>) gets pushed down so close to zero — around <strong>0.01%</strong> — early in training that the agent almost never samples a move again for the rest of the 200M run.</p>
+      </div>
+      <div class="box">
+        <span class="pill gold">2. How does it happen?</span>
+        <h3>A 3-Step Early Feedback Loop</h3>
+        <p><strong>Step A (0–25M):</strong> Early policies don't yet build late-game <code>xMult</code> or <code>Blueprint</code> combos, so moving jokers gives zero immediate score gain.<br>
+        <strong>Step B (Slow 200M decay):</strong> Two downward forces push <code>P(Move)</code> down: sub-step discounting (<code>γ=0.997</code>) and the <code>H_eff = (1 − p_M)·H_real</code> entropy bonus (which penalizes move probability in proportion to <code>ent_coef</code>). Stretching <code>ent_coef</code> over 200M kept that penalty near maximum twice as long.<br>
+        <strong>Step C (Silence lock-in):</strong> By 25M, <code>s2</code> and <code>s3</code> had pushed <code>MoveJoker</code> logits so negative that moves were almost never tried. With zero move samples in rollouts, PPO receives zero positive gradients to wake the move head back up — even once the agent reaches Ante 7–8 where moving would win the game.</p>
+      </div>
+      <div class="box">
+        <span class="pill blue">3. What does it do to the model?</span>
+        <h3>Healthy Play, Capped Ceiling (−15.5 pp)</h3>
+        <p>Starvation <strong>does not crash or corrupt the model</strong>. Both starved copies learned strong card play, shop economy, and SiLU representations — scoring <strong>31.1%</strong> and <strong>30.4%</strong> (+3.8 pp better than 200M <code>tanh</code>!).<br>
+        Instead, it <strong>silently turns a joker-move model into a fixed-order model</strong>: losing nearly <strong>2× more blinds</strong> to bad joker order (<strong>84–92</strong> vs <strong>48</strong>), feeding <strong>7–13</strong> jokers to Ceremonial Dagger (vs <strong>2</strong> on <code>s1</code>), and leaving ~15 pp of win rate unused.</p>
+      </div>
+    </div>
+
+    <!-- Interactive animated Starvation Simulator -->
+    <div class="starve-stage">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <strong style="font-size:15px">Interactive Starvation Simulator — Click a stage or press Auto-Play</strong>
+        <div class="btn-row" style="margin:0">
+          <button class="ctrl active" data-stage="0">Stage 1 · 0–10M (Start)</button>
+          <button class="ctrl" data-stage="1">Stage 2 · 20–40M (Bifurcation)</button>
+          <button class="ctrl" data-stage="2">Stage 3 · 60–200M (Lock-in)</button>
+          <button class="ctrl" id="starveAuto">▶ Auto-Play</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px">
+        <div class="box" style="border-color:rgba(82,229,191,0.35)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <strong style="color:var(--mint)">200M s1 · Escaped Starvation</strong>
+            <span id="s1Badge" style="font:700 13px var(--mono);color:var(--mint)"></span>
+          </div>
+          <div class="meter-track"><div id="s1Bar" class="meter-fill" style="background:var(--mint)"></div></div>
+          <div id="s1Desc" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
+        </div>
+        <div class="box" style="border-color:rgba(255,171,118,0.35)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline">
+            <strong style="color:var(--orange)">200M s2 &amp; s3 · Starved Early</strong>
+            <span id="s23Badge" style="font:700 13px var(--mono);color:var(--orange)"></span>
+          </div>
+          <div class="meter-track"><div id="s23Bar" class="meter-fill" style="background:var(--orange)"></div></div>
+          <div id="s23Desc" style="font-size:13px;color:var(--muted);margin-top:6px"></div>
+        </div>
+      </div>
+      <div id="stageExplain" class="callout warn" style="margin:14px 0 0;font-size:14px"></div>
+    </div>
+
+    <div class="scroll" style="margin-top:16px">
+      <table>
+        <thead>
+          <tr>
+            <th>200M Copy</th>
+            <th>Move Status</th>
+            <th>V3_DEV Win Rate</th>
+            <th>Moves / Game</th>
+            <th>Cap Hits (1k games)</th>
+            <th>On Best Order</th>
+            <th>Blinds Lost After Rescue</th>
+            <th>Dagger Eaten</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong style="color:var(--mint)">jm_silu_200m · s1</strong></td>
+            <td><span class="pill">Active</span></td>
+            <td><strong style="color:var(--mint)">46.3%</strong></td>
+            <td>4.20</td>
+            <td><strong>0</strong></td>
+            <td><strong>72.0%</strong></td>
+            <td><strong>48</strong></td>
+            <td><strong>2</strong></td>
+          </tr>
+          <tr>
+            <td><strong style="color:var(--orange)">jm_silu_200m · s2</strong></td>
+            <td><span class="pill pink">Starved</span></td>
+            <td>31.1%</td>
+            <td>0.02</td>
+            <td>1</td>
+            <td>68.4%</td>
+            <td>92</td>
+            <td>7</td>
+          </tr>
+          <tr>
+            <td><strong style="color:var(--lilac)">jm_silu_200m · s3</strong></td>
+            <td><span class="pill pink">Starved</span></td>
+            <td>30.4%</td>
+            <td>0.03</td>
+            <td>1</td>
+            <td>67.3%</td>
+            <td>84</td>
+            <td>13</td>
+          </tr>
+          <tr>
+            <td><strong>v3_noao200m (tanh, 3-seed mean)</strong></td>
+            <td>Disabled (no moves)</td>
+            <td>27.1%</td>
+            <td>off</td>
+            <td>—</td>
+            <td>67.4%</td>
+            <td>78</td>
+            <td>16</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure>
+      <img src="fig3_entropy_starvation_and_next_steps.png" alt="Entropy decay curves and observed move share trajectories">
+      <figcaption><strong>Figure 3 (The root cause &amp; Option A fix):</strong> Left: stretching <code>ent_coef</code> from 100M to 200M kept the downward pressure on moves elevated through 20–40M. Right: in raw 2M-step training logs, all three 100M seeds rose cleanly above 5–12% move share during 20–40M, whereas on the 200M schedule <code>s2</code> and <code>s3</code> stayed glued to zero while <code>s1</code> broke out at ~45M and stayed rock-steady around 9–10% all the way to 200M.</figcaption>
+    </figure>
+  </section>
+
+  <!-- SECTION 4: INTERACTIVE DASHBOARD -->
+  <section class="card" id="interactive">
+    <div class="sec-num">04 · Interactive Explorer (GPT-6.3-Astra)</div>
+    <h2>Play With the Live Animations &amp; 0 → 200M Scrubber</h2>
+    <p>Use the tabs, card pause toggle, and step scrubber below to explore every milestone from last night interactively.</p>
+    <div class="iframe-wrap">
+      <iframe class="dash" src="overnight_visual_story.html" title="Interactive overnight Balatro RL visual dashboard"></iframe>
+    </div>
+  </section>
+
+  <!-- SECTION 5: NEXT STEPS -->
+  <section class="card" id="next">
+    <div class="sec-num">05 · Roadmap to 50% (Blue Deck Gate)</div>
+    <h2>Planned Next Steps (Awaiting Your Go-Ahead)</h2>
+    <div class="callout">
+      <strong>Why we are excited — and why we stay disciplined:</strong> A single copy (<code>s1</code>) hit <strong>46.3%</strong> on <code>V3_DEV</code> and was still gaining <strong>+11.9 pp</strong> between 150M and 200M. Under project rules, moving to Blue Deck requires <strong>50%+ across all training seeds</strong> on the separate 300-deal panel in <strong>two evaluations in a row</strong>. Our next step is turning <code>s1</code>'s 46% ceiling into a reliable <strong>3-of-3 seed</strong> result.
+    </div>
+    <div class="grid-2">
+      <div class="box">
+        <h3>Recommended Next Test: Option A (Decoupled Entropy)</h3>
+        <p>Add a tiny, clean flag <code>--ent-schedule-steps 100000000</code> while keeping <code>--schedule-steps 200000000</code> (or 300M) for the learning rate. That reproduces the exact 0–100M entropy curve where <strong>3 of 3 seeds unlocked joker moves</strong>, then holds <code>ent_coef = 0.005</code> while the network keeps improving through 200M–300M.</p>
+        <p style="font-size:13px;color:var(--muted)">Zero scripts, zero reward shaping, ~2 h 15 m on MacBook M5 Pro for 3 × 200M (or ~3 h 20 m for 3 × 300M).</p>
+      </div>
+      <div class="box">
+        <h3>Alternative: Option B (Continue From 100M)</h3>
+        <p>Start 3 copies from the already-unlocked <code>jm_silu_100m</code> checkpoints (where all 3 copies already average 31.67% and move jokers cleanly) and train another +100M–200M steps with a fresh learning-rate anneal and <code>ent_coef = 0.005</code>. Fast sanity check, though slightly less clean than a single from-scratch recipe.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Written by <strong>Gemini 4 Neon</strong> · Charts &amp; Animations by <strong>GPT-6.3-Astra</strong> ·
+    Commit head <code>1416f548</code> · Native module <code>8226a973</code> (jackdaw 1.3.0) · All metrics verified directly from committed <code>readout.json</code> &amp; raw training logs.
+  </footer>
+
+</div>
+
+<script>
+const stages = [
+  {
+    s1Pct: 18, s1Badge: "substep_share ~1.0% · testing moves",
+    s1Desc: "In the first 10M steps, s1 tries occasional random joker moves (~0.2/ep). Move probability is small but still alive.",
+    s23Pct: 16, s23Badge: "substep_share ~0.6% · testing moves",
+    s23Desc: "s2 and s3 start almost identically to s1 (~0.13 moves/ep) before the slow 200M entropy schedule pulls them down.",
+    explain: "<strong>Stage 1 (0–10M steps):</strong> All three copies start from scratch with similar early play (~0.3–0.5% train win rate). None of them has built late-game xMult or Blueprint synergies yet, so moving jokers gives zero reward so far."
+  },
+  {
+    s1Pct: 48, s1Badge: "substep_share 0.6% → 7.5% · BREAKOUT!",
+    s1Desc: "s1 keeps sampling moves just often enough to discover +Mult-before-xMult and Blueprint swaps around 40–50M. Positive TD advantages overcome the 0.997 discount and H_eff.",
+    s23Pct: 2, s23Badge: "substep_share 0.0001 · STARVED!",
+    s23Desc: "Because ent_coef stayed near 0.028 across 0–40M on the 200M schedule, H_eff + γ=0.997 pushed MoveJoker logits deeply negative. By 25M, P(Move) collapses to ~0.0001.",
+    explain: "<strong>Stage 2 (20–40M steps — The Bifurcation):</strong> This is the decisive fork in the road. Under the 100M schedule, ent_coef had already dropped enough for all 3 seeds to break out. Under the slower 200M schedule, only s1 survived the early downward pressure; s2 and s3 went silent."
+  },
+  {
+    s1Pct: 62, s1Badge: "9.5% move share · 46.3% V3_DEV (0 cap hits)",
+    s1Desc: "From 60M to 200M, s1 holds rock-steady at 4.2 moves/game, cuts order-lost blinds to 48, feeds only 2 jokers to Dagger, and rockets to 46.3%!",
+    s23Pct: 1, s23Badge: "0.04% move share · 30.8% V3_DEV (fixed-order cap)",
+    s23Desc: "Without sampled moves in PPO rollouts, the move head receives almost zero gradient for the remaining 160M steps. s2 (31.1%) and s3 (30.4%) still improve via SiLU + card/shop play, but never unlock the +15 pp joker-ordering boost.",
+    explain: "<strong>Stage 3 (60–200M steps — Self-Reinforcing Lock-in):</strong> Starvation is self-reinforcing in on-policy RL (PPO): an action you never sample can never prove its value. Option A fixes this directly by letting ent_coef decay over 100M (like jm_silu_100m, where 3/3 copies unlocked moves) while keeping LR on a 200M/300M schedule."
+  }
+];
+let curStage = 0, autoTimer = null;
+const btns = [...document.querySelectorAll('button.ctrl[data-stage]')];
+function renderStage(idx) {
+  curStage = idx;
+  btns.forEach((b, i) => b.classList.toggle('active', i === idx));
+  const st = stages[idx];
+  document.getElementById('s1Bar').style.width = st.s1Pct + '%';
+  document.getElementById('s1Badge').textContent = st.s1Badge;
+  document.getElementById('s1Desc').textContent = st.s1Desc;
+  document.getElementById('s23Bar').style.width = st.s23Pct + '%';
+  document.getElementById('s23Badge').textContent = st.s23Badge;
+  document.getElementById('s23Desc').textContent = st.s23Desc;
+  document.getElementById('stageExplain').innerHTML = st.explain;
+}
+btns.forEach(b => b.addEventListener('click', () => {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; document.getElementById('starveAuto').textContent = '▶ Auto-Play'; }
+  renderStage(+b.dataset.stage);
+}));
+document.getElementById('starveAuto').addEventListener('click', () => {
+  const btn = document.getElementById('starveAuto');
+  if (autoTimer) {
+    clearInterval(autoTimer); autoTimer = null; btn.textContent = '▶ Auto-Play';
+  } else {
+    btn.textContent = '⏸ Pause';
+    autoTimer = setInterval(() => renderStage((curStage + 1) % stages.length), 2600);
+  }
+});
+renderStage(0);
+</script>
+</body>
+</html>

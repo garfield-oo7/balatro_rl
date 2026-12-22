@@ -1,6 +1,18 @@
-# Handoff (updated 22 Dec 2026 after `v3_silu_confirm` close-out)
+# Handoff (updated 22 Dec 2026 after `v3_jm_silu_disc` & `v3_jm_silu_200m` close-out, entry 84)
 
 ## Current
+- **`v3_jm_silu_disc` (100M) and `v3_jm_silu_200m` (200M) closed out (22 Dec 2026, entry 84).**
+  - **Canary (`canary_jm_silu`, 15M): `PASS`** on all 3 seeds (`substep_share` 0.0013–0.0317 vs `< 0.15`).
+  - **`jm_silu_100m` (3 × 100M, `1416f548`, exact SiLU):** **31.67%** V3_DEV (950/3,000; `s1` 33.9%, `s2` 29.5%, `s3`
+    31.6%, sd 2.20 pp, `.VALID`) — **+8.30 pp** over 100M `noao_silu` (`p = 0.0089`), `on_best_order_share` `66.8% →
+    75.0%`, order-lost blinds `-43%` (`75.2 → 43.0/1k`). Adopted as new v3 default.
+  - **`jm_silu_200m` (3 × 200M, `1416f548`, exact SiLU):** **35.93%** V3_DEV pooled (1,078/3,000, `.VALID`; `+8.83 pp`
+    vs 200M `tanh`): **`s1` hit 46.3%** (`0` cap hits, `4.20` moves/g, climbing +11.9 pp 150M→200M), while `s2` (31.1%)
+    and `s3` (30.4%) hit **early move starvation** (`0.02` moves/g) under the slow 200M `ent_coef` decay.
+  - **Next campaign (owner-approved, 22 Dec 12:35 SGT):** Add `--ent-schedule-steps` to decouple entropy decay (100M)
+    from LR decay (200M/300M), review with GPT-6.3-Astra, merge to `main`, and run **gated 3×200M → 3×300M**
+    (`v3_jm_silu_ent100`) immediately once built/exported (pending AC power check). Job folders `jobs/v3_jm_silu_disc`
+    and `jobs/v3_jm_silu_200m` kept until owner approves archival/deletion.
 - **`v3_silu_confirm` closed and merged to `main` (22 Dec 2026, entry 83).**
   - **6v6 SiLU vs `tanh` confirmation (`s7-s12`, 100M steps, commit `1892563d`, exact SiLU):** `noao_silu` **23.37%**
     (1,402/6,000, sd 1.64 pp) vs `noao_tanh` **22.15%** (1,329/6,000, sd 2.17 pp) -> **+1.22 pp**, Welch `t = 1.096`,
