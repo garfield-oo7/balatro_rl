@@ -1,0 +1,47 @@
+{
+ "batch": "jm_silu_200m_ent100",
+ "run": "v3_ent100_jm200",
+ "valid_marker": true,
+ "guard_stopped": null,
+ "pooled_win_rate": 0.399,
+ "active_move_copies": 3,
+ "copies": {
+  "s1": {
+   "final_zip": true,
+   "win_rate": 0.415,
+   "moves_per_game": 5.119,
+   "cap_hits_per_game": 0.0,
+   "train_last5_substep_share": 0.09768,
+   "active_moves": true,
+   "no_fidget": true,
+   "no_collapse": true
+  },
+  "s2": {
+   "final_zip": true,
+   "win_rate": 0.369,
+   "moves_per_game": 4.681,
+   "cap_hits_per_game": 0.0,
+   "train_last5_substep_share": 0.10076,
+   "active_moves": true,
+   "no_fidget": true,
+   "no_collapse": true
+  },
+  "s3": {
+   "final_zip": true,
+   "win_rate": 0.413,
+   "moves_per_game": 6.339,
+   "cap_hits_per_game": 0.005,
+   "train_last5_substep_share": 0.12840000000000001,
+   "active_moves": true,
+   "no_fidget": true,
+   "no_collapse": true
+  }
+ },
+ "gates": {
+  "G0_complete_valid": true,
+  "G1_no_fidget": true,
+  "G2_starvation_fixed_ge2": true,
+  "G3_pooled_ge_36pct_no_collapse": true
+ },
+ "verdict": "PASS"
+}
