@@ -567,7 +567,7 @@ footer.page-foot {
 .e100 .ev-felt :is(.ev-note,.ev-label,.ev-axis) { color:#cfebdf }
 .e100 .ev-felt svg { color:#fff9e6 }
 .e100 .ev-felt button { background:#fae9b6; color:#17392d; border-color:#dfc787 }
-.e100 .ev-raceplot { cursor:crosshair; touch-action:pan-y }
+.e100 .ev-raceplot { touch-action:pan-y }
 .e100 .ev-heading, .e100 .ev-ranking { display:grid; grid-template-columns:1fr 54px 54px; align-items:center; gap:8px; text-align:right }
 .e100 .ev-heading { padding-bottom:4px }
 .e100 .ev-ranking { padding-block:9px; border-top:1px solid var(--line) }
@@ -589,7 +589,6 @@ footer.page-foot {
 .e100 .ev-hud>div { background:var(--bg); padding:12px }
 .e100 .ev-hud strong { display:block; font:600 clamp(15px,1.3vw,21px)/1.5 var(--mono) }
 .e100 .ev-plot { margin-top:12px; touch-action:pan-y }
-.e100 .ev-plot[data-scrub] { cursor:crosshair }
 .e100 .ev-spark { margin-top:6px }
 .e100 .ev-rail { align-items:center }
 .e100 .ev-sliders { display:grid; gap:8px 20px; grid-template-columns:1fr 1fr }
@@ -1378,8 +1377,8 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
         <div class="ev-row ev-between"><div>${label('V3_DEV · Boss survival')}${title('<span data-ante></span>')}</div>
         ${button('↻ Replay race', 'replay')}</div>
         <div class="ev-raceplot"></div>
-        <input type="range" min="1" max="${last}" value="${last}" aria-label="Inspect Boss ante">
-        ${note('Drag to inspect an ante. Focus a scoreboard row to follow one run.')}</div>
+        <input type="range" min="1" max="${last}" step="1" value="${last}" aria-label="Inspect Boss ante">
+        ${note('Use the slider to inspect an ante. Hover or focus a scoreboard row to follow one run.')}</div>
       <div class="ev-box" style="--goal:${(100 * goal) / extent}%">
         ${label('Finish line · Wilson 95% intervals')}${title('Win rate · Ante ' + last)}
         <div class="ev-heading ev-note"><span>Run / interval</span><span data-at></span><span>Final</span></div>
@@ -1430,7 +1429,7 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
     size(plot, (w) => {
       const h = w < 470 ? 270 : 448;
       chart = frame(w, h, antes, [20, 40, 60, 80, 100], { xf: String, yf: pctInt, grid: '#ffffff35', right: 16 });
-      const { x, y, axes, top, bottom, read } = chart;
+      const { x, y, axes, top, bottom } = chart;
       plot.innerHTML = svg(
         w,
         h,
@@ -1453,7 +1452,6 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
             .join(''),
       );
       lanes = all(plot, '.ev-lane').map((g) => ({ token: $(g, '.ev-token'), clip: $(g, 'rect'), g }));
-      plot.onpointermove = plot.onpointerdown = (e) => seek(1 + Math.round(read(e) * (last - 1)));
       paint(position);
     });
     cards.forEach((card, i) => {
@@ -1512,7 +1510,7 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
     el.innerHTML = `<div class="ev-stack"><div class="ev-box ev-stack">
       <div class="ev-row">
         ${button('▶ Play', 'play', 'ev-main')}${button('1×', 'speed')}
-        <label class="ev-grow">${label('Training steps · 0 to ' + max + 'M')}<input type="range" min="0" max="${max}" aria-label="Training steps in millions"></label>
+        <label class="ev-grow">${label('Training steps · 0 to ' + max + 'M')}<input type="range" min="0" max="${max}" step="1" aria-label="Training steps in millions"></label>
         <select aria-label="Seed mode"><option>Recipe mean</option><option>Individual seeds · s1 / s2 / s3</option></select>
       </div>
       <div class="ev-row">${runs.map((r, i) => button(dot(r.c) + r.name + (r === ref ? ' · ' + pct(r.pooled_wr) : ' · ent100'), i, 'ev-key')).join('')}
@@ -1585,7 +1583,7 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
         h = w < 420 ? 240 : 296;
       const kl = key === 'approx_kl',
         wr = key === 'win_rate';
-      const { x, y, axes, band, top, bottom, read } = frame(w, h, timeline(w, max), ticks, {
+      const { x, y, axes, band, top, bottom } = frame(w, h, timeline(w, max), ticks, {
         left: kl ? 48 : 38,
         right: kl ? 36 : 22,
         yf: wr ? pctInt : String,
@@ -1650,9 +1648,6 @@ window.ENT100_DATA = {"meta":{"experiment":"v3_jm_silu_ent100","date":"2026-12-2
           const v = j > 0 ? b + ((pts[j][1] - b) * (step - a)) / (pts[j][0] - a) : b;
           d.setAttribute('cy', y(v));
         });
-      };
-      target.onpointerdown = target.onpointermove = (e) => {
-        if (e.type === 'pointerdown' || e.buttons) seek(Math.round(read(e) * max));
       };
       panel.move();
     }
