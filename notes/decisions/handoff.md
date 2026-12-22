@@ -1,6 +1,26 @@
-# Handoff (updated 22 Dec 2026 after `v3_jm_silu_disc` & `v3_jm_silu_200m` close-out, entry 84)
+# Handoff (updated 22 Dec 2026 after `v3_jm_silu_ent100` close-out, entry 85)
 
 ## Current
+- **`v3_jm_silu_ent100` (gated 3×200M → 3×300M, `--ent-schedule-steps 100M`) closed out (22 Dec 2026, entry 85).**
+  - **Batch 0 (`jm_silu_200m_ent100`, 3 × 200M, `b407d365`, exact SiLU):** **39.90%** V3_DEV (1,197/3,000; `s1` 41.5%,
+    `s2` 36.9%, `s3` 41.3%, sd 2.60 pp, `.VALID`) — **new 3-seed project record** (`+3.97 pp` vs `jm_silu_200m`,
+    `p = 9.89e-5`; `+8.23 pp` vs `jm_silu_100m`, `p = 4.71e-16`; `+12.80 pp` vs `v3_noao200m`, `p = 2.16e-38`).
+    Milestones: 100M `25.43%` → 150M `33.87%` → 200M `39.90%`. Passed all 4 gates in `gate_200m.py`.
+  - **Batch 1 (`jm_silu_300m_ent100`, 3 × 300M, `b407d365`, exact SiLU):** **38.10%** V3_DEV (1,143/3,000; `s1` 38.7%,
+    `s2` 38.8%, `s3` 36.8%, sd 1.13 pp, `.VALID`) — `-1.80 pp` vs Batch 0 (`p = 0.0645`). Milestones: 100M `24.50%` →
+    200M `32.70%` → 250M `37.07%` → 300M `38.10%`.
+  - **Mechanism:** `6/6` seeds unlocked joker moves (`75.1%` / `74.8%` best joker order, only 5 and 11 cap hits in 3k
+    games), confirming `--ent-schedule-steps 100M` eliminated permanent move starvation. However, flooring
+    `ent_coef = 0.005` at 100M collapsed policy entropy to `0.10–0.17` (vs `0.47–0.78` on `jm_silu_200m s1` 46.3%),
+    locking all 6 copies into skipping more blinds (`5.69–5.92/g` vs `4.83/g`), opening fewer packs (`5.50–6.06/g` vs
+    `7.81/g`), and redeeming fewer vouchers (`0.71–0.72/g` vs `1.00/g`), while high mid-run LR spiked Batch 1
+    `approx_kl` to `0.021–0.030`.
+  - **Interactive explainer:** `site/v3_jm_silu_ent100_explainer.html` (Astra visualizations + Nano Banana illustrations
+    + Neon novice-friendly prose, linked from `site/index.html`).
+  - **Next experiment pre-registered (Option A, owner selected 22 Dec; NOT launched):**
+    `notes/decisions/v3/jm_silu_ent_floor/prereg.md` (`--ent-coef 0.020 --ent-final 0.012 --ent-schedule-steps 200M`).
+    Awaiting owner compute-window approval and fresh GPT-6.3-Astra launcher review before staging/launch. Job folder
+    `jobs/v3_jm_silu_ent100` (~44 GB) kept until owner approves archival/deletion.
 - **`v3_jm_silu_disc` (100M) and `v3_jm_silu_200m` (200M) closed out (22 Dec 2026, entry 84).**
   - **Canary (`canary_jm_silu`, 15M): `PASS`** on all 3 seeds (`substep_share` 0.0013–0.0317 vs `< 0.15`).
   - **`jm_silu_100m` (3 × 100M, `1416f548`, exact SiLU):** **31.67%** V3_DEV (950/3,000; `s1` 33.9%, `s2` 29.5%, `s3`
