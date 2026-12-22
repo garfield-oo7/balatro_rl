@@ -568,6 +568,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
+    p.add_argument("--jm-substep-gamma", type=float, default=argparse.SUPPRESS,
+                   help="v3 --joker-moves: GAE gamma on move sub-steps in (0, 1] (absent: 1.0)")
+    p.add_argument("--jm-substep-lambda", type=float, default=argparse.SUPPRESS,
+                   help="v3 --joker-moves: GAE lambda on move sub-steps in (0, 1] (absent: 1.0)")
     p.add_argument("--log-interval", type=int, default=argparse.SUPPRESS,
                    help="rollouts between SB3 stdout/TensorBoard dumps (absent: 10 for --policy v3/v31, 1 for legacy)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
@@ -579,6 +583,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ent-final", type=float, default=argparse.SUPPRESS)
     p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
                    "run over, the same on every nightly resume")
+    p.add_argument("--ent-schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: optional separate step "
+                   "horizon for --ent-schedule (absent: uses --schedule-steps)")
     p.add_argument("--norm-reward", action="store_true", default=argparse.SUPPRESS, help="v3: VecNormalize(norm_obs="
                    "False, norm_reward=True, clip_reward=10, gamma=--gamma)")
     p.add_argument("--reward", choices=("legacy", "v3"), default=argparse.SUPPRESS, help="build plan 2.5: the native "
@@ -596,8 +602,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
 V3_CLIP_REWARD = 10.0
-V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "slot_act")
+V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "ent_schedule_steps",
+           "norm_reward", "stop_at", "ckpt_updates",
+           "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -619,6 +626,14 @@ def hand_cap(args) -> int:
 
 def joker_moves_on(args) -> bool:
     return bool(getattr(args, "joker_moves", False))
+
+
+def jm_substep_gamma(args) -> float:
+    return float(getattr(args, "jm_substep_gamma", 1.0))
+
+
+def jm_substep_lambda(args) -> float:
+    return float(getattr(args, "jm_substep_lambda", 1.0))
 
 
 def v3_policy_class(args):
@@ -651,16 +666,29 @@ def check_v3_args(p, args) -> None:
                 f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
     if joker_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
+    if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not joker_moves_on(args):
+        p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves")
+    import math
+    if not (math.isfinite(jm_substep_gamma(args)) and 0.0 < jm_substep_gamma(args) <= 1.0):
+        p.error("--jm-substep-gamma must be finite in (0, 1]")
+    if not (math.isfinite(jm_substep_lambda(args)) and 0.0 < jm_substep_lambda(args) <= 1.0):
+        p.error("--jm-substep-lambda must be finite in (0, 1]")
     if hasattr(args, "slot_act") and args.policy != "v3":
         p.error(f"--slot-act is only supported with --policy v3 (not --policy {args.policy})")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
+    if hasattr(args, "ent_schedule_steps"):
+        if getattr(args, "ent_schedule", "constant") == "constant":
+            p.error("--ent-schedule-steps goes with a non-constant --ent-schedule")
+        if args.ent_schedule_steps <= 0:
+            p.error("--ent-schedule-steps must be > 0")
     for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
         moving = getattr(args, kind, "constant") != "constant"
         if moving != hasattr(args, final):
             p.error(f"--{final.replace('_', '-')} goes with a non-constant --{kind.replace('_', '-')} (and only then)")
-        if moving and getattr(args, "schedule_steps", 0) <= 0:
+        horizon = getattr(args, "ent_schedule_steps", getattr(args, "schedule_steps", 0)) if kind == "ent_schedule" else getattr(args, "schedule_steps", 0)
+        if moving and horizon <= 0:
             p.error(f"--{kind.replace('_', '-')} {getattr(args, kind)} needs --schedule-steps > 0")
     if getattr(args, "ckpt_updates", 1) < 1:
         p.error("--ckpt-updates needs N >= 1")
@@ -705,6 +733,11 @@ def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
         p.error(f"--resume: this run trained with joker-moves entropy mode {was!r}; this code trains with "
                 f"{v3_policy.JM_ENT_MODE!r} (H_eff = (1 - p_M) * H_real). Start a new run, or resume on the commit it "
                 f"started on")
+    was_sg = float(old_v3.get("joker_moves_substep_gamma", 1.0))
+    was_sl = float(old_v3.get("joker_moves_substep_lambda", 1.0))
+    if was_sg != jm_substep_gamma(args) or was_sl != jm_substep_lambda(args):
+        p.error(f"--resume: this run trained with substep (gamma, lambda)=({was_sg}, {was_sl}), not "
+                f"({jm_substep_gamma(args)}, {jm_substep_lambda(args)})")
 
 
 def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
@@ -797,6 +830,10 @@ def check_effective_v3(model, args, sched) -> dict:
         want["joker_moves"] = [joker_moves_on(args)] * n
         import v3_policy
         have["joker_moves_ent_mode"] = want["joker_moves_ent_mode"] = v3_policy.JM_ENT_MODE
+        have["joker_moves_substep_gamma"] = float(getattr(model.rollout_buffer, "substep_gamma", 1.0))
+        have["joker_moves_substep_lambda"] = float(getattr(model.rollout_buffer, "substep_lambda", 1.0))
+        want["joker_moves_substep_gamma"] = jm_substep_gamma(args)
+        want["joker_moves_substep_lambda"] = jm_substep_lambda(args)
     if args.policy == "v3":
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
@@ -1259,7 +1296,9 @@ def main() -> None:
         if joker_moves_on(args):
             import v3_policy
             manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True,
-                                  joker_moves_ent_mode=v3_policy.JM_ENT_MODE)
+                                  joker_moves_ent_mode=v3_policy.JM_ENT_MODE,
+                                  joker_moves_substep_gamma=jm_substep_gamma(args),
+                                  joker_moves_substep_lambda=jm_substep_lambda(args))
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if old_manifest is None and not is_v3(args):
@@ -1274,6 +1313,9 @@ def main() -> None:
         buf_kw["microbatch_size"] = v3_mb
         buf_kw["mps_hybrid"] = v3_want_mps if start else False
         buf_kw["amx_actor"] = v3_want_amx if start else False
+        if joker_moves_on(args):
+            buf_kw["substep_gamma"] = jm_substep_gamma(args)
+            buf_kw["substep_lambda"] = jm_substep_lambda(args)
     if start:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
         overrides.update(buf_kw)

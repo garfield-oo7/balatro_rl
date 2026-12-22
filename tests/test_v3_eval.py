@@ -375,6 +375,10 @@ def test_training_only_keys_are_ignored_and_absent_fixed_keys_pass():
     assert ve.manifest_arm({**A2_ARGS, "lr": 1.0, "seed": 9, "run_name": "z", "keep_ckpt_every": 0, "deal_seed": 3,
                             "ckpt_updates": 5, "reseed": True}, "x") == "V3AO1"
     assert ve.manifest_arm(V3_ARGS, "x") == "V3"                # no fixed key present
+    jm_disc = {**V3_ARGS, "joker_moves": True, "slot_act": "silu",
+               "jm_substep_gamma": 0.997, "jm_substep_lambda": 0.95}
+    assert ve.manifest_arm(jm_disc, "jm_disc") == "V3"
+    assert ve.env_flags(jm_disc)["joker_moves"] is True
 
 
 def test_a_recovery_that_changes_the_joker_layer_is_refused(tmp_path):

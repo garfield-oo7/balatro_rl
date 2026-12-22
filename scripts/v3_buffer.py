@@ -274,6 +274,17 @@ def _float_to_u8_into(arr: np.ndarray, dst: np.ndarray) -> bool:
 class V3RolloutBuffer(MaskableDictRolloutBuffer):
     """Bit-identical, low-memory replacement for MaskableDictRolloutBuffer on v3 Dict spaces."""
 
+    def __init__(self, *args, substep_gamma: float = 1.0, substep_lambda: float = 1.0, **kwargs) -> None:
+        sg = float(substep_gamma)
+        sl = float(substep_lambda)
+        if not (np.isfinite(sg) and 0.0 < sg <= 1.0):
+            raise ValueError(f"substep_gamma must be finite in (0, 1], got {substep_gamma!r}")
+        if not (np.isfinite(sl) and 0.0 < sl <= 1.0):
+            raise ValueError(f"substep_lambda must be finite in (0, 1], got {substep_lambda!r}")
+        self.substep_gamma = sg
+        self.substep_lambda = sl
+        super().__init__(*args, **kwargs)
+
     def _init_large_buffers(self) -> None:
         if isinstance(self.action_space, spaces.Discrete):
             mask_dims = int(self.action_space.n)
@@ -379,8 +390,8 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
                 next_non_terminal = 1.0 - self.episode_starts[step + 1]
                 next_values = self.values[step + 1]
             is_sub = self.substeps[step]
-            g = np.where(is_sub, 1.0, self.gamma)
-            lam = np.where(is_sub, 1.0, self.gae_lambda)
+            g = np.where(is_sub, self.substep_gamma, self.gamma)
+            lam = np.where(is_sub, self.substep_lambda, self.gae_lambda)
             delta = self.rewards[step] + g * next_values * next_non_terminal - self.values[step]
             last_gae_lam = delta + g * lam * next_non_terminal * last_gae_lam
             self.advantages[step] = last_gae_lam
@@ -637,9 +648,19 @@ class V3MaskablePPO(MaskablePPO):
         microbatch_size: int | None = None,
         mps_hybrid: bool = False,
         amx_actor: bool = False,
+        substep_gamma: float = 1.0,
+        substep_lambda: float = 1.0,
         **kwargs,
     ) -> None:
         init_setup = kwargs.get("_init_setup_model", True)
+        sg = float(substep_gamma)
+        sl = float(substep_lambda)
+        if not (np.isfinite(sg) and 0.0 < sg <= 1.0):
+            raise ValueError(f"substep_gamma must be finite in (0, 1], got {substep_gamma!r}")
+        if not (np.isfinite(sl) and 0.0 < sl <= 1.0):
+            raise ValueError(f"substep_lambda must be finite in (0, 1], got {substep_lambda!r}")
+        self.substep_gamma = sg
+        self.substep_lambda = sl
         self.microbatch_size = int((V3_MICROBATCH_SIZE if init_setup else 0) if microbatch_size is None else microbatch_size)
         self.mps_hybrid = bool(mps_hybrid)
         self.amx_actor = bool(amx_actor)
@@ -657,6 +678,9 @@ class V3MaskablePPO(MaskablePPO):
         # require `v3_buffer` to be importable on older checkouts.
         if self.rollout_buffer_class is V3RolloutBuffer:
             self.rollout_buffer_class = None
+        if isinstance(self.rollout_buffer, V3RolloutBuffer):
+            self.rollout_buffer.substep_gamma = float(getattr(self, "substep_gamma", 1.0))
+            self.rollout_buffer.substep_lambda = float(getattr(self, "substep_lambda", 1.0))
         if hasattr(self.policy, "_fast_slot_head"):
             self.policy._fast_slot_head = self.microbatch_size > 0
         # Restore per-checkpoint menu widening and MPS/AMX retirement before any rollout/update runs.
@@ -716,6 +740,7 @@ class V3MaskablePPO(MaskablePPO):
     def _excluded_save_params(self) -> list[str]:
         return super()._excluded_save_params() + [
             "_mps_trainer", "_fast_rollout_actor", "_rollout_binding_cache", "mps_hybrid", "amx_actor",
+            "substep_gamma", "substep_lambda",
         ]
 
     def save(self, *args, **kwargs) -> None:
