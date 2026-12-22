@@ -1,0 +1,3196 @@
+{
+ "experiment": "v3_jm_silu_ent100",
+ "code_head": "b407d365",
+ "native_sha256": "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+ "prereg_sha256": "5731232b11f81b1d19cb73e68dabc1fcde0259de5f71a68cd6f76ae9212f9b08",
+ "gate_200m": {
+  "batch": "jm_silu_200m_ent100",
+  "run": "v3_ent100_jm200",
+  "valid_marker": true,
+  "guard_stopped": null,
+  "pooled_win_rate": 0.399,
+  "active_move_copies": 3,
+  "copies": {
+   "s1": {
+    "final_zip": true,
+    "win_rate": 0.415,
+    "moves_per_game": 5.119,
+    "cap_hits_per_game": 0.0,
+    "train_last5_substep_share": 0.09768,
+    "active_moves": true,
+    "no_fidget": true,
+    "no_collapse": true
+   },
+   "s2": {
+    "final_zip": true,
+    "win_rate": 0.369,
+    "moves_per_game": 4.681,
+    "cap_hits_per_game": 0.0,
+    "train_last5_substep_share": 0.10076,
+    "active_moves": true,
+    "no_fidget": true,
+    "no_collapse": true
+   },
+   "s3": {
+    "final_zip": true,
+    "win_rate": 0.413,
+    "moves_per_game": 6.339,
+    "cap_hits_per_game": 0.005,
+    "train_last5_substep_share": 0.12840000000000001,
+    "active_moves": true,
+    "no_fidget": true,
+    "no_collapse": true
+   }
+  },
+  "gates": {
+   "G0_complete_valid": true,
+   "G1_no_fidget": true,
+   "G2_starvation_fixed_ge2": true,
+   "G3_pooled_ge_36pct_no_collapse": true
+  },
+  "verdict": "PASS"
+ },
+ "batch0_jm_silu_200m_ent100": {
+  "milestones_v3_dev": {
+   "100M": {
+    "pooled_win_rate": 0.2543,
+    "pooled_wins": 763,
+    "games": 3000,
+    "copy_sd": 0.0064,
+    "wilson95": [
+     0.2391,
+     0.2702
+    ],
+    "mean_blinds": 13.3917,
+    "copy_mean_blinds_sd": 0.3289,
+    "deals_won_by_any_copy": 443,
+    "deals_won_by_every_copy": 90,
+    "ante_boss_beaten": {
+     "1": 0.973,
+     "2": 0.942,
+     "3": 0.9253,
+     "4": 0.8793,
+     "5": 0.7693,
+     "6": 0.6313,
+     "7": 0.4533,
+     "8": 0.2543
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.4163,
+     "OpenBooster": 7.0963,
+     "OpenBooster/buffoon": 2.045,
+     "OpenBooster/celestial": 4.8607,
+     "OpenBooster/arcana": 0.0903,
+     "BuyAndUse": 3.6943,
+     "BuyAndUse/Planet": 2.3477,
+     "BuyAndUse/Tarot": 1.3467,
+     "RedeemVoucher": 0.7257
+    },
+    "pooled_median_dollars_ante5_shop": 40.0,
+    "pooled_median_dollars_ante8_shop": 64.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 6.7193,
+     "undos_per_game": 0.3887,
+     "cap_hits_total": 132,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 101380,
+     "searched": 91571,
+     "blinds_lost_after_rescue": 84,
+     "rescues": 1909,
+     "on_best_order_share": 0.7467,
+     "points_lost_mean": 1065.384,
+     "points_lost_total": 97558275.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 2823,
+      "full": 88748,
+      "one": 9774,
+      "skipped": 35
+     },
+     "incomplete": 35,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 35,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 247,
+      "win_rate": 0.247,
+      "wilson95": [
+       0.2213,
+       0.2747
+      ],
+      "mean_blinds": 13.729,
+      "skip_blind": 5.313,
+      "open_booster": 7.65,
+      "open_booster_buffoon": 2.13,
+      "open_booster_celestial": 5.342,
+      "open_booster_arcana": 0.127,
+      "buy_and_use": 3.625,
+      "buy_and_use_planet": 2.246,
+      "buy_and_use_tarot": 1.379,
+      "redeem_voucher": 0.772,
+      "median_dollars_ante5_shop": 38.0,
+      "median_dollars_ante8_shop": 66.0,
+      "dagger_destroyed_total": 29,
+      "joker_moves": {
+       "moves_per_game": 7.333,
+       "undos_per_game": 0.638,
+       "cap_hits_total": 103,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34410,
+       "searched": 31218,
+       "blinds_lost_after_rescue": 31,
+       "rescues": 706,
+       "on_best_order_share": 0.7388,
+       "points_lost_mean": 1175.4668,
+       "points_lost_total": 36695723.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 847,
+        "full": 30371,
+        "one": 3157,
+        "skipped": 35
+       },
+       "incomplete": 35,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 35,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 259,
+      "win_rate": 0.259,
+      "wilson95": [
+       0.2328,
+       0.287
+      ],
+      "mean_blinds": 13.072,
+      "skip_blind": 5.645,
+      "open_booster": 6.577,
+      "open_booster_buffoon": 2.211,
+      "open_booster_celestial": 4.192,
+      "open_booster_arcana": 0.054,
+      "buy_and_use": 3.885,
+      "buy_and_use_planet": 2.576,
+      "buy_and_use_tarot": 1.309,
+      "redeem_voucher": 0.66,
+      "median_dollars_ante5_shop": 43.0,
+      "median_dollars_ante8_shop": 56.0,
+      "dagger_destroyed_total": 23,
+      "joker_moves": {
+       "moves_per_game": 4.493,
+       "undos_per_game": 0.023,
+       "cap_hits_total": 3,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 33086,
+       "searched": 30007,
+       "blinds_lost_after_rescue": 32,
+       "rescues": 611,
+       "on_best_order_share": 0.7382,
+       "points_lost_mean": 1055.8185,
+       "points_lost_total": 31681945.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 894,
+        "full": 29113,
+        "one": 3079
+       },
+       "incomplete": 0,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 0,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 257,
+      "win_rate": 0.257,
+      "wilson95": [
+       0.2309,
+       0.285
+      ],
+      "mean_blinds": 13.374,
+      "skip_blind": 5.291,
+      "open_booster": 7.062,
+      "open_booster_buffoon": 1.794,
+      "open_booster_celestial": 5.048,
+      "open_booster_arcana": 0.09,
+      "buy_and_use": 3.573,
+      "buy_and_use_planet": 2.221,
+      "buy_and_use_tarot": 1.352,
+      "redeem_voucher": 0.745,
+      "median_dollars_ante5_shop": 40.0,
+      "median_dollars_ante8_shop": 69.0,
+      "dagger_destroyed_total": 31,
+      "joker_moves": {
+       "moves_per_game": 8.332,
+       "undos_per_game": 0.505,
+       "cap_hits_total": 26,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 33884,
+       "searched": 30346,
+       "blinds_lost_after_rescue": 21,
+       "rescues": 592,
+       "on_best_order_share": 0.7632,
+       "points_lost_mean": 961.5965,
+       "points_lost_total": 29180607.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1082,
+        "full": 29264,
+        "one": 3538
+       },
+       "incomplete": 0,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 0,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   },
+   "150M": {
+    "pooled_win_rate": 0.3387,
+    "pooled_wins": 1016,
+    "games": 3000,
+    "copy_sd": 0.0254,
+    "wilson95": [
+     0.3219,
+     0.3558
+    ],
+    "mean_blinds": 14.3123,
+    "copy_mean_blinds_sd": 0.3818,
+    "deals_won_by_any_copy": 573,
+    "deals_won_by_every_copy": 133,
+    "ante_boss_beaten": {
+     "1": 0.9747,
+     "2": 0.9517,
+     "3": 0.939,
+     "4": 0.9067,
+     "5": 0.8153,
+     "6": 0.698,
+     "7": 0.541,
+     "8": 0.3387
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.372,
+     "OpenBooster": 6.9737,
+     "OpenBooster/buffoon": 1.895,
+     "OpenBooster/celestial": 4.7313,
+     "OpenBooster/arcana": 0.1723,
+     "BuyAndUse": 3.8647,
+     "BuyAndUse/Planet": 2.444,
+     "BuyAndUse/Tarot": 1.4207,
+     "RedeemVoucher": 0.7583
+    },
+    "pooled_median_dollars_ante5_shop": 49.0,
+    "pooled_median_dollars_ante8_shop": 82.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 7.41,
+     "undos_per_game": 0.214,
+     "cap_hits_total": 53,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 103630,
+     "searched": 94231,
+     "blinds_lost_after_rescue": 96,
+     "rescues": 1911,
+     "on_best_order_share": 0.7682,
+     "points_lost_mean": 968.3461,
+     "points_lost_total": 91248219.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3239,
+      "full": 90992,
+      "one": 9374,
+      "skipped": 25
+     },
+     "incomplete": 25,
+     "lost_blinds_with_incomplete": 3,
+     "skipped": 25,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 324,
+      "win_rate": 0.324,
+      "wilson95": [
+       0.2957,
+       0.3536
+      ],
+      "mean_blinds": 14.47,
+      "skip_blind": 5.182,
+      "open_booster": 7.036,
+      "open_booster_buffoon": 1.88,
+      "open_booster_celestial": 4.691,
+      "open_booster_arcana": 0.345,
+      "buy_and_use": 3.755,
+      "buy_and_use_planet": 2.435,
+      "buy_and_use_tarot": 1.32,
+      "redeem_voucher": 0.736,
+      "median_dollars_ante5_shop": 49.0,
+      "median_dollars_ante8_shop": 84.5,
+      "dagger_destroyed_total": 24,
+      "joker_moves": {
+       "moves_per_game": 7.0,
+       "undos_per_game": 0.123,
+       "cap_hits_total": 3,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34238,
+       "searched": 31179,
+       "blinds_lost_after_rescue": 32,
+       "rescues": 709,
+       "on_best_order_share": 0.7451,
+       "points_lost_mean": 1081.1487,
+       "points_lost_total": 33709134.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1000,
+        "full": 30179,
+        "one": 3046,
+        "skipped": 13
+       },
+       "incomplete": 13,
+       "lost_blinds_with_incomplete": 2,
+       "skipped": 13,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 324,
+      "win_rate": 0.324,
+      "wilson95": [
+       0.2957,
+       0.3536
+      ],
+      "mean_blinds": 13.877,
+      "skip_blind": 5.579,
+      "open_booster": 6.521,
+      "open_booster_buffoon": 1.965,
+      "open_booster_celestial": 4.429,
+      "open_booster_arcana": 0.027,
+      "buy_and_use": 3.8,
+      "buy_and_use_planet": 2.401,
+      "buy_and_use_tarot": 1.399,
+      "redeem_voucher": 0.734,
+      "median_dollars_ante5_shop": 53.0,
+      "median_dollars_ante8_shop": 90.0,
+      "dagger_destroyed_total": 18,
+      "joker_moves": {
+       "moves_per_game": 4.64,
+       "undos_per_game": 0.062,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34577,
+       "searched": 31287,
+       "blinds_lost_after_rescue": 34,
+       "rescues": 636,
+       "on_best_order_share": 0.7609,
+       "points_lost_mean": 937.3256,
+       "points_lost_total": 29326105.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1006,
+        "full": 30281,
+        "one": 3283,
+        "skipped": 7
+       },
+       "incomplete": 7,
+       "lost_blinds_with_incomplete": 1,
+       "skipped": 7,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 368,
+      "win_rate": 0.368,
+      "wilson95": [
+       0.3387,
+       0.3983
+      ],
+      "mean_blinds": 14.59,
+      "skip_blind": 5.355,
+      "open_booster": 7.364,
+      "open_booster_buffoon": 1.84,
+      "open_booster_celestial": 5.074,
+      "open_booster_arcana": 0.145,
+      "buy_and_use": 4.039,
+      "buy_and_use_planet": 2.496,
+      "buy_and_use_tarot": 1.543,
+      "redeem_voucher": 0.805,
+      "median_dollars_ante5_shop": 45.0,
+      "median_dollars_ante8_shop": 72.0,
+      "dagger_destroyed_total": 17,
+      "joker_moves": {
+       "moves_per_game": 10.59,
+       "undos_per_game": 0.457,
+       "cap_hits_total": 50,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34815,
+       "searched": 31765,
+       "blinds_lost_after_rescue": 30,
+       "rescues": 566,
+       "on_best_order_share": 0.7981,
+       "points_lost_mean": 888.1782,
+       "points_lost_total": 28212980.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1233,
+        "full": 30532,
+        "one": 3045,
+        "skipped": 5
+       },
+       "incomplete": 5,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 5,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   },
+   "200M": {
+    "pooled_win_rate": 0.399,
+    "pooled_wins": 1197,
+    "games": 3000,
+    "copy_sd": 0.026,
+    "wilson95": [
+     0.3816,
+     0.4166
+    ],
+    "mean_blinds": 14.5703,
+    "copy_mean_blinds_sd": 0.2561,
+    "deals_won_by_any_copy": 618,
+    "deals_won_by_every_copy": 182,
+    "ante_boss_beaten": {
+     "1": 0.978,
+     "2": 0.959,
+     "3": 0.95,
+     "4": 0.9207,
+     "5": 0.8423,
+     "6": 0.7407,
+     "7": 0.6,
+     "8": 0.399
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.6857,
+     "OpenBooster": 6.056,
+     "OpenBooster/buffoon": 1.7893,
+     "OpenBooster/celestial": 4.119,
+     "OpenBooster/arcana": 0.0543,
+     "BuyAndUse": 4.099,
+     "BuyAndUse/Planet": 2.6207,
+     "BuyAndUse/Tarot": 1.4783,
+     "RedeemVoucher": 0.7173
+    },
+    "pooled_median_dollars_ante5_shop": 48.0,
+    "pooled_median_dollars_ante8_shop": 74.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 5.3797,
+     "undos_per_game": 0.109,
+     "cap_hits_total": 5,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 105384,
+     "searched": 95688,
+     "blinds_lost_after_rescue": 95,
+     "rescues": 2155,
+     "on_best_order_share": 0.7506,
+     "points_lost_mean": 1264.6859,
+     "points_lost_total": 121015261.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3886,
+      "full": 91802,
+      "one": 9688,
+      "skipped": 8
+     },
+     "incomplete": 8,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 8,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 415,
+      "win_rate": 0.415,
+      "wilson95": [
+       0.3848,
+       0.4458
+      ],
+      "mean_blinds": 14.862,
+      "skip_blind": 5.459,
+      "open_booster": 6.418,
+      "open_booster_buffoon": 1.776,
+      "open_booster_celestial": 4.588,
+      "open_booster_arcana": 0.046,
+      "buy_and_use": 4.151,
+      "buy_and_use_planet": 2.663,
+      "buy_and_use_tarot": 1.488,
+      "redeem_voucher": 0.72,
+      "median_dollars_ante5_shop": 49.0,
+      "median_dollars_ante8_shop": 76.0,
+      "dagger_destroyed_total": 19,
+      "joker_moves": {
+       "moves_per_game": 5.119,
+       "undos_per_game": 0.058,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 35089,
+       "searched": 31693,
+       "blinds_lost_after_rescue": 35,
+       "rescues": 807,
+       "on_best_order_share": 0.7283,
+       "points_lost_mean": 1446.8154,
+       "points_lost_total": 45853919.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1237,
+        "full": 30456,
+        "one": 3396
+       },
+       "incomplete": 0,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 0,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 369,
+      "win_rate": 0.369,
+      "wilson95": [
+       0.3396,
+       0.3994
+      ],
+      "mean_blinds": 14.382,
+      "skip_blind": 5.792,
+      "open_booster": 5.199,
+      "open_booster_buffoon": 1.735,
+      "open_booster_celestial": 3.425,
+      "open_booster_arcana": 0.004,
+      "buy_and_use": 4.216,
+      "buy_and_use_planet": 2.705,
+      "buy_and_use_tarot": 1.511,
+      "redeem_voucher": 0.646,
+      "median_dollars_ante5_shop": 47.0,
+      "median_dollars_ante8_shop": 67.0,
+      "dagger_destroyed_total": 7,
+      "joker_moves": {
+       "moves_per_game": 4.681,
+       "undos_per_game": 0.104,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 35481,
+       "searched": 32252,
+       "blinds_lost_after_rescue": 30,
+       "rescues": 642,
+       "on_best_order_share": 0.7627,
+       "points_lost_mean": 1081.3402,
+       "points_lost_total": 34875385.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1276,
+        "full": 30976,
+        "one": 3228,
+        "skipped": 1
+       },
+       "incomplete": 1,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 1,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 413,
+      "win_rate": 0.413,
+      "wilson95": [
+       0.3829,
+       0.4438
+      ],
+      "mean_blinds": 14.467,
+      "skip_blind": 5.806,
+      "open_booster": 6.551,
+      "open_booster_buffoon": 1.857,
+      "open_booster_celestial": 4.344,
+      "open_booster_arcana": 0.113,
+      "buy_and_use": 3.93,
+      "buy_and_use_planet": 2.494,
+      "buy_and_use_tarot": 1.436,
+      "redeem_voucher": 0.786,
+      "median_dollars_ante5_shop": 49.0,
+      "median_dollars_ante8_shop": 80.5,
+      "dagger_destroyed_total": 13,
+      "joker_moves": {
+       "moves_per_game": 6.339,
+       "undos_per_game": 0.165,
+       "cap_hits_total": 5,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34814,
+       "searched": 31743,
+       "blinds_lost_after_rescue": 30,
+       "rescues": 706,
+       "on_best_order_share": 0.7605,
+       "points_lost_mean": 1269.1288,
+       "points_lost_total": 40285957.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1373,
+        "full": 30370,
+        "one": 3064,
+        "skipped": 7
+       },
+       "incomplete": 7,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 7,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   }
+  },
+  "trajectories_20m": {
+   "s1": {
+    "final_steps": 199955892,
+    "final_env_steps": 216842240,
+    "final_fps": 25593,
+    "max_substep_share": 0.256,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0041,
+      "moves": 0.106,
+      "undos": 0.014,
+      "cap_hits": 0.0004,
+      "train_win_rate": 0.0049,
+      "mean_ante": 3.83,
+      "entropy_loss": -1.99,
+      "approx_kl": 0.01433,
+      "clip_fraction": 0.0992,
+      "explained_variance": 0.734,
+      "learning_rate": 0.0002865,
+      "fps": 27836.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.0011,
+      "moves": 0.039,
+      "undos": 0.008,
+      "cap_hits": 0.0006,
+      "train_win_rate": 0.0364,
+      "mean_ante": 4.94,
+      "entropy_loss": -1.6432,
+      "approx_kl": 0.0146,
+      "clip_fraction": 0.0803,
+      "explained_variance": 0.765,
+      "learning_rate": 0.0002595,
+      "fps": 28349.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0046,
+      "moves": 0.175,
+      "undos": 0.023,
+      "cap_hits": 0.0029,
+      "train_win_rate": 0.0681,
+      "mean_ante": 5.53,
+      "entropy_loss": -1.3371,
+      "approx_kl": 0.01507,
+      "clip_fraction": 0.0724,
+      "explained_variance": 0.7774,
+      "learning_rate": 0.0002325,
+      "fps": 27983.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.0848,
+      "moves": 3.885,
+      "undos": 0.308,
+      "cap_hits": 0.0851,
+      "train_win_rate": 0.1295,
+      "mean_ante": 6.07,
+      "entropy_loss": -0.9044,
+      "approx_kl": 0.01844,
+      "clip_fraction": 0.0671,
+      "explained_variance": 0.7799,
+      "learning_rate": 0.0002053,
+      "fps": 27173.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.0991,
+      "moves": 4.809,
+      "undos": 0.278,
+      "cap_hits": 0.0591,
+      "train_win_rate": 0.2033,
+      "mean_ante": 6.58,
+      "entropy_loss": -0.4897,
+      "approx_kl": 0.0203,
+      "clip_fraction": 0.0595,
+      "explained_variance": 0.778,
+      "learning_rate": 0.0001785,
+      "fps": 26882.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.0975,
+      "moves": 4.731,
+      "undos": 0.149,
+      "cap_hits": 0.0157,
+      "train_win_rate": 0.2546,
+      "mean_ante": 6.83,
+      "entropy_loss": -0.2538,
+      "approx_kl": 0.02181,
+      "clip_fraction": 0.0511,
+      "explained_variance": 0.7758,
+      "learning_rate": 0.0001515,
+      "fps": 26736.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.1117,
+      "moves": 5.634,
+      "undos": 0.122,
+      "cap_hits": 0.0046,
+      "train_win_rate": 0.2913,
+      "mean_ante": 7.0,
+      "entropy_loss": -0.2089,
+      "approx_kl": 0.0185,
+      "clip_fraction": 0.0425,
+      "explained_variance": 0.7764,
+      "learning_rate": 0.0001244,
+      "fps": 26064.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.1395,
+      "moves": 7.304,
+      "undos": 0.242,
+      "cap_hits": 0.0139,
+      "train_win_rate": 0.3229,
+      "mean_ante": 7.11,
+      "entropy_loss": -0.167,
+      "approx_kl": 0.01652,
+      "clip_fraction": 0.0359,
+      "explained_variance": 0.7911,
+      "learning_rate": 9.79e-05,
+      "fps": 25831.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.1173,
+      "moves": 6.07,
+      "undos": 0.151,
+      "cap_hits": 0.0053,
+      "train_win_rate": 0.3486,
+      "mean_ante": 7.19,
+      "entropy_loss": -0.1538,
+      "approx_kl": 0.011,
+      "clip_fraction": 0.0269,
+      "explained_variance": 0.7886,
+      "learning_rate": 7.05e-05,
+      "fps": 25887.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.0987,
+      "moves": 5.031,
+      "undos": 0.066,
+      "cap_hits": 0.0019,
+      "train_win_rate": 0.3733,
+      "mean_ante": 7.32,
+      "entropy_loss": -0.1419,
+      "approx_kl": 0.00596,
+      "clip_fraction": 0.0174,
+      "explained_variance": 0.7807,
+      "learning_rate": 4.37e-05,
+      "fps": 25674.0
+     }
+    ]
+   },
+   "s2": {
+    "final_steps": 200004066,
+    "final_env_steps": 216023040,
+    "final_fps": 25682,
+    "max_substep_share": 0.203,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0039,
+      "moves": 0.095,
+      "undos": 0.009,
+      "cap_hits": 0.0002,
+      "train_win_rate": 0.0023,
+      "mean_ante": 3.63,
+      "entropy_loss": -2.0269,
+      "approx_kl": 0.01467,
+      "clip_fraction": 0.1001,
+      "explained_variance": 0.7198,
+      "learning_rate": 0.0002865,
+      "fps": 27864.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.0122,
+      "moves": 0.453,
+      "undos": 0.094,
+      "cap_hits": 0.0148,
+      "train_win_rate": 0.0248,
+      "mean_ante": 4.83,
+      "entropy_loss": -1.6195,
+      "approx_kl": 0.01536,
+      "clip_fraction": 0.0824,
+      "explained_variance": 0.7736,
+      "learning_rate": 0.0002594,
+      "fps": 28308.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0507,
+      "moves": 2.105,
+      "undos": 0.214,
+      "cap_hits": 0.0249,
+      "train_win_rate": 0.0761,
+      "mean_ante": 5.58,
+      "entropy_loss": -1.2368,
+      "approx_kl": 0.01792,
+      "clip_fraction": 0.0733,
+      "explained_variance": 0.7834,
+      "learning_rate": 0.0002325,
+      "fps": 27576.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.0712,
+      "moves": 3.216,
+      "undos": 0.115,
+      "cap_hits": 0.0086,
+      "train_win_rate": 0.1324,
+      "mean_ante": 6.12,
+      "entropy_loss": -0.8771,
+      "approx_kl": 0.01993,
+      "clip_fraction": 0.0679,
+      "explained_variance": 0.7829,
+      "learning_rate": 0.0002054,
+      "fps": 26742.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.0985,
+      "moves": 4.825,
+      "undos": 0.087,
+      "cap_hits": 0.0111,
+      "train_win_rate": 0.2125,
+      "mean_ante": 6.59,
+      "entropy_loss": -0.4964,
+      "approx_kl": 0.02039,
+      "clip_fraction": 0.0612,
+      "explained_variance": 0.7745,
+      "learning_rate": 0.0001785,
+      "fps": 26604.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.1144,
+      "moves": 5.741,
+      "undos": 0.105,
+      "cap_hits": 0.0426,
+      "train_win_rate": 0.2608,
+      "mean_ante": 6.83,
+      "entropy_loss": -0.2798,
+      "approx_kl": 0.01867,
+      "clip_fraction": 0.0514,
+      "explained_variance": 0.7707,
+      "learning_rate": 0.0001515,
+      "fps": 26467.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.1039,
+      "moves": 5.125,
+      "undos": 0.093,
+      "cap_hits": 0.0091,
+      "train_win_rate": 0.2924,
+      "mean_ante": 6.99,
+      "entropy_loss": -0.228,
+      "approx_kl": 0.01522,
+      "clip_fraction": 0.0433,
+      "explained_variance": 0.7752,
+      "learning_rate": 0.0001245,
+      "fps": 25780.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.092,
+      "moves": 4.492,
+      "undos": 0.039,
+      "cap_hits": 0.0014,
+      "train_win_rate": 0.323,
+      "mean_ante": 7.16,
+      "entropy_loss": -0.1878,
+      "approx_kl": 0.012,
+      "clip_fraction": 0.0336,
+      "explained_variance": 0.7715,
+      "learning_rate": 9.75e-05,
+      "fps": 25778.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.0847,
+      "moves": 4.139,
+      "undos": 0.055,
+      "cap_hits": 0.0008,
+      "train_win_rate": 0.3527,
+      "mean_ante": 7.24,
+      "entropy_loss": -0.1736,
+      "approx_kl": 0.00721,
+      "clip_fraction": 0.0248,
+      "explained_variance": 0.7666,
+      "learning_rate": 7.05e-05,
+      "fps": 25933.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.0957,
+      "moves": 4.755,
+      "undos": 0.057,
+      "cap_hits": 0.0003,
+      "train_win_rate": 0.3675,
+      "mean_ante": 7.31,
+      "entropy_loss": -0.1502,
+      "approx_kl": 0.00446,
+      "clip_fraction": 0.0168,
+      "explained_variance": 0.7681,
+      "learning_rate": 4.36e-05,
+      "fps": 25792.0
+     }
+    ]
+   },
+   "s3": {
+    "final_steps": 199948696,
+    "final_env_steps": 224460800,
+    "final_fps": 24941,
+    "max_substep_share": 0.303,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0053,
+      "moves": 0.128,
+      "undos": 0.015,
+      "cap_hits": 0.0007,
+      "train_win_rate": 0.0037,
+      "mean_ante": 3.74,
+      "entropy_loss": -1.9982,
+      "approx_kl": 0.01439,
+      "clip_fraction": 0.0983,
+      "explained_variance": 0.7256,
+      "learning_rate": 0.0002865,
+      "fps": 27747.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.0004,
+      "moves": 0.014,
+      "undos": 0.001,
+      "cap_hits": 0.0002,
+      "train_win_rate": 0.0304,
+      "mean_ante": 4.78,
+      "entropy_loss": -1.681,
+      "approx_kl": 0.01462,
+      "clip_fraction": 0.08,
+      "explained_variance": 0.7526,
+      "learning_rate": 0.0002595,
+      "fps": 28333.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0164,
+      "moves": 0.718,
+      "undos": 0.073,
+      "cap_hits": 0.0083,
+      "train_win_rate": 0.0706,
+      "mean_ante": 5.46,
+      "entropy_loss": -1.3077,
+      "approx_kl": 0.01517,
+      "clip_fraction": 0.0711,
+      "explained_variance": 0.7734,
+      "learning_rate": 0.0002323,
+      "fps": 27950.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.1187,
+      "moves": 5.539,
+      "undos": 0.219,
+      "cap_hits": 0.0328,
+      "train_win_rate": 0.1415,
+      "mean_ante": 6.09,
+      "entropy_loss": -0.8622,
+      "approx_kl": 0.01717,
+      "clip_fraction": 0.0665,
+      "explained_variance": 0.7754,
+      "learning_rate": 0.0002054,
+      "fps": 26888.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.1414,
+      "moves": 7.244,
+      "undos": 0.328,
+      "cap_hits": 0.0334,
+      "train_win_rate": 0.2166,
+      "mean_ante": 6.57,
+      "entropy_loss": -0.4729,
+      "approx_kl": 0.0178,
+      "clip_fraction": 0.06,
+      "explained_variance": 0.7831,
+      "learning_rate": 0.0001784,
+      "fps": 26444.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.1456,
+      "moves": 7.698,
+      "undos": 0.4,
+      "cap_hits": 0.0316,
+      "train_win_rate": 0.2797,
+      "mean_ante": 6.93,
+      "entropy_loss": -0.2437,
+      "approx_kl": 0.0168,
+      "clip_fraction": 0.0495,
+      "explained_variance": 0.7886,
+      "learning_rate": 0.0001515,
+      "fps": 26077.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.1382,
+      "moves": 7.2,
+      "undos": 0.198,
+      "cap_hits": 0.0164,
+      "train_win_rate": 0.3097,
+      "mean_ante": 7.06,
+      "entropy_loss": -0.1809,
+      "approx_kl": 0.01374,
+      "clip_fraction": 0.0412,
+      "explained_variance": 0.7792,
+      "learning_rate": 0.0001245,
+      "fps": 25288.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.1781,
+      "moves": 9.845,
+      "undos": 0.442,
+      "cap_hits": 0.0325,
+      "train_win_rate": 0.3339,
+      "mean_ante": 7.15,
+      "entropy_loss": -0.1558,
+      "approx_kl": 0.01016,
+      "clip_fraction": 0.0335,
+      "explained_variance": 0.7979,
+      "learning_rate": 9.76e-05,
+      "fps": 25175.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.1576,
+      "moves": 8.446,
+      "undos": 0.402,
+      "cap_hits": 0.0314,
+      "train_win_rate": 0.354,
+      "mean_ante": 7.24,
+      "entropy_loss": -0.144,
+      "approx_kl": 0.00716,
+      "clip_fraction": 0.0254,
+      "explained_variance": 0.7976,
+      "learning_rate": 7.05e-05,
+      "fps": 25081.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.1448,
+      "moves": 7.712,
+      "undos": 0.273,
+      "cap_hits": 0.0119,
+      "train_win_rate": 0.3712,
+      "mean_ante": 7.32,
+      "entropy_loss": -0.1349,
+      "approx_kl": 0.00428,
+      "clip_fraction": 0.0168,
+      "explained_variance": 0.7885,
+      "learning_rate": 4.36e-05,
+      "fps": 24835.0
+     }
+    ]
+   }
+  }
+ },
+ "batch1_jm_silu_300m_ent100": {
+  "milestones_v3_dev": {
+   "100M": {
+    "pooled_win_rate": 0.245,
+    "pooled_wins": 735,
+    "games": 3000,
+    "copy_sd": 0.0233,
+    "wilson95": [
+     0.2299,
+     0.2607
+    ],
+    "mean_blinds": 13.427,
+    "copy_mean_blinds_sd": 0.1865,
+    "deals_won_by_any_copy": 447,
+    "deals_won_by_every_copy": 75,
+    "ante_boss_beaten": {
+     "1": 0.9647,
+     "2": 0.9347,
+     "3": 0.917,
+     "4": 0.8633,
+     "5": 0.7453,
+     "6": 0.588,
+     "7": 0.4177,
+     "8": 0.245
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 4.917,
+     "OpenBooster": 6.064,
+     "OpenBooster/buffoon": 1.8853,
+     "OpenBooster/celestial": 4.0387,
+     "OpenBooster/arcana": 0.0457,
+     "BuyAndUse": 3.552,
+     "BuyAndUse/Planet": 2.246,
+     "BuyAndUse/Tarot": 1.306,
+     "RedeemVoucher": 0.6633
+    },
+    "pooled_median_dollars_ante5_shop": 41.0,
+    "pooled_median_dollars_ante8_shop": 69.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 2.4337,
+     "undos_per_game": 0.039,
+     "cap_hits_total": 0,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 104416,
+     "searched": 94994,
+     "blinds_lost_after_rescue": 160,
+     "rescues": 2564,
+     "on_best_order_share": 0.7165,
+     "points_lost_mean": 1351.665,
+     "points_lost_total": 128400065.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3027,
+      "full": 91967,
+      "one": 9408,
+      "skipped": 14
+     },
+     "incomplete": 14,
+     "lost_blinds_with_incomplete": 1,
+     "skipped": 14,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 219,
+      "win_rate": 0.219,
+      "wilson95": [
+       0.1945,
+       0.2457
+      ],
+      "mean_blinds": 13.506,
+      "skip_blind": 4.46,
+      "open_booster": 5.835,
+      "open_booster_buffoon": 1.981,
+      "open_booster_celestial": 3.763,
+      "open_booster_arcana": 0.071,
+      "buy_and_use": 3.301,
+      "buy_and_use_planet": 1.981,
+      "buy_and_use_tarot": 1.32,
+      "redeem_voucher": 0.618,
+      "median_dollars_ante5_shop": 41.0,
+      "median_dollars_ante8_shop": 74.0,
+      "dagger_destroyed_total": 16,
+      "joker_moves": {
+       "moves_per_game": 0.001,
+       "undos_per_game": 0.0,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34414,
+       "searched": 31372,
+       "blinds_lost_after_rescue": 82,
+       "rescues": 1143,
+       "on_best_order_share": 0.6682,
+       "points_lost_mean": 1839.6405,
+       "points_lost_total": 57713201.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 903,
+        "full": 30469,
+        "one": 3042
+       },
+       "incomplete": 0,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 0,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 252,
+      "win_rate": 0.252,
+      "wilson95": [
+       0.2261,
+       0.2798
+      ],
+      "mean_blinds": 13.561,
+      "skip_blind": 5.046,
+      "open_booster": 6.204,
+      "open_booster_buffoon": 1.832,
+      "open_booster_celestial": 4.301,
+      "open_booster_arcana": 0.025,
+      "buy_and_use": 4.061,
+      "buy_and_use_planet": 2.697,
+      "buy_and_use_tarot": 1.364,
+      "redeem_voucher": 0.67,
+      "median_dollars_ante5_shop": 39.0,
+      "median_dollars_ante8_shop": 61.0,
+      "dagger_destroyed_total": 11,
+      "joker_moves": {
+       "moves_per_game": 3.2,
+       "undos_per_game": 0.108,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 35543,
+       "searched": 32434,
+       "blinds_lost_after_rescue": 45,
+       "rescues": 700,
+       "on_best_order_share": 0.7305,
+       "points_lost_mean": 1107.2407,
+       "points_lost_total": 35912245.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1062,
+        "full": 31372,
+        "one": 3100,
+        "skipped": 9
+       },
+       "incomplete": 9,
+       "lost_blinds_with_incomplete": 1,
+       "skipped": 9,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 264,
+      "win_rate": 0.264,
+      "wilson95": [
+       0.2376,
+       0.2922
+      ],
+      "mean_blinds": 13.214,
+      "skip_blind": 5.245,
+      "open_booster": 6.153,
+      "open_booster_buffoon": 1.843,
+      "open_booster_celestial": 4.052,
+      "open_booster_arcana": 0.041,
+      "buy_and_use": 3.294,
+      "buy_and_use_planet": 2.06,
+      "buy_and_use_tarot": 1.234,
+      "redeem_voucher": 0.702,
+      "median_dollars_ante5_shop": 43.0,
+      "median_dollars_ante8_shop": 78.0,
+      "dagger_destroyed_total": 29,
+      "joker_moves": {
+       "moves_per_game": 4.1,
+       "undos_per_game": 0.009,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34459,
+       "searched": 31188,
+       "blinds_lost_after_rescue": 33,
+       "rescues": 721,
+       "on_best_order_share": 0.7504,
+       "points_lost_mean": 1115.0,
+       "points_lost_total": 34774619.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1062,
+        "full": 30126,
+        "one": 3266,
+        "skipped": 5
+       },
+       "incomplete": 5,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 5,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   },
+   "200M": {
+    "pooled_win_rate": 0.327,
+    "pooled_wins": 981,
+    "games": 3000,
+    "copy_sd": 0.0254,
+    "wilson95": [
+     0.3104,
+     0.344
+    ],
+    "mean_blinds": 13.9377,
+    "copy_mean_blinds_sd": 0.4473,
+    "deals_won_by_any_copy": 562,
+    "deals_won_by_every_copy": 122,
+    "ante_boss_beaten": {
+     "1": 0.974,
+     "2": 0.952,
+     "3": 0.939,
+     "4": 0.8943,
+     "5": 0.8127,
+     "6": 0.683,
+     "7": 0.5187,
+     "8": 0.327
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.574,
+     "OpenBooster": 5.8143,
+     "OpenBooster/buffoon": 1.9767,
+     "OpenBooster/celestial": 3.7003,
+     "OpenBooster/arcana": 0.0583,
+     "BuyAndUse": 3.9213,
+     "BuyAndUse/Planet": 2.4837,
+     "BuyAndUse/Tarot": 1.4377,
+     "RedeemVoucher": 0.7153
+    },
+    "pooled_median_dollars_ante5_shop": 46.0,
+    "pooled_median_dollars_ante8_shop": 74.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 7.8987,
+     "undos_per_game": 0.3647,
+     "cap_hits_total": 62,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 101617,
+     "searched": 92595,
+     "blinds_lost_after_rescue": 126,
+     "rescues": 1863,
+     "on_best_order_share": 0.7556,
+     "points_lost_mean": 1149.5909,
+     "points_lost_total": 106446368.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3329,
+      "full": 89266,
+      "one": 8984,
+      "skipped": 38
+     },
+     "incomplete": 38,
+     "lost_blinds_with_incomplete": 0,
+     "skipped": 38,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 309,
+      "win_rate": 0.309,
+      "wilson95": [
+       0.2811,
+       0.3383
+      ],
+      "mean_blinds": 13.482,
+      "skip_blind": 5.775,
+      "open_booster": 5.458,
+      "open_booster_buffoon": 1.903,
+      "open_booster_celestial": 3.488,
+      "open_booster_arcana": 0.04,
+      "buy_and_use": 3.761,
+      "buy_and_use_planet": 2.345,
+      "buy_and_use_tarot": 1.416,
+      "redeem_voucher": 0.703,
+      "median_dollars_ante5_shop": 43.0,
+      "median_dollars_ante8_shop": 71.0,
+      "dagger_destroyed_total": 9,
+      "joker_moves": {
+       "moves_per_game": 8.713,
+       "undos_per_game": 0.309,
+       "cap_hits_total": 54,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 32773,
+       "searched": 29958,
+       "blinds_lost_after_rescue": 37,
+       "rescues": 644,
+       "on_best_order_share": 0.7496,
+       "points_lost_mean": 1213.2806,
+       "points_lost_total": 36347459.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1099,
+        "full": 28859,
+        "one": 2798,
+        "skipped": 17
+       },
+       "incomplete": 17,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 17,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 356,
+      "win_rate": 0.356,
+      "wilson95": [
+       0.3269,
+       0.3862
+      ],
+      "mean_blinds": 14.376,
+      "skip_blind": 5.416,
+      "open_booster": 5.934,
+      "open_booster_buffoon": 2.048,
+      "open_booster_celestial": 3.874,
+      "open_booster_arcana": 0.002,
+      "buy_and_use": 4.055,
+      "buy_and_use_planet": 2.589,
+      "buy_and_use_tarot": 1.466,
+      "redeem_voucher": 0.72,
+      "median_dollars_ante5_shop": 44.0,
+      "median_dollars_ante8_shop": 66.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 10.518,
+       "undos_per_game": 0.773,
+       "cap_hits_total": 7,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34735,
+       "searched": 31726,
+       "blinds_lost_after_rescue": 35,
+       "rescues": 595,
+       "on_best_order_share": 0.759,
+       "points_lost_mean": 1059.262,
+       "points_lost_total": 33606146.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1111,
+        "full": 30615,
+        "one": 2991,
+        "skipped": 18
+       },
+       "incomplete": 18,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 18,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 316,
+      "win_rate": 0.316,
+      "wilson95": [
+       0.2879,
+       0.3455
+      ],
+      "mean_blinds": 13.955,
+      "skip_blind": 5.531,
+      "open_booster": 6.051,
+      "open_booster_buffoon": 1.979,
+      "open_booster_celestial": 3.739,
+      "open_booster_arcana": 0.133,
+      "buy_and_use": 3.948,
+      "buy_and_use_planet": 2.517,
+      "buy_and_use_tarot": 1.431,
+      "redeem_voucher": 0.723,
+      "median_dollars_ante5_shop": 49.0,
+      "median_dollars_ante8_shop": 87.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 4.465,
+       "undos_per_game": 0.012,
+       "cap_hits_total": 1,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34109,
+       "searched": 30911,
+       "blinds_lost_after_rescue": 54,
+       "rescues": 624,
+       "on_best_order_share": 0.758,
+       "points_lost_mean": 1180.5753,
+       "points_lost_total": 36492763.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1119,
+        "full": 29792,
+        "one": 3195,
+        "skipped": 3
+       },
+       "incomplete": 3,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 3,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   },
+   "250M": {
+    "pooled_win_rate": 0.3707,
+    "pooled_wins": 1112,
+    "games": 3000,
+    "copy_sd": 0.0187,
+    "wilson95": [
+     0.3536,
+     0.3881
+    ],
+    "mean_blinds": 14.1883,
+    "copy_mean_blinds_sd": 0.3701,
+    "deals_won_by_any_copy": 595,
+    "deals_won_by_every_copy": 155,
+    "ante_boss_beaten": {
+     "1": 0.976,
+     "2": 0.9527,
+     "3": 0.9357,
+     "4": 0.9053,
+     "5": 0.824,
+     "6": 0.7157,
+     "7": 0.563,
+     "8": 0.3707
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.682,
+     "OpenBooster": 6.063,
+     "OpenBooster/buffoon": 1.7707,
+     "OpenBooster/celestial": 4.095,
+     "OpenBooster/arcana": 0.106,
+     "BuyAndUse": 4.0827,
+     "BuyAndUse/Planet": 2.5527,
+     "BuyAndUse/Tarot": 1.53,
+     "RedeemVoucher": 0.737
+    },
+    "pooled_median_dollars_ante5_shop": 51.0,
+    "pooled_median_dollars_ante8_shop": 75.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 6.1773,
+     "undos_per_game": 0.127,
+     "cap_hits_total": 15,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 101917,
+     "searched": 92906,
+     "blinds_lost_after_rescue": 116,
+     "rescues": 2071,
+     "on_best_order_share": 0.7492,
+     "points_lost_mean": 1273.5928,
+     "points_lost_total": 118324416.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3884,
+      "full": 89022,
+      "one": 8956,
+      "skipped": 55
+     },
+     "incomplete": 55,
+     "lost_blinds_with_incomplete": 1,
+     "skipped": 55,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 363,
+      "win_rate": 0.363,
+      "wilson95": [
+       0.3338,
+       0.3933
+      ],
+      "mean_blinds": 14.404,
+      "skip_blind": 5.304,
+      "open_booster": 5.954,
+      "open_booster_buffoon": 1.798,
+      "open_booster_celestial": 4.124,
+      "open_booster_arcana": 0.013,
+      "buy_and_use": 4.019,
+      "buy_and_use_planet": 2.523,
+      "buy_and_use_tarot": 1.496,
+      "redeem_voucher": 0.691,
+      "median_dollars_ante5_shop": 53.0,
+      "median_dollars_ante8_shop": 75.0,
+      "dagger_destroyed_total": 11,
+      "joker_moves": {
+       "moves_per_game": 7.154,
+       "undos_per_game": 0.164,
+       "cap_hits_total": 14,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34570,
+       "searched": 31398,
+       "blinds_lost_after_rescue": 54,
+       "rescues": 808,
+       "on_best_order_share": 0.7382,
+       "points_lost_mean": 1477.0447,
+       "points_lost_total": 46376249.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1318,
+        "full": 30080,
+        "one": 3152,
+        "skipped": 20
+       },
+       "incomplete": 20,
+       "lost_blinds_with_incomplete": 1,
+       "skipped": 20,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 392,
+      "win_rate": 0.392,
+      "wilson95": [
+       0.3622,
+       0.4226
+      ],
+      "mean_blinds": 13.761,
+      "skip_blind": 6.143,
+      "open_booster": 5.128,
+      "open_booster_buffoon": 1.675,
+      "open_booster_celestial": 3.447,
+      "open_booster_arcana": 0.001,
+      "buy_and_use": 4.158,
+      "buy_and_use_planet": 2.545,
+      "buy_and_use_tarot": 1.613,
+      "redeem_voucher": 0.697,
+      "median_dollars_ante5_shop": 47.0,
+      "median_dollars_ante8_shop": 70.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 6.759,
+       "undos_per_game": 0.194,
+       "cap_hits_total": 1,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 33060,
+       "searched": 30161,
+       "blinds_lost_after_rescue": 34,
+       "rescues": 591,
+       "on_best_order_share": 0.7567,
+       "points_lost_mean": 1217.327,
+       "points_lost_total": 36715801.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1184,
+        "full": 28977,
+        "one": 2875,
+        "skipped": 24
+       },
+       "incomplete": 24,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 24,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 357,
+      "win_rate": 0.357,
+      "wilson95": [
+       0.3279,
+       0.3872
+      ],
+      "mean_blinds": 14.4,
+      "skip_blind": 5.599,
+      "open_booster": 7.107,
+      "open_booster_buffoon": 1.839,
+      "open_booster_celestial": 4.714,
+      "open_booster_arcana": 0.304,
+      "buy_and_use": 4.071,
+      "buy_and_use_planet": 2.59,
+      "buy_and_use_tarot": 1.481,
+      "redeem_voucher": 0.823,
+      "median_dollars_ante5_shop": 53.0,
+      "median_dollars_ante8_shop": 80.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 4.619,
+       "undos_per_game": 0.023,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34287,
+       "searched": 31347,
+       "blinds_lost_after_rescue": 28,
+       "rescues": 672,
+       "on_best_order_share": 0.7529,
+       "points_lost_mean": 1123.947,
+       "points_lost_total": 35232366.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1382,
+        "full": 29965,
+        "one": 2929,
+        "skipped": 11
+       },
+       "incomplete": 11,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 11,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   },
+   "300M": {
+    "pooled_win_rate": 0.381,
+    "pooled_wins": 1143,
+    "games": 3000,
+    "copy_sd": 0.0113,
+    "wilson95": [
+     0.3638,
+     0.3985
+    ],
+    "mean_blinds": 14.1793,
+    "copy_mean_blinds_sd": 0.0945,
+    "deals_won_by_any_copy": 601,
+    "deals_won_by_every_copy": 175,
+    "ante_boss_beaten": {
+     "1": 0.9763,
+     "2": 0.955,
+     "3": 0.9417,
+     "4": 0.9123,
+     "5": 0.8443,
+     "6": 0.739,
+     "7": 0.579,
+     "8": 0.381
+    },
+    "pooled_mechanics_per_game": {
+     "SkipBlind": 5.9247,
+     "OpenBooster": 5.4967,
+     "OpenBooster/buffoon": 1.8167,
+     "OpenBooster/celestial": 3.569,
+     "OpenBooster/arcana": 0.0417,
+     "BuyAndUse": 4.124,
+     "BuyAndUse/Planet": 2.6043,
+     "BuyAndUse/Tarot": 1.5197,
+     "RedeemVoucher": 0.712
+    },
+    "pooled_median_dollars_ante5_shop": 50.0,
+    "pooled_median_dollars_ante8_shop": 74.0,
+    "pooled_joker_moves": {
+     "moves_per_game": 5.6173,
+     "undos_per_game": 0.1133,
+     "cap_hits_total": 11,
+     "ref_overflow_total": 0
+    },
+    "pooled_joker_order": {
+     "hands": 102671,
+     "searched": 93498,
+     "blinds_lost_after_rescue": 113,
+     "rescues": 2165,
+     "on_best_order_share": 0.7479,
+     "points_lost_mean": 1359.5868,
+     "points_lost_total": 127118648.0,
+     "points_lost_non_finite": 0,
+     "methods": {
+      "block": 3807,
+      "full": 89691,
+      "one": 9159,
+      "skipped": 14
+     },
+     "incomplete": 14,
+     "lost_blinds_with_incomplete": 1,
+     "skipped": 14,
+     "premise_fail": 0,
+     "premise_untested": 0,
+     "selfcheck_mismatch": 0,
+     "order_errors": 0
+    },
+    "copies": {
+     "s1": {
+      "wins": 387,
+      "win_rate": 0.387,
+      "wilson95": [
+       0.3573,
+       0.4176
+      ],
+      "mean_blinds": 14.273,
+      "skip_blind": 5.929,
+      "open_booster": 5.435,
+      "open_booster_buffoon": 1.719,
+      "open_booster_celestial": 3.686,
+      "open_booster_arcana": 0.012,
+      "buy_and_use": 4.43,
+      "buy_and_use_planet": 2.828,
+      "buy_and_use_tarot": 1.602,
+      "redeem_voucher": 0.68,
+      "median_dollars_ante5_shop": 51.0,
+      "median_dollars_ante8_shop": 73.0,
+      "dagger_destroyed_total": 3,
+      "joker_moves": {
+       "moves_per_game": 6.977,
+       "undos_per_game": 0.103,
+       "cap_hits_total": 8,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34468,
+       "searched": 31366,
+       "blinds_lost_after_rescue": 40,
+       "rescues": 745,
+       "on_best_order_share": 0.7436,
+       "points_lost_mean": 1363.1893,
+       "points_lost_total": 42757796.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1106,
+        "full": 30260,
+        "one": 3098,
+        "skipped": 4
+       },
+       "incomplete": 4,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 4,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s2": {
+      "wins": 388,
+      "win_rate": 0.388,
+      "wilson95": [
+       0.3583,
+       0.4186
+      ],
+      "mean_blinds": 14.181,
+      "skip_blind": 6.032,
+      "open_booster": 5.212,
+      "open_booster_buffoon": 1.974,
+      "open_booster_celestial": 3.237,
+      "open_booster_arcana": 0.0,
+      "buy_and_use": 4.06,
+      "buy_and_use_planet": 2.539,
+      "buy_and_use_tarot": 1.521,
+      "redeem_voucher": 0.711,
+      "median_dollars_ante5_shop": 48.0,
+      "median_dollars_ante8_shop": 72.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 5.641,
+       "undos_per_game": 0.22,
+       "cap_hits_total": 3,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34177,
+       "searched": 31137,
+       "blinds_lost_after_rescue": 33,
+       "rescues": 692,
+       "on_best_order_share": 0.7587,
+       "points_lost_mean": 1365.0102,
+       "points_lost_total": 42502323.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1378,
+        "full": 29759,
+        "one": 3036,
+        "skipped": 4
+       },
+       "incomplete": 4,
+       "lost_blinds_with_incomplete": 1,
+       "skipped": 4,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     },
+     "s3": {
+      "wins": 368,
+      "win_rate": 0.368,
+      "wilson95": [
+       0.3387,
+       0.3983
+      ],
+      "mean_blinds": 14.084,
+      "skip_blind": 5.813,
+      "open_booster": 5.843,
+      "open_booster_buffoon": 1.757,
+      "open_booster_celestial": 3.784,
+      "open_booster_arcana": 0.113,
+      "buy_and_use": 3.882,
+      "buy_and_use_planet": 2.446,
+      "buy_and_use_tarot": 1.436,
+      "redeem_voucher": 0.745,
+      "median_dollars_ante5_shop": 51.0,
+      "median_dollars_ante8_shop": 75.0,
+      "dagger_destroyed_total": 0,
+      "joker_moves": {
+       "moves_per_game": 4.234,
+       "undos_per_game": 0.017,
+       "cap_hits_total": 0,
+       "ref_overflow_total": 0
+      },
+      "joker_order": {
+       "hands": 34026,
+       "searched": 30995,
+       "blinds_lost_after_rescue": 40,
+       "rescues": 728,
+       "on_best_order_share": 0.7413,
+       "points_lost_mean": 1350.493,
+       "points_lost_total": 41858529.0,
+       "points_lost_non_finite": 0,
+       "methods": {
+        "block": 1323,
+        "full": 29672,
+        "one": 3025,
+        "skipped": 6
+       },
+       "incomplete": 6,
+       "lost_blinds_with_incomplete": 0,
+       "skipped": 6,
+       "premise_fail": 0,
+       "premise_untested": 0,
+       "selfcheck_mismatch": 0,
+       "order_errors": 0
+      }
+     }
+    }
+   }
+  },
+  "trajectories_20m": {
+   "s1": {
+    "final_steps": 299964647,
+    "final_env_steps": 331366400,
+    "final_fps": 23913,
+    "max_substep_share": 0.304,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0043,
+      "moves": 0.102,
+      "undos": 0.021,
+      "cap_hits": 0.0007,
+      "train_win_rate": 0.0039,
+      "mean_ante": 3.72,
+      "entropy_loss": -2.0189,
+      "approx_kl": 0.01495,
+      "clip_fraction": 0.1006,
+      "explained_variance": 0.7202,
+      "learning_rate": 0.000291,
+      "fps": 22793.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.0012,
+      "moves": 0.038,
+      "undos": 0.005,
+      "cap_hits": 0.0003,
+      "train_win_rate": 0.0296,
+      "mean_ante": 4.78,
+      "entropy_loss": -1.6587,
+      "approx_kl": 0.01715,
+      "clip_fraction": 0.0884,
+      "explained_variance": 0.7611,
+      "learning_rate": 0.000273,
+      "fps": 23604.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0026,
+      "moves": 0.095,
+      "undos": 0.018,
+      "cap_hits": 0.0022,
+      "train_win_rate": 0.0724,
+      "mean_ante": 5.4,
+      "entropy_loss": -1.3429,
+      "approx_kl": 0.01785,
+      "clip_fraction": 0.08,
+      "explained_variance": 0.7578,
+      "learning_rate": 0.000255,
+      "fps": 24682.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.0016,
+      "moves": 0.059,
+      "undos": 0.007,
+      "cap_hits": 0.0017,
+      "train_win_rate": 0.1298,
+      "mean_ante": 6.0,
+      "entropy_loss": -0.9577,
+      "approx_kl": 0.01957,
+      "clip_fraction": 0.0755,
+      "explained_variance": 0.7688,
+      "learning_rate": 0.000237,
+      "fps": 24497.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.0004,
+      "moves": 0.016,
+      "undos": 0.002,
+      "cap_hits": 0.0004,
+      "train_win_rate": 0.1742,
+      "mean_ante": 6.39,
+      "entropy_loss": -0.5346,
+      "approx_kl": 0.02204,
+      "clip_fraction": 0.0695,
+      "explained_variance": 0.7652,
+      "learning_rate": 0.000219,
+      "fps": 24440.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.1102,
+      "moves": 5.619,
+      "undos": 0.668,
+      "cap_hits": 0.181,
+      "train_win_rate": 0.226,
+      "mean_ante": 6.67,
+      "entropy_loss": -0.262,
+      "approx_kl": 0.02669,
+      "clip_fraction": 0.0623,
+      "explained_variance": 0.7906,
+      "learning_rate": 0.0002008,
+      "fps": 24416.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.1406,
+      "moves": 7.019,
+      "undos": 0.18,
+      "cap_hits": 0.0346,
+      "train_win_rate": 0.2554,
+      "mean_ante": 6.78,
+      "entropy_loss": -0.2064,
+      "approx_kl": 0.02621,
+      "clip_fraction": 0.0563,
+      "explained_variance": 0.7887,
+      "learning_rate": 0.000183,
+      "fps": 24279.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.1232,
+      "moves": 6.094,
+      "undos": 0.11,
+      "cap_hits": 0.0099,
+      "train_win_rate": 0.2773,
+      "mean_ante": 6.9,
+      "entropy_loss": -0.1699,
+      "approx_kl": 0.02598,
+      "clip_fraction": 0.0496,
+      "explained_variance": 0.783,
+      "learning_rate": 0.000165,
+      "fps": 24213.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.1228,
+      "moves": 6.162,
+      "undos": 0.145,
+      "cap_hits": 0.0178,
+      "train_win_rate": 0.2885,
+      "mean_ante": 6.96,
+      "entropy_loss": -0.1531,
+      "approx_kl": 0.022,
+      "clip_fraction": 0.0454,
+      "explained_variance": 0.7831,
+      "learning_rate": 0.0001468,
+      "fps": 24190.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.1393,
+      "moves": 7.154,
+      "undos": 0.212,
+      "cap_hits": 0.0246,
+      "train_win_rate": 0.3092,
+      "mean_ante": 7.05,
+      "entropy_loss": -0.1339,
+      "approx_kl": 0.02105,
+      "clip_fraction": 0.0415,
+      "explained_variance": 0.7889,
+      "learning_rate": 0.0001289,
+      "fps": 24135.0
+     },
+     {
+      "bucket_M": "200-220M",
+      "substep_share": 0.1345,
+      "moves": 6.923,
+      "undos": 0.192,
+      "cap_hits": 0.0276,
+      "train_win_rate": 0.3307,
+      "mean_ante": 7.14,
+      "entropy_loss": -0.1293,
+      "approx_kl": 0.01914,
+      "clip_fraction": 0.037,
+      "explained_variance": 0.7899,
+      "learning_rate": 0.000111,
+      "fps": 24068.0
+     },
+     {
+      "bucket_M": "220-240M",
+      "substep_share": 0.131,
+      "moves": 6.74,
+      "undos": 0.192,
+      "cap_hits": 0.0281,
+      "train_win_rate": 0.3433,
+      "mean_ante": 7.2,
+      "entropy_loss": -0.1174,
+      "approx_kl": 0.01614,
+      "clip_fraction": 0.0332,
+      "explained_variance": 0.7959,
+      "learning_rate": 9.3e-05,
+      "fps": 24100.0
+     },
+     {
+      "bucket_M": "240-260M",
+      "substep_share": 0.1458,
+      "moves": 7.673,
+      "undos": 0.199,
+      "cap_hits": 0.0273,
+      "train_win_rate": 0.3572,
+      "mean_ante": 7.27,
+      "entropy_loss": -0.1096,
+      "approx_kl": 0.01197,
+      "clip_fraction": 0.0281,
+      "explained_variance": 0.8003,
+      "learning_rate": 7.5e-05,
+      "fps": 24052.0
+     },
+     {
+      "bucket_M": "260-280M",
+      "substep_share": 0.1632,
+      "moves": 8.758,
+      "undos": 0.279,
+      "cap_hits": 0.0355,
+      "train_win_rate": 0.3699,
+      "mean_ante": 7.32,
+      "entropy_loss": -0.0994,
+      "approx_kl": 0.00975,
+      "clip_fraction": 0.0231,
+      "explained_variance": 0.8057,
+      "learning_rate": 5.7e-05,
+      "fps": 23929.0
+     },
+     {
+      "bucket_M": "280-300M",
+      "substep_share": 0.1401,
+      "moves": 7.369,
+      "undos": 0.164,
+      "cap_hits": 0.0161,
+      "train_win_rate": 0.379,
+      "mean_ante": 7.38,
+      "entropy_loss": -0.0997,
+      "approx_kl": 0.00613,
+      "clip_fraction": 0.0173,
+      "explained_variance": 0.7984,
+      "learning_rate": 3.9e-05,
+      "fps": 23886.0
+     }
+    ]
+   },
+   "s2": {
+    "final_steps": 299977426,
+    "final_env_steps": 336363520,
+    "final_fps": 23665,
+    "max_substep_share": 0.332,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0066,
+      "moves": 0.165,
+      "undos": 0.044,
+      "cap_hits": 0.0031,
+      "train_win_rate": 0.0033,
+      "mean_ante": 3.8,
+      "entropy_loss": -1.9902,
+      "approx_kl": 0.01479,
+      "clip_fraction": 0.0982,
+      "explained_variance": 0.7355,
+      "learning_rate": 0.000291,
+      "fps": 22666.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.051,
+      "moves": 2.026,
+      "undos": 0.334,
+      "cap_hits": 0.0706,
+      "train_win_rate": 0.0346,
+      "mean_ante": 4.88,
+      "entropy_loss": -1.5238,
+      "approx_kl": 0.01734,
+      "clip_fraction": 0.0885,
+      "explained_variance": 0.773,
+      "learning_rate": 0.0002728,
+      "fps": 23383.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0908,
+      "moves": 4.052,
+      "undos": 0.211,
+      "cap_hits": 0.0283,
+      "train_win_rate": 0.0876,
+      "mean_ante": 5.59,
+      "entropy_loss": -1.1983,
+      "approx_kl": 0.02083,
+      "clip_fraction": 0.0797,
+      "explained_variance": 0.7718,
+      "learning_rate": 0.0002551,
+      "fps": 23649.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.0807,
+      "moves": 3.814,
+      "undos": 0.203,
+      "cap_hits": 0.0191,
+      "train_win_rate": 0.1537,
+      "mean_ante": 6.21,
+      "entropy_loss": -0.8536,
+      "approx_kl": 0.02303,
+      "clip_fraction": 0.073,
+      "explained_variance": 0.7727,
+      "learning_rate": 0.000237,
+      "fps": 23108.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.0837,
+      "moves": 3.973,
+      "undos": 0.098,
+      "cap_hits": 0.0018,
+      "train_win_rate": 0.208,
+      "mean_ante": 6.55,
+      "entropy_loss": -0.4889,
+      "approx_kl": 0.02704,
+      "clip_fraction": 0.0675,
+      "explained_variance": 0.7683,
+      "learning_rate": 0.000219,
+      "fps": 23017.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.0887,
+      "moves": 4.288,
+      "undos": 0.103,
+      "cap_hits": 0.0012,
+      "train_win_rate": 0.2594,
+      "mean_ante": 6.82,
+      "entropy_loss": -0.2859,
+      "approx_kl": 0.03093,
+      "clip_fraction": 0.0622,
+      "explained_variance": 0.7652,
+      "learning_rate": 0.0002009,
+      "fps": 23150.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.132,
+      "moves": 6.794,
+      "undos": 0.212,
+      "cap_hits": 0.0041,
+      "train_win_rate": 0.2871,
+      "mean_ante": 6.97,
+      "entropy_loss": -0.2085,
+      "approx_kl": 0.03262,
+      "clip_fraction": 0.0579,
+      "explained_variance": 0.7828,
+      "learning_rate": 0.0001829,
+      "fps": 23338.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.1394,
+      "moves": 7.234,
+      "undos": 0.283,
+      "cap_hits": 0.0073,
+      "train_win_rate": 0.3125,
+      "mean_ante": 7.06,
+      "entropy_loss": -0.1541,
+      "approx_kl": 0.02904,
+      "clip_fraction": 0.0508,
+      "explained_variance": 0.7876,
+      "learning_rate": 0.0001651,
+      "fps": 23348.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.1332,
+      "moves": 6.876,
+      "undos": 0.423,
+      "cap_hits": 0.0116,
+      "train_win_rate": 0.3279,
+      "mean_ante": 7.1,
+      "entropy_loss": -0.1568,
+      "approx_kl": 0.02709,
+      "clip_fraction": 0.0468,
+      "explained_variance": 0.7848,
+      "learning_rate": 0.0001471,
+      "fps": 23366.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.1469,
+      "moves": 7.727,
+      "undos": 0.426,
+      "cap_hits": 0.0057,
+      "train_win_rate": 0.3474,
+      "mean_ante": 7.21,
+      "entropy_loss": -0.1312,
+      "approx_kl": 0.02246,
+      "clip_fraction": 0.041,
+      "explained_variance": 0.7892,
+      "learning_rate": 0.0001291,
+      "fps": 23383.0
+     },
+     {
+      "bucket_M": "200-220M",
+      "substep_share": 0.1468,
+      "moves": 7.823,
+      "undos": 0.527,
+      "cap_hits": 0.009,
+      "train_win_rate": 0.35,
+      "mean_ante": 7.22,
+      "entropy_loss": -0.1187,
+      "approx_kl": 0.02046,
+      "clip_fraction": 0.0381,
+      "explained_variance": 0.7922,
+      "learning_rate": 0.000111,
+      "fps": 23399.0
+     },
+     {
+      "bucket_M": "220-240M",
+      "substep_share": 0.1205,
+      "moves": 6.113,
+      "undos": 0.354,
+      "cap_hits": 0.004,
+      "train_win_rate": 0.3547,
+      "mean_ante": 7.26,
+      "entropy_loss": -0.1065,
+      "approx_kl": 0.01485,
+      "clip_fraction": 0.0314,
+      "explained_variance": 0.7826,
+      "learning_rate": 9.3e-05,
+      "fps": 23477.0
+     },
+     {
+      "bucket_M": "240-260M",
+      "substep_share": 0.1189,
+      "moves": 6.052,
+      "undos": 0.162,
+      "cap_hits": 0.0017,
+      "train_win_rate": 0.3725,
+      "mean_ante": 7.32,
+      "entropy_loss": -0.1049,
+      "approx_kl": 0.01251,
+      "clip_fraction": 0.027,
+      "explained_variance": 0.7793,
+      "learning_rate": 7.51e-05,
+      "fps": 23478.0
+     },
+     {
+      "bucket_M": "260-280M",
+      "substep_share": 0.1321,
+      "moves": 6.819,
+      "undos": 0.22,
+      "cap_hits": 0.004,
+      "train_win_rate": 0.3878,
+      "mean_ante": 7.38,
+      "entropy_loss": -0.098,
+      "approx_kl": 0.01316,
+      "clip_fraction": 0.0219,
+      "explained_variance": 0.7906,
+      "learning_rate": 5.7e-05,
+      "fps": 23481.0
+     },
+     {
+      "bucket_M": "280-300M",
+      "substep_share": 0.1257,
+      "moves": 6.471,
+      "undos": 0.193,
+      "cap_hits": 0.0041,
+      "train_win_rate": 0.4016,
+      "mean_ante": 7.43,
+      "entropy_loss": -0.0967,
+      "approx_kl": 0.00523,
+      "clip_fraction": 0.0157,
+      "explained_variance": 0.7931,
+      "learning_rate": 3.9e-05,
+      "fps": 23540.0
+     }
+    ]
+   },
+   "s3": {
+    "final_steps": 299953250,
+    "final_env_steps": 329646080,
+    "final_fps": 23997,
+    "max_substep_share": 0.221,
+    "buckets": [
+     {
+      "bucket_M": "0-20M",
+      "substep_share": 0.0105,
+      "moves": 0.264,
+      "undos": 0.036,
+      "cap_hits": 0.0024,
+      "train_win_rate": 0.0036,
+      "mean_ante": 3.8,
+      "entropy_loss": -1.9305,
+      "approx_kl": 0.0147,
+      "clip_fraction": 0.0987,
+      "explained_variance": 0.7309,
+      "learning_rate": 0.000291,
+      "fps": 22698.0
+     },
+     {
+      "bucket_M": "20-40M",
+      "substep_share": 0.0113,
+      "moves": 0.435,
+      "undos": 0.049,
+      "cap_hits": 0.0073,
+      "train_win_rate": 0.0284,
+      "mean_ante": 4.91,
+      "entropy_loss": -1.5827,
+      "approx_kl": 0.01622,
+      "clip_fraction": 0.0846,
+      "explained_variance": 0.7755,
+      "learning_rate": 0.000273,
+      "fps": 23476.0
+     },
+     {
+      "bucket_M": "40-60M",
+      "substep_share": 0.0779,
+      "moves": 3.332,
+      "undos": 0.236,
+      "cap_hits": 0.044,
+      "train_win_rate": 0.0793,
+      "mean_ante": 5.48,
+      "entropy_loss": -1.1951,
+      "approx_kl": 0.01943,
+      "clip_fraction": 0.0774,
+      "explained_variance": 0.7743,
+      "learning_rate": 0.000255,
+      "fps": 24113.0
+     },
+     {
+      "bucket_M": "60-80M",
+      "substep_share": 0.0793,
+      "moves": 3.574,
+      "undos": 0.016,
+      "cap_hits": 0.0014,
+      "train_win_rate": 0.1453,
+      "mean_ante": 6.02,
+      "entropy_loss": -0.8841,
+      "approx_kl": 0.02202,
+      "clip_fraction": 0.0726,
+      "explained_variance": 0.7585,
+      "learning_rate": 0.000237,
+      "fps": 23493.0
+     },
+     {
+      "bucket_M": "80-100M",
+      "substep_share": 0.0961,
+      "moves": 4.466,
+      "undos": 0.045,
+      "cap_hits": 0.0021,
+      "train_win_rate": 0.2098,
+      "mean_ante": 6.47,
+      "entropy_loss": -0.4697,
+      "approx_kl": 0.02405,
+      "clip_fraction": 0.069,
+      "explained_variance": 0.7612,
+      "learning_rate": 0.0002191,
+      "fps": 23238.0
+     },
+     {
+      "bucket_M": "100-120M",
+      "substep_share": 0.0913,
+      "moves": 4.384,
+      "undos": 0.023,
+      "cap_hits": 0.001,
+      "train_win_rate": 0.2471,
+      "mean_ante": 6.72,
+      "entropy_loss": -0.2649,
+      "approx_kl": 0.02522,
+      "clip_fraction": 0.0624,
+      "explained_variance": 0.7636,
+      "learning_rate": 0.000201,
+      "fps": 23273.0
+     },
+     {
+      "bucket_M": "120-140M",
+      "substep_share": 0.1198,
+      "moves": 5.944,
+      "undos": 0.089,
+      "cap_hits": 0.0065,
+      "train_win_rate": 0.2699,
+      "mean_ante": 6.84,
+      "entropy_loss": -0.2061,
+      "approx_kl": 0.02584,
+      "clip_fraction": 0.0574,
+      "explained_variance": 0.7781,
+      "learning_rate": 0.000183,
+      "fps": 23455.0
+     },
+     {
+      "bucket_M": "140-160M",
+      "substep_share": 0.1199,
+      "moves": 5.996,
+      "undos": 0.122,
+      "cap_hits": 0.009,
+      "train_win_rate": 0.2932,
+      "mean_ante": 6.94,
+      "entropy_loss": -0.1849,
+      "approx_kl": 0.0237,
+      "clip_fraction": 0.0525,
+      "explained_variance": 0.7767,
+      "learning_rate": 0.000165,
+      "fps": 23542.0
+     },
+     {
+      "bucket_M": "160-180M",
+      "substep_share": 0.1129,
+      "moves": 5.518,
+      "undos": 0.103,
+      "cap_hits": 0.0093,
+      "train_win_rate": 0.3038,
+      "mean_ante": 7.03,
+      "entropy_loss": -0.1593,
+      "approx_kl": 0.02063,
+      "clip_fraction": 0.0467,
+      "explained_variance": 0.7769,
+      "learning_rate": 0.0001471,
+      "fps": 23594.0
+     },
+     {
+      "bucket_M": "180-200M",
+      "substep_share": 0.0927,
+      "moves": 4.561,
+      "undos": 0.014,
+      "cap_hits": 0.0004,
+      "train_win_rate": 0.3098,
+      "mean_ante": 7.05,
+      "entropy_loss": -0.1511,
+      "approx_kl": 0.01913,
+      "clip_fraction": 0.0433,
+      "explained_variance": 0.7724,
+      "learning_rate": 0.000129,
+      "fps": 23699.0
+     },
+     {
+      "bucket_M": "200-220M",
+      "substep_share": 0.0978,
+      "moves": 4.791,
+      "undos": 0.056,
+      "cap_hits": 0.0029,
+      "train_win_rate": 0.3058,
+      "mean_ante": 7.04,
+      "entropy_loss": -0.1477,
+      "approx_kl": 0.01817,
+      "clip_fraction": 0.0408,
+      "explained_variance": 0.775,
+      "learning_rate": 0.000111,
+      "fps": 23796.0
+     },
+     {
+      "bucket_M": "220-240M",
+      "substep_share": 0.1011,
+      "moves": 5.052,
+      "undos": 0.039,
+      "cap_hits": 0.0009,
+      "train_win_rate": 0.3332,
+      "mean_ante": 7.13,
+      "entropy_loss": -0.1377,
+      "approx_kl": 0.01556,
+      "clip_fraction": 0.0357,
+      "explained_variance": 0.7811,
+      "learning_rate": 9.3e-05,
+      "fps": 23916.0
+     },
+     {
+      "bucket_M": "240-260M",
+      "substep_share": 0.1054,
+      "moves": 5.245,
+      "undos": 0.031,
+      "cap_hits": 0.0003,
+      "train_win_rate": 0.3499,
+      "mean_ante": 7.19,
+      "entropy_loss": -0.1272,
+      "approx_kl": 0.01145,
+      "clip_fraction": 0.029,
+      "explained_variance": 0.7796,
+      "learning_rate": 7.49e-05,
+      "fps": 23971.0
+     },
+     {
+      "bucket_M": "260-280M",
+      "substep_share": 0.1115,
+      "moves": 5.613,
+      "undos": 0.007,
+      "cap_hits": 0.0001,
+      "train_win_rate": 0.3593,
+      "mean_ante": 7.27,
+      "entropy_loss": -0.1155,
+      "approx_kl": 0.00821,
+      "clip_fraction": 0.0237,
+      "explained_variance": 0.7803,
+      "learning_rate": 5.7e-05,
+      "fps": 23939.0
+     },
+     {
+      "bucket_M": "280-300M",
+      "substep_share": 0.1107,
+      "moves": 5.642,
+      "undos": 0.014,
+      "cap_hits": 0.0002,
+      "train_win_rate": 0.3728,
+      "mean_ante": 7.31,
+      "entropy_loss": -0.1042,
+      "approx_kl": 0.00514,
+      "clip_fraction": 0.0171,
+      "explained_variance": 0.7813,
+      "learning_rate": 3.9e-05,
+      "fps": 23973.0
+     }
+    ]
+   }
+  }
+ },
+ "paired_comparisons": {
+  "ent100_200m_vs_jm_silu_200m": {
+   "welch": {
+    "diff_pp": 3.967,
+    "t": 0.7346,
+    "df": 2.333
+   },
+   "deal_clustered": {
+    "diff_pp": 3.967,
+    "se_pp": 1.082,
+    "boot_95ci_pp": [
+     1.833,
+     6.2
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 415,
+     "b": 463,
+     "diff_pp": -4.8,
+     "a_only": 136,
+     "b_only": 184,
+     "sign_p": 0.00850215778363319
+    },
+    "s2": {
+     "a": 369,
+     "b": 311,
+     "diff_pp": 5.8,
+     "a_only": 187,
+     "b_only": 129,
+     "sign_p": 0.0013069846745811006
+    },
+    "s3": {
+     "a": 413,
+     "b": 304,
+     "diff_pp": 10.9,
+     "a_only": 197,
+     "b_only": 88,
+     "sign_p": 9.404048173514932e-11
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 520,
+    "b_only": 401,
+    "p": 9.891875504776806e-05
+   }
+  },
+  "ent100_200m_vs_jm_silu_100m": {
+   "welch": {
+    "diff_pp": 8.233,
+    "t": 4.1864,
+    "df": 3.894
+   },
+   "deal_clustered": {
+    "diff_pp": 8.233,
+    "se_pp": 1.056,
+    "boot_95ci_pp": [
+     6.2,
+     10.367
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 415,
+     "b": 339,
+     "diff_pp": 7.6,
+     "a_only": 196,
+     "b_only": 120,
+     "sign_p": 2.2535525716193628e-05
+    },
+    "s2": {
+     "a": 369,
+     "b": 295,
+     "diff_pp": 7.4,
+     "a_only": 187,
+     "b_only": 113,
+     "sign_p": 2.2884169976288683e-05
+    },
+    "s3": {
+     "a": 413,
+     "b": 316,
+     "diff_pp": 9.7,
+     "a_only": 205,
+     "b_only": 108,
+     "sign_p": 4.5309098958307894e-08
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 588,
+    "b_only": 341,
+    "p": 4.713915462782383e-16
+   }
+  },
+  "ent100_200m_vs_v3_noao200m": {
+   "welch": {
+    "diff_pp": 12.8,
+    "t": 7.9741,
+    "df": 2.562
+   },
+   "deal_clustered": {
+    "diff_pp": 12.8,
+    "se_pp": 1.09,
+    "boot_95ci_pp": [
+     10.633,
+     15.033
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 415,
+     "b": 274,
+     "diff_pp": 14.1,
+     "a_only": 226,
+     "b_only": 85,
+     "sign_p": 6.403933580792687e-16
+    },
+    "s2": {
+     "a": 369,
+     "b": 279,
+     "diff_pp": 9.0,
+     "a_only": 188,
+     "b_only": 98,
+     "sign_p": 1.1259703410304063e-07
+    },
+    "s3": {
+     "a": 413,
+     "b": 260,
+     "diff_pp": 15.3,
+     "a_only": 229,
+     "b_only": 76,
+     "sign_p": 5.6080658249779825e-19
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 643,
+    "b_only": 259,
+    "p": 2.1575311082317673e-38
+   }
+  },
+  "ent100_300m_vs_ent100_200m": {
+   "welch": {
+    "diff_pp": -1.8,
+    "t": -1.1002,
+    "df": 2.726
+   },
+   "deal_clustered": {
+    "diff_pp": -1.8,
+    "se_pp": 0.949,
+    "boot_95ci_pp": [
+     -3.633,
+     0.067
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 387,
+     "b": 415,
+     "diff_pp": -2.8,
+     "a_only": 126,
+     "b_only": 154,
+     "sign_p": 0.10645600220831036
+    },
+    "s2": {
+     "a": 388,
+     "b": 369,
+     "diff_pp": 1.9,
+     "a_only": 139,
+     "b_only": 120,
+     "sign_p": 0.2633303374283112
+    },
+    "s3": {
+     "a": 368,
+     "b": 413,
+     "diff_pp": -4.5,
+     "a_only": 119,
+     "b_only": 164,
+     "sign_p": 0.008791301841868876
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 384,
+    "b_only": 438,
+    "p": 0.06445192948953125
+   }
+  },
+  "ent100_300m_vs_jm_silu_200m": {
+   "welch": {
+    "diff_pp": 2.167,
+    "t": 0.4144,
+    "df": 2.063
+   },
+   "deal_clustered": {
+    "diff_pp": 2.167,
+    "se_pp": 1.089,
+    "boot_95ci_pp": [
+     0.033,
+     4.3
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 387,
+     "b": 463,
+     "diff_pp": -7.6,
+     "a_only": 131,
+     "b_only": 207,
+     "sign_p": 4.212920210543051e-05
+    },
+    "s2": {
+     "a": 388,
+     "b": 311,
+     "diff_pp": 7.7,
+     "a_only": 199,
+     "b_only": 122,
+     "sign_p": 2.0350497426274233e-05
+    },
+    "s3": {
+     "a": 368,
+     "b": 304,
+     "diff_pp": 6.4,
+     "a_only": 173,
+     "b_only": 109,
+     "sign_p": 0.00016564660678246404
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 503,
+    "b_only": 438,
+    "p": 0.036891686831433554
+   }
+  },
+  "ent100_300m_vs_v3_noao200m": {
+   "welch": {
+    "diff_pp": 11.0,
+    "t": 12.73,
+    "df": 3.93
+   },
+   "deal_clustered": {
+    "diff_pp": 11.0,
+    "se_pp": 1.086,
+    "boot_95ci_pp": [
+     8.833,
+     13.133
+    ]
+   },
+   "matched_seeds": {
+    "s1": {
+     "a": 387,
+     "b": 274,
+     "diff_pp": 11.3,
+     "a_only": 217,
+     "b_only": 104,
+     "sign_p": 2.6855576700432966e-10
+    },
+    "s2": {
+     "a": 388,
+     "b": 279,
+     "diff_pp": 10.9,
+     "a_only": 208,
+     "b_only": 99,
+     "sign_p": 4.702182949001387e-10
+    },
+    "s3": {
+     "a": 368,
+     "b": 260,
+     "diff_pp": 10.8,
+     "a_only": 194,
+     "b_only": 86,
+     "sign_p": 9.499152703142558e-11
+    }
+   },
+   "pooled_sign_test": {
+    "a_only": 619,
+    "b_only": 289,
+    "p": 2.3778924635884123e-28
+   }
+  }
+ },
+ "reference_jm_silu_200m_s1_trajectory_20m": {
+  "final_steps": 200004924,
+  "final_env_steps": 217251840,
+  "final_fps": 26604,
+  "max_substep_share": 0.226,
+  "buckets": [
+   {
+    "bucket_M": "0-20M",
+    "substep_share": 0.0079,
+    "moves": 0.178,
+    "undos": 0.037,
+    "cap_hits": 0.0017,
+    "train_win_rate": 0.0046,
+    "mean_ante": 3.65,
+    "entropy_loss": -2.0395,
+    "approx_kl": 0.01393,
+    "clip_fraction": 0.0963,
+    "explained_variance": 0.7122,
+    "learning_rate": 0.0002865,
+    "fps": 28062.0
+   },
+   {
+    "bucket_M": "20-40M",
+    "substep_share": 0.0061,
+    "moves": 0.207,
+    "undos": 0.017,
+    "cap_hits": 0.0013,
+    "train_win_rate": 0.0305,
+    "mean_ante": 4.64,
+    "entropy_loss": -1.7976,
+    "approx_kl": 0.01453,
+    "clip_fraction": 0.0805,
+    "explained_variance": 0.7485,
+    "learning_rate": 0.0002595,
+    "fps": 27484.0
+   },
+   {
+    "bucket_M": "40-60M",
+    "substep_share": 0.075,
+    "moves": 3.038,
+    "undos": 0.232,
+    "cap_hits": 0.0477,
+    "train_win_rate": 0.0698,
+    "mean_ante": 5.15,
+    "entropy_loss": -1.5542,
+    "approx_kl": 0.01512,
+    "clip_fraction": 0.0665,
+    "explained_variance": 0.7608,
+    "learning_rate": 0.0002322,
+    "fps": 27284.0
+   },
+   {
+    "bucket_M": "60-80M",
+    "substep_share": 0.1189,
+    "moves": 5.284,
+    "undos": 0.264,
+    "cap_hits": 0.0285,
+    "train_win_rate": 0.1362,
+    "mean_ante": 5.67,
+    "entropy_loss": -1.2814,
+    "approx_kl": 0.01673,
+    "clip_fraction": 0.0609,
+    "explained_variance": 0.767,
+    "learning_rate": 0.0002055,
+    "fps": 26623.0
+   },
+   {
+    "bucket_M": "80-100M",
+    "substep_share": 0.0896,
+    "moves": 4.076,
+    "undos": 0.148,
+    "cap_hits": 0.0039,
+    "train_win_rate": 0.1919,
+    "mean_ante": 6.09,
+    "entropy_loss": -1.1761,
+    "approx_kl": 0.01536,
+    "clip_fraction": 0.052,
+    "explained_variance": 0.7578,
+    "learning_rate": 0.0001785,
+    "fps": 26352.0
+   },
+   {
+    "bucket_M": "100-120M",
+    "substep_share": 0.0945,
+    "moves": 4.426,
+    "undos": 0.142,
+    "cap_hits": 0.0044,
+    "train_win_rate": 0.2408,
+    "mean_ante": 6.44,
+    "entropy_loss": -1.0105,
+    "approx_kl": 0.01539,
+    "clip_fraction": 0.0454,
+    "explained_variance": 0.759,
+    "learning_rate": 0.0001515,
+    "fps": 26245.0
+   },
+   {
+    "bucket_M": "120-140M",
+    "substep_share": 0.1086,
+    "moves": 5.329,
+    "undos": 0.149,
+    "cap_hits": 0.0014,
+    "train_win_rate": 0.2833,
+    "mean_ante": 6.7,
+    "entropy_loss": -0.8518,
+    "approx_kl": 0.013,
+    "clip_fraction": 0.0396,
+    "explained_variance": 0.7705,
+    "learning_rate": 0.0001246,
+    "fps": 26101.0
+   },
+   {
+    "bucket_M": "140-160M",
+    "substep_share": 0.0928,
+    "moves": 4.603,
+    "undos": 0.139,
+    "cap_hits": 0.0004,
+    "train_win_rate": 0.3204,
+    "mean_ante": 6.93,
+    "entropy_loss": -0.7557,
+    "approx_kl": 0.01044,
+    "clip_fraction": 0.0318,
+    "explained_variance": 0.7668,
+    "learning_rate": 9.73e-05,
+    "fps": 26086.0
+   },
+   {
+    "bucket_M": "160-180M",
+    "substep_share": 0.0925,
+    "moves": 4.607,
+    "undos": 0.128,
+    "cap_hits": 0.0005,
+    "train_win_rate": 0.3613,
+    "mean_ante": 7.15,
+    "entropy_loss": -0.6101,
+    "approx_kl": 0.0078,
+    "clip_fraction": 0.0236,
+    "explained_variance": 0.77,
+    "learning_rate": 7.05e-05,
+    "fps": 26076.0
+   },
+   {
+    "bucket_M": "180-200M",
+    "substep_share": 0.0948,
+    "moves": 4.763,
+    "undos": 0.139,
+    "cap_hits": 0.0003,
+    "train_win_rate": 0.4046,
+    "mean_ante": 7.32,
+    "entropy_loss": -0.5077,
+    "approx_kl": 0.00499,
+    "clip_fraction": 0.0148,
+    "explained_variance": 0.7794,
+    "learning_rate": 4.36e-05,
+    "fps": 26287.0
+   }
+  ]
+ }
+}
