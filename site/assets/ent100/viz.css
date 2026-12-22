@@ -81,7 +81,7 @@
 .e100 .ev-felt :is(.ev-note,.ev-label,.ev-axis) { color:#cfebdf }
 .e100 .ev-felt svg { color:#fff9e6 }
 .e100 .ev-felt button { background:#fae9b6; color:#17392d; border-color:#dfc787 }
-.e100 .ev-raceplot { cursor:crosshair; touch-action:pan-y }
+.e100 .ev-raceplot { touch-action:pan-y }
 .e100 .ev-heading, .e100 .ev-ranking { display:grid; grid-template-columns:1fr 54px 54px; align-items:center; gap:8px; text-align:right }
 .e100 .ev-heading { padding-bottom:4px }
 .e100 .ev-ranking { padding-block:9px; border-top:1px solid var(--line) }
@@ -103,7 +103,6 @@
 .e100 .ev-hud>div { background:var(--bg); padding:12px }
 .e100 .ev-hud strong { display:block; font:600 clamp(15px,1.3vw,21px)/1.5 var(--mono) }
 .e100 .ev-plot { margin-top:12px; touch-action:pan-y }
-.e100 .ev-plot[data-scrub] { cursor:crosshair }
 .e100 .ev-spark { margin-top:6px }
 .e100 .ev-rail { align-items:center }
 .e100 .ev-sliders { display:grid; gap:8px 20px; grid-template-columns:1fr 1fr }
