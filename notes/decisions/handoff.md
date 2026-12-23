@@ -1,6 +1,10 @@
-# Handoff (updated 23 Dec 2026 after `v3_jm_silu_ent_floor` close-out, entry 86)
+# Handoff (updated 23 Dec 2026 after `v3_jm_silu_ent_fork50m` close-out, entry 87)
 
 ## Current
+- **`v3_jm_silu_ent_fork50m` (Option B — paired 50M fork from `ent100_200m`) closed out (23 Dec 2026, entry 87); `ent100_200m` (39.90%) remains the standing 3-seed V3_DEV record.**
+  - **Batch 0 (`jm_silu_200m_fork50m`, 3 × 150M from `ent100_200m` 50M checkpoints, `8d995343`, exact SiLU, piecewise `0:0.030,50M:0.0175,200M:0.005`):** **38.33%** V3_DEV (1,150/3,000; `s1` 37.2%, `s2` 40.8%, `s3` 37.0%, sd **2.14 pp**, `.VALID`). Milestones: 100M `21.43%` → 150M `28.90%` → 200M `38.33%` (+9.43 pp surge in 150M→200M). Paired against exact `ent100_200m` twins: **−1.57 pp** (`s1` −4.30, `s2` +3.90, `s3` −4.30; 95% CI `[-3.44, +0.31]` pp, deal sign `p = 0.109`, recipe Welch `p = 0.467`). `gate_fork50m.py` returned **`PASS_HEALTHY_FLAT`** (`G0`/`G1`/`G1b`/`G2` all PASS, `G3` = False).
+  - **All 3 zero-script safeguards verified:** 3/3 healthy selling (`4,317 / 4,515 / 4,162` strict shop sales/1k, 0 hand sales, `diag/p_sell_full_shop` steady 10–13%, min training sells/g past 60M ≥ 2.71), 3/3 active shop reordering (`3.78–8.78` moves/g, `76.8%` best order, 32 cap hits in 3,000 games), near-zero lost-blind stalling (`0.01–1.25` extra steps/lost blind vs `< 15.0` ceiling), `mean H@150M = 0.554`. Cleanly falsifies higher late entropy as a primary lever; all 9 healthy 200M–300M SiLU joker-move copies now cluster at 38.1%–39.9% (+11–13 pp above `v3_noao200m`, Welch `p = 0.0084`).
+  - **Next step (owner approved 23 Dec; NO training launch yet):** `V3_CONF_1` unseen holdout check + decoupled `MoveJoker` entropy tax (`--jm-ent-move`) implemented, tested, Astra-reviewed, and pre-registered for a later day. Job folder `jobs/v3_jm_silu_ent_fork50m` (~13 GB) kept until owner approves archival/deletion (`notes/decisions/v3/jm_silu_ent_fork50m/retention.md`).
 - **`v3_jm_silu_ent_floor` (`ent_coef 0.020 -> 0.005` over 200M) closed out (23 Dec 2026, entry 86); `ent100_200m` (39.90%) remains the 3-seed record.**
   - **Batch 0 (`jm_silu_200m_ent020_005`, 3 × 200M, `0b729c22`, exact SiLU):** **28.43%** V3_DEV (853/3,000; `s1` 39.5%,
     `s2` 33.0%, `s3` 12.8%, sd 13.92 pp, `.VALID`), 134 min 41 s on AC power. Milestones: 100M `16.93%` → 150M `23.53%`
