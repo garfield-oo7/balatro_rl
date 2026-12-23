@@ -1,0 +1,1 @@
+0	jm_silu_200m_fork50m	jm200_fork50m	1 2 3	200000000	--ent-coef 0.030 --ent-schedule piecewise --ent-knots 0:0.030,50000000:0.0175,200000000:0.005 --schedule-steps 200000000 --joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95 --keep-ckpt-at 100000000 150000000

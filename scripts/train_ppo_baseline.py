@@ -89,7 +89,7 @@ def preload_forkserver(start_method: str = "forkserver") -> None:
 
 
 
-def stats_callback(window: int = 200, dead_end_log: Path | None = None):
+def stats_callback(window: int = 200, dead_end_log: Path | None = None, diag_interval: int = 0):
     """BalatroStatsCallback, built here so SB3 is imported only when training (see the import note)."""
     from stable_baselines3.common.callbacks import BaseCallback
 
@@ -99,15 +99,18 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
     class BalatroStatsCallback(BaseCallback):
         """Log jackdaw's episode-end info (ante reached, rounds beaten, won) to TensorBoard."""
 
-        def __init__(self, window: int = 200, dead_end_log: Path | None = None):
+        def __init__(self, window: int = 200, dead_end_log: Path | None = None, diag_interval: int = 0):
             super().__init__()
             self.antes: deque[int] = deque(maxlen=window)
             self.rounds: deque[int] = deque(maxlen=window)
             self.wins: deque[int] = deque(maxlen=window)
+            self.sells_per_game: deque[int] = deque(maxlen=window)
             self.episodes = 0
             self.dead_ends = 0
             self.truncations = 0                       # episodes cut by the step cap; r_truncation (0) instead of r_loss since wrapper note 8
             self.dead_end_log = dead_end_log
+            self.diag_interval = int(diag_interval)
+            self._rollout_count = 0
             # v3 gate A6 (Astra r2 B3): per-process totals, so one event is never lost to the 200-episode window
             self.gate_totals: dict[str, int] = {}
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
@@ -144,6 +147,8 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
                         if k in info:
                             self.gate_totals[k] = self.gate_totals.get(k, 0) + int(info[k])
                     counts = info.get("run/action_counts")
+                    if counts is not None:
+                        self.sells_per_game.append(int(counts.get("SellJoker", 0)))
                     if counts:
                         n = max(sum(counts.values()), 1)
                         for k in ACTION_SHARE_TYPES:
@@ -168,12 +173,19 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             self._last = (now, self.num_timesteps)
             for k, total in self.gate_totals.items():
                 self.logger.record(GATE_TOTAL_KEYS[k], total)
+            self._rollout_count += 1
+            if self.diag_interval > 0 and (self._rollout_count % self.diag_interval == 0):
+                import v3_train as v3t
+                for dk, dv in v3t.phase_diagnostics(self.model.policy, self.model.rollout_buffer).items():
+                    self.logger.record(dk, dv)
             if not self.antes:
                 return
             self.logger.record("balatro/mean_ante_reached", float(np.mean(self.antes)))
             self.logger.record("balatro/max_ante_reached", int(np.max(self.antes)))
             self.logger.record("balatro/mean_rounds_beaten", float(np.mean(self.rounds)))
             self.logger.record("balatro/win_rate", float(np.mean(self.wins)))
+            if self.sells_per_game:
+                self.logger.record("balatro/sells_per_game", float(np.mean(self.sells_per_game)))
             self.logger.record("balatro/episodes", self.episodes)
             self.logger.record("balatro/dead_ends", self.dead_ends)
             self.logger.record("balatro/truncations", self.truncations)
@@ -193,7 +205,7 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None):
             elif hasattr(policy, "menu_weight"):
                 self.logger.record("menu/w", float(policy.menu_weight))
 
-    return BalatroStatsCallback(window, dead_end_log)
+    return BalatroStatsCallback(window, dead_end_log, diag_interval)
 
 
 DEAL_LOG_ENV = "BALATRO_DEAL_LOG"     # shop19 smoke: log the first N deals each env plays (read-only; unset = off)
@@ -485,6 +497,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--resume", default=None, help="continue from this checkpoint .zip up to --timesteps total (same run folder and TensorBoard log)")
     p.add_argument("--init-from", default=None, help="warm start: a NEW run folder that starts from this checkpoint .zip (weights, optimizer, "
                    "step counter), trained up to --timesteps total; the zip's sha256 goes in the manifest (first Rust campaign, shop03)")
+    p.add_argument("--fork-from", default=argparse.SUPPRESS, help="v3 paired fork: create a NEW run folder restoring a parent v3 checkpoint "
+                   "and its .resume.pkl bundle (weights, optimizer, VecNormalize, live games, RNG, step counter), allowing ONLY the entropy "
+                   "schedule flags to change while verifying every other flag, LR continuity, and parent ledger sha256")
     # run09 (training-process audit item 6): the network behind the menu head
     p.add_argument("--net-arch", type=int, nargs="+", default=None, help="hidden layer widths for both policy and value nets (SB3 default: 64 64)")
     p.add_argument("--activation", choices=["tanh", "relu"], default="tanh", help="hidden activation (SB3 default: tanh)")
@@ -579,8 +594,11 @@ def build_parser() -> argparse.ArgumentParser:
                    "--schedule-steps, keyed on num_timesteps (absent: constant)")
     p.add_argument("--lr-final", type=float, default=argparse.SUPPRESS)
     p.add_argument("--ent-schedule", choices=V3_ENT_KINDS, default=argparse.SUPPRESS, help="v3: --ent-coef to "
-                   "--ent-final over --schedule-steps (absent: constant)")
+                   "--ent-final over --schedule-steps, or 'piecewise' with --ent-knots (absent: constant)")
     p.add_argument("--ent-final", type=float, default=argparse.SUPPRESS)
+    p.add_argument("--ent-knots", default=argparse.SUPPRESS, metavar="STEP:VAL,...", help="v3: comma-separated "
+                   "piecewise-linear entropy schedule knots (e.g. '0:0.030,50000000:0.0175,200000000:0.005'); "
+                   "requires --ent-schedule piecewise")
     p.add_argument("--schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: the planned total the schedules "
                    "run over, the same on every nightly resume")
     p.add_argument("--ent-schedule-steps", type=int, default=argparse.SUPPRESS, help="v3: optional separate step "
@@ -600,10 +618,10 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear")
+V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "linear", "piecewise")
 V3_CLIP_REWARD = 10.0
-V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "schedule_steps", "ent_schedule_steps",
-           "norm_reward", "stop_at", "ckpt_updates",
+V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
+           "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -611,8 +629,10 @@ RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_b
 V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
               "late_starts", "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
-V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "stop_at", "torch_threads", "native_threads", "keep_ckpt",
-                               "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
+V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", "stop_at", "torch_threads", "native_threads",
+                               "keep_ckpt", "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
+# a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
+V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef"})
 
 
 def is_v3(args) -> bool:
@@ -679,11 +699,30 @@ def check_v3_args(p, args) -> None:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
     if hasattr(args, "ent_schedule_steps"):
-        if getattr(args, "ent_schedule", "constant") == "constant":
-            p.error("--ent-schedule-steps goes with a non-constant --ent-schedule")
+        if getattr(args, "ent_schedule", "constant") != "linear":
+            p.error("--ent-schedule-steps goes with a non-constant --ent-schedule (linear only, not piecewise)")
         if args.ent_schedule_steps <= 0:
             p.error("--ent-schedule-steps must be > 0")
+    ent_kind = getattr(args, "ent_schedule", "constant")
+    if hasattr(args, "ent_knots") and ent_kind != "piecewise":
+        p.error("--ent-knots requires --ent-schedule piecewise")
+    if ent_kind == "piecewise":
+        if not hasattr(args, "ent_knots"):
+            p.error("--ent-schedule piecewise requires --ent-knots")
+        if hasattr(args, "ent_final"):
+            p.error("--ent-final is not used with --ent-schedule piecewise (set the final value in --ent-knots)")
+        import v3_train as v3t
+        try:
+            knots = v3t.parse_ent_knots(args.ent_knots)
+        except ValueError as exc:
+            p.error(str(exc))
+        if knots[0][0] != 0:
+            p.error(f"--ent-knots must start at step 0, got {knots[0][0]}")
+        if not math.isclose(knots[0][1], float(args.ent_coef), rel_tol=0.0, abs_tol=1e-9):
+            p.error(f"--ent-knots step-0 value {knots[0][1]} must equal --ent-coef {args.ent_coef}")
     for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
+        if kind == "ent_schedule" and ent_kind == "piecewise":
+            continue
         moving = getattr(args, kind, "constant") != "constant"
         if moving != hasattr(args, final):
             p.error(f"--{final.replace('_', '-')} goes with a non-constant --{kind.replace('_', '-')} (and only then)")
@@ -700,24 +739,26 @@ def check_v3_args(p, args) -> None:
         p.error("--gae-lambda is in (0, 1]")
 
 
-def check_resume_v3(p, args, old_manifest: dict) -> None:
-    """v3: every flag the first launch fixed equals this command's (V3_RESUME_VARYING may differ), and on the native
+def check_resume_v3(p, args, old_manifest: dict, *, allow_varying=V3_RESUME_VARYING) -> None:
+    """v3: every flag the first launch fixed equals this command's (`allow_varying` may differ), and on the native
     route the code it trains on is the first launch's: this checkout's v2 digest (`public_view.digest`, the obs code)
     and the loaded module's `JACKDAW_SHA` equal the first manifest's `engine` block (checkpoint 2 review, Astra:
     v3_eval refuses a copy whose entries disagree, so a resume on other code would cost a night). The module's own
     sha256 is recorded, not compared (decision 2). Refused before the env is built or anything is written."""
     was = old_manifest.get("args") or {}
     now = json.loads(json.dumps(vars(args)))
-    bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - V3_RESUME_VARYING) if was.get(k) != now.get(k)}
+    bad = {k: (was.get(k), now.get(k)) for k in sorted((set(was) | set(now)) - allow_varying) if was.get(k) != now.get(k)}
     if bad:
-        p.error(f"--resume: flags differ from the first launch (first, now): {bad}")
+        label = "--fork-from" if hasattr(args, "fork_from") else "--resume"
+        p.error(f"{label}: flags differ from the first launch (first, now): {bad}")
     if args.native:
         import balatro_native as bn
         import public_view as pv
         eng = old_manifest.get("engine") or {}
         here = {"v2_digest": pv.digest(), "jackdaw_source_commit": bn.JACKDAW_SHA}
         if bad := {k: (eng.get(k), v) for k, v in here.items() if eng.get(k) != v}:
-            p.error(f"--resume: this checkout's code differs from the first launch's (first, now): {bad}; resume on the "
+            label = "--fork-from" if hasattr(args, "fork_from") else "--resume"
+            p.error(f"{label}: this checkout's code differs from the first launch's (first, now): {bad}; resume on the "
                     f"commit and module the run started on")
 
 
@@ -919,8 +960,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
         p.error("--reward and --shop-visit-cap are native env settings: they need --native")
     if getattr(args, "shop_visit_cap", 1) < 1:
         p.error("--shop-visit-cap needs N >= 1")
-    if args.resume and args.init_from:
-        p.error("--resume (crash recovery, same run folder) and --init-from (warm start, new run folder) exclude each other")
+    if sum(bool(x) for x in (args.resume, args.init_from, getattr(args, "fork_from", None))) > 1:
+        p.error("--resume, --init-from and --fork-from exclude each other")
     if (args.freeze_trunk or args.resume_lr is not None or args.resume_ent_coef is not None) and not (args.resume or args.init_from):
         p.error("--freeze-trunk, --resume-lr and --resume-ent-coef need --resume or --init-from")
     if args.freeze_trunk and not args.shop_actions:
@@ -1140,11 +1181,14 @@ def main() -> None:
     v3_want_amx_fast_tanh = False
     v3_want_fast_silu = {key: False for key, _ in FAST_SILU_FLAGS}
     v3_resume_manifest = None
+    fork_parent_dir = None
+    fork_parent_manifest = None
     import v3_metal_train
     metal_na_env = v3_metal_train.metal_na_enabled()
     if metal_na_env and not is_v3(args):
         p.error("BALATRO_METAL_NA=1 requires --policy v3 with the native Metal trainer")
     if is_v3(args):
+        import math
         import v3_train as v3t
         import v3_mps
         import v3_amx
@@ -1159,6 +1203,29 @@ def main() -> None:
             bundle = v3t.load_bundle(args.resume)
             if bundle["schedules"] != sched.config():
                 p.error(f"--resume: the bundle's schedules {bundle['schedules']} are not this command's {sched.config()}")
+        elif getattr(args, "fork_from", None):     # paired fork into a new run folder; only entropy schedule may differ
+            fk_zip = Path(args.fork_from).resolve()
+            fork_parent_dir = fk_zip.parent.parent
+            parent_mpath = fork_parent_dir / "manifest.json"
+            if not parent_mpath.is_file():
+                p.error(f"--fork-from needs the parent run's manifest {parent_mpath}")
+            fork_parent_manifest = json.loads(parent_mpath.read_text())
+            check_resume_ckpt_in_ledger(p, fork_parent_dir, str(fk_zip))
+            check_resume_obs_version(p, args, fork_parent_manifest)
+            retired_p = [k for k in RETIRED_MANIFEST_KEYS if fork_parent_manifest.get(k)]
+            if retired_p:
+                p.error(f"--fork-from: parent run trained with {', '.join(retired_p)}, retired in the AO cut")
+            check_resume_deal_seed(p, args, fork_parent_manifest)
+            check_resume_reseed(p, args, fork_parent_manifest)
+            check_resume_v3(p, args, fork_parent_manifest, allow_varying=V3_RESUME_VARYING | V3_FORK_VARYING)
+            check_resume_jm_ent_mode(p, args, fork_parent_manifest)
+            bundle = v3t.load_bundle(fk_zip)
+            if not math.isclose(sched.lr_at(bundle["num_timesteps"]), float(bundle["lr"]), rel_tol=1e-6, abs_tol=1e-9):
+                p.error(f"--fork-from: LR at step {bundle['num_timesteps']} would jump from {bundle['lr']} to "
+                        f"{sched.lr_at(bundle['num_timesteps'])}; keep the parent LR schedule identical")
+            if args.timesteps <= int(bundle["num_timesteps"]):
+                p.error(f"--fork-from: --timesteps {args.timesteps} must exceed checkpoint step {bundle['num_timesteps']}")
+            v3_resume_manifest = fork_parent_manifest
         mps_env = os.environ.get("BALATRO_MPS_HYBRID", "1") not in ("", "0", "false", "False")
         amx_env = os.environ.get("BALATRO_AMX_ACTOR", "1") not in ("", "0", "false", "False")
         metal_env = os.environ.get("BALATRO_METAL_TRAIN", "1") not in ("", "0", "false", "False")
@@ -1277,7 +1344,8 @@ def main() -> None:
         check_resume_reseed(p, args, old_manifest)
     if is_v3(args):
         from v3_buffer import V3_MICROBATCH_SIZE, V3MaskablePPO, V3RolloutBuffer
-        v3_mb = int((old_manifest.get("v3") or {}).get("microbatch_size", 0)) if old_manifest is not None else V3_MICROBATCH_SIZE
+        ref_manifest = old_manifest if old_manifest is not None else fork_parent_manifest
+        v3_mb = int((ref_manifest.get("v3") or {}).get("microbatch_size", 0)) if ref_manifest is not None else V3_MICROBATCH_SIZE
         policy_modules = sorted({"v3_policy", V3_POLICIES[args.policy][0]})   # v31_policy builds on v3_policy
         rollout = args.n_envs * args.n_steps
         checkpoints = V3CheckpointPlan(args, rollout)
@@ -1301,10 +1369,23 @@ def main() -> None:
                                   joker_moves_substep_lambda=jm_substep_lambda(args))
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
+    if getattr(args, "fork_from", None):
+        fk_zip = Path(args.fork_from).resolve()
+        manifest["fork_from"] = {
+            "parent_run": fork_parent_dir.name,
+            "parent_manifest_sha256": zip_sha256(fork_parent_dir / "manifest.json"),
+            "checkpoint_path": str(fk_zip),
+            "checkpoint_sha256": zip_sha256(fk_zip),
+            "bundle_sha256": zip_sha256(v3t.bundle_path(fk_zip)),
+            "num_timesteps": int(bundle["num_timesteps"]),
+            "parent_schedules": bundle["schedules"],
+            "parent_ent_coef": float(bundle["ent_coef"]),
+            "new_ent_coef": float(sched.ent_at(int(bundle["num_timesteps"]))),
+        }
     if old_manifest is None and not is_v3(args):
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
-    start = args.resume or args.init_from
+    start = args.resume or args.init_from or getattr(args, "fork_from", None)
     buf_kw = {}
     algo_cls = MaskablePPO
     if is_v3(args):
@@ -1325,7 +1406,7 @@ def main() -> None:
                                 verbose=1, algo_cls=algo_cls, **overrides)
         if is_v3(args):
             retired = bool(getattr(model, "_mps_retired", False))
-            if old_manifest is not None:
+            if v3_resume_manifest is not None:
                 if v3_want_mps and not retired and not v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer):
                     p.error("--resume: this run trained with v3.mps_hybrid=True, but the loaded policy/buffer cannot use the MPS hybrid trainer")
                 if v3_want_amx and not retired and not v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer):
@@ -1384,7 +1465,8 @@ def main() -> None:
             old_manifest.setdefault("recoveries", []).append(manifest)
             manifest = old_manifest
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
-        print(f"{'resuming' if args.resume else 'warm start'} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
+        mode_lbl = "resuming" if args.resume else ("forking" if getattr(args, "fork_from", None) else "warm start")
+        print(f"{mode_lbl} from {start} at {model.num_timesteps} steps; {remaining} to go; lr {model.lr_schedule(1.0)}, "
               f"ent {model.ent_coef}, frozen trunk {args.freeze_trunk}")
     else:
         policy = "MultiInputPolicy"
@@ -1439,8 +1521,9 @@ def main() -> None:
             v3t.apply_schedules(model, sched)
             manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
             (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    log_interval = getattr(args, "log_interval", 10 if is_v3(args) else 1)
     callbacks = [
-        stats_callback(dead_end_log=out / "dead_ends.jsonl"),
+        stats_callback(dead_end_log=out / "dead_ends.jsonl", diag_interval=log_interval if is_v3(args) else 0),
     ]
     import os
     if os.environ.get(DEAL_LOG_ENV):                         # shop19 smoke only: the deals played, beside the run
@@ -1479,7 +1562,6 @@ def main() -> None:
     if bundle is not None:                                   # last: building and loading drew from them
         v3t.restore_rng(model, bundle)
     stop_at_boundary = v3t.StopAtBoundary if is_v3(args) else ()   # () catches nothing
-    log_interval = getattr(args, "log_interval", 10 if is_v3(args) else 1)
     t0 = time.perf_counter()
     try:
         try:
