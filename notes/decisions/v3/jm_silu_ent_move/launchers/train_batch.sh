@@ -41,15 +41,33 @@ PYEOF
 
 if [ "$MODE" = smoke ]; then
   RUN="smoke_entmv_$ARM"; STEPS=16384; LOG_INT=1; LOG_EXT=".log"; SEEDS=${SEEDS%% *}
+  L="logs/${B}_smoke"; mkdir -p "$L"
 elif [ "$MODE" = resume ]; then
   RUN="v3_entmv_$ARM"; LOG_INT=10; LOG_EXT=".resume.log"
+  L="logs/$B"; mkdir -p "$L"
 else
   RUN="v3_entmv_$ARM"; LOG_INT=10; LOG_EXT=".log"
+  L="logs/$B"; mkdir -p "$L"
 fi
 
-L="logs/$B"; mkdir -p "$L"; rm -f "$L/guard.STOPPED"
+if [ "$MODE" != smoke ] && [ -f "$L/guard.STOPPED" ]; then
+  if [ "${ALLOW_GUARD_RECOVERY:-0}" = "1" ]; then
+    ARCH="$L/guard.STOPPED.recovered.$(date -u +%Y%m%dT%H%M%SZ)"
+    mv "$L/guard.STOPPED" "$ARCH"
+    echo "$(date -u +%FT%TZ) GUARD_RECOVERY_ARCHIVED $ARCH (ALLOW_GUARD_RECOVERY=1)" | tee -a logs/supervisor.log
+  else
+    echo "REFUSING TO LAUNCH $B: $L/guard.STOPPED exists ($(cat "$L/guard.STOPPED")). Set ALLOW_GUARD_RECOVERY=1 after explicit recovery amendment." >&2
+    exit 5
+  fi
+fi
+
 if [ "$MODE" = resume ]; then
-  [ -s "$L/${RUN}_s1${LOG_EXT}" ] && LOG_EXT=".resume.$(date -u +%Y%m%dT%H%M%SZ).log"
+  for K in $SEEDS; do
+    if [ -s "$L/${RUN}_s$K${LOG_EXT}" ]; then
+      LOG_EXT=".resume.$(date -u +%Y%m%dT%H%M%SZ).log"
+      break
+    fi
+  done
   for K in $SEEDS; do
     [ -d "runs/jackdaw_1.3.0/${RUN}_s$K" ] || { echo "missing run dir for resume: ${RUN}_s$K" >&2; exit 2; }
     if [ ! -f "runs/jackdaw_1.3.0/${RUN}_s$K/final.zip" ]; then
@@ -70,9 +88,11 @@ echo "$(date -u +%FT%TZ) LAUNCH mode=$MODE $RUN seeds=[$SEEDS] steps=$STEPS log_
 
 recipe_args() {
   local K=$1
+  local ckpt
   local RES_ARGS=()
   if [ "$MODE" = resume ]; then
-    RES_ARGS=(--resume "$(latest_resume_ckpt "runs/jackdaw_1.3.0/${RUN}_s$K")")
+    ckpt=$(latest_resume_ckpt "runs/jackdaw_1.3.0/${RUN}_s$K") || return 1
+    RES_ARGS=(--resume "$ckpt")
   fi
   printf '%s\n' --policy v3 --obs-version v3 --reward v3 --native \
     --discard-menu --shop-actions --actions 2304 \
@@ -82,7 +102,7 @@ recipe_args() {
     --gamma 0.99 --gae-lambda 0.95 --norm-reward \
     --seed-in-prefix --torch-threads 2 --native-threads 3 --log-interval "$LOG_INT" \
     --keep-ckpt 2 \
-    "${RES_ARGS[@]}" \
+    ${RES_ARGS[@]+"${RES_ARGS[@]}"} \
     $EXTRA \
     --seed "$K" --run-name "${RUN}_s$K"
 }
@@ -93,7 +113,12 @@ for K in $SEEDS; do
     echo "$(date -u +%FT%TZ) SKIP_RESUME ${RUN}_s$K (final.zip already exists)" | tee -a logs/supervisor.log
     continue
   fi
-  caffeinate -i $PY scripts/train_ppo_baseline.py $(recipe_args "$K") > "$L/${RUN}_s$K${LOG_EXT}" 2>&1 &
+  ARGS_STR=$(recipe_args "$K") || { echo "$(date -u +%FT%TZ) ERROR recipe_args failed for ${RUN}_s$K" | tee -a logs/supervisor.log >&2; exit 2; }
+  [ -n "$ARGS_STR" ] || { echo "$(date -u +%FT%TZ) ERROR empty recipe_args for ${RUN}_s$K" | tee -a logs/supervisor.log >&2; exit 2; }
+  ARGS=()
+  while IFS= read -r a; do [ -n "$a" ] && ARGS+=("$a"); done <<< "$ARGS_STR"
+  [ "${#ARGS[@]}" -gt 0 ] || { echo "$(date -u +%FT%TZ) ERROR zero parsed args for ${RUN}_s$K" | tee -a logs/supervisor.log >&2; exit 2; }
+  caffeinate -i "$PY" scripts/train_ppo_baseline.py "${ARGS[@]}" > "$L/${RUN}_s$K${LOG_EXT}" 2>&1 &
   pids="$pids $!"
   sleep 0.4
 done

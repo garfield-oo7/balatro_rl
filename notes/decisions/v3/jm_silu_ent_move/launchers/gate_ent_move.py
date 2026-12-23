@@ -23,29 +23,49 @@ LOST_BLIND_EXTRA_STEPS_CEILING = 15.0
 KV_RE = re.compile(r"^\|\s+([A-Za-z0-9_./-]+)\s+\|\s+([-+0-9.e]+)\s+\|$")
 
 
-def parse_log_metrics(log_path: Path) -> dict[str, float]:
+def _chronological_logs(log_path: Path) -> list[Path]:
+    """Return initial log followed by `.resume.log` and then timestamped `.resume.<TS>.log` files in order."""
     paths: list[Path] = []
     if log_path.is_file():
         paths.append(log_path)
     if log_path.parent.is_dir():
         stem = log_path.name[:-4] if log_path.name.endswith(".log") else log_path.name
-        paths.extend(sorted(log_path.parent.glob(f"{stem}.resume*.log")))
+        first_resume = log_path.parent / f"{stem}.resume.log"
+        if first_resume.is_file():
+            paths.append(first_resume)
+        ts_resumes = sorted(
+            p for p in log_path.parent.glob(f"{stem}.resume.*.log") if p.is_file()
+        )
+        paths.extend(ts_resumes)
+    return paths
+
+
+def parse_log_metrics(log_path: Path) -> dict[str, float]:
+    paths = _chronological_logs(log_path)
     if not paths:
         return {"last5_substep_share": float("nan"), "h_150m": float("nan"), "last5_sells_per_game": float("nan"), "min_sells_per_game_past_25m": float("nan")}
     blocks: list[dict[str, float]] = []
-    cur: dict[str, float] = {}
     for p in paths:
+        file_blocks: list[dict[str, float]] = []
+        cur: dict[str, float] = {}
         for line in p.read_text(errors="replace").splitlines():
             if line.startswith("----") and cur:
                 if "total_timesteps" in cur:
-                    blocks.append(cur); cur = {}
+                    file_blocks.append(cur); cur = {}
             else:
                 m = KV_RE.match(line)
                 if m:
                     try: cur[m.group(1)] = float(m.group(2))
                     except ValueError: pass
         if cur and "total_timesteps" in cur:
-            blocks.append(cur); cur = {}
+            file_blocks.append(cur)
+        if not file_blocks:
+            continue
+        if blocks:
+            t0 = file_blocks[0]["total_timesteps"]
+            blocks = [b for b in blocks if b["total_timesteps"] < t0]
+        blocks.extend(file_blocks)
+    blocks.sort(key=lambda b: b["total_timesteps"])
     sub_vals = [b["substep_share"] for b in blocks if "substep_share" in b]
     sh5 = sum(sub_vals[-5:]) / len(sub_vals[-5:]) if sub_vals else float("nan")
     h150_vals = [-b["entropy_loss"] for b in blocks if 145_000_000 <= b.get("total_timesteps", 0.0) <= 155_000_000 and "entropy_loss" in b]
@@ -96,9 +116,17 @@ def evaluate_gate(job_dir: Path, out_path: Path, validated_summary_fn=None, blin
 
     eval_dir = job_dir / f"run/eval/{RUN}_s1-3_{BATCH}_dev"
     valid_marker = eval_dir.with_suffix(".VALID")
-    stopped = job_dir / f"run/logs/{BATCH}/guard.STOPPED"
+    log_dir = job_dir / f"run/logs/{BATCH}"
+    stopped = log_dir / "guard.STOPPED"
     guard_stopped = stopped.read_text().strip() if stopped.is_file() else None
-    res: dict = {"batch": BATCH, "run": RUN, "valid_marker": valid_marker.is_file(), "guard_stopped": guard_stopped}
+    recovered_stops = sorted(p.name for p in log_dir.glob("guard.STOPPED.recovered.*")) if log_dir.is_dir() else []
+    res: dict = {
+        "batch": BATCH,
+        "run": RUN,
+        "valid_marker": valid_marker.is_file(),
+        "guard_stopped": guard_stopped,
+        "recovered_guard_stops": recovered_stops,
+    }
     if not valid_marker.is_file() or guard_stopped is not None:
         res["verdict"] = "FAIL"
         res["reason"] = "missing .VALID marker or guard stopped"

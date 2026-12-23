@@ -697,11 +697,15 @@ def check_v3_args(p, args) -> None:
     if hasattr(args, "jm_ent_move") and not joker_moves_on(args):
         p.error("--jm-ent-move requires --joker-moves")
     import math
+    if not (math.isfinite(float(args.ent_coef)) and float(args.ent_coef) >= 0.0):
+        p.error("--ent-coef must be finite and >= 0")
+    if hasattr(args, "ent_final") and not (math.isfinite(float(args.ent_final)) and float(args.ent_final) >= 0.0):
+        p.error("--ent-final must be finite and >= 0")
     if hasattr(args, "jm_ent_move"):
         if not (math.isfinite(float(args.jm_ent_move)) and float(args.jm_ent_move) >= 0.0):
             p.error("--jm-ent-move must be finite and >= 0")
         if float(args.ent_coef) <= 0.0 or (hasattr(args, "ent_final") and float(args.ent_final) <= 0.0):
-            p.error("--jm-ent-move requires positive --ent-coef (and --ent-final > 0)")
+            p.error("--jm-ent-move requires finite positive --ent-coef (and --ent-final > 0)")
     if not (math.isfinite(jm_substep_gamma(args)) and 0.0 < jm_substep_gamma(args) <= 1.0):
         p.error("--jm-substep-gamma must be finite in (0, 1]")
     if not (math.isfinite(jm_substep_lambda(args)) and 0.0 < jm_substep_lambda(args) <= 1.0):
@@ -717,6 +721,7 @@ def check_v3_args(p, args) -> None:
         if args.ent_schedule_steps <= 0:
             p.error("--ent-schedule-steps must be > 0")
     ent_kind = getattr(args, "ent_schedule", "constant")
+    knots = None
     if hasattr(args, "ent_knots") and ent_kind != "piecewise":
         p.error("--ent-knots requires --ent-schedule piecewise")
     if ent_kind == "piecewise":
@@ -735,6 +740,16 @@ def check_v3_args(p, args) -> None:
             p.error(f"--ent-knots step-0 value {knots[0][1]} must equal --ent-coef {args.ent_coef}")
         if hasattr(args, "jm_ent_move") and any(v <= 0.0 for _, v in knots):
             p.error("--jm-ent-move requires all --ent-knots values to be > 0")
+    if hasattr(args, "jm_ent_move"):
+        if ent_kind == "piecewise":
+            min_ent = min(v for _, v in knots)
+        elif hasattr(args, "ent_final"):
+            min_ent = min(float(args.ent_coef), float(args.ent_final))
+        else:
+            min_ent = float(args.ent_coef)
+        max_scale = float(args.jm_ent_move) / min_ent
+        if not (math.isfinite(max_scale) and max_scale <= 1e30):
+            p.error(f"--jm-ent-move / min(ent_coef) = {max_scale} overflows safe FP32 scale range (<= 1e30)")
     for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
         if kind == "ent_schedule" and ent_kind == "piecewise":
             continue

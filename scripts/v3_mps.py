@@ -2704,6 +2704,7 @@ class V3MPSHybridTrainer:
         normalize_advantage: bool,
         target_kl: float | None,
         verbose: int = 0,
+        jm_move_scale: float = 1.0,
         _pad_nh: int | None = None,
         _pad_ns: int | None = None,
     ) -> dict[str, Any]:
@@ -2716,6 +2717,7 @@ class V3MPSHybridTrainer:
                 clip_range=clip_range,
                 clip_range_vf=clip_range_vf,
                 ent_coef=ent_coef,
+                jm_move_scale=jm_move_scale,
                 vf_coef=vf_coef,
                 max_grad_norm=max_grad_norm,
                 normalize_advantage=normalize_advantage,
@@ -2727,6 +2729,9 @@ class V3MPSHybridTrainer:
                 for name, p_m in self._mps_policy_obj.named_parameters():
                     p_m.grad = th.zeros_like(p_m) if presence.get(name, False) else None
             return res
+
+        if jm_move_scale != 1.0:
+            raise NotImplementedError("jm_move_scale != 1.0 requires native Metal trainer without PyTorch module hooks")
 
         if self._metal_trainer is not None:
             # Caller attached PyTorch hooks to mps_policy: run PyTorch MPS fallback and keep native mirror synced!

@@ -47,7 +47,14 @@ run_one_batch() {
     return 99
   }
 
-  if all_finals_present "$RUN" "$SEEDS" && [ ! -f "run/logs/$B/guard.STOPPED" ]; then
+  if [ -f "run/logs/$B/guard.STOPPED" ]; then
+    why=$(cat "run/logs/$B/guard.STOPPED")
+    log "REFUSING AUTO-RESUME $B: guard.STOPPED present ($why); requires explicit recovery amendment"
+    state "STOPPED_BY_GUARD $idx $B: $why"
+    return 1
+  fi
+
+  if all_finals_present "$RUN" "$SEEDS"; then
     log "RESUME_EVAL $B: all final.zip present with no guard stop; skipping training to preserve logs"
     rc=0; mins=0
   else
