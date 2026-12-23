@@ -1,0 +1,68 @@
+{
+ "batch": "jm_silu_200m_fork50m",
+ "run": "v3_fork50m_jm200_fork50m",
+ "valid_marker": true,
+ "guard_stopped": null,
+ "pooled_win_rate": 0.3833,
+ "delta_vs_ent100_pp": -1.57,
+ "active_move_copies": 3,
+ "mean_h_150m": 0.5542,
+ "copies": {
+  "s1": {
+   "final_zip": true,
+   "win_rate": 0.372,
+   "moves_per_game": 8.78,
+   "cap_hits_per_game": 0.028,
+   "mean_lost_blind_extra_steps": 1.248,
+   "max_lost_blind_extra_steps": 30.0,
+   "train_last5_substep_share": 0.1458,
+   "train_h_150m": 0.5077,
+   "train_last5_sells_per_game": 4.076,
+   "train_min_sells_per_game_past_60m": 2.9,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true,
+   "ge_30pct": true
+  },
+  "s2": {
+   "final_zip": true,
+   "win_rate": 0.408,
+   "moves_per_game": 3.777,
+   "cap_hits_per_game": 0.002,
+   "mean_lost_blind_extra_steps": 0.066,
+   "max_lost_blind_extra_steps": 6.0,
+   "train_last5_substep_share": 0.0775,
+   "train_h_150m": 0.5915,
+   "train_last5_sells_per_game": 4.544,
+   "train_min_sells_per_game_past_60m": 2.98,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true,
+   "ge_30pct": true
+  },
+  "s3": {
+   "final_zip": true,
+   "win_rate": 0.37,
+   "moves_per_game": 6.121,
+   "cap_hits_per_game": 0.002,
+   "mean_lost_blind_extra_steps": 0.008,
+   "max_lost_blind_extra_steps": 3.0,
+   "train_last5_substep_share": 0.1188,
+   "train_h_150m": 0.5635,
+   "train_last5_sells_per_game": 4.012,
+   "train_min_sells_per_game_past_60m": 2.71,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true,
+   "ge_30pct": true
+  }
+ },
+ "gates": {
+  "G0_complete_valid": true,
+  "G1_no_fidget_and_lost_blind_ceiling": true,
+  "G1b_lost_blind_extra_steps_lt_15": true,
+  "G2_active_moves_3of3": true,
+  "G3_beat_ent100_39_90pct_and_copies_ge_30pct": false
+ },
+ "verdict": "PASS_HEALTHY_FLAT"
+}
