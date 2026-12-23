@@ -40,9 +40,13 @@ Built balatro-native @ native ... Installed 1 package                           
 OMP_NUM_THREADS=4 .venv/bin/python -m pytest -q -rs @tests/current.txt
 ```
 
-Observed: 981 passed, 268 skipped, in about 5.5 minutes. This run had `TMPDIR` on disk and
-`HOME` set to an empty folder. The trainer tests write large checkpoints to the temporary folder. If `/tmp` is a small tmpfs or has a quota, set `TMPDIR` to a folder on disk; otherwise they fail with
-`Disk quota exceeded`.
+Observed: 1,003 passed, 268 skipped, 0 failed, in a fresh `--depth 1` clone with `HOME` set to an empty folder. The
+trainer tests write large checkpoints to the temporary folder. If `/tmp` is a small tmpfs or has a quota, set `TMPDIR`
+to a folder on disk; otherwise they fail with `Disk quota exceeded`.
+
+`tests/current.txt` lists the tests of the current agent. The other 27 `test_*.py` files cover the October and November
+agents. Some of those fail outside the original machines, because they need old models or a frozen checkout, and a few
+no longer match the current simulator version. They are kept as a record.
 
 What the 268 skips are:
 
@@ -52,7 +56,7 @@ What the 268 skips are:
 | 40 | no driver model (below) |
 | 22 | v1 observation leaks and Aura cases that jackdaw 1.3.0 changed |
 | 16 | need old checkpoints that are not published |
-| 9 | need recorded fixtures, or a commit, from the private history |
+| 9 | need recorded fixtures that are not in the repository |
 | 2 | refusal tests for options this build has |
 
 40 tests play games with a trained network and skip unless you name one. It must be an obs v3 model trained without
@@ -109,7 +113,7 @@ The full runs (`v3-ent100-jm-silu-200m`) used `--timesteps 200000000 --n-steps 1
 ```
 
 Observed (evaluation 2.6 s): 10 games, 0 wins, 0 masked actions, 0 dead ends; `runs/eval_smoke: PASS`;
-`wrote site/results_dashboard.html (25 KB)`. A 4,096-step network does not win; this only shows the pipeline runs.
+`wrote site/results_dashboard.html`, which is a tracked file. A 4,096-step network does not win; this only shows the pipeline runs.
 
 A result is three training seeds on `--block V3_DEV` (1,000 deals each). `scripts/panel_valid.py` then checks the output,
 and `scripts/export_v3_rows.py OUT RECIPE STEPS CODE --append data/jackdaw_1.3.0/v3_dev_eval.csv` records it. Both refuse
