@@ -116,12 +116,16 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None, diag_int
             self.shop: dict[str, deque] = {k: deque(maxlen=window) for k in SHOP_KEYS}
             self.action_shares: dict[str, deque] = {k: deque(maxlen=window) for k in ACTION_SHARE_TYPES}
             self._t0 = time.perf_counter()
+            self._t0_steps = 0
             self._last = (self._t0, 0)                 # (time, num_timesteps) at the previous rollout end
 
         def _on_training_start(self) -> None:
             # the per-process cumulative counters start at 0 here, written at the start step, so the stop rules see a
             # truncation in the first rollout and a restarted process even when its first count is not a drop
             # (shop02_checks.increase; first Rust campaign, Sol code review r1 finding 5)
+            self._t0 = time.perf_counter()
+            self._t0_steps = int(self.num_timesteps)
+            self._last = (self._t0, self._t0_steps)
             self.logger.record("balatro/episodes", 0)
             self.logger.record("balatro/truncations", 0)
             self.logger.dump(self.num_timesteps)
@@ -166,9 +170,9 @@ def stats_callback(window: int = 200, dead_end_log: Path | None = None, diag_int
 
         def _on_rollout_end(self) -> None:
             elapsed = time.perf_counter() - self._t0     # throughput first: logged whether or not an episode ended
-            self.logger.record("time/steps_per_second", self.num_timesteps / max(elapsed, 1e-9))
-            now, (t_prev, n_prev) = time.perf_counter(), self._last   # this rollout's rate (the line above is cumulative,
-            if self.num_timesteps > n_prev and n_prev:              # and counts a resumed run's earlier steps)
+            self.logger.record("time/steps_per_second", (self.num_timesteps - self._t0_steps) / max(elapsed, 1e-9))
+            now, (t_prev, n_prev) = time.perf_counter(), self._last
+            if self.num_timesteps > n_prev and n_prev > self._t0_steps:
                 self.logger.record("time/steps_per_second_window", (self.num_timesteps - n_prev) / max(now - t_prev, 1e-9))
             self._last = (now, self.num_timesteps)
             for k, total in self.gate_totals.items():

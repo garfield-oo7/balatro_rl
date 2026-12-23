@@ -83,7 +83,7 @@ while :; do
     for k in $SEEDS; do
       read -r st_k sg_k <<< "$(tail -n 160 "$L/${RUN}_s$k.log" 2>/dev/null | awk '/total_timesteps/{t=$4} /sells_per_game/{g=$4} END{print t+0, (g=="" ? "na" : g)}')"
       steps="$steps s$k=${st_k}"
-      sells_str="$sells_str s$k_sell=${sg_k}"
+      sells_str="$sells_str s${k}_sell=${sg_k}"
       if [ "$sg_k" != "na" ] && awk -v t="$st_k" -v g="$sg_k" 'BEGIN{exit !(t >= 20000000 && g < 1.0)}'; then
         if [ "${sell_alarm[$k]:-0}" -eq 0 ]; then
           echo "ALARM $(date -u +%FT%TZ): s$k balatro/sells_per_game=$sg_k < 1.0 at $st_k steps (stopped-selling monitor; run continues)" >> "$L/guard.log"

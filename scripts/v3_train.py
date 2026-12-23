@@ -561,10 +561,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                 bm, rm = has_mv.nonzero(as_tuple=True)
                 am = obs["move_refs"][bm, rm, 1].round().long()
                 real_mask[bm, am] = False
-        h_real, lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
+        h_real, _lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
         lse_legal = vp._masked_lse(logits, masks)  # noqa: SLF001
-        has_mv_legal = (masks & ~real_mask).any(dim=-1) & real_mask.any(dim=-1) & top
-        p_move = th.where(has_mv_legal, 1.0 - th.exp((lse_real - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+        move_mask = masks & ~real_mask
+        has_mv_legal = move_mask.any(dim=-1) & real_mask.any(dim=-1) & top
+        lse_move = vp._masked_lse(logits, move_mask)  # noqa: SLF001
+        p_move = th.where(has_mv_legal, th.exp((lse_move - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
 
         g = obs["global"]
         out: dict[str, float] = {}

@@ -329,6 +329,15 @@ def test_phase_diagnostics_matches_distribution_and_preserves_rng():
             probs = dist.distribution.probs[0]
         assert diag["diag/p_sell_full_shop"] == pytest.approx(float(probs[10]), abs=1e-5)
         assert diag["diag/p_move_shop"] == pytest.approx(float(probs[200]), abs=1e-5)
+
+        # Tiny p_move (~1e-10) must NOT suffer FP32 1 - exp(...) cancellation to 0.0 (Astra blocker #2).
+        with th.no_grad():
+            policy.move_out.bias.fill_(-23.0)
+        diag_tiny = v3t.phase_diagnostics(policy, buf, max_rows=8)
+        with th.no_grad():
+            probs_tiny = policy.get_distribution(shop_obs, action_masks=shop_mask).distribution.probs[0]
+        assert diag_tiny["diag/p_move_shop"] > 0.0
+        assert diag_tiny["diag/p_move_shop"] == pytest.approx(float(probs_tiny[200]), rel=1e-4)
     finally:
         env.close()
 
@@ -421,3 +430,6 @@ def test_fork50m_launchers_invariants():
     guard = (LAUNCHERS / "guard.sh").read_text()
     assert "sells_per_game" in guard
     assert "ALARM" in guard
+    assert 's${k}_sell=${sg_k}' in guard
+    prereg = (LAUNCHERS.parent / "prereg.md").read_text()
+    assert "426cfd8643715cc81a6eba97465e51b4f807a6431441bca59e4d6b6577648d43" in prereg
