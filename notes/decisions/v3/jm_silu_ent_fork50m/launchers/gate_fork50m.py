@@ -31,8 +31,16 @@ KV_RE = re.compile(r"^\|\s+([A-Za-z0-9_./-]+)\s+\|\s+([-+0-9.e]+)\s+\|$")
 
 
 def parse_log_metrics(log_path: Path) -> dict[str, float]:
-    """Return last5 substep_share, mean H@150M, last5 sells_per_game, and min sells_per_game past 60M."""
-    if not log_path.is_file():
+    """Return last5 substep_share, mean H@150M, last5 sells_per_game, and min sells_per_game past 60M.
+    Aggregates `<name>.log` followed by any `<name>.resume*.log` files in chronological order.
+    """
+    paths: list[Path] = []
+    if log_path.is_file():
+        paths.append(log_path)
+    if log_path.parent.is_dir():
+        stem = log_path.name[:-4] if log_path.name.endswith(".log") else log_path.name
+        paths.extend(sorted(log_path.parent.glob(f"{stem}.resume*.log")))
+    if not paths:
         return {
             "last5_substep_share": float("nan"),
             "h_150m": float("nan"),
@@ -41,20 +49,22 @@ def parse_log_metrics(log_path: Path) -> dict[str, float]:
         }
     blocks: list[dict[str, float]] = []
     cur: dict[str, float] = {}
-    for line in log_path.read_text(errors="replace").splitlines():
-        if line.startswith("----") and cur:
-            if "total_timesteps" in cur:
-                blocks.append(cur)
-                cur = {}
-        else:
-            m = KV_RE.match(line)
-            if m:
-                try:
-                    cur[m.group(1)] = float(m.group(2))
-                except ValueError:
-                    pass
-    if cur and "total_timesteps" in cur:
-        blocks.append(cur)
+    for p in paths:
+        for line in p.read_text(errors="replace").splitlines():
+            if line.startswith("----") and cur:
+                if "total_timesteps" in cur:
+                    blocks.append(cur)
+                    cur = {}
+            else:
+                m = KV_RE.match(line)
+                if m:
+                    try:
+                        cur[m.group(1)] = float(m.group(2))
+                    except ValueError:
+                        pass
+        if cur and "total_timesteps" in cur:
+            blocks.append(cur)
+            cur = {}
 
     sub_vals = [b["substep_share"] for b in blocks if "substep_share" in b]
     sh5 = sum(sub_vals[-5:]) / len(sub_vals[-5:]) if sub_vals else float("nan")
