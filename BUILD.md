@@ -37,7 +37,7 @@ Built balatro-native @ native ... Installed 1 package                           
 ## 3. Python tests
 
 ```bash
-OMP_NUM_THREADS=4 .venv/bin/python -m pytest -q -rs
+OMP_NUM_THREADS=4 .venv/bin/python -m pytest -q -rs @tests/current.txt
 ```
 
 Observed: 981 passed, 268 skipped, in about 5.5 minutes. This run had `TMPDIR` on disk and

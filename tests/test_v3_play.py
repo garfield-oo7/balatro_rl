@@ -31,6 +31,8 @@ def test_an_evaluation_game_loads_no_rule_module_and_only_the_policy_acts():
     policy prediction, the mechanics row counts each as an agent action, ao_check passes it as a no-reorder arm, and
     no module that held a scripted rule is loaded."""
     pytest.importorskip("balatro_native")
+    import unit6_support
+    unit6_support.driver()
     code = f"""
 import json, sys
 sys.path[:0] = ["scripts", "tests"]

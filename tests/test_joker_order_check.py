@@ -176,7 +176,7 @@ def compare(native, a: int, jokers: list[dict], cost: Cost, where: str) -> dict:
     f, s = joc.outcome_fields(full, keys), joc.outcome_fields(short, keys)
     for k in ("best_total", "agent_best", "agent_beat", "best_beat", "agent_total"):
         assert joc.same_total(f[k], s[k]), f"{where}: {k} full {f[k]} shortcut {s[k]} ({keys}, free {short['free']})"
-    assert s["premise_fail"] == 0, f"{where}: premise_fail on the shortcut ({keys})"
+    assert not s["premise_fail"], f"{where}: premise_fail on the shortcut ({keys})"
     assert not joc.premise_failed(full["orders"], full["out"], short["free"]), \
         f"{where}: full-search orders with the same sensitive order score differently ({keys}, free {short['free']})"
     varied = len({repr(joc.dec(t)) for t, _, _ in full["out"]}) > 1          # the order changes the total
@@ -366,6 +366,7 @@ def test_t8_dagger_counts_its_right_neighbour_only():
         face.native.inject_snapshot(bn._native._jo_board(face.native.snapshot(), json.dumps(
             [{"op": "add", "key": k} for k in board])))
         face._fresh()                                    # noqa: SLF001
+        mech._obs = None                                 # injected board: no cached observation to read
         env.step(next(i for i, f in enumerate(face.action_table) if f.action_type == u.SELECT_BLIND))
         left = [j["center"] for j in face.cache.game.to_dict()["areas"]["jokers"]]
         got[name] = (mech.game_row(DAGGER_DEAL)["dagger_destroyed"], left)
@@ -395,6 +396,7 @@ def test_run_job_with_the_check_off_writes_an_empty_stream(tmp_path):
     on, the stream has one row per hand and the readout reads it."""
     import v3_eval as ve
     import v3_play
+    u.driver()
     src = {"model": str(u.DRIVER), "flags": u.scoring_flags(), "trained_obs_version": "v3"}
     res = {}
     for on in (False, True):

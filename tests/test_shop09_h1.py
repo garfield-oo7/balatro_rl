@@ -279,10 +279,14 @@ def _artifact(name: str, version: str, fx: Fixture, d: dict) -> None:
 @pytest.mark.parametrize("name", NAMES)
 def test_v1_pair_differs(name):
     """Red evidence: on obs v1 the pair differs on every key the fixture names (the leak is exercised)."""
+    from test_shop09_native import FIXED_IN_130, JACKDAW_130
     fx = fixtures()[name]
+    expect = [k for k in fx.expect_v1 if not (JACKDAW_130 and (name, k) in FIXED_IN_130)]
+    if not expect:
+        pytest.skip("jackdaw >= 1.3.0: v1 leak fixed upstream")
     d = S.diff(*S.pair(_route("v1"), fx))
     _artifact(name, "v1", fx, d)
-    missing = [k for k in fx.expect_v1 if k not in d]
+    missing = [k for k in expect if k not in d]
     assert not missing, f"{name}: v1 pair does not differ on {missing}; diff {d}"
 
 

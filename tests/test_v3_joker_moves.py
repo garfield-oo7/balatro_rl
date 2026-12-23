@@ -578,6 +578,7 @@ def _collect_diverse_rollout(n_steps: int = 64, n_envs: int = 2) -> tuple[v3_buf
     return buf, samples_obs, samples_mask
 
 
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
 def test_amx_rollout_and_eval_actor_parity():
     env = _make_env(joker_moves=True)
     model, pol = _make_nonzero_jm_policy(env, seed=321)
@@ -926,6 +927,7 @@ def test_visit_cap_exit_still_allows_blind_select_move():
     )
 
 
+@pytest.mark.skipif(not v3_amx.amx_actor_available(), reason="requires Apple Silicon Accelerate AMX dylib")
 def test_fast_vecnorm_cpp_substep_aliasing_parity():
     """Astra + Opus blocker #1 regression: C++ vecnorm_step_reward + Python substep updates must stay aliased on
     `vn.returns` and match reference Python FastVecNormalize bit-for-bit across mixed substeps & episode resets."""

@@ -81,7 +81,7 @@ uv pip install --python .venv/bin/python --index-url https://download.pytorch.or
 uv pip install --python .venv/bin/python -r requirements-rust.txt
 native/fetch_jackdaw.sh https://github.com/garfield-oo7/jackdaw-balatro.git
 uv pip install --python .venv/bin/python ./native
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q @tests/current.txt
 ```
 
 Linux works for building, testing and small runs. The fast training paths need Apple Silicon. Trained models are not published yet.
