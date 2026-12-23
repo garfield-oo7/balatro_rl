@@ -1,0 +1,68 @@
+# Experiment history
+
+How the agent went from never winning to winning about 40% of simulated games, and what went wrong on the way. All games are Red Deck, White Stake, in the [jackdaw](https://github.com/TylerFlar/jackdaw-balatro) simulator.
+
+**Terms.** A *blind* is one score target; an *ante* is a set of three. A *win* is beating the Ante 8 boss blind. A *copy* is one network trained from its own random seed. A *recipe* is everything except that seed. A *deal* is one game seed.
+
+## Results over time
+
+| Date (2026) | Agent | Scripted help while playing | Deals | Copies x games | Wins | Win rate (Wilson 95%) |
+|---|---|---|---|---|---|---|
+| 15 Oct | Random legal actions | none | panel | 300 games | 0 | 0% (0 to 1.3) |
+| 15 Oct | First PPO run, 1M steps | none | panel | 1 x 300 | 0 | 0% (0 to 1.3) |
+| 16 Oct | PPO, own shop, 5M steps | none | panel | 3 x 300 | 0 | 0% (0 to 0.4) |
+| 17 Oct | Learned hand play, scripted shop | whole shop | panel | 3 x 300 | 7 | 0.8% (0.4 to 1.6) |
+| Nov | Learned shop, leak-free observation | none | panel | 3 x 300 | 7 | 0.8% (0.4 to 1.6) |
+| Nov | Same, plus lookahead, reroll and joker scripts | heavy | 1,000 fresh | 3 x 1,000 | 105 | 3.5% (2.9 to 4.2) |
+| 13 Dec | v3: new network from scratch, 30M | joker order | development | 3 x 1,000 | 249 | 8.3% (7.4 to 9.3) |
+| 15 Dec | v3, shorter reward horizon, 30M | joker order | development | 3 x 1,000 | 408 | 13.6% (12.4 to 14.9) |
+| 16 Dec | v3.1: entity-based network, 30M | joker order | development | 3 x 1,000 | 80 | 2.7% (2.2 to 3.3) |
+| 19 Dec | v3, no scripts, 30M | none | development | 3 x 1,000 | 164 | 5.5% (4.7 to 6.3) |
+| 19 Dec | Same, 100M | none | development | 3 x 1,000 | 663 | 22.1% (20.7 to 23.6) |
+| 19 Dec | Same, 200M | none | development | 3 x 1,000 | 813 | 27.1% (25.5 to 28.7) |
+| 22 Dec | SiLU and learned joker order, 100M | none | development | 3 x 1,000 | 950 | 31.7% (30.0 to 33.4) |
+| 22 Dec | Same, 200M | none | development | 3 x 1,000 | 1,078 | 35.9% (34.2 to 37.7) |
+| 22 Dec | **Same, 200M, faster entropy decay** | none | development | 3 x 1,000 | **1,197** | **39.9% (38.2 to 41.7)** |
+| 22 Dec | Same, 300M | none | development | 3 x 1,000 | 1,143 | 38.1% (36.4 to 39.9) |
+
+The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
+
+**What you can and can't compare**
+
+- The deals changed between November and December, so "about 1% to about 40%" is fair but "40 times better" is not.
+- The simulator changed version several times, including between the 13.6% and 5.5% rows. That drop is therefore not a clean measure of the joker script's value.
+- Training length explains much of the gain. One recipe scored 4.5%, 11.7% and 22.1% at 30M, 60M and 100M steps.
+- More than 20 recipes were scored on the same development deals. The best of many is biased upward, and the held-out deals have not been used yet.
+- The most repeated result is the 100M-step recipe: 15 trained copies across trainer variants won 3,313 of 15,000 games (22.1%, standard deviation between copies 1.7 points). Some training seeds repeat across those variants.
+
+## What went wrong, and what it taught me
+
+1. **The agent learned to do nothing.** Under the simulator's default reward, stalling cost less than losing. In one traced game the first agent sorted its hand 396 times until the step limit. I masked idle actions and rewrote the reward.
+2. **A metric misled me.** The library's `rounds_beaten` counted rounds *reached*, so a score of 1.0 meant nothing had been beaten. Progress is now computed from the game state.
+3. **A lucky seed looked like progress.** The first agent that learned anything beat 2.06 blinds per game. Three more copies of the same recipe beat 0.79, 0.66 and 0.43. Every recipe now gets several copies.
+4. **The first win was a bug.** The feature that scored candidate hands was changing the live game, so the agent trained and was tested in a corrupted game. With the bug fixed the win disappeared. I withdrew the claim and added a test that scores the same hand repeatedly.
+5. **Hidden information leaked, twice.** Score previews used future random rolls and face-down cards. A later audit found seven more channels, such as discard estimates drawn from the real deck order. The observation now passes through [one module](../scripts/public_view.py) that removes anything a player could not see.
+6. **A reward loophole.** One voucher lowers the ante, and the old reward paid again for replayed blinds. Agents bought it in 902 of 3,000 games, which raised the blind count but not the wins. The reward now pays for each blind once.
+7. **The agent farmed the exploration bonus.** The bonus ignored joker moves, so agents shuffled jokers endlessly: about 302 moves a game and 61 wins in 3,000. Weighting the bonus helped, and discounting each small move fixed it. The next 100M-step run won 31.7%.
+8. **A silent NaN.** One copy broke at 22.7M steps and trained on broken weights for another 7.3M. One cause was Metal's fast-math `tanh`, which returns NaN for large inputs. Training now stops at the first bad value, with 22 regression tests.
+9. **A richer network was much worse.** An entity-based design won 80 of 3,000 games against 408 for the simpler network on the same deals, so I dropped it.
+10. **Entropy decay is a trade-off.** With slow decay, two of three copies almost never moved jokers. Fast decay fixed that in all six copies, but the policy became nearly deterministic and 300M steps scored no better than 200M. That is my reading of the logs, not an isolated test.
+
+## Training speed
+
+Three copies training together on one Apple M5 Pro laptop (15 CPU cores, 16-core GPU, 24 GB).
+
+| What | Before | After | How it was measured |
+|---|---|---|---|
+| Whole training runs, 32-bit arithmetic | about 2,250 steps/s | 46,800 steps/s | full runs; the engine version and joker script also changed |
+| Rust environment, one thread | 4,358 steps/s | 43,491 steps/s | simulator only, identical results over 25,000 steps |
+| Rust environment called from Python, 4 threads | 7,617 steps/s | 64,929 steps/s | 8 environments |
+
+A later version reached 89,800 steps/s with 16-bit matrix multiplication and an approximate `tanh`. Three copies each at 100M steps won 22.1% (baseline), 22.3% (16-bit) and 21.7% (both). With three copies a small loss can't be ruled out.
+
+## How a result is judged
+
+- Each recipe trains at least three copies, and each plays the same 1,000 deals, always taking its most probable action.
+- Goals and stop rules are written down before the run.
+- Comparisons are paired by deal, and also tested between copies, because treating the copies as fixed overstates certainty.
+- The evaluator records model, engine and code hashes, and counts truncated games, dead ends and illegal actions. All were zero for the headline result.

@@ -5,6 +5,15 @@ running, what happens after every experiment, and which skill to reach for. Deta
 change often (file layout, CSV columns, conventions) live in `README.md`, the lab notebook and
 the code's docstrings; read those when you need them rather than expecting them here.
 
+## This repository is public (owner, 23 Dec 2026)
+
+Everything pushed to any branch can be read by anyone at once. Never commit keys, tokens, private game seeds from
+`luna-notes`, or other people's personal details.
+
+`README.md` is the short public introduction. The long results table, the scripts table, the published page links and
+the Python environment notes moved to `docs/project_log.md`. Where this file or an older note says "README" for any of
+those, use `docs/project_log.md`. Change `README.md` only when the headline result changes.
+
 ## Goals
 
 **The aim is an agent that wins Balatro: Red Deck, White Stake.** A win means beating the Boss Blind of
@@ -176,9 +185,9 @@ runs with no reorder, and the network orders the jokers itself through its own m
    rows in `data/` with the export scripts; the CSVs are the only place numbers live.
 2. Rebuild the results page (`scripts/build_results_page.py`), republish it and the lab
    notebook, and **give the owner the published URLs** so they can open the results in a
-   browser themselves. The URLs are in `README.md`.
+   browser themselves. The URLs are in `docs/project_log.md`.
 3. Write the lab-notebook entry: command, what was observed, what it does and does not mean,
-   which primer section explains it. Update the README results table.
+   which primer section explains it. Update the results table in `docs/project_log.md`.
 4. **Look at how the agent is failing** (where runs end, what it does in the shop, what the
    histogram's tail looks like, entropy and critic diagnostics) and propose the next
    experiment from that, with the hypothesis stated. Ideas rooted in the owner's own play

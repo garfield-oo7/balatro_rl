@@ -74,7 +74,8 @@ def test_heff_gradcheck_and_closed_form(pm: float):
         assert math.isclose(float(h), (1 - p_m) * h_real, rel_tol=1e-12, abs_tol=1e-15)
         g_real = -p[:8] * (q.log() + (1 - p_m) * h_real)
         assert th.allclose(z.grad[0, :8], g_real, rtol=1e-10, atol=1e-18)
-        assert math.isclose(float(z.grad[0, 8]), -p_m * (1 - p_m) * h_real, rel_tol=1e-10, abs_tol=1e-18)
+        tol = max(1e-10, 8 * 2.0**-52 / (1 - p_m))                     # 1 - p_m loses digits near 1; varies by CPU
+        assert math.isclose(float(z.grad[0, 8]), -p_m * (1 - p_m) * h_real, rel_tol=tol, abs_tol=1e-18)
         assert abs(float(z.grad.sum())) < 1e-12                        # softmax gradients sum to zero
         assert float(z.grad[0, 9:].abs().max()) == 0.0                # illegal entries
     if pm == 0.0:                                                     # no legal move: exactly H_real, Fix A's value

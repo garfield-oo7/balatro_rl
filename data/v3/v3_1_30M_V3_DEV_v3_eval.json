@@ -1,0 +1,59 @@
+{
+  "arm": "V3AO1",
+  "block": "V3_DEV",
+  "copies": {
+    "v3_1_s1": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_cap": 32,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "c85273c1321e4d1fe8c67f05a954a63f6c7dbc61e1e3434b3f662640a977d89e",
+      "model": "runs/jackdaw_0.2.3/v3_1_s1/final.zip",
+      "model_sha256": "b08bc08807dd7ce5cfce63e25d80d67284ae1a99d5b8cf8890c1a8a30987a563",
+      "trained_obs_version": "v3"
+    },
+    "v3_1_s2": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_cap": 32,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "ac85c7b98638b7ff59b8ac2b91c3c376afe3051f19296dd8c8af3be2492d6082",
+      "model": "runs/jackdaw_0.2.3/v3_1_s2/final.zip",
+      "model_sha256": "60d4d2e98ea66c0c7d1c9aa7815585e7bb264b0de7ffef806840fcdbd93ba9b6",
+      "trained_obs_version": "v3"
+    },
+    "v3_1_s3": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_cap": 32,
+        "honest_menu": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "b666373c2c83b9d040209431564ffb4c836d68da0b9c2350754eba3028d4cf0b",
+      "model": "runs/jackdaw_0.2.3/v3_1_s3/final.zip",
+      "model_sha256": "5c7f6453961301dcd9d3830c289ed0f38219f41d5848bfda4144ebd8015706fd",
+      "trained_obs_version": "v3"
+    }
+  },
+  "n": 1000,
+  "seed_offset": 1100000
+}

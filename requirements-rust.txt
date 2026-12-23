@@ -2,10 +2,11 @@
 # 2026). The 0.2.3 setup is in requirements-rust-023.txt, for re-checking older results on an older checkout.
 # Install (uv checks the #sha256 fragment and refuses a wheel with another hash):
 #   uv venv .venvs/py-j130 --python 3.13 && uv pip install --python .venvs/py-j130/bin/python -r requirements-rust.txt
-# The wheel is the official v1.3.0 release; a copy is kept in .venvs/wheels/. Only the macOS arm64 wheel is listed:
-# the Linux box is retired (AGENTS.md). Games are played on our own crate (native/), not through this wheel; it is
+# The wheel is the official v1.3.0 release; a copy is kept in .venvs/wheels/. Linux: install the CPU
+# build of torch first (BUILD.md), or the default CUDA build is several GB. Games are played on our own crate (native/), not through this wheel; it is
 # installed because the trainer imports jackdaw.env, and balatro_wrappers.OFFICIAL_WHEELS records its hash.
 jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v1.3.0/jackdaw-1.3.0-cp312-abi3-macosx_11_0_arm64.whl#sha256=8c0598e549dbee37f31d2147766fd49477d9bb070279ed052d84d6e5458f4b3e ; sys_platform == "darwin" and platform_machine == "arm64"
+jackdaw @ https://github.com/TylerFlar/jackdaw-balatro/releases/download/v1.3.0/jackdaw-1.3.0-cp312-abi3-manylinux_2_28_x86_64.whl#sha256=bf0acb666bb023d18556bea0aea4eefb655f0857ab9f7ee9ae39cda241de11f5 ; sys_platform == "linux" and platform_machine == "x86_64"
 balatrobot==1.5.2
 gymnasium==1.4.0
 stable-baselines3==2.9.0
