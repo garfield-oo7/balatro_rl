@@ -308,7 +308,7 @@ ARM_ARG = "joker_layer"
 TRAIN_ARGS = frozenset({
     "timesteps", "n_envs", "n_steps", "batch_size", "n_epochs", "lr", "lr_schedule", "lr_final", "ent_coef",
     "ent_schedule", "ent_final", "schedule_steps", "ent_schedule_steps", "ent_knots", "gamma", "gae_lambda",
-    "jm_substep_gamma", "jm_substep_lambda",
+    "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move",
     "norm_reward", "no_shaping", "seed",
     "seed_in_prefix", "deal_seed", "reseed", "resume", "fork_from", "resume_lr", "resume_ent_coef", "init_from", "freeze_trunk",
     "policy", "net_arch", "activation", "slot_act", "menu_init", "subproc", "shop_pool", "torch_threads", "native_threads", "device",

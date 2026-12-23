@@ -263,7 +263,7 @@ def _load_metal_train_lib():
         lib.metal_trainer_prep_minibatches.restype = None
         lib.metal_trainer_run_minibatches.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
-            ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float,
             ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_float,
             ctypes.POINTER(_MinibatchResultC),
         ]
@@ -894,6 +894,7 @@ class V3MetalTrainer:
         normalize_advantage: bool,
         target_kl: float | None,
         verbose: int = 0,
+        jm_move_scale: float = 1.0,
     ) -> dict[str, Any]:
         """Run full PPO `n_epochs` natively on Metal 4 and return SB3-compatible logging aggregates."""
         total = self._stage_rollout(buf)
@@ -925,7 +926,7 @@ class V3MetalTrainer:
             ran = _run_minibatches(
                 self.lib.metal_trainer_run_minibatches,
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
-                float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                 float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
             )
             if ran != n_mb_tot:
@@ -955,7 +956,7 @@ class V3MetalTrainer:
                     ran = _run_minibatches(
                         self.lib.metal_trainer_run_minibatches,
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
-                        float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                        float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                         float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
                     )
                     if ran < 0 or (not check_kl and ran != n_mb_ep):
@@ -985,7 +986,7 @@ class V3MetalTrainer:
                         ran_one = _run_minibatches(
                             self.lib.metal_trainer_run_minibatches,
                             self._handle, bi.ctypes.data, 1, B,
-                            float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(vf_coef),
+                            float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                             float(max_grad_norm), norm_adv, check_kl, t_kl, res_one,
                         )
                         if ran_one != 1:

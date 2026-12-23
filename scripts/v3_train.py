@@ -99,6 +99,7 @@ class Schedules:
     steps: int | None
     ent_steps: int | None = None
     ent_knots: tuple[tuple[int, float], ...] | None = None
+    ent_move: float | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
@@ -110,6 +111,14 @@ class Schedules:
         horizon = self.ent_steps if self.ent_steps is not None else self.steps
         return _value(self.ent_kind, self.ent, self.ent_final, t, horizon)
 
+    def jm_move_scale_at(self, t: int) -> float:
+        if self.ent_move is None:
+            return 1.0
+        ec = self.ent_at(t)
+        if ec <= 0.0:
+            raise ValueError(f"ent_move={self.ent_move} requires positive ent_coef at step {t}, got {ec}")
+        return float(self.ent_move / ec)
+
     def config(self) -> dict:
         d = asdict(self)
         if self.ent_steps is None:
@@ -118,18 +127,22 @@ class Schedules:
             d.pop("ent_knots", None)
         else:
             d["ent_knots"] = [[int(s), float(v)] for s, v in self.ent_knots]
+        if self.ent_move is None:
+            d.pop("ent_move", None)
         return d
 
 
 def schedules_of(args) -> Schedules:
     raw_knots = getattr(args, "ent_knots", None)
     knots = parse_ent_knots(raw_knots) if raw_knots is not None else None
+    raw_em = getattr(args, "jm_ent_move", None)
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
                      steps=getattr(args, "schedule_steps", None),
                      ent_steps=getattr(args, "ent_schedule_steps", None),
-                     ent_knots=knots)
+                     ent_knots=knots,
+                     ent_move=None if raw_em is None else float(raw_em))
 
 
 def apply_schedules(model, s: Schedules) -> None:
@@ -138,6 +151,8 @@ def apply_schedules(model, s: Schedules) -> None:
     from stable_baselines3.common.utils import ConstantSchedule
     model.lr_schedule = ConstantSchedule(s.lr_at(model.num_timesteps))
     model.ent_coef = s.ent_at(model.num_timesteps)
+    if hasattr(model.policy, "_jm_ent_move_scale") or s.ent_move is not None:
+        model.policy._jm_ent_move_scale = s.jm_move_scale_at(model.num_timesteps)
 
 
 # --------------------------------------------------------------------------- the --stop-at deadline

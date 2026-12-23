@@ -1,0 +1,1 @@
+0	jm_silu_200m_entmv015	jm200_entmv015	1 2 3	200000000	--ent-coef 0.030 --ent-schedule linear --ent-final 0.005 --schedule-steps 200000000 --ent-schedule-steps 200000000 --jm-ent-move 0.015 --joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95 --keep-ckpt-at 100000000 150000000

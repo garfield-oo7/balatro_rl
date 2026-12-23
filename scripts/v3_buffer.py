@@ -1480,6 +1480,7 @@ class V3MaskablePPO(MaskablePPO):
                         clip_range=clip_range,
                         clip_range_vf=clip_range_vf,
                         ent_coef=self.ent_coef,
+                        jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
                         vf_coef=self.vf_coef,
                         max_grad_norm=self.max_grad_norm,
                         normalize_advantage=self.normalize_advantage,
