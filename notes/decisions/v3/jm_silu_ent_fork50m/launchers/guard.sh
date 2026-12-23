@@ -1,10 +1,10 @@
 #!/bin/bash
 # Live safety guard + selling-collapse alarm for v3_jm_silu_ent_fork50m.
 # Prereg: notes/decisions/v3/jm_silu_ent_fork50m/prereg.md.
-# usage: guard.sh BATCH RUN "SEEDS".
+# usage: guard.sh BATCH RUN "SEEDS" [LOG_EXT].
 # Hard fidget stop: any copy with substep_share > 0.50 across 3 consecutive 30s checks stops.
 # Soft selling alarm (monitoring only, zero-script): logs ALARM when balatro/sells_per_game < 1.0.
-B=$1; RUN=$2; SEEDS=$3
+B=$1; RUN=$2; SEEDS=$3; LOG_EXT=${4:-.log}
 J="/Users/garfield007/personal_projects/balatro_rl/jobs/v3_jm_silu_ent_fork50m"
 COPY="run-name ${RUN}_s($(echo $SEEDS | tr ' ' '|'))( |$)"
 DISK_KB_MAX=25165824 # 24 GB for 3x150M (~13 GB expected)
@@ -24,7 +24,7 @@ stop() {
 nonfinite() {
   for k in $SEEDS; do
     pgrep -f "run-name ${RUN}_s$k( |$)" >/dev/null || continue
-    f="$L/${RUN}_s$k.log"
+    f="$L/${RUN}_s$k${LOG_EXT}"
     [ -f "$f" ] || continue
     tail -n 2000 "$f" | grep -iE '^\|[[:space:]]+[A-Za-z0-9_./-]+[[:space:]]+\|[[:space:]]+[-+]?(nan|inf)[[:space:]]+\|' \
       | grep -v explained_variance | head -1 | tr -s ' ' | sed "s|^|s$k |"
@@ -43,11 +43,11 @@ while :; do
   for k in $SEEDS; do
     pgrep -f "run-name ${RUN}_s$k( |$)" >/dev/null && continue
     ls runs/jackdaw_*/${RUN}_s$k/final.zip >/dev/null 2>&1 && continue
-    grep -q -- "--stop-at .*stopped at the update boundary" "$L/${RUN}_s$k.log" 2>/dev/null && continue
-    stop "s$k exited early: $(grep -E 'Error|Traceback|nan|inf' "$L/${RUN}_s$k.log" 2>/dev/null | tail -2 | tr -s ' ' | tr '\n' ' ')"
+    grep -q -- "--stop-at .*stopped at the update boundary" "$L/${RUN}_s$k${LOG_EXT}" 2>/dev/null && continue
+    stop "s$k exited early: $(grep -E 'Error|Traceback|nan|inf' "$L/${RUN}_s$k${LOG_EXT}" 2>/dev/null | tail -2 | tr -s ' ' | tr '\n' ' ')"
   done
   for k in $SEEDS; do
-    f="$L/${RUN}_s$k.log"
+    f="$L/${RUN}_s$k${LOG_EXT}"
     [ -f "$f" ] || continue
     read -r ts sh <<< "$(tail -n 400 "$f" | awk '/total_timesteps/{t=$4} /substep_share/{s=$4} END{print t+0, s+0}')"
     if awk -v t="$ts" -v s="$sh" 'BEGIN{exit !(t > 15000000 && s > 0.5)}'; then
@@ -65,15 +65,21 @@ while :; do
   if [ $((i % 10)) -eq 0 ]; then
     if [ "$mx" -gt 6815744 ]; then over=$((over+1)); else over=0; fi
     [ "$over" -ge 2 ] && stop "point RSS ${mx} KB > 6.5 GB at 2 heartbeats"
-    s=$(sysctl -n vm.swapusage | awk '{gsub(/M/,"",$6); print int($6)}'); sw+=($s); n=${#sw[@]}
-    [ "$n" -ge 4 ] && [ "${sw[n-1]}" -gt "${sw[n-2]}" ] && [ "${sw[n-2]}" -gt "${sw[n-3]}" ] && [ "${sw[n-3]}" -gt "${sw[n-4]}" ] && stop "swap grew across 3 heartbeats: ${sw[*]: -4}"
     fr=$(memory_pressure | awk '/free percentage/{gsub(/%/,"",$NF); print $NF}')
     [ "${fr:-100}" -lt 15 ] && stop "memory free ${fr}% < 15%"
+    s=$(sysctl -n vm.swapusage | awk '{gsub(/M/,"",$6); print int($6)}'); sw+=($s); n=${#sw[@]}
+    # Daytime desktop apps cause gentle macOS paging even with plenty of free RAM and <1 GB Python RSS;
+    # stop on 3-heartbeat swap growth only when system pressure is real (free_pct < 25% or swap > 8 GB).
+    if [ "$n" -ge 4 ] && [ "${sw[n-1]}" -gt "${sw[n-2]}" ] && [ "${sw[n-2]}" -gt "${sw[n-3]}" ] && [ "${sw[n-3]}" -gt "${sw[n-4]}" ]; then
+      if [ "${fr:-100}" -lt 25 ] || [ "$s" -gt 8192 ]; then
+        stop "swap grew across 3 heartbeats under pressure (free=${fr}%, swap=${s}M): ${sw[*]: -4}"
+      fi
+    fi
     dirs=(); for k in $SEEDS; do dirs+=(runs/jackdaw_*/${RUN}_s$k); done
     dk=$(du -skc "${dirs[@]}" "$L" 2>/dev/null | tail -1 | cut -f1)
     [ "${dk:-0}" -gt "$DISK_KB_MAX" ] && stop "batch $B ${dk} KB > $DISK_KB_MAX KB"
     for k in $SEEDS; do
-      f="$L/${RUN}_s$k.log"
+      f="$L/${RUN}_s$k${LOG_EXT}"
       [ -f "$f" ] || continue
       bad_ov=$(tail -n 200 "$f" | grep -E 'ref_overflow_total|subsampled_total' | tail -n 4 | grep -E '\|[[:space:]]+[1-9]' | head -1 || true)
       [ -n "$bad_ov" ] && stop "nonzero ref_overflow/subsampled in s$k: $bad_ov"
@@ -81,7 +87,7 @@ while :; do
     nf=$(nonfinite); [ -n "$nf" ] && stop "non-finite training metric: $nf"
     steps=""; sells_str=""
     for k in $SEEDS; do
-      read -r st_k sg_k <<< "$(tail -n 160 "$L/${RUN}_s$k.log" 2>/dev/null | awk '/total_timesteps/{t=$4} /sells_per_game/{g=$4} END{print t+0, (g=="" ? "na" : g)}')"
+      read -r st_k sg_k <<< "$(tail -n 160 "$L/${RUN}_s$k${LOG_EXT}" 2>/dev/null | awk '/total_timesteps/{t=$4} /sells_per_game/{g=$4} END{print t+0, (g=="" ? "na" : g)}')"
       steps="$steps s$k=${st_k}"
       sells_str="$sells_str s${k}_sell=${sg_k}"
       if [ "$sg_k" != "na" ] && awk -v t="$st_k" -v g="$sg_k" 'BEGIN{exit !(t >= 20000000 && g < 1.0)}'; then

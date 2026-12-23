@@ -57,10 +57,14 @@ run_one_batch() {
     log "RESUME_EVAL $B: all final.zip present with no guard stop; skipping training to preserve logs"
     rc=0; mins=0
   else
-    state "TRAIN $idx $B"
-    row "L$idx launch batch $idx $B" "train_batch.sh $B ($EXTRA; seeds $SEEDS; 50M->$STEPS)" "LAUNCHED (SGT $(TZ=Asia/Singapore date +%H:%M))"
+    local tmode="full"
+    if [ -d "run/runs/jackdaw_1.3.0/${RUN}_s${first_s}" ]; then
+      tmode="resume"
+    fi
+    state "TRAIN $idx $B ($tmode)"
+    row "L$idx launch batch $idx $B ($tmode)" "train_batch.sh $B $tmode ($EXTRA; seeds $SEEDS; 50M->$STEPS)" "LAUNCHED (SGT $(TZ=Asia/Singapore date +%H:%M))"
     t0=$(date +%s)
-    bash train_batch.sh "$B" < /dev/null; rc=$?
+    bash train_batch.sh "$B" "$tmode" < /dev/null; rc=$?
     mins=$(( ($(date +%s) - t0) / 60 ))
   fi
 

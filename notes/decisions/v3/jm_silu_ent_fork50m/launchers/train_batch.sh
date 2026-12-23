@@ -1,6 +1,6 @@
 #!/bin/bash
 # Train one batch of v3_jm_silu_ent_fork50m (prereg: notes/decisions/v3/jm_silu_ent_fork50m/prereg.md).
-# usage: train_batch.sh BATCH [smoke]
+# usage: train_batch.sh BATCH [full|smoke|resume]
 # Exit: 0 = all copies wrote final.zip; 3 = a copy stopped without final.zip; 1 = crash or guard stop.
 set -u
 B=$1; MODE=${2:-full}
@@ -26,36 +26,84 @@ parent_ckpt_for_seed() {
   esac
 }
 
+latest_resume_ckpt() {
+  local run_dir=$1
+  $PY - "$run_dir" <<'PYEOF'
+import json, re, sys
+from pathlib import Path
+rd = Path(sys.argv[1])
+ledger = rd / "artifacts.jsonl"
+best = None
+if ledger.is_file():
+    for line in ledger.read_text().splitlines():
+        try: r = json.loads(line)
+        except ValueError: continue
+        rel = r.get("file", "")
+        m = re.fullmatch(r"ckpt/ppo_(\d+)_steps\.zip", rel)
+        if m and (rd / rel).is_file() and (rd / rel.replace(".zip", ".resume.pkl")).is_file():
+            step = int(m.group(1))
+            if best is None or step > best[0]:
+                best = (step, str(rd / rel))
+if best is None:
+    raise SystemExit(1)
+print(best[1])
+PYEOF
+}
+
 if [ "$MODE" = smoke ]; then
   RUN="smoke_fork50m_$ARM"
   # s1 starts at 50,001,746 -> +16,384 steps (2 rollouts) with log-interval 1 so diag/* & sells_per_game print in smoke.
   STEPS=50018130
   LOG_INT=1
+  LOG_EXT=".log"
   SEEDS=${SEEDS%% *}
+elif [ "$MODE" = resume ]; then
+  RUN="v3_fork50m_$ARM"
+  LOG_INT=10
+  LOG_EXT=".resume.log"
 else
   RUN="v3_fork50m_$ARM"
   LOG_INT=10
+  LOG_EXT=".log"
 fi
 
 L="logs/$B"; mkdir -p "$L"; rm -f "$L/guard.STOPPED"
-for K in $SEEDS; do
-  PC=$(parent_ckpt_for_seed "$K") || { echo "unknown seed $K" >&2; exit 2; }
-  [ -f "$PC" ] || { echo "missing staged parent 50M checkpoint: $PC" >&2; exit 2; }
-  if [ "$MODE" != smoke ]; then
-    if [ -e "runs/jackdaw_1.3.0/${RUN}_s$K" ] || [ -s "$L/${RUN}_s$K.log" ]; then
-      echo "REFUSING TO OVERWRITE EXISTING RUN OR LOG FOR ${RUN}_s$K (clean or resume explicitly)" >&2
-      exit 4
-    fi
+if [ "$MODE" = resume ]; then
+  if [ -s "$L/${RUN}_s1${LOG_EXT}" ]; then
+    LOG_EXT=".resume.$(date -u +%Y%m%dT%H%M%SZ).log"
   fi
-done
+  for K in $SEEDS; do
+    [ -d "runs/jackdaw_1.3.0/${RUN}_s$K" ] || { echo "missing run dir for resume: ${RUN}_s$K" >&2; exit 2; }
+    if [ ! -f "runs/jackdaw_1.3.0/${RUN}_s$K/final.zip" ]; then
+      latest_resume_ckpt "runs/jackdaw_1.3.0/${RUN}_s$K" >/dev/null || { echo "missing ledger-verified ckpt for ${RUN}_s$K" >&2; exit 2; }
+    fi
+  done
+else
+  for K in $SEEDS; do
+    PC=$(parent_ckpt_for_seed "$K") || { echo "unknown seed $K" >&2; exit 2; }
+    [ -f "$PC" ] || { echo "missing staged parent 50M checkpoint: $PC" >&2; exit 2; }
+    if [ "$MODE" != smoke ]; then
+      if [ -e "runs/jackdaw_1.3.0/${RUN}_s$K" ] || [ -s "$L/${RUN}_s$K.log" ]; then
+        echo "REFUSING TO OVERWRITE EXISTING RUN OR LOG FOR ${RUN}_s$K (clean or resume explicitly)" >&2
+        exit 4
+      fi
+    fi
+  done
+fi
 
 BATT=$(pmset -g batt | tr '\n' ' ')
-echo "$(date -u +%FT%TZ) LAUNCH $RUN seeds=[$SEEDS] steps=$STEPS log_interval=$LOG_INT extra=[$EXTRA] head=$(git rev-parse --short HEAD) PYTHONPATH=$PYTHONPATH env=$(env | grep '^BALATRO_' | sort | tr '\n' ' ') pmset: $BATT" | tee -a logs/supervisor.log
+echo "$(date -u +%FT%TZ) LAUNCH mode=$MODE $RUN seeds=[$SEEDS] steps=$STEPS log_interval=$LOG_INT log_ext=$LOG_EXT extra=[$EXTRA] head=$(git rev-parse --short HEAD) PYTHONPATH=$PYTHONPATH env=$(env | grep '^BALATRO_' | sort | tr '\n' ' ') pmset: $BATT" | tee -a logs/supervisor.log
 
 recipe_args() {
   local K=$1
-  local PC
-  PC=$(parent_ckpt_for_seed "$K")
+  local START_FLAG START_PATH
+  if [ "$MODE" = resume ]; then
+    START_FLAG="--resume"
+    START_PATH=$(latest_resume_ckpt "runs/jackdaw_1.3.0/${RUN}_s$K")
+  else
+    START_FLAG="--fork-from"
+    START_PATH=$(parent_ckpt_for_seed "$K")
+  fi
   printf '%s\n' --policy v3 --obs-version v3 --reward v3 --native \
     --discard-menu --shop-actions --actions 2304 \
     --max-steps 1000 --shop-visit-cap 30 \
@@ -64,21 +112,25 @@ recipe_args() {
     --gamma 0.99 --gae-lambda 0.95 --norm-reward \
     --seed-in-prefix --torch-threads 2 --native-threads 3 --log-interval "$LOG_INT" \
     --keep-ckpt 2 \
-    --fork-from "$PC" \
+    "$START_FLAG" "$START_PATH" \
     $EXTRA \
     --seed "$K" --run-name "${RUN}_s$K"
 }
 
 pids=""
 for K in $SEEDS; do
-  caffeinate -i $PY scripts/train_ppo_baseline.py $(recipe_args "$K") > "$L/${RUN}_s$K.log" 2>&1 &
+  if [ "$MODE" = resume ] && [ -f "runs/jackdaw_1.3.0/${RUN}_s$K/final.zip" ]; then
+    echo "$(date -u +%FT%TZ) SKIP_RESUME ${RUN}_s$K (final.zip already exists)" | tee -a logs/supervisor.log
+    continue
+  fi
+  caffeinate -i $PY scripts/train_ppo_baseline.py $(recipe_args "$K") > "$L/${RUN}_s$K${LOG_EXT}" 2>&1 &
   pids="$pids $!"
   sleep 0.4
 done
 echo "$(date -u +%FT%TZ) PIDs:$pids" | tee -a logs/supervisor.log
 gp=""
-if [ "$MODE" != smoke ]; then
-  bash "$J/guard.sh" "$B" "$RUN" "$SEEDS" > "$L/guard.out" 2>&1 &
+if [ "$MODE" != smoke ] && [ -n "$pids" ]; then
+  bash "$J/guard.sh" "$B" "$RUN" "$SEEDS" "$LOG_EXT" > "$L/guard.out" 2>&1 &
   gp=$!
   echo "$(date -u +%FT%TZ) Guard PID: $gp" | tee -a logs/supervisor.log
 fi
