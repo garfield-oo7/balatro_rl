@@ -191,19 +191,28 @@ def _masked_lse(logits: th.Tensor, mask: th.Tensor) -> th.Tensor:
 JM_ENT_MODE = "weighted_real"
 
 
-def _jm_effective_entropy(logits: th.Tensor, legal: th.Tensor, real: th.Tensor) -> th.Tensor:
-    """H_eff = (1 - p_M) * H_real(q) = H_full - H_2(p_M), the joker-moves entropy bonus.
+def _jm_effective_entropy(
+    logits: th.Tensor,
+    legal: th.Tensor,
+    real: th.Tensor,
+    move_tax_scale: float = 1.0,
+) -> th.Tensor:
+    """Joker-moves entropy bonus: `(1 - move_tax_scale * p_M) * H_real(q)` on top-level rows with a legal move.
 
-    p_M is the probability of the legal move actions (`legal & ~real`), q the policy renormalised over the legal real
-    actions. 1 - p_M = exp(lse_real - lse_legal) stays exact in log space as p_M -> 1 and underflows to 0, never NaN.
-    Rows without a legal move keep H_real exactly (weight 1.0); rows without a legal real action (move sub-steps) get 0.
+    When `move_tax_scale == 1.0` (default), this is `H_eff = (1 - p_M) * H_real(q) = H_full - H_2(p_M)`.
+    When decoupled (`--jm-ent-move`, `move_tax_scale = jm_ent_move / ent_coef`), the PPO entropy term becomes
+    `-ent_coef * H_real + jm_ent_move * p_M * H_real` while rows without a legal move keep `H_real` and sub-steps get 0.
     """
     h_real, lse_real = _masked_entropy_lse(logits, real)
     weighted = (legal & ~real).any(dim=-1) & real.any(dim=-1)
     # Mask the exponent, not exp's output: on an unweighted row lse_real - lse_legal can exceed 88 (a sub-step whose
     # legal logits sit below -88), exp overflows to inf and where()'s zero upstream gradient times inf is NaN.
     log_s = th.where(weighted, lse_real - _masked_lse(logits, legal), th.zeros_like(h_real))
-    return h_real * th.exp(log_s)
+    h_eff = h_real * th.exp(log_s)
+    if move_tax_scale == 1.0:
+        return h_eff
+    s = float(move_tax_scale)
+    return (1.0 - s) * h_real + s * h_eff
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):
@@ -302,6 +311,7 @@ class V3Policy(ShopHeadPolicy):
         self._cached_shop_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
         self._capture_raw_logits: bool = False
         self._last_raw_logits: th.Tensor | None = None
+        self._jm_ent_move_scale: float = 1.0
 
     def train(self, mode: bool = True):
         self._mode_synced = mode
@@ -351,7 +361,12 @@ class V3Policy(ShopHeadPolicy):
                     bm_e, rm_e = has_mv.nonzero(as_tuple=True)
                     am_e = obs["move_refs"][bm_e, rm_e, 1].round().long()
                     ent_mask[bm_e, am_e] = False
-                entropy = _jm_effective_entropy(raw_logits, legal, ent_mask)
+                scale = float(getattr(self, "_jm_ent_move_scale", 1.0))
+                entropy = (
+                    _jm_effective_entropy(raw_logits, legal, ent_mask)
+                    if scale == 1.0
+                    else _jm_effective_entropy(raw_logits, legal, ent_mask, move_tax_scale=scale)
+                )
             return values, log_prob, entropy
         finally:
             self._cache_shop_rows = False

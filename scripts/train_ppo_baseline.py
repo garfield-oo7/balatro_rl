@@ -591,6 +591,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 --joker-moves: GAE gamma on move sub-steps in (0, 1] (absent: 1.0)")
     p.add_argument("--jm-substep-lambda", type=float, default=argparse.SUPPRESS,
                    help="v3 --joker-moves: GAE lambda on move sub-steps in (0, 1] (absent: 1.0)")
+    p.add_argument("--jm-ent-move", type=float, default=argparse.SUPPRESS,
+                   help="v3 --joker-moves: decoupled MoveJoker entropy tax coefficient >= 0 (absent: equals ent_coef)")
     p.add_argument("--log-interval", type=int, default=argparse.SUPPRESS,
                    help="rollouts between SB3 stdout/TensorBoard dumps (absent: 10 for --policy v3/v31, 1 for legacy)")
     p.add_argument("--gae-lambda", type=float, default=argparse.SUPPRESS, help="GAE lambda (absent: SB3's 0.95)")
@@ -626,7 +628,7 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda")
+           "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -636,7 +638,7 @@ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_sw
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", "stop_at", "torch_threads", "native_threads",
                                "keep_ckpt", "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
 # a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
-V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef"})
+V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move"})
 
 
 def is_v3(args) -> bool:
@@ -692,7 +694,18 @@ def check_v3_args(p, args) -> None:
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
     if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not joker_moves_on(args):
         p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves")
+    if hasattr(args, "jm_ent_move") and not joker_moves_on(args):
+        p.error("--jm-ent-move requires --joker-moves")
     import math
+    if not (math.isfinite(float(args.ent_coef)) and float(args.ent_coef) >= 0.0):
+        p.error("--ent-coef must be finite and >= 0")
+    if hasattr(args, "ent_final") and not (math.isfinite(float(args.ent_final)) and float(args.ent_final) >= 0.0):
+        p.error("--ent-final must be finite and >= 0")
+    if hasattr(args, "jm_ent_move"):
+        if not (math.isfinite(float(args.jm_ent_move)) and float(args.jm_ent_move) >= 0.0):
+            p.error("--jm-ent-move must be finite and >= 0")
+        if float(args.ent_coef) <= 0.0 or (hasattr(args, "ent_final") and float(args.ent_final) <= 0.0):
+            p.error("--jm-ent-move requires finite positive --ent-coef (and --ent-final > 0)")
     if not (math.isfinite(jm_substep_gamma(args)) and 0.0 < jm_substep_gamma(args) <= 1.0):
         p.error("--jm-substep-gamma must be finite in (0, 1]")
     if not (math.isfinite(jm_substep_lambda(args)) and 0.0 < jm_substep_lambda(args) <= 1.0):
@@ -708,6 +721,7 @@ def check_v3_args(p, args) -> None:
         if args.ent_schedule_steps <= 0:
             p.error("--ent-schedule-steps must be > 0")
     ent_kind = getattr(args, "ent_schedule", "constant")
+    knots = None
     if hasattr(args, "ent_knots") and ent_kind != "piecewise":
         p.error("--ent-knots requires --ent-schedule piecewise")
     if ent_kind == "piecewise":
@@ -724,6 +738,18 @@ def check_v3_args(p, args) -> None:
             p.error(f"--ent-knots must start at step 0, got {knots[0][0]}")
         if not math.isclose(knots[0][1], float(args.ent_coef), rel_tol=0.0, abs_tol=1e-9):
             p.error(f"--ent-knots step-0 value {knots[0][1]} must equal --ent-coef {args.ent_coef}")
+        if hasattr(args, "jm_ent_move") and any(v <= 0.0 for _, v in knots):
+            p.error("--jm-ent-move requires all --ent-knots values to be > 0")
+    if hasattr(args, "jm_ent_move"):
+        if ent_kind == "piecewise":
+            min_ent = min(v for _, v in knots)
+        elif hasattr(args, "ent_final"):
+            min_ent = min(float(args.ent_coef), float(args.ent_final))
+        else:
+            min_ent = float(args.ent_coef)
+        max_scale = float(args.jm_ent_move) / min_ent
+        if not (math.isfinite(max_scale) and max_scale <= 1e30):
+            p.error(f"--jm-ent-move / min(ent_coef) = {max_scale} overflows safe FP32 scale range (<= 1e30)")
     for kind, final in (("lr_schedule", "lr_final"), ("ent_schedule", "ent_final")):
         if kind == "ent_schedule" and ent_kind == "piecewise":
             continue
@@ -783,6 +809,11 @@ def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
     if was_sg != jm_substep_gamma(args) or was_sl != jm_substep_lambda(args):
         p.error(f"--resume: this run trained with substep (gamma, lambda)=({was_sg}, {was_sl}), not "
                 f"({jm_substep_gamma(args)}, {jm_substep_lambda(args)})")
+    if not getattr(args, "fork_from", None):
+        was_em = old_v3.get("joker_moves_ent_move", None)
+        now_em = float(args.jm_ent_move) if hasattr(args, "jm_ent_move") else None
+        if was_em != now_em:
+            p.error(f"--resume: this run trained with joker_moves_ent_move={was_em!r}, not {now_em!r}")
 
 
 def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
@@ -879,6 +910,9 @@ def check_effective_v3(model, args, sched) -> dict:
         have["joker_moves_substep_lambda"] = float(getattr(model.rollout_buffer, "substep_lambda", 1.0))
         want["joker_moves_substep_gamma"] = jm_substep_gamma(args)
         want["joker_moves_substep_lambda"] = jm_substep_lambda(args)
+        if hasattr(args, "jm_ent_move"):
+            have["joker_moves_ent_move_scale"] = float(getattr(model.policy, "_jm_ent_move_scale", 1.0))
+            want["joker_moves_ent_move_scale"] = sched.jm_move_scale_at(t)
     if args.policy == "v3":
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
@@ -1371,6 +1405,8 @@ def main() -> None:
                                   joker_moves_ent_mode=v3_policy.JM_ENT_MODE,
                                   joker_moves_substep_gamma=jm_substep_gamma(args),
                                   joker_moves_substep_lambda=jm_substep_lambda(args))
+            if hasattr(args, "jm_ent_move"):
+                manifest["v3"]["joker_moves_ent_move"] = float(args.jm_ent_move)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):

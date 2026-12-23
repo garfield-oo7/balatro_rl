@@ -1,0 +1,93 @@
+{
+  "arm": "V3",
+  "block": "V3_CONF_1",
+  "code": {
+    "joker_order_check.py": "6ccb82b557da03959e037eb9c1631a3a9406135c6928be1d42896d44ecbd762f",
+    "native_eval.py": "bfd5239ab1302f84a99e8dbed800351e79c9040f10a52726c35daae3748e4732"
+  },
+  "copies": {
+    "v3_fork50m_jm200_fork50m_s1": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "18b5aa139ba3eb7e7d84fac0abcc63a25955c2acaccaabc6a42205d670301f03",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_jm_silu_ent_fork50m/run/runs/jackdaw_1.3.0/v3_fork50m_jm200_fork50m_s1/final.zip",
+      "model_sha256": "7b11948f4e2fa80eea139e505b827d0959a526009b4ff8b489d9f4c87a3577d7",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    },
+    "v3_fork50m_jm200_fork50m_s2": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "23f6568afad1b99d39f3775f2d1f03ef709fd79f6378ec9cc16dca3a0a5a18e7",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_jm_silu_ent_fork50m/run/runs/jackdaw_1.3.0/v3_fork50m_jm200_fork50m_s2/final.zip",
+      "model_sha256": "1e094cdcf7d20c880b04761c3d307845b766b44499993c590f2c274b0e424c64",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    },
+    "v3_fork50m_jm200_fork50m_s3": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30
+      },
+      "manifest_sha256": "8cda8f49f1d931dc764948480249b5d1b718cf57b1d5c0c66a5672cfbd1f93a3",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_jm_silu_ent_fork50m/run/runs/jackdaw_1.3.0/v3_fork50m_jm200_fork50m_s3/final.zip",
+      "model_sha256": "d6053d4c6670c7cc6b48136f2cd7a367c74f9be8d1078c7dd4cd178304a861fe",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+        "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51"
+      ]
+    }
+  },
+  "engine": {
+    "jackdaw_source_commit": "8eb474efd23f21eb12bc4f68648512a808fdfdcd",
+    "module_sha256": "8226a97318d286a024665cc50135fa668bc85715e07e1328cc5c6684c97a0d51",
+    "module_version": "0.1.0",
+    "route": "native"
+  },
+  "fast_amx": true,
+  "joker_order": {
+    "allowlist_sha256": "dbe3d6f0ba204b712fea7e47703f8cd8ce669921a7ffc6ae4468f5c4b02eecd3",
+    "full_max": 6,
+    "max_orders": 40320,
+    "on": true,
+    "version": 2
+  },
+  "mech": {
+    "version": 2
+  },
+  "n": 1000,
+  "route": "native",
+  "seed_offset": 1200000
+}
