@@ -38,6 +38,47 @@ BUNDLE_SUFFIX = ".resume.pkl"
 
 # --------------------------------------------------------------------------- schedules
 
+def parse_ent_knots(spec: str) -> tuple[tuple[int, float], ...]:
+    """Parse '--ent-knots STEP:VAL,STEP:VAL,...' into strictly increasing (step, value) pairs."""
+    if not isinstance(spec, str) or not spec.strip():
+        raise ValueError("--ent-knots must be a non-empty 'STEP:VAL,STEP:VAL,...' list")
+    parts = [s.strip() for s in spec.split(",") if s.strip()]
+    if len(parts) < 2:
+        raise ValueError(f"--ent-knots needs at least 2 knots, got {spec!r}")
+    knots: list[tuple[int, float]] = []
+    prev_step = -1
+    for item in parts:
+        if ":" not in item:
+            raise ValueError(f"--ent-knots entry {item!r} must be STEP:VAL")
+        s_str, v_str = item.split(":", 1)
+        try:
+            step = int(s_str.strip())
+            val = float(v_str.strip())
+        except ValueError as exc:
+            raise ValueError(f"--ent-knots entry {item!r} has invalid STEP:VAL") from exc
+        if step < 0 or step <= prev_step:
+            raise ValueError(f"--ent-knots steps must be >= 0 and strictly increasing, got {step} after {prev_step}")
+        if not (math.isfinite(val) and val >= 0.0):
+            raise ValueError(f"--ent-knots values must be finite and >= 0, got {val!r}")
+        knots.append((step, val))
+        prev_step = step
+    return tuple(knots)
+
+
+def _piecewise(knots: tuple[tuple[int, float], ...], t: int) -> float:
+    if t <= knots[0][0]:
+        return float(knots[0][1])
+    if t >= knots[-1][0]:
+        return float(knots[-1][1])
+    for i in range(len(knots) - 1):
+        s0, v0 = knots[i]
+        s1, v1 = knots[i + 1]
+        if t <= s1:
+            f = (t - s0) / (s1 - s0)
+            return float(v0 + (v1 - v0) * f)
+    return float(knots[-1][1])
+
+
 def _value(kind: str, start: float, final: float | None, t: int, steps: int | None) -> float:
     if kind == "constant":
         return float(start)
@@ -57,11 +98,15 @@ class Schedules:
     ent_final: float | None
     steps: int | None
     ent_steps: int | None = None
+    ent_knots: tuple[tuple[int, float], ...] | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
 
     def ent_at(self, t: int) -> float:
+        if self.ent_kind == "piecewise":
+            assert self.ent_knots is not None
+            return _piecewise(self.ent_knots, t)
         horizon = self.ent_steps if self.ent_steps is not None else self.steps
         return _value(self.ent_kind, self.ent, self.ent_final, t, horizon)
 
@@ -69,15 +114,22 @@ class Schedules:
         d = asdict(self)
         if self.ent_steps is None:
             d.pop("ent_steps", None)
+        if self.ent_knots is None:
+            d.pop("ent_knots", None)
+        else:
+            d["ent_knots"] = [[int(s), float(v)] for s, v in self.ent_knots]
         return d
 
 
 def schedules_of(args) -> Schedules:
+    raw_knots = getattr(args, "ent_knots", None)
+    knots = parse_ent_knots(raw_knots) if raw_knots is not None else None
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
                      steps=getattr(args, "schedule_steps", None),
-                     ent_steps=getattr(args, "ent_schedule_steps", None))
+                     ent_steps=getattr(args, "ent_schedule_steps", None),
+                     ent_knots=knots)
 
 
 def apply_schedules(model, s: Schedules) -> None:
@@ -427,3 +479,139 @@ def boundary_callback(save_dir: Path, sched: Schedules, save_due, deadline: floa
             return True
 
     return Boundary()
+
+
+# --------------------------------------------------------------------------- per-phase diagnostics (read-only)
+
+G_PHASE_BLIND = 0
+
+
+def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, float]:
+    """Read-only per-phase committing-action entropy, move probability, and full-board shop sell probability.
+
+    Evaluated deterministically on an evenly spaced slice of the completed rollout buffer under `torch.no_grad()`
+    without touching any RNG state, weights, buffer generator state, or Metal/AMX training path.
+    """
+    import torch as th
+    from stable_baselines3.common.preprocessing import preprocess_obs
+    from shop_head import E_JOKER, G_PHASE_PACK, G_PHASE_SHOP, SELL_COL
+    from slot_head import G_PHASE_HAND
+    import v3_policy as vp
+
+    if not getattr(rollout_buffer, "full", False):
+        return {}
+    buf_size = int(rollout_buffer.buffer_size)
+    n_envs = int(rollout_buffer.n_envs)
+    total = buf_size * n_envs
+    if total <= 0:
+        return {}
+    n_take = min(int(max_rows), total)
+    idx = np.linspace(0, total - 1, n_take, dtype=np.int64)
+
+    menu_prefix = getattr(rollout_buffer, "_menu_prefix", {})
+    raw_obs: dict[str, th.Tensor] = {}
+    for key, buf in rollout_buffer.observations.items():
+        flat = buf.reshape(total, *buf.shape[2:]) if (buf.ndim >= 2 and buf.shape[0] == buf_size and buf.shape[1] == n_envs) else buf
+        if key in menu_prefix:
+            prefix, full_w = menu_prefix[key]
+            out_t = th.zeros((n_take, full_w), dtype=th.float32, device=policy.device)
+            out_t[:, :prefix] = th.as_tensor(flat[idx], dtype=th.float32, device=policy.device)
+            raw_obs[key] = out_t
+        else:
+            raw_obs[key] = th.as_tensor(flat[idx], device=policy.device)
+    am = rollout_buffer.action_masks
+    flat_masks = am.reshape(total, am.shape[-1]) if (am.ndim == 3 and am.shape[0] == buf_size and am.shape[1] == n_envs) else am
+    masks = th.as_tensor(flat_masks[idx], dtype=th.bool, device=policy.device)
+
+    prev_cache = getattr(policy, "_cache_shop_rows", False)
+    prev_rows = getattr(policy, "_cached_shop_rows", None)
+    prev_cap = getattr(policy, "_capture_raw_logits", False)
+    prev_raw = getattr(policy, "_last_raw_logits", None)
+    prev_shop_obs = getattr(policy, "_shop_obs", None)
+    prev_slot_obs = getattr(policy, "_slot_obs", None)
+    prev_menu = getattr(policy, "_menu", None)
+    try:
+        with th.no_grad():
+            obs = preprocess_obs(raw_obs, policy.observation_space, normalize_images=policy.normalize_images)
+            policy._cache_shop_rows = False
+            policy._cached_shop_rows = None
+            policy._capture_raw_logits = False
+            policy._menu = policy._bias_inputs(obs)
+            policy._shop_obs = obs
+            latent_pi = policy.extract_latent(obs)
+            logits = policy._logits_from_latent(latent_pi)
+    finally:
+        policy._cache_shop_rows = prev_cache
+        policy._cached_shop_rows = prev_rows
+        policy._capture_raw_logits = prev_cap
+        policy._last_raw_logits = prev_raw
+        policy._shop_obs = prev_shop_obs
+        policy._slot_obs = prev_slot_obs
+        policy._menu = prev_menu
+
+    with th.no_grad():
+        top = (obs["pending"][:, 0] > 0.5) if "pending" in obs else th.ones(logits.shape[0], dtype=th.bool, device=logits.device)
+        real_mask = masks.clone()
+        if "pending" in obs:
+            real_mask[~top] = False
+        if getattr(policy, "joker_moves", False) and "move_refs" in obs:
+            mr_kind = obs["move_refs"][:, :, 0]
+            has_mv = mr_kind > 0.5
+            if has_mv.any():
+                bm, rm = has_mv.nonzero(as_tuple=True)
+                am = obs["move_refs"][bm, rm, 1].round().long()
+                real_mask[bm, am] = False
+        h_real, _lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
+        lse_legal = vp._masked_lse(logits, masks)  # noqa: SLF001
+        move_mask = masks & ~real_mask
+        has_mv_legal = move_mask.any(dim=-1) & real_mask.any(dim=-1) & top
+        lse_move = vp._masked_lse(logits, move_mask)  # noqa: SLF001
+        p_move = th.where(has_mv_legal, th.exp((lse_move - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+
+        g = obs["global"]
+        out: dict[str, float] = {}
+        phase_defs = (
+            ("shop", g[:, G_PHASE_SHOP] > 0.5),
+            ("pack", g[:, G_PHASE_PACK] > 0.5),
+            ("hand", g[:, G_PHASE_HAND] > 0.5),
+            ("blind", g[:, G_PHASE_BLIND] > 0.5),
+        )
+        for name, pm in phase_defs:
+            sel = top & pm & real_mask.any(dim=-1)
+            if sel.any():
+                val = float(h_real[sel].mean().item())
+                if math.isfinite(val):
+                    out[f"diag/h_{name}"] = val
+            if name in ("shop", "hand"):
+                msel = has_mv_legal & pm
+                if msel.any():
+                    mval = float(p_move[msel].mean().item())
+                    if math.isfinite(mval):
+                        out[f"diag/p_move_{name}"] = mval
+
+        # Full-board shop SellJoker probability (on top-level shop decisions with >=5 jokers and legal SellJoker)
+        is_shop = top & (g[:, G_PHASE_SHOP] > 0.5)
+        if is_shop.any() and "entity_counts" in obs:
+            full_board = is_shop & (th.round(obs["entity_counts"][:, E_JOKER].float()) >= 5)
+            if full_board.any():
+                sell_mask = th.zeros_like(masks)
+                if "shop_refs" in obs and "shop_base" in obs:
+                    refs = obs["shop_refs"]
+                    sb, sa = th.nonzero((refs[..., 0] > 0.5) & full_board.unsqueeze(1), as_tuple=True)
+                    if len(sb) > 0:
+                        r0 = refs[sb, sa, 0].round().long() - 1
+                        is_sell = obs["shop_base"][sb, r0, SELL_COL] > 0.5
+                        if is_sell.any():
+                            sell_mask[sb[is_sell], sa[is_sell]] = True
+                elif "shop_actions" in obs:
+                    n = obs["shop_actions"].shape[1]
+                    sell_mask[:, :n] = (obs["shop_actions"][:, :n, SELL_COL] > 0.5) & full_board.unsqueeze(1)
+                sell_legal = sell_mask & masks
+                scope = full_board & sell_legal.any(dim=-1)
+                if scope.any():
+                    lse_sell = vp._masked_lse(logits[scope], sell_legal[scope])  # noqa: SLF001
+                    p_sell = th.exp((lse_sell - lse_legal[scope]).clamp(max=0.0))
+                    sval = float(p_sell.mean().item())
+                    if math.isfinite(sval):
+                        out["diag/p_sell_full_shop"] = sval
+        return out
