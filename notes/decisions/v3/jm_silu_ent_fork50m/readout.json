@@ -1,0 +1,650 @@
+{
+  "experiment": "v3_jm_silu_ent_fork50m",
+  "option": "Option B (Paired 50M Fork from ent100_200m)",
+  "git_commit_run": "8d995343",
+  "schedule": {
+    "lr": "linear 3e-4 -> 3e-5 over 200M",
+    "ent": "piecewise 0:0.030, 50M:0.0175, 200M:0.005"
+  },
+  "gate": {
+    "batch": "jm_silu_200m_fork50m",
+    "run": "v3_fork50m_jm200_fork50m",
+    "valid_marker": true,
+    "guard_stopped": null,
+    "pooled_win_rate": 0.3833,
+    "delta_vs_ent100_pp": -1.57,
+    "active_move_copies": 3,
+    "mean_h_150m": 0.5542,
+    "copies": {
+      "s1": {
+        "final_zip": true,
+        "win_rate": 0.372,
+        "moves_per_game": 8.78,
+        "cap_hits_per_game": 0.028,
+        "mean_lost_blind_extra_steps": 1.248,
+        "max_lost_blind_extra_steps": 30.0,
+        "train_last5_substep_share": 0.1458,
+        "train_h_150m": 0.5077,
+        "train_last5_sells_per_game": 4.076,
+        "train_min_sells_per_game_past_60m": 2.9,
+        "no_lost_blind_stall": true,
+        "no_fidget": true,
+        "active_moves": true,
+        "ge_30pct": true
+      },
+      "s2": {
+        "final_zip": true,
+        "win_rate": 0.408,
+        "moves_per_game": 3.777,
+        "cap_hits_per_game": 0.002,
+        "mean_lost_blind_extra_steps": 0.066,
+        "max_lost_blind_extra_steps": 6.0,
+        "train_last5_substep_share": 0.0775,
+        "train_h_150m": 0.5915,
+        "train_last5_sells_per_game": 4.544,
+        "train_min_sells_per_game_past_60m": 2.98,
+        "no_lost_blind_stall": true,
+        "no_fidget": true,
+        "active_moves": true,
+        "ge_30pct": true
+      },
+      "s3": {
+        "final_zip": true,
+        "win_rate": 0.37,
+        "moves_per_game": 6.121,
+        "cap_hits_per_game": 0.002,
+        "mean_lost_blind_extra_steps": 0.008,
+        "max_lost_blind_extra_steps": 3.0,
+        "train_last5_substep_share": 0.1188,
+        "train_h_150m": 0.5635,
+        "train_last5_sells_per_game": 4.012,
+        "train_min_sells_per_game_past_60m": 2.71,
+        "no_lost_blind_stall": true,
+        "no_fidget": true,
+        "active_moves": true,
+        "ge_30pct": true
+      }
+    },
+    "gates": {
+      "G0_complete_valid": true,
+      "G1_no_fidget_and_lost_blind_ceiling": true,
+      "G1b_lost_blind_extra_steps_lt_15": true,
+      "G2_active_moves_3of3": true,
+      "G3_beat_ent100_39_90pct_and_copies_ge_30pct": false
+    },
+    "verdict": "PASS_HEALTHY_FLAT"
+  },
+  "milestones_v3_dev": {
+    "100m": {
+      "v3_fork50m_jm200_fork50m_s1": {
+        "win_rate": 0.189,
+        "wins": 189,
+        "mean_blinds": 13.436,
+        "moves_per_game": 0.457,
+        "on_best_order_share": 0.7003
+      },
+      "v3_fork50m_jm200_fork50m_s2": {
+        "win_rate": 0.22,
+        "wins": 220,
+        "mean_blinds": 12.753,
+        "moves_per_game": 3.339,
+        "on_best_order_share": 0.7417
+      },
+      "v3_fork50m_jm200_fork50m_s3": {
+        "win_rate": 0.234,
+        "wins": 234,
+        "mean_blinds": 13.219,
+        "moves_per_game": 4.541,
+        "on_best_order_share": 0.7681
+      },
+      "pooled": {
+        "win_rate": 0.2143,
+        "wins": 643,
+        "mean_blinds": 13.136,
+        "moves_per_game": 2.779,
+        "on_best_order_share": 0.7367
+      }
+    },
+    "150m": {
+      "v3_fork50m_jm200_fork50m_s1": {
+        "win_rate": 0.3,
+        "wins": 300,
+        "mean_blinds": 13.658,
+        "moves_per_game": 8.604,
+        "on_best_order_share": 0.7528
+      },
+      "v3_fork50m_jm200_fork50m_s2": {
+        "win_rate": 0.274,
+        "wins": 274,
+        "mean_blinds": 13.406,
+        "moves_per_game": 4.478,
+        "on_best_order_share": 0.7697
+      },
+      "v3_fork50m_jm200_fork50m_s3": {
+        "win_rate": 0.293,
+        "wins": 293,
+        "mean_blinds": 13.86,
+        "moves_per_game": 5.549,
+        "on_best_order_share": 0.7672
+      },
+      "pooled": {
+        "win_rate": 0.289,
+        "wins": 867,
+        "mean_blinds": 13.6413,
+        "moves_per_game": 6.2103,
+        "on_best_order_share": 0.7633
+      }
+    },
+    "200m": {
+      "v3_fork50m_jm200_fork50m_s1": {
+        "win_rate": 0.372,
+        "wins": 372,
+        "mean_blinds": 15.148,
+        "win_rate_wilson95": [
+          0.3426,
+          0.4024
+        ],
+        "moves_per_game": 8.78,
+        "cap_hits_total": 28,
+        "on_best_order_share": 0.7718,
+        "ante_boss_beaten": {
+          "1": 0.992,
+          "2": 0.977,
+          "3": 0.967,
+          "4": 0.936,
+          "5": 0.85,
+          "6": 0.743,
+          "7": 0.59,
+          "8": 0.372
+        },
+        "mechanics_per_game": {
+          "RedeemVoucher": 0.815,
+          "OpenBooster": 6.697,
+          "BuyAndUse": 3.877,
+          "SkipBlind": 5.274,
+          "UseConsumable": 0.437,
+          "PickPackCard": 7.95
+        }
+      },
+      "v3_fork50m_jm200_fork50m_s2": {
+        "win_rate": 0.408,
+        "wins": 408,
+        "mean_blinds": 14.586,
+        "win_rate_wilson95": [
+          0.3779,
+          0.4388
+        ],
+        "moves_per_game": 3.777,
+        "cap_hits_total": 2,
+        "on_best_order_share": 0.7574,
+        "ante_boss_beaten": {
+          "1": 0.983,
+          "2": 0.972,
+          "3": 0.959,
+          "4": 0.931,
+          "5": 0.859,
+          "6": 0.739,
+          "7": 0.611,
+          "8": 0.408
+        },
+        "mechanics_per_game": {
+          "RedeemVoucher": 0.712,
+          "OpenBooster": 6.567,
+          "BuyAndUse": 4.401,
+          "SkipBlind": 5.874,
+          "UseConsumable": 0.659,
+          "PickPackCard": 7.86
+        }
+      },
+      "v3_fork50m_jm200_fork50m_s3": {
+        "win_rate": 0.37,
+        "wins": 370,
+        "mean_blinds": 14.869,
+        "win_rate_wilson95": [
+          0.3406,
+          0.4004
+        ],
+        "moves_per_game": 6.121,
+        "cap_hits_total": 2,
+        "on_best_order_share": 0.7747,
+        "ante_boss_beaten": {
+          "1": 0.983,
+          "2": 0.967,
+          "3": 0.955,
+          "4": 0.923,
+          "5": 0.855,
+          "6": 0.752,
+          "7": 0.588,
+          "8": 0.37
+        },
+        "mechanics_per_game": {
+          "RedeemVoucher": 0.779,
+          "OpenBooster": 6.328,
+          "BuyAndUse": 3.867,
+          "SkipBlind": 5.447,
+          "UseConsumable": 0.509,
+          "PickPackCard": 7.579
+        }
+      },
+      "pooled": {
+        "win_rate": 0.3833,
+        "wins": 1150,
+        "mean_blinds": 14.8677,
+        "win_rate_wilson95": [
+          0.3661,
+          0.4009
+        ],
+        "moves_per_game": 6.226,
+        "cap_hits_total": 32,
+        "on_best_order_share": 0.7681,
+        "ante_boss_beaten": {
+          "1": 0.986,
+          "2": 0.972,
+          "3": 0.9603,
+          "4": 0.93,
+          "5": 0.8547,
+          "6": 0.7447,
+          "7": 0.5963,
+          "8": 0.3833
+        },
+        "mechanics_per_game": {
+          "RedeemVoucher": 0.7687,
+          "OpenBooster": 6.5307,
+          "BuyAndUse": 4.0483,
+          "SkipBlind": 5.5317,
+          "UseConsumable": 0.535,
+          "PickPackCard": 7.7963
+        }
+      }
+    }
+  },
+  "gain_150m_to_200m": {
+    "s1": {
+      "n": 1000,
+      "a_wr": 0.372,
+      "b_wr": 0.3,
+      "delta_pp": 7.2,
+      "ci95_pp": [
+        4.05,
+        10.35
+      ],
+      "a_only": 168,
+      "b_only": 96,
+      "sign_p": 1.1057725754481016e-05
+    },
+    "s2": {
+      "n": 1000,
+      "a_wr": 0.408,
+      "b_wr": 0.274,
+      "delta_pp": 13.4,
+      "ci95_pp": [
+        10.14,
+        16.66
+      ],
+      "a_only": 214,
+      "b_only": 80,
+      "sign_p": 2.844547273467442e-15
+    },
+    "s3": {
+      "n": 1000,
+      "a_wr": 0.37,
+      "b_wr": 0.293,
+      "delta_pp": 7.7,
+      "ci95_pp": [
+        4.64,
+        10.76
+      ],
+      "a_only": 163,
+      "b_only": 86,
+      "sign_p": 1.213946028781876e-06
+    }
+  },
+  "paired_twins_vs_ent100_200m": {
+    "per_copy": {
+      "s1": {
+        "n": 1000,
+        "a_wr": 0.372,
+        "b_wr": 0.415,
+        "delta_pp": -4.3,
+        "ci95_pp": [
+          -7.7,
+          -0.9
+        ],
+        "a_only": 130,
+        "b_only": 173,
+        "sign_p": 0.015689589849869026
+      },
+      "s2": {
+        "n": 1000,
+        "a_wr": 0.408,
+        "b_wr": 0.369,
+        "delta_pp": 3.9,
+        "ci95_pp": [
+          0.66,
+          7.14
+        ],
+        "a_only": 157,
+        "b_only": 118,
+        "sign_p": 0.021764296162003705
+      },
+      "s3": {
+        "n": 1000,
+        "a_wr": 0.37,
+        "b_wr": 0.413,
+        "delta_pp": -4.3,
+        "ci95_pp": [
+          -7.36,
+          -1.24
+        ],
+        "a_only": 101,
+        "b_only": 144,
+        "sign_p": 0.007166671227678517
+      }
+    },
+    "pooled": {
+      "n": 3000,
+      "a_wr": 0.38333333333333336,
+      "b_wr": 0.399,
+      "delta_pp": -1.57,
+      "ci95_pp": [
+        -3.44,
+        0.31
+      ],
+      "a_only": 388,
+      "b_only": 435,
+      "sign_p": 0.10877703174411174
+    }
+  },
+  "welch_recipe_comparisons": {
+    "ent100_200m": {
+      "diff_pp": -1.57,
+      "t": -0.806,
+      "df": 3.86,
+      "welch_p": 0.467
+    },
+    "ent100_300m": {
+      "diff_pp": 0.23,
+      "t": 0.168,
+      "df": 3.01,
+      "welch_p": 0.8775
+    },
+    "jm_silu_200m": {
+      "diff_pp": 2.4,
+      "t": 0.45,
+      "df": 2.23,
+      "welch_p": 0.6927
+    },
+    "ent_floor_200m": {
+      "diff_pp": 9.9,
+      "t": 1.217,
+      "df": 2.09,
+      "welch_p": 0.3428
+    },
+    "v3_noao200m": {
+      "diff_pp": 11.23,
+      "t": 8.805,
+      "df": 2.27,
+      "welch_p": 0.0084
+    }
+  },
+  "shop_sales_and_blinds_200m": {
+    "fork50m": {
+      "v3_fork50m_jm200_fork50m_s1": {
+        "games": 1000,
+        "wins": 372,
+        "win_rate": 0.372,
+        "mean_blinds": 15.148,
+        "lost_blinds": 628,
+        "mean_lost_extra": 1.2484,
+        "max_lost_extra": 30,
+        "mean_beaten_extra": 0.1392,
+        "strict_shop_sales": 4317,
+        "pack_sales": 0,
+        "hand_sales": 0
+      },
+      "v3_fork50m_jm200_fork50m_s2": {
+        "games": 1000,
+        "wins": 408,
+        "win_rate": 0.408,
+        "mean_blinds": 14.586,
+        "lost_blinds": 592,
+        "mean_lost_extra": 0.0659,
+        "max_lost_extra": 6,
+        "mean_beaten_extra": 0.006,
+        "strict_shop_sales": 4515,
+        "pack_sales": 13,
+        "hand_sales": 0
+      },
+      "v3_fork50m_jm200_fork50m_s3": {
+        "games": 1000,
+        "wins": 370,
+        "win_rate": 0.37,
+        "mean_blinds": 14.869,
+        "lost_blinds": 630,
+        "mean_lost_extra": 0.0079,
+        "max_lost_extra": 3,
+        "mean_beaten_extra": 0.0,
+        "strict_shop_sales": 4162,
+        "pack_sales": 6,
+        "hand_sales": 0
+      }
+    },
+    "ent100_200m": {
+      "v3_ent100_jm200_s1": {
+        "games": 1000,
+        "wins": 415,
+        "win_rate": 0.415,
+        "mean_blinds": 14.862,
+        "lost_blinds": 585,
+        "mean_lost_extra": 4.7231,
+        "max_lost_extra": 51,
+        "mean_beaten_extra": 0.2899,
+        "strict_shop_sales": 3887,
+        "pack_sales": 10,
+        "hand_sales": 0
+      },
+      "v3_ent100_jm200_s2": {
+        "games": 1000,
+        "wins": 369,
+        "win_rate": 0.369,
+        "mean_blinds": 14.382,
+        "lost_blinds": 631,
+        "mean_lost_extra": 0.2662,
+        "max_lost_extra": 18,
+        "mean_beaten_extra": 0.0067,
+        "strict_shop_sales": 4158,
+        "pack_sales": 22,
+        "hand_sales": 0
+      },
+      "v3_ent100_jm200_s3": {
+        "games": 1000,
+        "wins": 413,
+        "win_rate": 0.413,
+        "mean_blinds": 14.467,
+        "lost_blinds": 587,
+        "mean_lost_extra": 0.0102,
+        "max_lost_extra": 3,
+        "mean_beaten_extra": 0.0002,
+        "strict_shop_sales": 4292,
+        "pack_sales": 23,
+        "hand_sales": 0
+      }
+    }
+  },
+  "train_phase_diagnostics": {
+    "s1": {
+      "55M": {
+        "h": 1.3122,
+        "h_shop": 0.50849,
+        "h_pack": 0.60655,
+        "h_hand": 2.83219,
+        "h_blind": 0.08226,
+        "p_move_shop": 0.0,
+        "p_move_hand": 0.0,
+        "p_sell_full_shop": 0.13918,
+        "sells_per_game": 3.58452,
+        "moves": 0.00055,
+        "substep_share": 1e-05,
+        "win_rate": 0.06918
+      },
+      "100M": {
+        "h": 0.9533,
+        "h_shop": 0.38841,
+        "h_pack": 0.49654,
+        "h_hand": 2.23014,
+        "h_blind": 0.05733,
+        "p_move_shop": 0.00043,
+        "p_move_hand": 0.00079,
+        "p_sell_full_shop": 0.131,
+        "sells_per_game": 3.86824,
+        "moves": 0.82264,
+        "substep_share": 0.01807,
+        "win_rate": 0.1625
+      },
+      "150M": {
+        "h": 0.4998,
+        "h_shop": 0.26585,
+        "h_pack": 0.30354,
+        "h_hand": 1.33679,
+        "h_blind": 0.03722,
+        "p_move_shop": 0.02945,
+        "p_move_hand": 0.00287,
+        "p_sell_full_shop": 0.12557,
+        "sells_per_game": 4.07512,
+        "moves": 6.63571,
+        "substep_share": 0.13091,
+        "win_rate": 0.28899
+      },
+      "198M": {
+        "h": 0.3633,
+        "h_shop": 0.17064,
+        "h_pack": 0.18452,
+        "h_hand": 1.02969,
+        "h_blind": 0.03835,
+        "p_move_shop": 0.05533,
+        "p_move_hand": 0.01694,
+        "p_sell_full_shop": 0.11311,
+        "sells_per_game": 4.10486,
+        "moves": 6.62043,
+        "substep_share": 0.12497,
+        "win_rate": 0.3765
+      }
+    },
+    "s2": {
+      "55M": {
+        "h": 1.1887,
+        "h_shop": 0.48049,
+        "h_pack": 0.60816,
+        "h_hand": 2.81756,
+        "h_blind": 0.0873,
+        "p_move_shop": 0.07514,
+        "p_move_hand": 0.00038,
+        "p_sell_full_shop": 0.12061,
+        "sells_per_game": 3.70878,
+        "moves": 2.75478,
+        "substep_share": 0.06374,
+        "win_rate": 0.09378
+      },
+      "100M": {
+        "h": 0.784,
+        "h_shop": 0.34196,
+        "h_pack": 0.52216,
+        "h_hand": 2.02914,
+        "h_blind": 0.0554,
+        "p_move_shop": 0.09722,
+        "p_move_hand": 0.00036,
+        "p_sell_full_shop": 0.10238,
+        "sells_per_game": 4.09901,
+        "moves": 4.44716,
+        "substep_share": 0.09231,
+        "win_rate": 0.19951
+      },
+      "150M": {
+        "h": 0.5857,
+        "h_shop": 0.23144,
+        "h_pack": 0.3452,
+        "h_hand": 1.55437,
+        "h_blind": 0.03984,
+        "p_move_shop": 0.08353,
+        "p_move_hand": 0.00055,
+        "p_sell_full_shop": 0.10928,
+        "sells_per_game": 4.06688,
+        "moves": 3.975,
+        "substep_share": 0.0833,
+        "win_rate": 0.28956
+      },
+      "198M": {
+        "h": 0.4296,
+        "h_shop": 0.16545,
+        "h_pack": 0.19367,
+        "h_hand": 1.23875,
+        "h_blind": 0.03988,
+        "p_move_shop": 0.09282,
+        "p_move_hand": 0.00338,
+        "p_sell_full_shop": 0.10375,
+        "sells_per_game": 4.05985,
+        "moves": 4.6109,
+        "substep_share": 0.09261,
+        "win_rate": 0.38552
+      }
+    },
+    "s3": {
+      "55M": {
+        "h": 1.1746,
+        "h_shop": 0.49008,
+        "h_pack": 0.59223,
+        "h_hand": 2.78359,
+        "h_blind": 0.07875,
+        "p_move_shop": 0.07927,
+        "p_move_hand": 0.00041,
+        "p_sell_full_shop": 0.11476,
+        "sells_per_game": 3.38744,
+        "moves": 2.89006,
+        "substep_share": 0.06994,
+        "win_rate": 0.08032
+      },
+      "100M": {
+        "h": 0.8532,
+        "h_shop": 0.37656,
+        "h_pack": 0.59296,
+        "h_hand": 2.1379,
+        "h_blind": 0.05018,
+        "p_move_shop": 0.097,
+        "p_move_hand": 0.00025,
+        "p_sell_full_shop": 0.11372,
+        "sells_per_game": 3.64444,
+        "moves": 4.42062,
+        "substep_share": 0.09384,
+        "win_rate": 0.19259
+      },
+      "150M": {
+        "h": 0.57,
+        "h_shop": 0.26605,
+        "h_pack": 0.31963,
+        "h_hand": 1.49927,
+        "h_blind": 0.03833,
+        "p_move_shop": 0.10935,
+        "p_move_hand": 0.00024,
+        "p_sell_full_shop": 0.09906,
+        "sells_per_game": 3.95073,
+        "moves": 5.54024,
+        "substep_share": 0.10901,
+        "win_rate": 0.29628
+      },
+      "198M": {
+        "h": 0.3945,
+        "h_shop": 0.16001,
+        "h_pack": 0.24966,
+        "h_hand": 1.11774,
+        "h_blind": 0.03541,
+        "p_move_shop": 0.12792,
+        "p_move_hand": 0.00024,
+        "p_sell_full_shop": 0.10057,
+        "sells_per_game": 4.14643,
+        "moves": 6.22857,
+        "substep_share": 0.12065,
+        "win_rate": 0.36493
+      }
+    }
+  }
+}

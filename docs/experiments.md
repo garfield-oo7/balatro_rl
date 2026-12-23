@@ -49,6 +49,7 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 9. **A richer network was much worse.** An entity-based design won 80 of 3,000 games against 408 for the simpler network on the same deals, so I dropped it.
 10. **Entropy decay is a trade-off.** With slow decay, two of three copies almost never moved jokers. Fast decay fixed that in all six copies, but the policy became nearly deterministic and 300M steps scored no better than 200M. That is my reading of the logs, not an isolated test.
 11. **Average entropy can hide a vanishing action.** Lowering starting entropy from 0.030 to 0.020 left two of three copies nearly unable to sell jokers early. One recovered around 57M steps and reached 33.0%; the other made one shop sale across 1,000 games, finished at 12.8%, and separately developed late losing-blind joker stalling. The automatic gate halted the run before 300M.
+12. **Higher mid/late entropy alone does not break the ~40% ceiling.** Forking from `ent100_200m`'s three healthy 50M checkpoints and decaying `ent_coef` gently from `0.0175` to `0.005` over 50M–200M kept all three copies healthy (3/3 selling, 3/3 active shop reordering, near-zero losing-blind stalling, `H@150M = 0.554`) and scored **38.33%** (−1.57 pp vs `ent100_200m`'s 39.90%, Welch `p = 0.47`). All nine healthy 200M–300M SiLU joker-move copies across three runs now cluster tightly at 38.1%–39.9%, showing that further entropy-schedule tweaks have hit diminishing returns.
 
 ## Training speed
 
