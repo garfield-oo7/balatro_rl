@@ -1,0 +1,52 @@
+{
+ "batch": "jm_silu_200m_ent020_005",
+ "run": "v3_entfl_jm200_e020_005",
+ "valid_marker": true,
+ "guard_stopped": null,
+ "pooled_win_rate": 0.2843,
+ "active_move_copies": 3,
+ "mean_h_150m": 0.5389,
+ "copies": {
+  "s1": {
+   "final_zip": true,
+   "win_rate": 0.395,
+   "moves_per_game": 5.443,
+   "cap_hits_per_game": 0.006,
+   "train_last5_substep_share": 0.1238,
+   "train_h_150m": 0.4478,
+   "active_moves": true,
+   "no_fidget": true,
+   "ge_30pct": true
+  },
+  "s2": {
+   "final_zip": true,
+   "win_rate": 0.33,
+   "moves_per_game": 6.551,
+   "cap_hits_per_game": 0.04,
+   "train_last5_substep_share": 0.11776,
+   "train_h_150m": 0.4873,
+   "active_moves": true,
+   "no_fidget": true,
+   "ge_30pct": true
+  },
+  "s3": {
+   "final_zip": true,
+   "win_rate": 0.128,
+   "moves_per_game": 20.204,
+   "cap_hits_per_game": 1.249,
+   "train_last5_substep_share": 0.2624,
+   "train_h_150m": 0.6817,
+   "active_moves": true,
+   "no_fidget": false,
+   "ge_30pct": false
+  }
+ },
+ "gates": {
+  "G0_complete_valid": true,
+  "G1_no_fidget": false,
+  "G2_starvation_fixed_3of3": true,
+  "G3_pooled_ge_42pct_copies_ge_30pct": false,
+  "G4_fallback_low_ent_150m": false
+ },
+ "verdict": "STOP"
+}

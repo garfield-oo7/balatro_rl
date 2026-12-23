@@ -24,6 +24,7 @@ How the agent went from never winning to winning about 40% of simulated games, a
 | 22 Dec | Same, 200M | none | development | 3 x 1,000 | 1,078 | 35.9% (34.2 to 37.7) |
 | 22 Dec | **Same, 200M, faster entropy decay** | none | development | 3 x 1,000 | **1,197** | **39.9% (38.2 to 41.7)** |
 | 22 Dec | Same, 300M | none | development | 3 x 1,000 | 1,143 | 38.1% (36.4 to 39.9) |
+| 23 Dec | Lower starting entropy (0.020 -> 0.005, 200M, STOP) | none | development | 3 x 1,000 | 853 | 28.4% (26.9 to 30.1) |
 
 The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
 
@@ -47,6 +48,7 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 8. **A silent NaN.** One copy broke at 22.7M steps and trained on broken weights for another 7.3M. One cause was Metal's fast-math `tanh`, which returns NaN for large inputs. Training now stops at the first bad value, with 22 regression tests.
 9. **A richer network was much worse.** An entity-based design won 80 of 3,000 games against 408 for the simpler network on the same deals, so I dropped it.
 10. **Entropy decay is a trade-off.** With slow decay, two of three copies almost never moved jokers. Fast decay fixed that in all six copies, but the policy became nearly deterministic and 300M steps scored no better than 200M. That is my reading of the logs, not an isolated test.
+11. **Average entropy can hide a vanishing action.** Lowering starting entropy from 0.030 to 0.020 left two of three copies nearly unable to sell jokers early. One recovered around 57M steps and reached 33.0%; the other made one shop sale across 1,000 games, finished at 12.8%, and separately developed late losing-blind joker stalling. The automatic gate halted the run before 300M.
 
 ## Training speed
 

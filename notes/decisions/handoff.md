@@ -1,6 +1,24 @@
-# Handoff (updated 22 Dec 2026 after `v3_jm_silu_ent100` close-out, entry 85)
+# Handoff (updated 23 Dec 2026 after `v3_jm_silu_ent_floor` close-out, entry 86)
 
 ## Current
+- **`v3_jm_silu_ent_floor` (`ent_coef 0.020 -> 0.005` over 200M) closed out (23 Dec 2026, entry 86); `ent100_200m` (39.90%) remains the 3-seed record.**
+  - **Batch 0 (`jm_silu_200m_ent020_005`, 3 × 200M, `0b729c22`, exact SiLU):** **28.43%** V3_DEV (853/3,000; `s1` 39.5%,
+    `s2` 33.0%, `s3` 12.8%, sd 13.92 pp, `.VALID`), 134 min 41 s on AC power. Milestones: 100M `16.93%` → 150M `23.53%`
+    → 200M `28.43%`. `-11.47 pp` vs `ent100_200m` (`39.90%`; deal sign test `p = 1.91e-29`, recipe Welch `p = 0.29`).
+    `gate_200m.py` returned **`STOP`** (failed G1 on `s3` and G3; G4 did not route), saving ~3.5 h of Batch 1/2 compute.
+  - **Root-cause diagnosis (GPT-6.3-Astra + Claude Opus 5.6 raw-log reviews):** Two distinct failures — (1) early
+    **`SellJoker` collapse** on `s2`/`s3` (`0.123%`/`0.126%` vs `2.071%` on 9 earlier `0.030` copies; `s2` recovered at
+    57–64M → 33.0%; `s3` made **1** strict shop sale in 1,000 games vs 4,292 on `ent100 s3`, keeping its Ante 4 board
+    through Ante 6 on 55.7% of 404 matched deals); (2) separate late **losing-blind stalling** on `s3` (`48.5` extra
+    steps/lost blind vs `1.06` beaten, `1,249` cap hits, driven by `-1` loss + `0.997^3` substep discounting as the
+    `H_eff` brake weakened).
+  - **Interactive explainer:** `site/v3_jm_silu_ent_floor_explainer.html` (Astra 7 interactive visuals + Neon report,
+    reviewed by Opus 5.6, linked from `site/index.html`). Job folder `jobs/v3_jm_silu_ent_floor` (~17 GB) kept until
+    owner approves archival/deletion (`notes/decisions/v3/jm_silu_ent_floor/retention.md`).
+  - **Next experiment (owner approved Option B + immediate daytime launch, 23 Dec):** Add the 3 zero-script safeguards
+    (early selling alarm, required losing-blind extra-step ceiling, per-phase entropy logging) + piecewise entropy
+    schedule & narrow resume override, run fresh GPT-6.3-Astra blocker review, merge to `main`, and launch **Option B**
+    (paired fork from `ent100_200m`'s 3 healthy 50M checkpoints, decaying `ent_coef 0.0175 -> 0.005` over `50M -> 200M`).
 - **`v3_jm_silu_ent100` (gated 3×200M → 3×300M, `--ent-schedule-steps 100M`) closed out (22 Dec 2026, entry 85).**
   - **Batch 0 (`jm_silu_200m_ent100`, 3 × 200M, `b407d365`, exact SiLU):** **39.90%** V3_DEV (1,197/3,000; `s1` 41.5%,
     `s2` 36.9%, `s3` 41.3%, sd 2.60 pp, `.VALID`) — **new 3-seed project record** (`+3.97 pp` vs `jm_silu_200m`,
