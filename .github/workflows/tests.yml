@@ -6,11 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  python-shard:
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+  python:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -20,38 +16,17 @@ jobs:
         run: |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
-          uv pip install --python .venv/bin/python -r requirements-rust.txt
+          uv pip install --python .venv/bin/python -r requirements-rust.txt pytest-xdist==3.9.0
       - name: Build the environment crate
         run: |
           native/fetch_jackdaw.sh https://github.com/garfield-oo7/jackdaw-balatro.git
           uv pip install --python .venv/bin/python ./native
       - name: Tests
-        run: |
-          files=()
-          options=()
-          while IFS= read -r arg || [[ -n "$arg" ]]; do
-            case "$arg" in
-              tests/*.py) files+=("$arg") ;;
-              --deselect=?*) options+=("$arg") ;;
-              *) echo "Unsupported tests/current.txt entry: $arg" >&2; exit 1 ;;
-            esac
-          done < tests/current.txt
-
-          # Keep each file's fixtures together and preserve the manifest order.
-          count=${{ strategy.job-total }}
-          size=$(( (${#files[@]} + count - 1) / count ))
-          start=$(( ${{ strategy.job-index }} * size ))
-          if (( start >= ${#files[@]} )); then
-            echo "Empty test shard" >&2
-            exit 1
-          fi
-          OMP_NUM_THREADS=4 .venv/bin/python -m pytest -q "${files[@]:start:size}" "${options[@]}"
-  python:
-    needs: python-shard
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "${{ needs.python-shard.result }}" = success
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: .venv/bin/python -m pytest -q -n 4 --dist=loadfile --max-worker-restart=0 --durations=20 @tests/current.txt
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
