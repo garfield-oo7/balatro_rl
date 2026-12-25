@@ -932,6 +932,39 @@ def test_panel_valid_refuses_another_identity(valid_tiny):
     assert any("unit6drv_s2 was played on another engine" in x for x in pv.problems(out))
 
 
+@pytest.mark.parametrize("curves", [
+    'run,step,metric,value\n"a,b",3,entropy_loss,-1\nx,bad,unused,bad\nx,2\n"a,b",3,entropy_loss,-2,extra\n',
+    'value,metric,step,run\n-1,entropy_loss,3,"a,b"\nbad,unused,bad,x\n-2,entropy_loss,3,"a,b"\n',
+])
+def test_results_page_keeps_duplicate_curve_points_in_file_order(curves, tmp_path, monkeypatch):
+    import build_results_page as page
+
+    data = tmp_path / "data"
+    data.mkdir()
+    for path in page.DATA.iterdir():
+        if path.name != "training_curves.csv":
+            (data / path.name).symlink_to(path)
+    (data / "training_curves.csv").write_text(curves)
+    monkeypatch.setattr(page, "DATA", data)
+    monkeypatch.setattr(page, "OUT", tmp_path / "results.html")
+    page.main()
+    payload = page.OUT.read_text().split('<script id="data" type="application/json">')[1].split("</script>")[0]
+    assert json.loads(payload)["series"] == {"entropy_loss": {"a,b": [[3, -1.0], [3, -2.0]]}}
+
+
+def test_results_page_reads_the_whole_csv_before_converting_steps(tmp_path, monkeypatch):
+    import csv
+    import build_results_page as page
+
+    monkeypatch.setattr(page, "DATA", tmp_path)
+    monkeypatch.setattr(page, "OUT", tmp_path / "results.html")
+    (tmp_path / "training_curves.csv").write_text(
+        "run,step,metric,value\nx,bad,entropy_loss,-1\n" + "x" * (csv.field_size_limit() + 1))
+    with pytest.raises(csv.Error):
+        page.main()
+    assert not page.OUT.exists()
+
+
 def test_tiny_run_rows_are_filed_and_shown_under_their_engine(valid_tiny, tmp_path, monkeypatch):
     """Unit 7 (1.3.0 plan section 4): an evaluation's rows go to its engine's file (build_results_page.V3_ROW_FILES),
     read from the pin's engine block, and the results page labels every v3 row with that version. A pin with no
