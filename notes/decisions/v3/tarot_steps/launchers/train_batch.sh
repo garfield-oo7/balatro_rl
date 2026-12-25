@@ -24,7 +24,7 @@ import balatro_native._native as nat
 expected = pathlib.Path(sys.argv[1]).resolve() / "balatro_native"
 actual = pathlib.Path(nat.__file__).resolve().parent
 assert actual == expected, f"Loaded _native from {actual}, expected isolated {expected}"
-e = bn.NativeVecEnv(["PREFLIGHTx0"], obs_version="v3", actions=2304, honest_menu=True, discard_menu=True,
+e = nat.NativeVecEnv(["PREFLIGHTx0"], obs_version="v3", actions=2304, honest_menu=True, discard_menu=True,
                     shop_actions=True, max_steps=100, reward_mode="v3", shop_visit_cap=30,
                     joker_moves=True, tarot_steps=True, threads=1)
 assert e.joker_moves(0) and e.tarot_steps(0), "NativeVecEnv did not enable joker_moves + tarot_steps"
