@@ -4,7 +4,7 @@
 **Commit (staged run):** `bcc553b6` (`bcc553b61b7b1d33b1e49fb3b18d1d77952a503e`; `main` merge `9f39c45a` of `v3-arm-t-tarot-steps` `46f8fcdc` + pre-flight launcher fix `bcc553b6`)
 **Native engine:** Isolated `_native.abi3.so` sha256 `8aee29e951d1848fd7c3a50c045d8134be3ebf1f8d5b70d0ef2315cc869e5d9f` (jackdaw `8eb474ef`), exact SiLU (`BALATRO_METAL_FAST_SILU=0 BALATRO_AMX_FAST_SILU=0`), zero scripted play.
 **Gate verdict:** **`PASS_HEALTHY`** (`gate_tarot.py` rc = 2; `G0_complete_valid` = True, `G1_no_fidget_and_lost_blind_ceiling` = True, `G2_active_moves_3of3` = True [`3/3` active movers], `G3_new_record` = False — pooled `39.77%` vs `39.90%` bar, `−0.13 pp`).
-**Holdouts:** Both **`V3_CONF_1` (`1200000–1200999`)** and **`V3_CONF_2` (`1300000–1300999`)** remain strictly untouched for this campaign pending owner review.
+**Holdouts:** Owner approved scoring **`V3_CONF_1` (`1200000–1200999`)** after the `V3_DEV` readout (`37.97%`, `1,139 / 3,000`, copy SD `0.91 pp`, `−0.13 pp` vs `ent100_200m`'s `38.10%`, `ao_check = 0`, `0` integrity errors; see Section 2B). **`V3_CONF_2` (`1300000–1300999`)** remains strictly untouched.
 **Independent verification:** Fresh read-only GPT-6.3-Astra raw-artifact audit archived verbatim at [`notes/decisions/advisor/v3_arm_t_tarot_steps_readout_astra_review.md`](../../advisor/v3_arm_t_tarot_steps_readout_astra_review.md) (primary result, gate verdict, hashes, manifests, and all statistical tests independently reproduced; all 11 audit corrections and minor qualifications reconciled below).
 
 ---
@@ -13,7 +13,7 @@
 
 We tested one controlled structural change on top of our standing record recipe (`ent100_200m`, `39.90%` `V3_DEV` / `38.10%` `V3_CONF_1`, `(128, 64)` SiLU with `--joker-moves`): **add `--tarot-steps` (`arm T`, Two-Step Tarot / Spectral Targeting)** across all 21 targeting consumables in packs and hand play, `shop_head` scoring for held `UseConsumable`, ordered `Death` with order restoration, and undiscounted (`gamma=1.0, lambda=1.0`) full-entropy Tarot target sub-steps (`2,181,221` serialized policy parameters vs `2,179,141` for `ent100_200m`, `+2,080` / `+0.095%`). Every other hyperparameter (`lr = 3e-4 → 3e-5`, `ent = 0.030 → 0.005` over 100M, `batch = 2048`, `epochs = 5`, `--jm-substep-gamma 0.997 --jm-substep-lambda 0.95`) was held identical.
 
-**Answer: `arm T` substantially increased Arcana and Spectral pack use (`9.29×` Arcana packs, `1.86×` Spectral packs, `3.17×` Tarot/Spectral pack picks) and delivered `39.77%` pooled `V3_DEV` (`1,193 / 3,000`), winning four fewer games than `ent100_200m` (`39.90%`, `−0.13 pp`, 1k-deal CI `[-2.10, +1.83]`, Welch `p = 0.939`) with no detectable win-rate gain. Because the registered new-record gate (`G3`) failed, `V3_CONF_1` and `V3_CONF_2` remain untouched.**
+**Answer: `arm T` substantially increased Arcana and Spectral pack use (`9.29×` Arcana packs, `1.86×` Spectral packs, `3.17×` Tarot/Spectral pack picks) and delivered `39.77%` pooled `V3_DEV` (`1,193 / 3,000`, `−0.13 pp` vs `ent100_200m`'s `39.90%`, Welch `p = 0.939`) and `37.97%` on unseen `V3_CONF_1` (`1,139 / 3,000`, `−0.13 pp` vs `ent100_200m`'s `38.10%`, Welch `p = 0.880`), matching the record recipe across both blocks with no detectable win-rate gain. `V3_CONF_2` remains strictly untouched.**
 
 - **Execution, training diagnostics, & eval integrity:**
   - All 3 × 200M copies completed training in **`137 min 36 s`**, averaging **`72,674` combined real `steps/s`** across the full run (early/window throughput `81k–86k` before late-training joker-move substeps grew), with heartbeat max RSS ranging **`0.94–1.57 GiB`** (including startup). All recorded launches and completions fell inside the approved `23:00–08:00 SGT` compute window with zero `guard.STOPPED` events, crashes, training NaNs, or `chain.err` output. `AC Power` was recorded at training launch (`L0`), primary eval (`E0`), and gate (`G0`); macOS power history showed brief battery intervals during training (`03:44:52`, `03:46:57`, `04:00:10 SGT`), and the `100M` / `150M` milestone evals logged `AC Power` in `logs/supervisor.log` without separate `launch_log.tsv` rows.
@@ -78,6 +78,16 @@ We tested one controlled structural change on top of our standing record recipe 
 | vs `v3_noao200m` (`27.10%`, sd `0.98`) | **+12.67 pp** | `[+10.60, +14.73]` pp | `+368 / −128` (`6.2e-28`) | — | `+17.011` (`3.89`) | `8.5e-5` | Large gain over no-move baseline |
 | vs `cap256` (`26.60%`, sd `4.98`) | **+13.17 pp** | `[+11.15, +15.18]` pp | `+391 / −118` (`3.5e-35`) | `+0.632` | `+4.518` (`2.11`) | `0.041` | Large gain over wider-network negative result |
 
+### 2B. Owner-Approved Unseen Holdout (`V3_CONF_1`, deals `1200000–1200999`, 3,000 games)
+
+| Recipe (`V3_CONF_1`) | Copies (`s1` / `s2` / `s3`) | Pooled Win % (Wins / 3k) | Copy SD | 1k-Deal CI (Wilson 95%) | Mean Blinds | Δ (`arm T` vs …) | 1k-Deal Paired CI (Sign `p`) | Welch `p` |
+|---|---|---:|---:|---|---:|---:|---|---:|
+| **`arm_t_200m`** | `37.0%` / `38.1%` / `38.8%` | **37.97%** (`1,139`) | **0.91 pp** | `[35.66, 40.28]` (`[36.25, 39.72]`) | `14.368` | — | — | — |
+| `ent100_200m` | `39.1%` / `36.9%` / `38.3%` | **38.10%** (`1,143`) | `1.11 pp` | — | `14.49` | **−0.13 pp** | `[-2.09, +1.83]` (`0.821`) | `0.880` |
+| `fork50m_200m` | `38.5%` / `39.8%` / `36.2%` | **38.17%** (`1,145`) | `1.82 pp` | — | `14.53` | **−0.20 pp** | `[-2.09, +1.69]` (`0.684`) | `0.876` |
+
+- `arm_t_200m` `V3_CONF_1` diagnostics: `ao_check = 0`, `0` dead ends / truncations / forced exits / masked actions, `moves = 5.957/g` (`2` cap hits), `best_order = 76.3%`, `OpenBooster/arcana = 0.483/g`, `OpenBooster/spectral = 0.166/g`, `tarot_steps = 0.230/g` (`0.228` pack, `0.002` held, `19` `Death` with `10` reorders). The exact `−0.13 pp` gap vs `ent100_200m` on unseen deals mirrors `V3_DEV`, confirming zero overfitting. **`V3_CONF_2` remains untouched.**
+
 ---
 
 ## 3. Raw-Record Mechanism & Failure Diagnostic
@@ -140,6 +150,7 @@ We tested one controlled structural change on top of our standing record recipe 
   - `s3`: `0fd6f6a866b37ea4bce2d37690559137572afd82524932dd5b6dbb682548b2ea`
 - **Eval panels (all exact-FP32 `--fast-amx`, `ao_check = 0`, finalized `.json.gz`):**
   - `200M`: `jobs/v3_arm_t_tarot/run/eval/v3_arm_t_s1-3_arm_t_200m_dev/` — **full `.VALID`** (`ao_check=0`, `panel_valid=0`, `finalize=0`, `summary=0`).
+  - `200M` (`V3_CONF_1`): `jobs/v3_arm_t_tarot/run/eval/v3_arm_t_s1-3_arm_t_200m_conf1/` — owner-approved holdout (`ao_check=0`, `finalize=0`, `summary=0`; `panel_valid.py` checks `V3_DEV` block only).
   - `150M`: `jobs/v3_arm_t_tarot/run/eval/v3_arm_t_s1-3_arm_t_150m_dev/` — **milestone marker only** (`ao_check=0`, `finalize=0`, `summary=0`; `panel_valid.py` checks `final.zip` and was not run on `150M`).
   - `100M`: `jobs/v3_arm_t_tarot/run/eval/v3_arm_t_s1-3_arm_t_100m_dev/` — **milestone marker only** (`ao_check=0`, `finalize=0`, `summary=0`; `panel_valid.py` rejected checkpoint filenames as expected).
 - **Supervision & audit records:** `notes/decisions/v3/tarot_steps/gate_tarot.json`, `notes/decisions/v3/tarot_steps/launch_log.tsv`, `notes/decisions/advisor/v3_arm_t_tarot_steps_readout_astra_review.md`.

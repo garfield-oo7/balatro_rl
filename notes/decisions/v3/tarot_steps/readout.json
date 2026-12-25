@@ -7,7 +7,7 @@
   "serialized_params": 2181221,
   "baseline_params": 2179141,
   "verdict": "PASS_HEALTHY",
-  "holdouts_untouched": ["V3_CONF_1", "V3_CONF_2"],
+  "holdouts_untouched": ["V3_CONF_2"],
   "training": {
     "duration_seconds": 8256,
     "mean_combined_real_steps_per_s": 72674,
@@ -86,5 +86,22 @@
     "welch_t": -0.084591,
     "welch_df": 2.405986,
     "welch_p": 0.939114
+  },
+  "v3_conf_1": {
+    "pooled_win_rate": 0.3797,
+    "wins": 1139,
+    "games": 3000,
+    "copies": {"s1": 0.370, "s2": 0.381, "s3": 0.388},
+    "copy_sd_pp": 0.91,
+    "deal_ci95_pct": [35.66, 40.28],
+    "wilson95_pct": [36.25, 39.72],
+    "mean_blinds": 14.368,
+    "moves_per_game": 5.957,
+    "best_order_share": 0.763,
+    "arcana_packs_per_game": 0.483,
+    "spectral_packs_per_game": 0.166,
+    "tarot_uses_per_game": 0.2303,
+    "paired_vs_ent100_200m": {"delta_pp": -0.13, "deal_ci95_pp": [-2.09, 1.83], "sign_wins_losses": [240, 246], "sign_p": 0.821, "welch_t": -0.161, "welch_df": 3.84, "welch_p": 0.880},
+    "paired_vs_fork50m_200m": {"delta_pp": -0.20, "deal_ci95_pp": [-2.09, 1.69], "sign_wins_losses": [239, 249], "sign_p": 0.684, "welch_t": -0.170, "welch_df": 2.93, "welch_p": 0.876}
   }
 }
