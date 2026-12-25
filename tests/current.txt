@@ -1,5 +1,6 @@
 tests/test_ao_rule.py
 tests/test_crash_capture.py
+tests/test_curve_tools.py
 tests/test_data_csv_gz.py
 tests/test_disk_retention.py
 tests/test_jackdaw_pin.py
