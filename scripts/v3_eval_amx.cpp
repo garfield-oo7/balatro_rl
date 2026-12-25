@@ -24,39 +24,44 @@
 struct FastTrunkWeights {
     int d_pi;             // 12439 (full actor obs width)
     int d_act;            // 3095 (active columns; tails verified zero)
+    int trunk_w;          // 128 or 256
     float ln_eps;         // LayerNorm eps (1e-5)
     const float* ln_w;    // (d_act,) LayerNorm gamma on active indices
     const float* ln_b;    // (d_act,) LayerNorm beta on active indices
-    const float* w1_act;  // (128, d_act) row-major
-    const float* u_tail;  // (128,) W1[:, tail] @ gamma[tail]
-    const float* b1_eff;  // (128,) b1 + W1[:, tail] @ beta[tail]
-    const float* w2;      // (128, 128) row-major
-    const float* b2;      // (128,)
+    const float* w1_act;  // (trunk_w, d_act) row-major
+    const float* u_tail;  // (trunk_w,) W1[:, tail] @ gamma[tail]
+    const float* b1_eff;  // (trunk_w,) b1 + W1[:, tail] @ beta[tail]
+    const float* w2;      // (trunk_w, trunk_w) row-major
+    const float* b2;      // (trunk_w,)
 };
 
 struct FastShopWeights {
     int n_keys;           // NUM_CENTER_KEYS
     int key_col;          // shop_view.KEY (58)
     int ncards_col;       // shop_view.NCARDS (60)
-    int ctx_dim;          // 551
+    int ctx_dim;          // trunk_w + 423 (551 or 679)
     int row_in_dim;       // 115 (108 - 1 + 8)
+    int trunk_w;          // 128 or 256
+    int head_w;           // 64 or 128
     const float* key_emb; // (n_keys + 1, 8)
     const float* w_off;   // (16, 16)
     const float* b_off;   // (16,)
-    const float* w_ctx;   // (64, ctx_dim)
-    const float* w_row;   // (64, row_in_dim)
-    const float* b_row;   // (64,)
-    const float* w_mid;   // (64, 64)
-    const float* b_mid;   // (64,)
-    const float* w_out;   // (64,)
+    const float* w_ctx;   // (head_w, ctx_dim)
+    const float* w_row;   // (head_w, row_in_dim)
+    const float* b_row;   // (head_w,)
+    const float* w_mid;   // (head_w, head_w)
+    const float* b_mid;   // (head_w,)
+    const float* w_out;   // (head_w,)
     float        b_out;
 };
 
 struct NonShopWeights {
     int n_actions;   // 2304
+    int trunk_w;     // 128 or 256
+    int head_w;      // 64 or 128
 
     // Action net + menu
-    const float* act_w;         // (2304, 128) row-major
+    const float* act_w;         // (2304, trunk_w) row-major
     const float* act_b;         // (2304,)
     const float* menu_w;        // (5,)
 
@@ -68,14 +73,14 @@ struct NonShopWeights {
     float        menu_w_abs[5]; // |menu_w[0..4]|
 
     // Slot head (pre-sliced & transposed)
-    const float* s_w_sum;       // (64, 15)
-    const float* s_w_max_T;     // (15, 64)
-    const float* s_w_smk;       // (64, 17) = w_sel - w_kept
-    const float* s_w_kept;      // (64, 17)
-    const float* s_w_menu_T;    // (5, 64)
-    const float* s_w_lat;       // (64, 128)
-    const float* s_lay_proj;    // (36, 436, 64)
-    const float* s_w2;          // (64,)
+    const float* s_w_sum;       // (head_w, 15)
+    const float* s_w_max_T;     // (15, head_w)
+    const float* s_w_smk;       // (head_w, 17) = w_sel - w_kept
+    const float* s_w_kept;      // (head_w, 17)
+    const float* s_w_menu_T;    // (5, head_w)
+    const float* s_w_lat;       // (head_w, trunk_w)
+    const float* s_lay_proj;    // (36, 436, head_w)
+    const float* s_w2;          // (head_w,)
     float        s_b2;
 
     // Precomputed slot_head block-wise Cauchy-Schwarz norms weighted by |s_w2|:
@@ -100,6 +105,8 @@ struct NonShopWeights {
 
 static constexpr int N_SLOTS = 436;
 static constexpr int A_DIM = 2304;
+static constexpr int MAX_TRUNK_W = 256;
+static constexpr int MAX_HEAD_W = 128;
 static constexpr double U32 = 5.960464477539063e-8; // 2^-24
 
 static inline double gamma_n(int n) {
@@ -107,9 +114,9 @@ static inline double gamma_n(int n) {
     return nu / (1.0 - nu);
 }
 
-static inline float dot128(const float* __restrict__ a, const float* __restrict__ b) {
+static inline float dot_tw(const float* __restrict__ a, const float* __restrict__ b, int tw) {
     float s0 = 0.0f, s1 = 0.0f, s2 = 0.0f, s3 = 0.0f;
-    for (int j = 0; j < 128; j += 4) {
+    for (int j = 0; j < tw; j += 4) {
         s0 += a[j + 0] * b[j + 0];
         s1 += a[j + 1] * b[j + 1];
         s2 += a[j + 2] * b[j + 2];
@@ -155,9 +162,15 @@ extern "C" void eval_nonshop_exact_amx(
     float* __restrict__ out_margin,
     float* __restrict__ out_err_bound
 ) {
+    const int tw = W->trunk_w;
+    const int hw = W->head_w;
+    if (tw <= 0 || tw > MAX_TRUNK_W || (tw & 3) != 0 || hw <= 0 || hw > MAX_HEAD_W) {
+        *out_action = 0; *out_margin = -1.0f; *out_err_bound = 1e30f; return;
+    }
+
     // Check finiteness of latent_pi and control scalars
     double lat_sq = 0.0;
-    for (int j = 0; j < 128; ++j) {
+    for (int j = 0; j < tw; ++j) {
         if (!std::isfinite(latent_pi[j])) {
             *out_action = 0; *out_margin = -1.0f; *out_err_bound = 1e30f; return;
         }
@@ -193,7 +206,7 @@ extern "C" void eval_nonshop_exact_amx(
     }
 
     const float mw0 = W->menu_w[0], mw1 = W->menu_w[1], mw2 = W->menu_w[2], mw3 = W->menu_w[3], mw4 = W->menu_w[4];
-    const double g_act = 2.0 * gamma_n(136);
+    const double g_act = 2.0 * gamma_n(tw + 8);
 
     // Upper bound on |menu_bias[s]| over ALL s in [0, 436) (including masked slots, for SB3 pre-mask logsumexp!)
     double max_menu_bias_all = 0.0;
@@ -218,7 +231,7 @@ extern "C" void eval_nonshop_exact_amx(
         if (n_leg_lt <= 24) {
             for (int i = 0; i < n_leg_lt; ++i) {
                 int s = leg_lt[i];
-                float v = dot128(W->act_w + (size_t)s * 128, latent_pi) + W->act_b[s];
+                float v = dot_tw(W->act_w + (size_t)s * (size_t)tw, latent_pi, tw) + W->act_b[s];
                 float mv = mw0 * m0[s] + mw1 * m1[s] + mw2 * m2[s] + mw3 * m3[s] + mw4 * m4[s];
                 lg_lt[s] = v + mv;
                 double m_abs = (double)std::fabs(m0[s]) * W->menu_w_abs[0]
@@ -231,7 +244,7 @@ extern "C" void eval_nonshop_exact_amx(
             }
         } else {
             // B=1 cblas_sgemv (zero batch-size dependence!)
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, N_SLOTS, 128, 1.0f, W->act_w, 128, latent_pi, 1, 0.0f, lg_lt, 1);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, N_SLOTS, tw, 1.0f, W->act_w, tw, latent_pi, 1, 0.0f, lg_lt, 1);
             for (int i = 0; i < n_leg_lt; ++i) {
                 int s = leg_lt[i];
                 lg_lt[s] += W->act_b[s] + mw0 * m0[s] + mw1 * m1[s] + mw2 * m2[s] + mw3 * m3[s] + mw4 * m4[s];
@@ -345,22 +358,22 @@ extern "C" void eval_nonshop_exact_amx(
             }
             if (n_leg_slots > 0) {
                 // Proven Higham Theorem 3.1 upper bound on |fl_AMX(slot[s]) - fl_PyTorch(slot[s])|
-                double g_s1 = 3.0 * gamma_n(212);
+                double g_s1 = 3.0 * gamma_n(84 + tw);
                 double inner_mag = base_inner + max_menu_l2 * (double)W->slot_c_menu;
                 max_slot_err = g_s1 * inner_mag
-                             + (8.0 * U32 + 2.0 * gamma_n(68)) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs);
+                             + (8.0 * U32 + 2.0 * gamma_n(hw + 4)) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs);
 
-            alignas(64) float cp_b[8 * 64];
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, 64, 15, 1.0f, hand_card, 15, W->s_w_sum, 15, 0.0f, cp_b, 64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, 64, 17, 1.0f, oh, 17, W->s_w_smk, 17, 1.0f, cp_b, 64);
+            alignas(64) float cp_b[8 * MAX_HEAD_W];
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, hw, 15, 1.0f, hand_card, 15, W->s_w_sum, 15, 0.0f, cp_b, hw);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, hw, 17, 1.0f, oh, 17, W->s_w_smk, 17, 1.0f, cp_b, hw);
 
-            alignas(64) float dp_b[64];
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 128, 1.0f, W->s_w_lat, 128, latent_pi, 1, 0.0f, dp_b, 1);
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 17, 1.0f, W->s_w_kept, 17, oh_sum, 1, 1.0f, dp_b, 1);
+            alignas(64) float dp_b[MAX_HEAD_W];
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, tw, 1.0f, W->s_w_lat, tw, latent_pi, 1, 0.0f, dp_b, 1);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, 17, 1.0f, W->s_w_kept, 17, oh_sum, 1, 1.0f, dp_b, 1);
 
-            alignas(64) float h_buf[N_SLOTS * 64];
+            alignas(64) float h_buf[N_SLOTS * MAX_HEAD_W];
             alignas(64) float pm[15];
-            const float* lp_l = W->s_lay_proj + (size_t)lay * N_SLOTS * 64;
+            const float* lp_l = W->s_lay_proj + (size_t)lay * N_SLOTS * (size_t)hw;
             const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
             const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
 
@@ -380,32 +393,32 @@ extern "C" void eval_nonshop_exact_amx(
                     for (int k = 0; k < 15; ++k) pm[k] = rm[k] > pm[k] ? rm[k] : pm[k];
                 }
 
-                float* hs = h_buf + li * 64;
-                const float* lps = lp_l + s * 64;
-                const float* cp0 = cp_b + c0 * 64;
-                for (int j = 0; j < 64; ++j) hs[j] = dp_b[j] + lps[j] + cp0[j];
+                float* hs = h_buf + (size_t)li * (size_t)hw;
+                const float* lps = lp_l + (size_t)s * (size_t)hw;
+                const float* cp0 = cp_b + (size_t)c0 * (size_t)hw;
+                for (int j = 0; j < hw; ++j) hs[j] = dp_b[j] + lps[j] + cp0[j];
                 for (int m = 1; m < cnt; ++m) {
-                    const float* cpm = cp_b + ci[m] * 64;
-                    for (int j = 0; j < 64; ++j) hs[j] += cpm[j];
+                    const float* cpm = cp_b + (size_t)ci[m] * (size_t)hw;
+                    for (int j = 0; j < hw; ++j) hs[j] += cpm[j];
                 }
                 for (int k = 0; k < 15; ++k) {
                     float v = pm[k];
                     if (v != 0.0f) {
-                        const float* wk = W->s_w_max_T + k * 64;
-                        for (int j = 0; j < 64; ++j) hs[j] += v * wk[j];
+                        const float* wk = W->s_w_max_T + (size_t)k * (size_t)hw;
+                        for (int j = 0; j < hw; ++j) hs[j] += v * wk[j];
                     }
                 }
                 float mv[5] = {m0[s], m1[s], m2[s], m3[s], m4[s]};
                 for (int k = 0; k < 5; ++k) {
                     float v = mv[k];
                     if (v != 0.0f) {
-                        const float* wk = W->s_w_menu_T + k * 64;
-                        for (int j = 0; j < 64; ++j) hs[j] += v * wk[j];
+                        const float* wk = W->s_w_menu_T + (size_t)k * (size_t)hw;
+                        for (int j = 0; j < hw; ++j) hs[j] += v * wk[j];
                     }
                 }
             }
 
-            int total_elems = n_leg_slots * 64;
+            int total_elems = n_leg_slots * hw;
             double max_abs_h = 1.0;
             double lip = 1.0;
             if (W->slot_act == 0) {
@@ -447,17 +460,17 @@ extern "C" void eval_nonshop_exact_amx(
 
             for (int li = 0; li < n_leg_slots; ++li) {
                 int s = slot_idx[li];
-                const float* hs = h_buf + li * 64;
-                // Accumulate 64-term dot product first, add s_b2 at the end (matches PyTorch F.linear!)
+                const float* hs = h_buf + (size_t)li * (size_t)hw;
+                // Accumulate hw-term dot product first, add s_b2 at the end (matches PyTorch F.linear!)
                 float dot = 0.0f;
-                for (int j = 0; j < 64; ++j) dot += hs[j] * W->s_w2[j];
+                for (int j = 0; j < hw; ++j) dot += hs[j] * W->s_w2[j];
                 lg_lt[s] += dot + W->s_b2;
             }
             // Higham Theorem 3.1 upper bound scaled by activation Lipschitz constant & actual ||h||_inf
             double max_base_ub = (double)W->max_act_w_l2 * lat_l2 + (double)W->max_act_b_abs + max_menu_bias_all;
             double max_slot_ub = max_abs_h * (double)W->slot_w2_l1 + (double)W->slot_b2_abs;
             max_slot_err = lip * g_s1 * inner_mag
-                         + (8.0 * U32 + 2.0 * gamma_n(68)) * max_slot_ub
+                         + (8.0 * U32 + 2.0 * gamma_n(hw + 4)) * max_slot_ub
                          + 2.0 * U32 * (max_base_ub + max_slot_ub);
             }
         }
@@ -490,7 +503,7 @@ extern "C" void eval_nonshop_exact_amx(
             if (a == override_a) {
                 v = override_z;
             } else {
-                v = dot128(W->act_w + (size_t)a * 128, latent_pi) + W->act_b[a];
+                v = dot_tw(W->act_w + (size_t)a * (size_t)tw, latent_pi, tw) + W->act_b[a];
                 double ea = g_act * ((double)W->act_w_l2[a] * lat_l2 + (double)W->act_b_abs[a]);
                 if (ea > max_act_err) max_act_err = ea;
             }
@@ -540,11 +553,12 @@ extern "C" void eval_nonshop_exact_amx(
 extern "C" int eval_trunk_fast_amx(
     const FastTrunkWeights* __restrict__ T,
     const float* __restrict__ x_act,       // (d_act,) active columns (tails verified zero)
-    float* __restrict__ out_latent         // (128,) output latent_pi
+    float* __restrict__ out_latent         // (trunk_w,) output latent_pi
 ) {
     const int d_pi = T->d_pi;
     const int d_act = T->d_act;
-    if (d_act <= 0 || d_act > d_pi || d_act > 8192) return 0;
+    const int tw = T->trunk_w;
+    if (d_act <= 0 || d_act > d_pi || d_act > 8192 || tw <= 0 || tw > MAX_TRUNK_W) return 0;
 
     // Two-pass fp64 mean & variance over active entries + (d_pi - d_act) zero tail entries
     double sum = 0.0;
@@ -572,29 +586,29 @@ extern "C" int eval_trunk_fast_amx(
         ln_buf[i] = ((x_act[i] - mean_f) * inv_std_f) * ln_w[i] + ln_b[i];
     }
 
-    alignas(64) float h1[128];
-    alignas(64) float neg_z[128];
-    alignas(64) float exp_nz[128];
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, d_act, 1.0f, T->w1_act, d_act, ln_buf, 1, 0.0f, h1, 1);
-    for (int j = 0; j < 128; ++j) {
+    alignas(64) float h1[MAX_TRUNK_W];
+    alignas(64) float neg_z[MAX_TRUNK_W];
+    alignas(64) float exp_nz[MAX_TRUNK_W];
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, tw, d_act, 1.0f, T->w1_act, d_act, ln_buf, 1, 0.0f, h1, 1);
+    for (int j = 0; j < tw; ++j) {
         float z = h1[j] + T->b1_eff[j] + c_tail * T->u_tail[j];
         h1[j] = z;
         neg_z[j] = -z;
     }
-    int n128 = 128;
-    vvexpf(exp_nz, neg_z, &n128);
-    for (int j = 0; j < 128; ++j) {
+    int n_tw = tw;
+    vvexpf(exp_nz, neg_z, &n_tw);
+    for (int j = 0; j < tw; ++j) {
         h1[j] = h1[j] / (1.0f + exp_nz[j]);
     }
 
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 128, 128, 1.0f, T->w2, 128, h1, 1, 0.0f, out_latent, 1);
-    for (int j = 0; j < 128; ++j) {
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, tw, tw, 1.0f, T->w2, tw, h1, 1, 0.0f, out_latent, 1);
+    for (int j = 0; j < tw; ++j) {
         float z = out_latent[j] + T->b2[j];
         out_latent[j] = z;
         neg_z[j] = -z;
     }
-    vvexpf(exp_nz, neg_z, &n128);
-    for (int j = 0; j < 128; ++j) {
+    vvexpf(exp_nz, neg_z, &n_tw);
+    for (int j = 0; j < tw; ++j) {
         float v = out_latent[j] / (1.0f + exp_nz[j]);
         if (!std::isfinite(v)) return 0;
         out_latent[j] = v;
@@ -700,33 +714,38 @@ extern "C" void eval_shop_fast_amx(
         }
     }
 
-    // 4. Context projection: shop_ctx(ctx_in) -> (64,)
-    alignas(64) float ctx_in[551];
-    std::memcpy(ctx_in + 0,   latent_pi,  128 * sizeof(float));
-    std::memcpy(ctx_in + 128, global_obs, 235 * sizeof(float));
-    std::memcpy(ctx_in + 363, joker,      120 * sizeof(float));
-    std::memcpy(ctx_in + 483, consumable,  28 * sizeof(float));
-    std::memcpy(ctx_in + 511, pooled,       8 * sizeof(float));
-    std::memcpy(ctx_in + 519, off_tot,     16 * sizeof(float));
-    std::memcpy(ctx_in + 535, off_top,     16 * sizeof(float));
-    alignas(64) float ctx[64];
-    cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, S->ctx_dim, 1.0f, S->w_ctx, S->ctx_dim, ctx_in, 1, 0.0f, ctx, 1);
+    // 4. Context projection: shop_ctx(ctx_in) -> (head_w,)
+    const int tw = S->trunk_w;
+    const int hw = S->head_w;
+    if (tw <= 0 || tw > MAX_TRUNK_W || hw <= 0 || hw > MAX_HEAD_W || S->ctx_dim != tw + 423) {
+        *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;
+    }
+    alignas(64) float ctx_in[MAX_TRUNK_W + 423];
+    std::memcpy(ctx_in + 0,        latent_pi,  (size_t)tw * sizeof(float));
+    std::memcpy(ctx_in + tw,       global_obs, 235 * sizeof(float));
+    std::memcpy(ctx_in + tw + 235, joker,      120 * sizeof(float));
+    std::memcpy(ctx_in + tw + 355, consumable,  28 * sizeof(float));
+    std::memcpy(ctx_in + tw + 383, pooled,       8 * sizeof(float));
+    std::memcpy(ctx_in + tw + 391, off_tot,     16 * sizeof(float));
+    std::memcpy(ctx_in + tw + 407, off_top,     16 * sizeof(float));
+    alignas(64) float ctx[MAX_HEAD_W];
+    cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, S->ctx_dim, 1.0f, S->w_ctx, S->ctx_dim, ctx_in, 1, 0.0f, ctx, 1);
 
     // 5. Build packed row inputs X (n_rows, 115) and score via shop_row -> tanh -> shop_mid -> tanh -> shop_out
     const int row_in_dim = S->row_in_dim; // 115
     const int key_col = S->key_col;
     const int ncards_col = S->ncards_col;
     alignas(64) float x_stack[128 * 115];
-    alignas(64) float h1_stack[128 * 64];
-    alignas(64) float h2_stack[128 * 64];
+    alignas(64) float h1_stack[128 * MAX_HEAD_W];
+    alignas(64) float h2_stack[128 * MAX_HEAD_W];
     std::vector<float> x_vec, h1_vec, h2_vec;
     float* X = x_stack;
     float* H1 = h1_stack;
     float* H2 = h2_stack;
     if (n_rows > 128) {
         x_vec.resize((size_t)n_rows * (size_t)row_in_dim);
-        h1_vec.resize((size_t)n_rows * 64);
-        h2_vec.resize((size_t)n_rows * 64);
+        h1_vec.resize((size_t)n_rows * (size_t)hw);
+        h2_vec.resize((size_t)n_rows * (size_t)hw);
         X = x_vec.data();
         H1 = h1_vec.data();
         H2 = h2_vec.data();
@@ -770,20 +789,20 @@ extern "C" void eval_shop_fast_amx(
         std::memcpy(xd + 107, key_emb + (size_t)rk * 8, 8 * sizeof(float));
     }
 
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, 64, row_in_dim, 1.0f, X, row_in_dim, S->w_row, row_in_dim, 0.0f, H1, 64);
-    alignas(64) float bias_ctx[64];
-    for (int j = 0; j < 64; ++j) bias_ctx[j] = S->b_row[j] + ctx[j];
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, hw, row_in_dim, 1.0f, X, row_in_dim, S->w_row, row_in_dim, 0.0f, H1, hw);
+    alignas(64) float bias_ctx[MAX_HEAD_W];
+    for (int j = 0; j < hw; ++j) bias_ctx[j] = S->b_row[j] + ctx[j];
     for (int ri = 0; ri < n_rows; ++ri) {
-        float* h = H1 + (size_t)ri * 64;
-        for (int j = 0; j < 64; ++j) h[j] += bias_ctx[j];
+        float* h = H1 + (size_t)ri * (size_t)hw;
+        for (int j = 0; j < hw; ++j) h[j] += bias_ctx[j];
     }
-    int n_h_el = n_rows * 64;
+    int n_h_el = n_rows * hw;
     vvtanhf(H1, H1, &n_h_el);
 
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, 64, 64, 1.0f, H1, 64, S->w_mid, 64, 0.0f, H2, 64);
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, n_rows, hw, hw, 1.0f, H1, hw, S->w_mid, hw, 0.0f, H2, hw);
     for (int ri = 0; ri < n_rows; ++ri) {
-        float* h = H2 + (size_t)ri * 64;
-        for (int j = 0; j < 64; ++j) h[j] += S->b_mid[j];
+        float* h = H2 + (size_t)ri * (size_t)hw;
+        for (int j = 0; j < hw; ++j) h[j] += S->b_mid[j];
     }
     vvtanhf(H2, H2, &n_h_el);
 
@@ -794,9 +813,9 @@ extern "C" void eval_shop_fast_amx(
     float max_all_z = -1e30f;
     int seen = 0;
     for (int ri = 0; ri < n_rows; ++ri) {
-        const float* h = H2 + (size_t)ri * 64;
+        const float* h = H2 + (size_t)ri * (size_t)hw;
         float dot = 0.0f;
-        for (int j = 0; j < 64; ++j) dot += h[j] * S->w_out[j];
+        for (int j = 0; j < hw; ++j) dot += h[j] * S->w_out[j];
         float z = dot + S->b_out;
         if (!std::isfinite(z)) {
             *out_action = 0; *out_margin = -1.0f; *out_guard = 1e30f; return;

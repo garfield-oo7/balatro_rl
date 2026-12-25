@@ -243,10 +243,12 @@ inline void pool_for(int n_tasks, int use_par, F&& body) {
 struct ActorWeights {
     int d_pi;        // 12439
     int d_pi_act;    // 3099
-    int d_vf;        // 1055
-    int d_vf_flat;   // 895
+    int d_vf;        // 1055 (or 1199 for hw=128 + jm)
+    int d_vf_flat;   // 895 (or 935)
     int n_actions;   // 2304
     int n_keys;      // 299 (NUM_CENTER_KEYS)
+    int trunk_w;     // 128 or 256
+    int head_w;      // 64 or 128
     float pi_ln_eps;
     float vf_ln_eps;
 
@@ -343,6 +345,8 @@ struct ActorWeights {
 };
 
 static constexpr int MAX_CHUNK = 16;
+static constexpr int MAX_TRUNK_W = 256;
+static constexpr int MAX_HEAD_W = 128;
 static constexpr int N_SLOTS = 436;
 static constexpr int A_DIM = 2304;
 static constexpr int ROW_W = 108;
@@ -458,12 +462,12 @@ static inline void fast_tanhf_inplace(float* x, int n) {
     }
 }
 
-static inline float fast_tanh_dot64(const float* __restrict__ h, const float* __restrict__ w2) {
+static inline float fast_tanh_dot_w(const float* __restrict__ h, const float* __restrict__ w2, int hw) {
     float32x4_t acc0 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  0)), vld1q_f32(w2 +  0));
     float32x4_t acc1 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  4)), vld1q_f32(w2 +  4));
     float32x4_t acc2 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h +  8)), vld1q_f32(w2 +  8));
     float32x4_t acc3 = vmulq_f32(fast_tanhf_vec(vld1q_f32(h + 12)), vld1q_f32(w2 + 12));
-    for (int j = 16; j < 64; j += 16) {
+    for (int j = 16; j < hw; j += 16) {
         acc0 = vfmaq_f32(acc0, fast_tanhf_vec(vld1q_f32(h + j +  0)), vld1q_f32(w2 + j +  0));
         acc1 = vfmaq_f32(acc1, fast_tanhf_vec(vld1q_f32(h + j +  4)), vld1q_f32(w2 + j +  4));
         acc2 = vfmaq_f32(acc2, fast_tanhf_vec(vld1q_f32(h + j +  8)), vld1q_f32(w2 + j +  8));
@@ -494,26 +498,12 @@ static inline void silu_inplace(float* x, int n) {
     }
 }
 
-static inline float neon_dot64(const float* __restrict__ a, const float* __restrict__ b) {
+static inline float neon_dot_w(const float* __restrict__ a, const float* __restrict__ b, int n) {
     float32x4_t acc0 = vmulq_f32(vld1q_f32(a +  0), vld1q_f32(b +  0));
     float32x4_t acc1 = vmulq_f32(vld1q_f32(a +  4), vld1q_f32(b +  4));
     float32x4_t acc2 = vmulq_f32(vld1q_f32(a +  8), vld1q_f32(b +  8));
     float32x4_t acc3 = vmulq_f32(vld1q_f32(a + 12), vld1q_f32(b + 12));
-    for (int j = 16; j < 64; j += 16) {
-        acc0 = vfmaq_f32(acc0, vld1q_f32(a + j +  0), vld1q_f32(b + j +  0));
-        acc1 = vfmaq_f32(acc1, vld1q_f32(a + j +  4), vld1q_f32(b + j +  4));
-        acc2 = vfmaq_f32(acc2, vld1q_f32(a + j +  8), vld1q_f32(b + j +  8));
-        acc3 = vfmaq_f32(acc3, vld1q_f32(a + j + 12), vld1q_f32(b + j + 12));
-    }
-    return vaddvq_f32(vaddq_f32(vaddq_f32(acc0, acc1), vaddq_f32(acc2, acc3)));
-}
-
-static inline float neon_dot128(const float* __restrict__ a, const float* __restrict__ b) {
-    float32x4_t acc0 = vmulq_f32(vld1q_f32(a +  0), vld1q_f32(b +  0));
-    float32x4_t acc1 = vmulq_f32(vld1q_f32(a +  4), vld1q_f32(b +  4));
-    float32x4_t acc2 = vmulq_f32(vld1q_f32(a +  8), vld1q_f32(b +  8));
-    float32x4_t acc3 = vmulq_f32(vld1q_f32(a + 12), vld1q_f32(b + 12));
-    for (int j = 16; j < 128; j += 16) {
+    for (int j = 16; j < n; j += 16) {
         acc0 = vfmaq_f32(acc0, vld1q_f32(a + j +  0), vld1q_f32(b + j +  0));
         acc1 = vfmaq_f32(acc1, vld1q_f32(a + j +  4), vld1q_f32(b + j +  4));
         acc2 = vfmaq_f32(acc2, vld1q_f32(a + j +  8), vld1q_f32(b + j +  8));
@@ -682,8 +672,8 @@ struct ShopEnvRows {
     int act_idx[A_DIM];
     int key_ids[A_DIM];
     alignas(16) float x[A_DIM * ROW_IN_W];
-    alignas(16) float h1[A_DIM * 64];
-    alignas(16) float h2[A_DIM * 64];
+    alignas(16) float h1[A_DIM * MAX_HEAD_W];
+    alignas(16) float h2[A_DIM * MAX_HEAD_W];
     alignas(16) float z[A_DIM];
 };
 
@@ -741,25 +731,26 @@ static void extract_shop_rows_env(
 
 static void shop_critic(const ActorWeights* W, ShopEnvRows& rows, float* tail) {
     const int nr = rows.count;
+    const int hw = W->head_w;
     if (!nr) {
-        std::memset(tail, 0, 128 * sizeof(float));
+        std::memset(tail, 0, (size_t)(2 * hw) * sizeof(float));
         return;
     }
-    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, ROW_IN_W, 1.0f,
-                rows.x, ROW_IN_W, W->vf_shop_row_w_T, 64, 0.0f, rows.h1, 64);
+    cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, hw, ROW_IN_W, 1.0f,
+                rows.x, ROW_IN_W, W->vf_shop_row_w_T, hw, 0.0f, rows.h1, hw);
     for (int r = 0; r < nr; ++r) {
-        float* h = rows.h1 + r * 64;
-        for (int j = 0; j < 64; j += 4)
+        float* h = rows.h1 + (size_t)r * (size_t)hw;
+        for (int j = 0; j < hw; j += 4)
             vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_shop_row_b + j)));
     }
-    silu_inplace(rows.h1, nr * 64);
+    silu_inplace(rows.h1, nr * hw);
     float* tot = tail;
-    float* top = tail + 64;
-    std::memcpy(tot, rows.h1, 64 * sizeof(float));
-    std::memcpy(top, rows.h1, 64 * sizeof(float));
+    float* top = tail + hw;
+    std::memcpy(tot, rows.h1, (size_t)hw * sizeof(float));
+    std::memcpy(top, rows.h1, (size_t)hw * sizeof(float));
     for (int r = 1; r < nr; ++r) {
-        const float* h = rows.h1 + r * 64;
-        for (int j = 0; j < 64; j += 4) {
+        const float* h = rows.h1 + (size_t)r * (size_t)hw;
+        for (int j = 0; j < hw; j += 4) {
             float32x4_t v = vld1q_f32(h + j);
             vst1q_f32(tot + j, vaddq_f32(vld1q_f32(tot + j), v));
             vst1q_f32(top + j, vmaxq_f32(vld1q_f32(top + j), v));
@@ -916,19 +907,25 @@ static int rollout_forward_amx_chunk(
     const int D_act = W->d_pi_act;
     const int d_vf = W->d_vf;
     const int d_vff = W->d_vf_flat;
+    const int tw = W->trunk_w;
+    const int tw_half = tw / 2;
+    const int hw = W->head_w;
+    if (tw <= 0 || tw > MAX_TRUNK_W || (tw & 31) != 0 || hw <= 0 || hw > MAX_HEAD_W || (hw & 15) != 0) {
+        return AMX_NONFINITE;
+    }
     const double inv_D = 1.0 / (double)D;
 
     alignas(64) float y_act_stack[MAX_CHUNK * 4096];
     std::vector<float> y_act_heap;
     float* y_act = (D_act <= 4096) ? y_act_stack : (y_act_heap.resize((size_t)B * (size_t)D_act), y_act_heap.data());
     alignas(64) float z_scale[MAX_CHUNK];
-    alignas(64) float h_pi[MAX_CHUNK * 128];
+    alignas(64) float h_pi[MAX_CHUNK * MAX_TRUNK_W];
 
     alignas(64) float vf_in_stack[MAX_CHUNK * 2048];
     std::vector<float> vf_in_heap;
     float* vf_in = (d_vf <= 2048) ? vf_in_stack : (vf_in_heap.resize((size_t)B * (size_t)d_vf), vf_in_heap.data());
-    alignas(64) float h_vf1[MAX_CHUNK * 128];
-    alignas(64) float h_vf2[MAX_CHUNK * 128];
+    alignas(64) float h_vf1[MAX_CHUNK * MAX_TRUNK_W];
+    alignas(64) float h_vf2[MAX_CHUNK * MAX_TRUNK_W];
 
     // Start the longer shop jobs first so the other worker can pack the shorter rows.
     pool_for(B, use_gcd, [&](int task) {
@@ -990,7 +987,7 @@ static int rollout_forward_amx_chunk(
                                   shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w, rows);
             shop_critic(W, rows, dst + d_vff);
         } else {
-            std::memset(dst + d_vff, 0, 128 * sizeof(float));
+            std::memset(dst + d_vff, 0, (size_t)(2 * hw) * sizeof(float));
         }
         float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
         int n_j = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 1]), 0), 8);
@@ -1000,11 +997,11 @@ static int rollout_forward_amx_chunk(
             const float* e = W->vf_key_emb + kid * 8;
             for (int k = 0; k < 8; ++k) jemb[k] += e[k];
         }
-        std::memcpy(dst + d_vff + 128, jemb, 8 * sizeof(float));
+        std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
         neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
     });
 
-    // 2. A-AMX2: Balanced 4-task trunk Layer 1 (pi_lin1 split 64+64, vf_lin1 split 64+64) -> eliminates 19.5 ms worker idle!
+    // 2. A-AMX2: Balanced 4-task trunk Layer 1 (pi_lin1 split tw/2+tw/2, vf_lin1 split tw/2+tw/2) -> eliminates worker idle!
     alignas(64) static thread_local float packed_pi4_buf[4096 * 4];
     alignas(64) static thread_local float packed_vf4_buf[2048 * 4];
     const float* p_pi4 = packed_pi4_buf;
@@ -1016,43 +1013,43 @@ static int rollout_forward_amx_chunk(
 
     pool_for(4, use_gcd, [&](int task) {
         if (task < 2) {
-            const int col_off = task * 64;
+            const int col_off = task * tw_half;
             const float* w_half = (task == 0) ? W->pi_lin1_w_act_T0 : W->pi_lin1_w_act_T1;
             if (use_pack_pi4) {
                 cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
-                            4, 64, D_act, 1.0f, p_pi4, 4, w_half, 64, 0.0f, h_pi + col_off, 128);
+                            4, tw_half, D_act, 1.0f, p_pi4, 4, w_half, tw_half, 0.0f, h_pi + col_off, tw);
             } else {
                 cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                            B, 64, D_act, 1.0f, y_act, D_act, w_half, 64, 0.0f, h_pi + col_off, 128);
+                            B, tw_half, D_act, 1.0f, y_act, D_act, w_half, tw_half, 0.0f, h_pi + col_off, tw);
             }
             for (int b = 0; b < B; ++b) {
                 float32x4_t vzs = vdupq_n_f32(z_scale[b]);
-                float* h = h_pi + b * 128 + col_off;
-                for (int j = 0; j < 64; j += 4) {
+                float* h = h_pi + (size_t)b * (size_t)tw + col_off;
+                for (int j = 0; j < tw_half; j += 4) {
                     float32x4_t vh = vld1q_f32(h + j);
                     float32x4_t vb = vld1q_f32(W->pi_lin1_b_eff + col_off + j);
                     float32x4_t vg = vld1q_f32(W->pi_wz_gamma + col_off + j);
                     vst1q_f32(h + j, vfmaq_f32(vaddq_f32(vh, vb), vzs, vg));
                 }
-                silu_inplace(h, 64);
+                silu_inplace(h, tw_half);
             }
         } else {
             const int half_i = task - 2;
-            const int col_off = half_i * 64;
+            const int col_off = half_i * tw_half;
             const float* w_half = (half_i == 0) ? W->vf_lin1_w_T0 : W->vf_lin1_w_T1;
             if (use_pack_vf4) {
                 cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
-                            4, 64, d_vf, 1.0f, p_vf4, 4, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+                            4, tw_half, d_vf, 1.0f, p_vf4, 4, w_half, tw_half, 0.0f, h_vf1 + col_off, tw);
             } else {
                 cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                            B, 64, d_vf, 1.0f, vf_in, d_vf, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+                            B, tw_half, d_vf, 1.0f, vf_in, d_vf, w_half, tw_half, 0.0f, h_vf1 + col_off, tw);
             }
             for (int b = 0; b < B; ++b) {
-                float* h = h_vf1 + b * 128 + col_off;
-                for (int j = 0; j < 64; j += 4) {
+                float* h = h_vf1 + (size_t)b * (size_t)tw + col_off;
+                for (int j = 0; j < tw_half; j += 4) {
                     vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + col_off + j)));
                 }
-                silu_inplace(h, 64);
+                silu_inplace(h, tw_half);
             }
         }
     });
@@ -1061,30 +1058,30 @@ static int rollout_forward_amx_chunk(
     pool_for(2, use_gcd, [&](int branch) {
         if (branch == 0) {
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        B, 128, 128, 1.0f, h_pi, 128, W->pi_lin2_w_T, 128, 0.0f, out_latent_pi, 128);
+                        B, tw, tw, 1.0f, h_pi, tw, W->pi_lin2_w_T, tw, 0.0f, out_latent_pi, tw);
             for (int b = 0; b < B; ++b) {
-                float* lp = out_latent_pi + b * 128;
-                for (int j = 0; j < 128; j += 4) {
+                float* lp = out_latent_pi + (size_t)b * (size_t)tw;
+                for (int j = 0; j < tw; j += 4) {
                     vst1q_f32(lp + j, vaddq_f32(vld1q_f32(lp + j), vld1q_f32(W->pi_lin2_b + j)));
                 }
             }
-            silu_inplace(out_latent_pi, B * 128);
+            silu_inplace(out_latent_pi, B * tw);
 
-            // A-AMX1: Hand envs get compact (n_hand, 436) GEMM + fused act_bias_menu + sparse dot128 for legal >= 436.
-            // Other (Blind/CashOut) envs get sparse dot128 for legal actions only. Shop envs skip act_net completely!
+            // A-AMX1: Hand envs get compact (n_hand, 436) GEMM + fused act_bias_menu + sparse dot_tw for legal >= 436.
+            // Other (Blind/CashOut) envs get sparse dot_tw for legal actions only. Shop envs skip act_net completely!
             if (n_hand > 0) {
-                alignas(64) float hand_lat[MAX_CHUNK * 128];
+                alignas(64) float hand_lat[MAX_CHUNK * MAX_TRUNK_W];
                 alignas(64) float hand_lg436[MAX_CHUNK * N_SLOTS];
                 for (int hi = 0; hi < n_hand; ++hi) {
-                    std::memcpy(hand_lat + (size_t)hi * 128, out_latent_pi + (size_t)hand_b[hi] * 128, 128 * sizeof(float));
+                    std::memcpy(hand_lat + (size_t)hi * (size_t)tw, out_latent_pi + (size_t)hand_b[hi] * (size_t)tw, (size_t)tw * sizeof(float));
                 }
                 int m_gemm = n_hand;
                 if (m_gemm == 1) {
                     // Pad M=1 -> M=2 so Accelerate always selects the identical AMX sgemm kernel across B=4 and B=8.
-                    std::memset(hand_lat + 128, 0, 128 * sizeof(float));
+                    std::memset(hand_lat + tw, 0, (size_t)tw * sizeof(float));
                     m_gemm = 2;
                 }
-                trunk_gemm(m_gemm, N_SLOTS, 128, hand_lat, W->act_w_436_T, hand_lg436, N_SLOTS);
+                trunk_gemm(m_gemm, N_SLOTS, tw, hand_lat, W->act_w_436_T, hand_lg436, N_SLOTS);
 
                 const float32x4_t vmw0 = vdupq_n_f32(W->menu_w[0]);
                 const float32x4_t vmw1 = vdupq_n_f32(W->menu_w[1]);
@@ -1109,34 +1106,34 @@ static int rollout_forward_amx_chunk(
                         v = vfmaq_f32(v, vmw4, vld1q_f32(p4 + s));
                         vst1q_f32(lg + s, v);
                     }
-                    // Sparse exact dot128 for any legal action >= 436 (avg 5.82 actions at 100M)
+                    // Sparse exact dot for any legal action >= 436
                     const uint8_t* mk = masks + (size_t)b * A_DIM;
-                    const float* lpi = out_latent_pi + (size_t)b * 128;
+                    const float* lpi = out_latent_pi + (size_t)b * (size_t)tw;
                     int a = N_SLOTS;
                     for (; a + 16 <= A_DIM; a += 16) {
                         if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
                         for (int k = 0; k < 16; ++k) {
                             int idx = a + k;
                             if (mk[idx]) {
-                                lg[idx] = neon_dot128(lpi, W->act_w_row + (size_t)idx * 128) + W->act_b[idx];
+                                lg[idx] = neon_dot_w(lpi, W->act_w_row + (size_t)idx * (size_t)tw, tw) + W->act_b[idx];
                             }
                         }
                     }
                     for (; a < A_DIM; ++a) {
                         if (mk[a]) {
-                            lg[a] = neon_dot128(lpi, W->act_w_row + (size_t)a * 128) + W->act_b[a];
+                            lg[a] = neon_dot_w(lpi, W->act_w_row + (size_t)a * (size_t)tw, tw) + W->act_b[a];
                         }
                     }
                 }
             }
 
-            // Sparse exact dot128 for Other (Blind/CashOut) envs (avg 5.08 legal actions, 40.2% have n_leg==1)
+            // Sparse exact dot for Other (Blind/CashOut) envs
             const float mw0 = W->menu_w[0], mw1 = W->menu_w[1], mw2 = W->menu_w[2], mw3 = W->menu_w[3], mw4 = W->menu_w[4];
             for (int b = 0; b < B; ++b) {
                 if (shop_mask[b] || hand_mask[b] || substep_mask[b]) continue;
                 float* lg = out_logits + (size_t)b * A_DIM;
                 const uint8_t* mk = masks + (size_t)b * A_DIM;
-                const float* lpi = out_latent_pi + (size_t)b * 128;
+                const float* lpi = out_latent_pi + (size_t)b * (size_t)tw;
                 const float* p0 = m0 + (size_t)b * menu_stride;
                 const float* p1 = m1 + (size_t)b * menu_stride;
                 const float* p2 = m2 + (size_t)b * menu_stride;
@@ -1147,7 +1144,7 @@ static int rollout_forward_amx_chunk(
                     for (int k = 0; k < 16; ++k) {
                         int idx = a + k;
                         if (mk[idx]) {
-                            float v = neon_dot128(lpi, W->act_w_row + (size_t)idx * 128) + W->act_b[idx];
+                            float v = neon_dot_w(lpi, W->act_w_row + (size_t)idx * (size_t)tw, tw) + W->act_b[idx];
                             if (idx < N_SLOTS) {
                                 v += mw0 * p0[idx] + mw1 * p1[idx] + mw2 * p2[idx] + mw3 * p3[idx] + mw4 * p4[idx];
                             }
@@ -1158,14 +1155,14 @@ static int rollout_forward_amx_chunk(
             }
         } else {
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        B, 128, 128, 1.0f, h_vf1, 128, W->vf_lin2_w_T, 128, 0.0f, h_vf2, 128);
+                        B, tw, tw, 1.0f, h_vf1, tw, W->vf_lin2_w_T, tw, 0.0f, h_vf2, tw);
             for (int b = 0; b < B; ++b) {
-                float* h = h_vf2 + b * 128;
-                for (int j = 0; j < 128; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin2_b + j)));
+                float* h = h_vf2 + (size_t)b * (size_t)tw;
+                for (int j = 0; j < tw; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin2_b + j)));
             }
-            silu_inplace(h_vf2, B * 128);
+            silu_inplace(h_vf2, B * tw);
             for (int b = 0; b < B; ++b) {
-                out_values[b] = W->val_b + neon_dot128(h_vf2 + b * 128, W->val_w);
+                out_values[b] = W->val_b + neon_dot_w(h_vf2 + (size_t)b * (size_t)tw, W->val_w, tw);
             }
         }
     });
@@ -1187,10 +1184,10 @@ static int rollout_forward_amx_chunk(
         const int nr = rows.count;
         if (nr == 0) return;
 
-        // Build shop_context(b): [latent_pi(128), global(235), joker(120), consumable(28), pooled_joker(8), off_tot(16), off_top(16)]
-        alignas(64) float ctx_in[640];
+        // Build shop_context(b): [latent_pi(tw), global(235), joker(120), consumable(28), pooled_joker(8), off_tot(16), off_top(16)]
+        alignas(64) float ctx_in[768];
         int off = 0;
-        std::memcpy(ctx_in + off, out_latent_pi + b * 128, 128 * sizeof(float)); off += 128;
+        std::memcpy(ctx_in + off, out_latent_pi + (size_t)b * (size_t)tw, (size_t)tw * sizeof(float)); off += tw;
         std::memcpy(ctx_in + off, global_obs + (size_t)b * 235, 235 * sizeof(float)); off += 235;
         std::memcpy(ctx_in + off, joker + (size_t)b * 120, 120 * sizeof(float)); off += 120;
         std::memcpy(ctx_in + off, consumable + (size_t)b * W->consumable_dim, (size_t)W->consumable_dim * sizeof(float)); off += W->consumable_dim;
@@ -1258,48 +1255,48 @@ static int rollout_forward_amx_chunk(
         std::memcpy(ctx_in + off, off_tot, 16 * sizeof(float)); off += 16;
         std::memcpy(ctx_in + off, off_top, 16 * sizeof(float)); off += 16;
 
-        alignas(64) float ctx_proj[64];
-        cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, W->shop_ctx_dim, 1.0f,
+        alignas(64) float ctx_proj[MAX_HEAD_W];
+        cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, W->shop_ctx_dim, 1.0f,
                     W->shop_ctx_w, W->shop_ctx_dim, ctx_in, 1, 0.0f, ctx_proj, 1);
 
         for (int r = 0; r < nr; ++r) {
             float* dst = rows.x + (size_t)r * ROW_IN_W + ROW_W - 1;
             std::memcpy(dst, W->pi_key_emb + (size_t)rows.key_ids[r] * 8, 8 * sizeof(float));
         }
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, ROW_IN_W, 1.0f,
-                    rows.x, ROW_IN_W, W->shop_row_w_T, 64, 0.0f, rows.h1, 64);
-        alignas(64) float row_b_ctx[64];
-        for (int j = 0; j < 64; j += 4) {
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, hw, ROW_IN_W, 1.0f,
+                    rows.x, ROW_IN_W, W->shop_row_w_T, hw, 0.0f, rows.h1, hw);
+        alignas(64) float row_b_ctx[MAX_HEAD_W];
+        for (int j = 0; j < hw; j += 4) {
             vst1q_f32(row_b_ctx + j, vaddq_f32(vld1q_f32(W->shop_row_b + j), vld1q_f32(ctx_proj + j)));
         }
         for (int r = 0; r < nr; ++r) {
-            float* hr = rows.h1 + (size_t)r * 64;
-            for (int j = 0; j < 64; j += 4) {
+            float* hr = rows.h1 + (size_t)r * (size_t)hw;
+            for (int j = 0; j < hw; j += 4) {
                 vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(row_b_ctx + j)));
             }
         }
-        int n64 = nr * 64;
-        if (W->fast_tanh) fast_tanhf_inplace(rows.h1, n64);
-        else vvtanhf(rows.h1, rows.h1, &n64);
+        int nhw = nr * hw;
+        if (W->fast_tanh) fast_tanhf_inplace(rows.h1, nhw);
+        else vvtanhf(rows.h1, rows.h1, &nhw);
 
-        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, 64, 64, 1.0f,
-                    rows.h1, 64, W->shop_mid_w_T, 64, 0.0f, rows.h2, 64);
+        cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, nr, hw, hw, 1.0f,
+                    rows.h1, hw, W->shop_mid_w_T, hw, 0.0f, rows.h2, hw);
         for (int r = 0; r < nr; ++r) {
-            float* hr = rows.h2 + (size_t)r * 64;
-            for (int j = 0; j < 64; j += 4) {
+            float* hr = rows.h2 + (size_t)r * (size_t)hw;
+            for (int j = 0; j < hw; j += 4) {
                 vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->shop_mid_b + j)));
             }
         }
         if (W->fast_tanh) {
             const float ob = W->shop_out_b;
             for (int r = 0; r < nr; ++r) {
-                lg[rows.act_idx[r]] = fast_tanh_dot64(rows.h2 + (size_t)r * 64, W->shop_out_w) + ob;
+                lg[rows.act_idx[r]] = fast_tanh_dot_w(rows.h2 + (size_t)r * (size_t)hw, W->shop_out_w, hw) + ob;
             }
         } else {
-            vvtanhf(rows.h2, rows.h2, &n64);
+            vvtanhf(rows.h2, rows.h2, &nhw);
             const float ob = W->shop_out_b;
             for (int r = 0; r < nr; ++r) {
-                lg[rows.act_idx[r]] = neon_dot64(rows.h2 + (size_t)r * 64, W->shop_out_w) + ob;
+                lg[rows.act_idx[r]] = neon_dot_w(rows.h2 + (size_t)r * (size_t)hw, W->shop_out_w, hw) + ob;
             }
         }
     };
@@ -1311,8 +1308,8 @@ static int rollout_forward_amx_chunk(
             int lay;
             int n_valid;
             int half; // > 0 when both Play and Discard active (pm deduplicated across 0..half and half..2*half)
-            alignas(64) float cp_b[8 * 64];
-            alignas(64) float dp_lp[10 * 64];
+            alignas(64) float cp_b[8 * MAX_HEAD_W];
+            alignas(64) float dp_lp[10 * MAX_HEAD_W];
             alignas(64) float pm_half[218 * 16]; // padded to 16 floats for fast aligned NEON load/store
         };
         static thread_local std::unique_ptr<HandPrep[]> prep_cache(new HandPrep[MAX_CHUNK]);
@@ -1358,18 +1355,18 @@ static int rollout_forward_amx_chunk(
                 }
             }
 
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, 64, 15, 1.0f, hc_b, 15, W->s_w_sum, 15, 0.0f, hp.cp_b, 64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, 64, 17, 1.0f, oh, 17, W->s_w_smk, 17, 1.0f, hp.cp_b, 64);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, hw, 15, 1.0f, hc_b, 15, W->s_w_sum, 15, 0.0f, hp.cp_b, hw);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, 8, hw, 17, 1.0f, oh, 17, W->s_w_smk, 17, 1.0f, hp.cp_b, hw);
 
-            alignas(64) float dp_b[64];
-            const float* lpi = out_latent_pi + b * 128;
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 128, 1.0f, W->s_w_lat, 128, lpi, 1, 0.0f, dp_b, 1);
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 17, 1.0f, W->s_w_kept, 17, oh_sum, 1, 1.0f, dp_b, 1);
+            alignas(64) float dp_b[MAX_HEAD_W];
+            const float* lpi = out_latent_pi + (size_t)b * (size_t)tw;
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, tw, 1.0f, W->s_w_lat, tw, lpi, 1, 0.0f, dp_b, 1);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, 17, 1.0f, W->s_w_kept, 17, oh_sum, 1, 1.0f, dp_b, 1);
 
             for (int k = 0; k < 10; ++k) {
-                const float* lb = W->s_lay_bias + k * 64;
-                float* dst = hp.dp_lp + k * 64;
-                for (int j = 0; j < 64; j += 4) {
+                const float* lb = W->s_lay_bias + (size_t)k * (size_t)hw;
+                float* dst = hp.dp_lp + (size_t)k * (size_t)hw;
+                for (int j = 0; j < hw; j += 4) {
                     vst1q_f32(dst + j, vaddq_f32(vld1q_f32(dp_b + j), vld1q_f32(lb + j)));
                 }
             }
@@ -1407,20 +1404,20 @@ static int rollout_forward_amx_chunk(
             const float* p4 = m4 + (size_t)b * menu_stride;
 
             // Unbiased Tree-DP card_sum (whole hand) or direct unbiased card_sum (split solo), shared by both Exact & B2!
-            alignas(64) float base_buf[MAX_SLOT_CHUNK * 64];
+            alignas(64) float base_buf[MAX_SLOT_CHUNK * MAX_HEAD_W];
             if (s0 == 0 && len == half) {
                 const int h = lay >> 2;
                 const int16_t* par = W->combo_parent + (size_t)h * 218;
                 const uint8_t* add = W->combo_added + (size_t)h * 218;
                 for (int s = 0; s < half; ++s) {
-                    const float* cpa = hp.cp_b + (size_t)add[s] * 64;
-                    float* dst = base_buf + (size_t)s * 64;
+                    const float* cpa = hp.cp_b + (size_t)add[s] * (size_t)hw;
+                    float* dst = base_buf + (size_t)s * (size_t)hw;
                     int p = par[s];
                     if (p < 0) {
-                        std::memcpy(dst, cpa, 64 * sizeof(float));
+                        std::memcpy(dst, cpa, (size_t)hw * sizeof(float));
                     } else {
-                        const float* ps = base_buf + (size_t)p * 64;
-                        for (int j = 0; j < 64; j += 16) {
+                        const float* ps = base_buf + (size_t)p * (size_t)hw;
+                        for (int j = 0; j < hw; j += 16) {
                             vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(ps + j +  0), vld1q_f32(cpa + j +  0)));
                             vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(ps + j +  4), vld1q_f32(cpa + j +  4)));
                             vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(ps + j +  8), vld1q_f32(cpa + j +  8)));
@@ -1435,15 +1432,15 @@ static int rollout_forward_amx_chunk(
                     const int s = s0 + k;
                     const int cnt = ccnt_l[s];
                     const uint8_t* ci = cidx_l + s * 5;
-                    const float* cp0 = hp.cp_b + (size_t)ci[0] * 64;
-                    float* dst = base_buf + (size_t)k * 64;
-                    for (int j = 0; j < 64; j += 16) {
+                    const float* cp0 = hp.cp_b + (size_t)ci[0] * (size_t)hw;
+                    float* dst = base_buf + (size_t)k * (size_t)hw;
+                    for (int j = 0; j < hw; j += 16) {
                         float32x4_t a0 = vld1q_f32(cp0 + j +  0);
                         float32x4_t a1 = vld1q_f32(cp0 + j +  4);
                         float32x4_t a2 = vld1q_f32(cp0 + j +  8);
                         float32x4_t a3 = vld1q_f32(cp0 + j + 12);
                         for (int m = 1; m < cnt; ++m) {
-                            const float* cpm = hp.cp_b + (size_t)ci[m] * 64;
+                            const float* cpm = hp.cp_b + (size_t)ci[m] * (size_t)hw;
                             a0 = vaddq_f32(a0, vld1q_f32(cpm + j +  0));
                             a1 = vaddq_f32(a1, vld1q_f32(cpm + j +  4));
                             a2 = vaddq_f32(a2, vld1q_f32(cpm + j +  8));
@@ -1459,10 +1456,10 @@ static int rollout_forward_amx_chunk(
 
             // Single shared pm @ W_max GEMM for Play & Discard!
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                        len, 64, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
-                        W->s_w_pm_menu_T, 64, 1.0f, base_buf, 64);
+                        len, hw, 15, 1.0f, hp.pm_half + (size_t)s0 * 16, 16,
+                        W->s_w_pm_menu_T, hw, 1.0f, base_buf, hw);
 
-            const float* w_menu = W->s_w_pm_menu_T + 15 * 64; // (5, 64)
+            const float* w_menu = W->s_w_pm_menu_T + 15 * hw; // (5, hw)
             const float* w2 = W->s_w2;
             const float sb2 = W->s_b2;
             float* lg = out_logits + (size_t)b * A_DIM;
@@ -1477,7 +1474,7 @@ static int rollout_forward_amx_chunk(
                         float32x4_t acc0 = vdupq_n_f32(0.0f), acc1 = vdupq_n_f32(0.0f);
                         float32x4_t acc2 = vdupq_n_f32(0.0f), acc3 = vdupq_n_f32(0.0f);
                         if (!any_m) {
-                            for (int j = 0; j < 64; j += 16) {
+                            for (int j = 0; j < hw; j += 16) {
                                 float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
                                 float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
                                 float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
@@ -1496,40 +1493,40 @@ static int rollout_forward_amx_chunk(
                         const bool do2 = w_menu_nf || (mv2 != 0.0f);
                         const bool do3 = w_menu_nf || (mv3 != 0.0f);
                         const bool do4 = w_menu_nf || (mv4 != 0.0f);
-                        for (int j = 0; j < 64; j += 16) {
+                        for (int j = 0; j < hw; j += 16) {
                             float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
                             float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
                             float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
                             float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
                             if (do0) {
-                                r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
-                                r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
-                                r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
-                                r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                                r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * hw + j +  0));
+                                r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * hw + j +  4));
+                                r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * hw + j +  8));
+                                r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * hw + j + 12));
                             }
                             if (do1) {
-                                r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
-                                r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
-                                r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
-                                r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                                r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * hw + j +  0));
+                                r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * hw + j +  4));
+                                r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * hw + j +  8));
+                                r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * hw + j + 12));
                             }
                             if (do2) {
-                                r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
-                                r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
-                                r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
-                                r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                                r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * hw + j +  0));
+                                r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * hw + j +  4));
+                                r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * hw + j +  8));
+                                r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * hw + j + 12));
                             }
                             if (do3) {
-                                r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
-                                r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
-                                r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
-                                r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                                r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * hw + j +  0));
+                                r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * hw + j +  4));
+                                r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * hw + j +  8));
+                                r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * hw + j + 12));
                             }
                             if (do4) {
-                                r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
-                                r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
-                                r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
-                                r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                                r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * hw + j +  0));
+                                r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * hw + j +  4));
+                                r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * hw + j +  8));
+                                r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * hw + j + 12));
                             }
                             acc0 = vfmaq_f32(acc0, act_fn(r0), vld1q_f32(w2 + j +  0));
                             acc1 = vfmaq_f32(acc1, act_fn(r1), vld1q_f32(w2 + j +  4));
@@ -1540,11 +1537,11 @@ static int rollout_forward_amx_chunk(
                     };
                     for (int k = 0; k < len; ++k) {
                         const int s = s0 + k;
-                        const float* br = base_buf + (size_t)k * 64;
-                        lg[s] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * 64, s);
+                        const float* br = base_buf + (size_t)k * (size_t)hw;
+                        lg[s] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * (size_t)hw, s);
                         if (both) {
                             const int sd = s + half;
-                            lg[sd] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * 64, sd);
+                            lg[sd] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * (size_t)hw, sd);
                         }
                     }
                 };
@@ -1562,22 +1559,22 @@ static int rollout_forward_amx_chunk(
                 return;
             }
 
-            // A-AMX6: Exact vvtanhf over L1-resident 32-slot strips (8 KB), separate exact dp_lp + sparse menu (Blocker 2 safe!)
+            // A-AMX6: Exact vvtanhf / silu over L1-resident 32-slot strips, separate exact dp_lp + sparse menu (Blocker 2 safe!)
             static constexpr int STRIP = 32;
-            alignas(64) float h_strip[STRIP * 64];
+            alignas(64) float h_strip[STRIP * MAX_HEAD_W];
             auto eval_exact_side = [&](int slot_offset) {
                 for (int st = 0; st < len; st += STRIP) {
                     const int sl = std::min(STRIP, len - st);
                     for (int i = 0; i < sl; ++i) {
                         const int k = st + i;
                         const int slot_idx = s0 + k + slot_offset;
-                        const float* br = base_buf + (size_t)k * 64;
-                        const float* dp = hp.dp_lp + (size_t)bidx_l[slot_idx] * 64;
-                        float* dst = h_strip + (size_t)i * 64;
+                        const float* br = base_buf + (size_t)k * (size_t)hw;
+                        const float* dp = hp.dp_lp + (size_t)bidx_l[slot_idx] * (size_t)hw;
+                        float* dst = h_strip + (size_t)i * (size_t)hw;
                         const float mv0 = p0[slot_idx], mv1 = p1[slot_idx], mv2 = p2[slot_idx], mv3 = p3[slot_idx], mv4 = p4[slot_idx];
                         const bool any_m = w_menu_nf || (mv0 != 0.0f) || (mv1 != 0.0f) || (mv2 != 0.0f) || (mv3 != 0.0f) || (mv4 != 0.0f);
                         if (!any_m) {
-                            for (int j = 0; j < 64; j += 16) {
+                            for (int j = 0; j < hw; j += 16) {
                                 vst1q_f32(dst + j +  0, vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0)));
                                 vst1q_f32(dst + j +  4, vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4)));
                                 vst1q_f32(dst + j +  8, vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8)));
@@ -1591,40 +1588,40 @@ static int rollout_forward_amx_chunk(
                             const bool do2 = w_menu_nf || (mv2 != 0.0f);
                             const bool do3 = w_menu_nf || (mv3 != 0.0f);
                             const bool do4 = w_menu_nf || (mv4 != 0.0f);
-                            for (int j = 0; j < 64; j += 16) {
+                            for (int j = 0; j < hw; j += 16) {
                                 float32x4_t r0 = vaddq_f32(vld1q_f32(br + j +  0), vld1q_f32(dp + j +  0));
                                 float32x4_t r1 = vaddq_f32(vld1q_f32(br + j +  4), vld1q_f32(dp + j +  4));
                                 float32x4_t r2 = vaddq_f32(vld1q_f32(br + j +  8), vld1q_f32(dp + j +  8));
                                 float32x4_t r3 = vaddq_f32(vld1q_f32(br + j + 12), vld1q_f32(dp + j + 12));
                                 if (do0) {
-                                    r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * 64 + j +  0));
-                                    r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * 64 + j +  4));
-                                    r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * 64 + j +  8));
-                                    r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * 64 + j + 12));
+                                    r0 = vfmaq_f32(r0, vm0, vld1q_f32(w_menu + 0 * hw + j +  0));
+                                    r1 = vfmaq_f32(r1, vm0, vld1q_f32(w_menu + 0 * hw + j +  4));
+                                    r2 = vfmaq_f32(r2, vm0, vld1q_f32(w_menu + 0 * hw + j +  8));
+                                    r3 = vfmaq_f32(r3, vm0, vld1q_f32(w_menu + 0 * hw + j + 12));
                                 }
                                 if (do1) {
-                                    r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * 64 + j +  0));
-                                    r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * 64 + j +  4));
-                                    r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * 64 + j +  8));
-                                    r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * 64 + j + 12));
+                                    r0 = vfmaq_f32(r0, vm1, vld1q_f32(w_menu + 1 * hw + j +  0));
+                                    r1 = vfmaq_f32(r1, vm1, vld1q_f32(w_menu + 1 * hw + j +  4));
+                                    r2 = vfmaq_f32(r2, vm1, vld1q_f32(w_menu + 1 * hw + j +  8));
+                                    r3 = vfmaq_f32(r3, vm1, vld1q_f32(w_menu + 1 * hw + j + 12));
                                 }
                                 if (do2) {
-                                    r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * 64 + j +  0));
-                                    r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * 64 + j +  4));
-                                    r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * 64 + j +  8));
-                                    r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * 64 + j + 12));
+                                    r0 = vfmaq_f32(r0, vm2, vld1q_f32(w_menu + 2 * hw + j +  0));
+                                    r1 = vfmaq_f32(r1, vm2, vld1q_f32(w_menu + 2 * hw + j +  4));
+                                    r2 = vfmaq_f32(r2, vm2, vld1q_f32(w_menu + 2 * hw + j +  8));
+                                    r3 = vfmaq_f32(r3, vm2, vld1q_f32(w_menu + 2 * hw + j + 12));
                                 }
                                 if (do3) {
-                                    r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * 64 + j +  0));
-                                    r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * 64 + j +  4));
-                                    r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * 64 + j +  8));
-                                    r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * 64 + j + 12));
+                                    r0 = vfmaq_f32(r0, vm3, vld1q_f32(w_menu + 3 * hw + j +  0));
+                                    r1 = vfmaq_f32(r1, vm3, vld1q_f32(w_menu + 3 * hw + j +  4));
+                                    r2 = vfmaq_f32(r2, vm3, vld1q_f32(w_menu + 3 * hw + j +  8));
+                                    r3 = vfmaq_f32(r3, vm3, vld1q_f32(w_menu + 3 * hw + j + 12));
                                 }
                                 if (do4) {
-                                    r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * 64 + j +  0));
-                                    r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * 64 + j +  4));
-                                    r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * 64 + j +  8));
-                                    r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * 64 + j + 12));
+                                    r0 = vfmaq_f32(r0, vm4, vld1q_f32(w_menu + 4 * hw + j +  0));
+                                    r1 = vfmaq_f32(r1, vm4, vld1q_f32(w_menu + 4 * hw + j +  4));
+                                    r2 = vfmaq_f32(r2, vm4, vld1q_f32(w_menu + 4 * hw + j +  8));
+                                    r3 = vfmaq_f32(r3, vm4, vld1q_f32(w_menu + 4 * hw + j + 12));
                                 }
                                 vst1q_f32(dst + j +  0, r0);
                                 vst1q_f32(dst + j +  4, r1);
@@ -1633,12 +1630,12 @@ static int rollout_forward_amx_chunk(
                             }
                         }
                     }
-                    int n_el = sl * 64;
+                    int n_el = sl * hw;
                     if (W->slot_act == 4) silu_inplace(h_strip, n_el);
                     else vvtanhf(h_strip, h_strip, &n_el);
                     for (int i = 0; i < sl; ++i) {
                         const int slot_idx = s0 + st + i + slot_offset;
-                        lg[slot_idx] += neon_dot64(h_strip + (size_t)i * 64, w2) + sb2;
+                        lg[slot_idx] += neon_dot_w(h_strip + (size_t)i * (size_t)hw, w2, hw) + sb2;
                     }
                 }
             };
@@ -1677,9 +1674,9 @@ static int rollout_forward_amx_chunk(
     // 5b. Move head (--joker-moves): runs after shop_head / -1e8 fill, overwrites move_refs action indices.
     if (W->has_move_head && move_jokers != nullptr && move_refs != nullptr) {
         alignas(64) float xm[MOVE_REFS_N * MOVE_ROW_IN_W];
-        alignas(64) float ctx_m[64];
-        alignas(64) float h1_m[MOVE_REFS_N * 64];
-        alignas(64) float h2_m[MOVE_REFS_N * 64];
+        alignas(64) float ctx_m[MAX_HEAD_W];
+        alignas(64) float h1_m[MOVE_REFS_N * MAX_HEAD_W];
+        alignas(64) float h2_m[MOVE_REFS_N * MAX_HEAD_W];
         alignas(64) float z_m[MOVE_REFS_N];
         int act_m[MOVE_REFS_N];
         for (int b = 0; b < B; ++b) {
@@ -1726,29 +1723,29 @@ static int rollout_forward_amx_chunk(
                 ++nm;
             }
             if (nm == 0) continue;
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, 64, 128, 1.0f,
-                        W->move_ctx_w, 128, out_latent_pi + b * 128, 1, 0.0f, ctx_m, 1);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, 64, MOVE_ROW_IN_W, 1.0f,
-                        xm, MOVE_ROW_IN_W, W->move_row_w, MOVE_ROW_IN_W, 0.0f, h1_m, 64);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, tw, 1.0f,
+                        W->move_ctx_w, tw, out_latent_pi + (size_t)b * (size_t)tw, 1, 0.0f, ctx_m, 1);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, hw, MOVE_ROW_IN_W, 1.0f,
+                        xm, MOVE_ROW_IN_W, W->move_row_w, MOVE_ROW_IN_W, 0.0f, h1_m, hw);
             for (int r = 0; r < nm; ++r) {
-                float* hr = h1_m + r * 64;
-                for (int j = 0; j < 64; j += 4) {
+                float* hr = h1_m + (size_t)r * (size_t)hw;
+                for (int j = 0; j < hw; j += 4) {
                     float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->move_row_b + j), vld1q_f32(ctx_m + j)));
                     vst1q_f32(hr + j, v);
                 }
             }
-            int n64 = nm * 64;
-            vvtanhf(h1_m, h1_m, &n64);
-            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, 64, 64, 1.0f,
-                        h1_m, 64, W->move_mid_w, 64, 0.0f, h2_m, 64);
+            int nhw = nm * hw;
+            vvtanhf(h1_m, h1_m, &nhw);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nm, hw, hw, 1.0f,
+                        h1_m, hw, W->move_mid_w, hw, 0.0f, h2_m, hw);
             for (int r = 0; r < nm; ++r) {
-                float* hr = h2_m + r * 64;
-                for (int j = 0; j < 64; j += 4) {
+                float* hr = h2_m + (size_t)r * (size_t)hw;
+                for (int j = 0; j < hw; j += 4) {
                     vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->move_mid_b + j)));
                 }
             }
-            vvtanhf(h2_m, h2_m, &n64);
-            cblas_sgemv(CblasRowMajor, CblasNoTrans, nm, 64, 1.0f, h2_m, 64, W->move_out_w, 1, 0.0f, z_m, 1);
+            vvtanhf(h2_m, h2_m, &nhw);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, nm, hw, 1.0f, h2_m, hw, W->move_out_w, 1, 0.0f, z_m, 1);
             const float mob = W->move_out_b;
             for (int r = 0; r < nm; ++r) {
                 lg[act_m[r]] = z_m[r] + mob;
@@ -1878,7 +1875,7 @@ extern "C" int rollout_forward_amx(
             u_rand + off,
             use_gcd,
             out_values + off,
-            out_latent_pi + (size_t)off * 128,
+            out_latent_pi + (size_t)off * (size_t)W->trunk_w,
             out_logits + (size_t)off * A_DIM,
             out_actions + off,
             out_log_probs + off
@@ -2156,7 +2153,7 @@ extern "C" int rollout_forward_amx_from_slabs_range(
             u_rand + off,
             use_gcd,
             out_values + off,
-            out_latent_pi + (size_t)off * 128,
+            out_latent_pi + (size_t)off * (size_t)W->trunk_w,
             out_logits + (size_t)off * A_DIM,
             out_actions + off,
             out_log_probs + off
@@ -2363,13 +2360,19 @@ extern "C" int predict_values_amx(
     }
     const int d_vf = W->d_vf;
     const int d_vff = W->d_vf_flat;
+    const int tw = W->trunk_w;
+    const int tw_half = tw / 2;
+    const int hw = W->head_w;
+    if (tw <= 0 || tw > MAX_TRUNK_W || (tw & 31) != 0 || hw <= 0 || hw > MAX_HEAD_W || (hw & 15) != 0) {
+        return AMX_NONFINITE;
+    }
     for (int off = 0; off < B; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, B - off);
         alignas(64) float vf_in_stack[MAX_CHUNK * 2048];
         std::vector<float> vf_in_heap;
         float* vf_in = (d_vf <= 2048) ? vf_in_stack : (vf_in_heap.resize((size_t)cb * (size_t)d_vf), vf_in_heap.data());
-        alignas(64) float h_vf1[MAX_CHUNK * 128];
-        alignas(64) float h_vf2[MAX_CHUNK * 128];
+        alignas(64) float h_vf1[MAX_CHUNK * MAX_TRUNK_W];
+        alignas(64) float h_vf2[MAX_CHUNK * MAX_TRUNK_W];
 
         uint8_t shop_mask[MAX_CHUNK];
         int n_shop = 0;
@@ -2396,7 +2399,7 @@ extern "C" int predict_values_amx(
                 );
                 shop_critic(W, rows, dst + d_vff);
             } else {
-                std::memset(dst + d_vff, 0, 128 * sizeof(float));
+                std::memset(dst + d_vff, 0, (size_t)(2 * hw) * sizeof(float));
             }
             float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             int n_j = std::min(std::max((int)std::lrintf(entity_cnt[gb * 5 + 1]), 0), 8);
@@ -2406,7 +2409,7 @@ extern "C" int predict_values_amx(
                 const float* e = W->vf_key_emb + kid * 8;
                 for (int k = 0; k < 8; ++k) jemb[k] += e[k];
             }
-            std::memcpy(dst + d_vff + 128, jemb, 8 * sizeof(float));
+            std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
             neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
         });
 
@@ -2415,31 +2418,31 @@ extern "C" int predict_values_amx(
         const bool use_pack4 = (cb == 4 && d_vf <= 2048);
         if (use_pack4) interleave4(d_vf, vf_in, pv_packed_vf4);
         pool_for(2, use_gcd, [&](int half_i) {
-            const int col_off = half_i * 64;
+            const int col_off = half_i * tw_half;
             const float* w_half = (half_i == 0) ? W->vf_lin1_w_T0 : W->vf_lin1_w_T1;
             if (use_pack4) {
                 cblas_sgemm(CblasRowMajor, CblasTrans, CblasNoTrans,
-                            4, 64, d_vf, 1.0f, p_vf4, 4, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+                            4, tw_half, d_vf, 1.0f, p_vf4, 4, w_half, tw_half, 0.0f, h_vf1 + col_off, tw);
             } else {
                 cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                            cb, 64, d_vf, 1.0f, vf_in, d_vf, w_half, 64, 0.0f, h_vf1 + col_off, 128);
+                            cb, tw_half, d_vf, 1.0f, vf_in, d_vf, w_half, tw_half, 0.0f, h_vf1 + col_off, tw);
             }
             for (int b = 0; b < cb; ++b) {
-                float* h = h_vf1 + b * 128 + col_off;
-                for (int j = 0; j < 64; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + col_off + j)));
-                silu_inplace(h, 64);
+                float* h = h_vf1 + (size_t)b * (size_t)tw + col_off;
+                for (int j = 0; j < tw_half; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin1_b + col_off + j)));
+                silu_inplace(h, tw_half);
             }
         });
         cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans,
-                    cb, 128, 128, 1.0f, h_vf1, 128, W->vf_lin2_w_T, 128, 0.0f, h_vf2, 128);
+                    cb, tw, tw, 1.0f, h_vf1, tw, W->vf_lin2_w_T, tw, 0.0f, h_vf2, tw);
         for (int b = 0; b < cb; ++b) {
-            float* h = h_vf2 + b * 128;
-            for (int j = 0; j < 128; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin2_b + j)));
+            float* h = h_vf2 + (size_t)b * (size_t)tw;
+            for (int j = 0; j < tw; j += 4) vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_lin2_b + j)));
         }
-        silu_inplace(h_vf2, cb * 128);
+        silu_inplace(h_vf2, cb * tw);
         int status = 0;
         for (int b = 0; b < cb; ++b) {
-            float v = W->val_b + neon_dot128(h_vf2 + b * 128, W->val_w);
+            float v = W->val_b + neon_dot_w(h_vf2 + (size_t)b * (size_t)tw, W->val_w, tw);
             out_values[off + b] = v;
             if (!std::isfinite(v)) status = AMX_NONFINITE;
         }

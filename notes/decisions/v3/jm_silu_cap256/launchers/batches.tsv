@@ -1,0 +1,1 @@
+0	jm_silu_200m_cap256	jm200_cap256	1 2 3	200000000	--ent-coef 0.030 --ent-schedule linear --ent-final 0.005 --schedule-steps 200000000 --ent-schedule-steps 100000000 --joker-moves --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95 --trunk-width 256 --head-width 128 --keep-ckpt-at 100000000 150000000

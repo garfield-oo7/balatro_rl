@@ -221,7 +221,7 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
@@ -430,35 +430,41 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
     if pg0.get("amsgrad", False) or pg0.get("maximize", False):
         return False
 
-    # Architecture checks matching exact canonical V3Policy
+    # Architecture checks matching canonical V3Policy (128/64 default or 256/128 widened)
     pnet = policy.mlp_extractor.policy_net
     vnet = policy.mlp_extractor.value_net
     if not (
         isinstance(pnet, nn.Sequential) and len(pnet) == 5
         and isinstance(pnet[0], nn.LayerNorm)
-        and isinstance(pnet[1], nn.Linear) and pnet[1].out_features == 128
+        and isinstance(pnet[1], nn.Linear)
         and isinstance(pnet[2], nn.SiLU)
-        and isinstance(pnet[3], nn.Linear) and pnet[3].in_features == 128 and pnet[3].out_features == 128
+        and isinstance(pnet[3], nn.Linear)
         and isinstance(pnet[4], nn.SiLU)
     ):
+        return False
+    tw = int(pnet[1].out_features)
+    hw = int(getattr(policy, "head_width", 64))
+    if tw not in v3_policy.SUPPORTED_TRUNK_WIDTHS or hw not in v3_policy.SUPPORTED_HEAD_WIDTHS:
+        return False
+    if not (pnet[3].in_features == tw and pnet[3].out_features == tw):
         return False
     if not (
         isinstance(vnet, nn.Sequential) and len(vnet) == 5
         and isinstance(vnet[0], nn.LayerNorm)
-        and isinstance(vnet[1], nn.Linear) and vnet[1].out_features == 128
+        and isinstance(vnet[1], nn.Linear) and vnet[1].out_features == tw
         and isinstance(vnet[2], nn.SiLU)
-        and isinstance(vnet[3], nn.Linear) and vnet[3].in_features == 128 and vnet[3].out_features == 128
+        and isinstance(vnet[3], nn.Linear) and vnet[3].in_features == tw and vnet[3].out_features == tw
         and isinstance(vnet[4], nn.SiLU)
     ):
         return False
-    if not (isinstance(policy.value_net, nn.Linear) and policy.value_net.in_features == 128 and policy.value_net.out_features == 1):
+    if not (isinstance(policy.value_net, nn.Linear) and policy.value_net.in_features == tw and policy.value_net.out_features == 1):
         return False
-    if not (isinstance(policy.action_net, nn.Linear) and policy.action_net.in_features == 128 and policy.action_net.out_features == 2304):
+    if not (isinstance(policy.action_net, nn.Linear) and policy.action_net.in_features == tw and policy.action_net.out_features == 2304):
         return False
     if not (
-        isinstance(policy.slot_head[0], nn.Linear) and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
+        isinstance(policy.slot_head[0], nn.Linear) and policy.slot_head[0].in_features == 72 + tw and policy.slot_head[0].out_features == hw
         and slot_head.is_supported_slot_act(policy.slot_head[1])
-        and isinstance(policy.slot_head[2], nn.Linear) and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
+        and isinstance(policy.slot_head[2], nn.Linear) and policy.slot_head[2].in_features == hw and policy.slot_head[2].out_features == 1
     ):
         return False
     if len(policy.menu_keys) != 5:
@@ -491,10 +497,10 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
             "pending" not in sp or tuple(sp["pending"].shape) != (16,)
             or "move_jokers" not in sp or tuple(sp["move_jokers"].shape) != (16, 15)
             or "move_refs" not in sp or tuple(sp["move_refs"].shape) != (32, 5)
-            or not (isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == 64)
-            or not (isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == 128 and policy.move_ctx.out_features == 64 and policy.move_ctx.bias is None)
-            or not (isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == 64 and policy.move_mid.out_features == 64)
-            or not (isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == 64 and policy.move_out.out_features == 1)
+            or not (isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == hw)
+            or not (isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == tw and policy.move_ctx.out_features == hw and policy.move_ctx.bias is None)
+            or not (isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == hw and policy.move_mid.out_features == hw)
+            or not (isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == hw and policy.move_out.out_features == 1)
         ):
             return False
     for mk in policy.menu_keys:
@@ -503,18 +509,18 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
     if (
         vf_ext.vf_key_emb.embedding_dim != 8 or vf_ext.vf_key_emb.padding_idx != 0
         or vf_ext.vf_key_emb.num_embeddings != policy.n_keys + 1
-        or not (isinstance(vf_ext.vf_shop_row, nn.Linear) and vf_ext.vf_shop_row.in_features == 115 and vf_ext.vf_shop_row.out_features == 64)
+        or not (isinstance(vf_ext.vf_shop_row, nn.Linear) and vf_ext.vf_shop_row.in_features == 115 and vf_ext.vf_shop_row.out_features == hw)
         or not getattr(policy, "offers", False)
         or policy.key_emb.embedding_dim != 8 or policy.key_emb.padding_idx != 0
         or policy.key_emb.num_embeddings != policy.n_keys + 1
         or not (isinstance(policy.shop_offer, nn.Linear) and policy.shop_offer.in_features == 16 and policy.shop_offer.out_features == 16)
-        or not (isinstance(policy.shop_ctx, nn.Linear) and policy.shop_ctx.in_features == 551 and policy.shop_ctx.out_features == 64 and policy.shop_ctx.bias is None)
-        or not (isinstance(policy.shop_row, nn.Linear) and policy.shop_row.in_features == 115 and policy.shop_row.out_features == 64)
-        or not (isinstance(policy.shop_mid, nn.Linear) and policy.shop_mid.in_features == 64 and policy.shop_mid.out_features == 64)
-        or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == 64 and policy.shop_out.out_features == 1)
+        or not (isinstance(policy.shop_ctx, nn.Linear) and policy.shop_ctx.in_features == tw + 423 and policy.shop_ctx.out_features == hw and policy.shop_ctx.bias is None)
+        or not (isinstance(policy.shop_row, nn.Linear) and policy.shop_row.in_features == 115 and policy.shop_row.out_features == hw)
+        or not (isinstance(policy.shop_mid, nn.Linear) and policy.shop_mid.in_features == hw and policy.shop_mid.out_features == hw)
+        or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == hw and policy.shop_out.out_features == 1)
     ):
         return False
-    expected_d_vf = 1071 if joker_moves else 1055
+    expected_d_vf = (935 if joker_moves else 919) + 2 * hw + 8
     if vnet[0].normalized_shape != (expected_d_vf,):
         return False
     return True
@@ -574,8 +580,10 @@ class V3MetalTrainer:
         self.perm_cpu, self.inv_perm_cpu, self.d_pi_act = _metal_pi_permutation(cpu_policy)
         self._vf_perm_np, self._vf_inv_perm_np, self._vf_is_ident = _metal_vf_permutation(cpu_policy)
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
+        self.trunk_w = int(cpu_policy.mlp_extractor.policy_net[1].out_features)
+        self.head_w = int(getattr(cpu_policy, "head_width", 64))
         self.d_vf_flat = 935 if self.has_move_head else 919
-        self.d_vf = 1071 if self.has_move_head else 1055
+        self.d_vf = self.d_vf_flat + 2 * self.head_w + 8
         self.n_keys = cpu_policy.n_keys
         self.vf_keys = tuple(k for k in cpu_policy.vf_features_extractor.flat_keys if k != "pending")
         self.menu_keys = tuple(cpu_policy.menu_keys)
@@ -588,7 +596,7 @@ class V3MetalTrainer:
         vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
-            268, 1 if self.has_move_head else 0, pi_eps, vf_eps,
+            268, 1 if self.has_move_head else 0, self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
         if not self._handle:
@@ -706,7 +714,7 @@ class V3MetalTrainer:
             w_zero = self._slice_view(flat, P_PI_LIN1_W_ZERO)
             self.lib.metal_trainer_unpermute_rows(
                 w_act.ctypes.data, w_zero.ctypes.data, dst_np.ctypes.data,
-                self._perm_i32.ctypes.data, 128, self.d_pi_act, self.d_pi,
+                self._perm_i32.ctypes.data, self.trunk_w, self.d_pi_act, self.d_pi,
             )
         elif sl == P_PI_LIN1_W_ZERO:
             return

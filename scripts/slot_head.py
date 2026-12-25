@@ -315,18 +315,21 @@ def slot_features(hc: th.Tensor, sel: th.Tensor, in_hand: th.Tensor) -> th.Tenso
 
 
 class SlotHeadPolicy(ScoredMenuPolicy):
-    def __init__(self, *args: Any, slot_act: str = "tanh", **kwargs: Any) -> None:
+    def __init__(self, *args: Any, slot_act: str = "tanh", head_width: int = HIDDEN, **kwargs: Any) -> None:
         if slot_act not in SLOT_ACTS:
             raise ValueError(f"slot_act {slot_act!r} not in {SLOT_ACTS}")
+        if not isinstance(head_width, int) or isinstance(head_width, bool) or head_width <= 0:
+            raise ValueError(f"head_width must be a positive int, got {head_width!r}")
         super().__init__(*args, **kwargs)
         if not self.discard:
             raise ValueError("SlotHeadPolicy needs the run10 encoding (honest and discard menus: five menu channels)")
         self.slot_act = slot_act
+        self.head_width = int(head_width)
         latent = self.mlp_extractor.latent_dim_pi
         self.slot_head = th.nn.Sequential(
-            th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys) + latent, HIDDEN),
+            th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys) + latent, self.head_width),
             make_slot_act(slot_act),
-            th.nn.Linear(HIDDEN, 1),
+            th.nn.Linear(self.head_width, 1),
         )
         th.nn.init.zeros_(self.slot_head[-1].weight)
         th.nn.init.zeros_(self.slot_head[-1].bias)

@@ -49,7 +49,7 @@ _KEPT_AREAS = frozenset({"jokers", "consumables", "shop_jokers", "shop_vouchers"
 
 class _FastTrunkWeightsC(ctypes.Structure):
     _fields_ = [
-        ("d_pi", ctypes.c_int), ("d_act", ctypes.c_int), ("ln_eps", ctypes.c_float),
+        ("d_pi", ctypes.c_int), ("d_act", ctypes.c_int), ("trunk_w", ctypes.c_int), ("ln_eps", ctypes.c_float),
         ("ln_w", ctypes.c_void_p), ("ln_b", ctypes.c_void_p),
         ("w1_act", ctypes.c_void_p), ("u_tail", ctypes.c_void_p), ("b1_eff", ctypes.c_void_p),
         ("w2", ctypes.c_void_p), ("b2", ctypes.c_void_p),
@@ -60,6 +60,7 @@ class _FastShopWeightsC(ctypes.Structure):
     _fields_ = [
         ("n_keys", ctypes.c_int), ("key_col", ctypes.c_int), ("ncards_col", ctypes.c_int),
         ("ctx_dim", ctypes.c_int), ("row_in_dim", ctypes.c_int),
+        ("trunk_w", ctypes.c_int), ("head_w", ctypes.c_int),
         ("key_emb", ctypes.c_void_p),
         ("w_off", ctypes.c_void_p), ("b_off", ctypes.c_void_p),
         ("w_ctx", ctypes.c_void_p),
@@ -71,7 +72,7 @@ class _FastShopWeightsC(ctypes.Structure):
 
 class _NonShopWeightsC(ctypes.Structure):
     _fields_ = [
-        ("n_actions", ctypes.c_int),
+        ("n_actions", ctypes.c_int), ("trunk_w", ctypes.c_int), ("head_w", ctypes.c_int),
         ("act_w", ctypes.c_void_p), ("act_b", ctypes.c_void_p), ("menu_w", ctypes.c_void_p),
         ("act_w_l2", ctypes.c_void_p), ("act_b_abs", ctypes.c_void_p),
         ("max_act_w_l2", ctypes.c_float), ("max_act_b_abs", ctypes.c_float),
@@ -193,25 +194,31 @@ def can_use_eval_amx(model: Any) -> bool:
     if not (
         isinstance(pnet, nn.Sequential) and len(pnet) == 5
         and isinstance(pnet[0], nn.LayerNorm)
-        and isinstance(pnet[1], nn.Linear) and pnet[1].out_features == 128
+        and isinstance(pnet[1], nn.Linear)
         and isinstance(pnet[2], nn.SiLU)
-        and isinstance(pnet[3], nn.Linear) and pnet[3].in_features == 128 and pnet[3].out_features == 128
+        and isinstance(pnet[3], nn.Linear)
         and isinstance(pnet[4], nn.SiLU)
     ):
         return False
-    if not (isinstance(pol.action_net, nn.Linear) and pol.action_net.in_features == 128 and pol.action_net.out_features == 2304):
+    tw = int(pnet[1].out_features)
+    hw = int(getattr(pol, "head_width", 64))
+    if tw not in v3_policy.SUPPORTED_TRUNK_WIDTHS or hw not in v3_policy.SUPPORTED_HEAD_WIDTHS:
+        return False
+    if not (pnet[3].in_features == tw and pnet[3].out_features == tw):
+        return False
+    if not (isinstance(pol.action_net, nn.Linear) and pol.action_net.in_features == tw and pol.action_net.out_features == 2304):
         return False
     if not (
-        isinstance(pol.slot_head[0], nn.Linear) and pol.slot_head[0].in_features == 200 and pol.slot_head[0].out_features == 64
+        isinstance(pol.slot_head[0], nn.Linear) and pol.slot_head[0].in_features == 72 + tw and pol.slot_head[0].out_features == hw
         and slot_head.is_supported_slot_act(pol.slot_head[1])
-        and isinstance(pol.slot_head[2], nn.Linear) and pol.slot_head[2].in_features == 64 and pol.slot_head[2].out_features == 1
+        and isinstance(pol.slot_head[2], nn.Linear) and pol.slot_head[2].in_features == hw and pol.slot_head[2].out_features == 1
     ):
         return False
     if not (
-        pol.shop_ctx.in_features == 551 and pol.shop_ctx.out_features == 64 and pol.shop_ctx.bias is None
-        and pol.shop_row.in_features == 115 and pol.shop_row.out_features == 64
-        and pol.shop_mid.in_features == 64 and pol.shop_mid.out_features == 64
-        and pol.shop_out.in_features == 64 and pol.shop_out.out_features == 1
+        pol.shop_ctx.in_features == 423 + tw and pol.shop_ctx.out_features == hw and pol.shop_ctx.bias is None
+        and pol.shop_row.in_features == 115 and pol.shop_row.out_features == hw
+        and pol.shop_mid.in_features == hw and pol.shop_mid.out_features == hw
+        and pol.shop_out.in_features == hw and pol.shop_out.out_features == 1
         and pol.shop_offer.in_features == 16 and pol.shop_offer.out_features == 16
         and pol.key_emb.embedding_dim == 8
     ):
@@ -233,10 +240,10 @@ def can_use_eval_amx(model: Any) -> bool:
             "pending" not in sp or tuple(sp["pending"].shape) != (16,)
             or "move_jokers" not in sp or tuple(sp["move_jokers"].shape) != (16, 15)
             or "move_refs" not in sp or tuple(sp["move_refs"].shape) != (32, 5)
-            or not (isinstance(pol.move_row, nn.Linear) and pol.move_row.in_features == 83 and pol.move_row.out_features == 64)
-            or not (isinstance(pol.move_ctx, nn.Linear) and pol.move_ctx.in_features == 128 and pol.move_ctx.out_features == 64 and pol.move_ctx.bias is None)
-            or not (isinstance(pol.move_mid, nn.Linear) and pol.move_mid.in_features == 64 and pol.move_mid.out_features == 64)
-            or not (isinstance(pol.move_out, nn.Linear) and pol.move_out.in_features == 64 and pol.move_out.out_features == 1)
+            or not (isinstance(pol.move_row, nn.Linear) and pol.move_row.in_features == 83 and pol.move_row.out_features == hw)
+            or not (isinstance(pol.move_ctx, nn.Linear) and pol.move_ctx.in_features == tw and pol.move_ctx.out_features == hw and pol.move_ctx.bias is None)
+            or not (isinstance(pol.move_mid, nn.Linear) and pol.move_mid.in_features == hw and pol.move_mid.out_features == hw)
+            or not (isinstance(pol.move_out, nn.Linear) and pol.move_out.in_features == hw and pol.move_out.out_features == 1)
         ):
             return False
     return True
@@ -292,10 +299,12 @@ class AMXEvalActor:
             off += sz
             act_off += w
         self.d_act = act_off
+        self.trunk_w = int(pol.mlp_extractor.latent_dim_pi)
+        self.head_w = int(getattr(pol, "head_width", 64))
         self._active_idx = th.tensor(active_idx, dtype=th.long)
         self._tail_idx = th.tensor(tail_idx, dtype=th.long)
         self.active_np = np.empty(self.d_act, dtype=np.float32)
-        self.fast_latent_np = np.empty(128, dtype=np.float32)
+        self.fast_latent_np = np.empty(self.trunk_w, dtype=np.float32)
 
         _, kind = slot_head.layout_tables()
         card_idx, sel_cnt, _ = slot_head._fast_layout_tables()
@@ -364,6 +373,8 @@ class AMXEvalActor:
         ]
         W = self.W
         W.n_actions = 2304
+        W.trunk_w = self.trunk_w
+        W.head_w = self.head_w
         W.act_w = act_w.data_ptr()
         W.act_b = act_b.data_ptr()
         W.menu_w = menu_w.data_ptr()
@@ -412,7 +423,7 @@ class AMXEvalActor:
                 u_tail = (w1_tail_d @ ln_w_full[self._tail_idx].double()).to(th.float32).contiguous()
                 b1_eff = (b1_full.double() + (w1_tail_d @ ln_b_full[self._tail_idx].double())).to(th.float32).contiguous()
             else:
-                u_tail = th.zeros(128, dtype=th.float32)
+                u_tail = th.zeros(self.trunk_w, dtype=th.float32)
                 b1_eff = b1_full.contiguous()
             w2 = fc2.weight.detach().contiguous()
             b2 = fc2.bias.detach().contiguous()
@@ -434,6 +445,7 @@ class AMXEvalActor:
             T = self.T
             T.d_pi = self.d_pi
             T.d_act = self.d_act
+            T.trunk_w = self.trunk_w
             T.ln_eps = float(ln.eps)
             T.ln_w = ln_w_act.data_ptr()
             T.ln_b = ln_b_act.data_ptr()
@@ -449,6 +461,8 @@ class AMXEvalActor:
             S.ncards_col = int(shop_view.NCARDS)
             S.ctx_dim = int(pol.shop_ctx.in_features)
             S.row_in_dim = int(pol.shop_row.in_features)
+            S.trunk_w = self.trunk_w
+            S.head_w = self.head_w
             S.key_emb = key_emb.data_ptr()
             S.w_off = w_off.data_ptr()
             S.b_off = b_off.data_ptr()

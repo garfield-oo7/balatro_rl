@@ -587,6 +587,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
+    p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
+                   help="v3: actor and critic trunk width for the 2-layer SiLU MLP (128 or 256; absent: 128)")
+    p.add_argument("--head-width", type=int, choices=(64, 128), default=argparse.SUPPRESS,
+                   help="v3: hidden width of slot_head, shop_head, move_head, and critic vf_shop_row (64 or 128; absent: 64)")
     p.add_argument("--jm-substep-gamma", type=float, default=argparse.SUPPRESS,
                    help="v3 --joker-moves: GAE gamma on move sub-steps in (0, 1] (absent: 1.0)")
     p.add_argument("--jm-substep-lambda", type=float, default=argparse.SUPPRESS,
@@ -628,7 +632,8 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "slot_act", "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
+           "hand_cap", "joker_moves", "slot_act", "trunk_width", "head_width",
+           "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
@@ -712,6 +717,10 @@ def check_v3_args(p, args) -> None:
         p.error("--jm-substep-lambda must be finite in (0, 1]")
     if hasattr(args, "slot_act") and args.policy != "v3":
         p.error(f"--slot-act is only supported with --policy v3 (not --policy {args.policy})")
+    if (hasattr(args, "trunk_width") or hasattr(args, "head_width")) and args.policy != "v3":
+        p.error(f"--trunk-width and --head-width are only supported with --policy v3 (not --policy {args.policy})")
+    if hasattr(args, "trunk_width") and args.net_arch:
+        p.error("--trunk-width cannot be combined with --net-arch")
     if (args.n_envs * args.n_steps) % args.batch_size:
         p.error(f"--policy v3: n_envs x n_steps = {args.n_envs * args.n_steps} is not a multiple of --batch-size "
                 f"{args.batch_size} (SB3 would train on a short tail batch)")
@@ -917,6 +926,13 @@ def check_effective_v3(model, args, sched) -> dict:
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
         want["slot_act"] = getattr(args, "slot_act", "tanh")
+        if hasattr(args, "head_width") or int(getattr(model.policy, "head_width", 64)) != 64:
+            have["head_width"] = int(getattr(model.policy, "head_width", 64))
+            want["head_width"] = int(getattr(args, "head_width", 64))
+            if int(getattr(model.policy.vf_features_extractor, "vf_row", 64)) != have["head_width"]:
+                raise SystemExit(
+                    f"--policy v3: critic vf_row {model.policy.vf_features_extractor.vf_row} != head_width {have['head_width']}"
+                )
     bad = {k: (want[k], have[k]) for k in want if want[k] != have[k]}
     if bad:
         raise SystemExit(f"--policy {args.policy}: the model or env differs from the flags and manifest (want, have): {bad}")
@@ -1073,6 +1089,11 @@ def policy_kwargs_of(args) -> dict:
         kw["menu_w_init"] = float(args.menu_init)
     if hasattr(args, "slot_act"):
         kw["slot_act"] = args.slot_act
+    if hasattr(args, "trunk_width"):
+        tw = int(args.trunk_width)
+        kw["net_arch"] = [tw, tw]
+    if hasattr(args, "head_width"):
+        kw["head_width"] = int(args.head_width)
     return kw
 
 
@@ -1399,6 +1420,10 @@ def main() -> None:
                                             for m in (*map(importlib.import_module, policy_modules), v3t)}}
         if checkpoints.updates is None:
             manifest["v3"].update(ckpt_first_update=checkpoints.first, ckpt_every_steps=checkpoints.every)
+        if hasattr(args, "trunk_width"):
+            manifest["v3"]["trunk_width"] = int(args.trunk_width)
+        if hasattr(args, "head_width"):
+            manifest["v3"]["head_width"] = int(args.head_width)
         if joker_moves_on(args):
             import v3_policy
             manifest["v3"].update(joker_moves_ent_mask=True, joker_moves_real_steps=True,
@@ -1434,6 +1459,10 @@ def main() -> None:
         buf_kw["microbatch_size"] = v3_mb
         buf_kw["mps_hybrid"] = v3_want_mps if start else False
         buf_kw["amx_actor"] = v3_want_amx if start else False
+        if hasattr(args, "trunk_width"):
+            manifest["v3"]["trunk_width"] = int(args.trunk_width)
+        if hasattr(args, "head_width"):
+            manifest["v3"]["head_width"] = int(args.head_width)
         if joker_moves_on(args):
             buf_kw["substep_gamma"] = jm_substep_gamma(args)
             buf_kw["substep_lambda"] = jm_substep_lambda(args)
