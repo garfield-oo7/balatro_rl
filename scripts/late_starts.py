@@ -24,9 +24,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import numpy as np
-from stable_baselines3.common.vec_env import VecEnvWrapper
-
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 LAYER_VERSION = 1
@@ -101,12 +98,14 @@ def bank_sha256(bank_dir: str | Path) -> str:
 
 
 def _stack(rows: list[dict]) -> dict:
+    import numpy as np
     return {k: np.stack([r[k] for r in rows]) for k in rows[0]}
 
 
 def record(model_path: str, copy: int, games: int, out: str, n_envs: int = 16, first: int = 0) -> dict:
     """Copy K's greedy games on bank deals; one entry per game that reaches an Ante 4+ blind select (bank.jsonl rows;
     rows with `actions: null` are games without one). Resumes after the last recorded j."""
+    import numpy as np
     import balatro_native as bn
     from sb3_contrib import MaskablePPO
     d = Path(out)
@@ -169,86 +168,92 @@ def record(model_path: str, copy: int, games: int, out: str, n_envs: int = 16, f
 
 # --------------------------------------------------------------------------- the training layer
 
-class LateStartLayer(VecEnvWrapper):
-    """Around a NativeVecEnv: after an episode ends (the vector already autoreset the env), with probability `frac`
-    the fresh game is replaced by the next unused bank entry (replayed). Logs every late start and episode end."""
+# Only callers importing the training layer need SB3. The command line uses the
+# bank and report functions directly.
+if __name__ != "__main__":
+    import numpy as np
+    from stable_baselines3.common.vec_env import VecEnvWrapper
 
-    def __init__(self, venv, bank_dir: str | Path, frac: float, train_seed: int, log_path: str | Path,
-                 env_flags: dict | None = None):
-        super().__init__(venv)
-        self.meta, self.bank = load_bank(bank_dir)
-        if env_flags is not None and env_flags != self.meta["env_flags"]:
-            raise SystemExit(f"--late-starts: the trainer's env flags {env_flags} differ from the bank's {self.meta['env_flags']}")
-        self.bank_dir, self.frac, self.train_seed = str(bank_dir), float(frac), int(train_seed)
-        self.log_path = Path(log_path)
-        used = []
-        if self.log_path.exists():                       # a recovery: never reuse an entry
-            used = [r["bank_index"] for r in map(json.loads, open(self.log_path)) if r.get("event") == "late_start"]
-        self.cursor = max(used) + 1 if used else 0
-        self.counters = [0] * self.num_envs
-        self._late = [False] * self.num_envs
-        self._steps = [0] * self.num_envs
-        self.total_steps = self.late_steps = 0
-        self._n_wait = 0
+    class LateStartLayer(VecEnvWrapper):
+        """Around a NativeVecEnv: after an episode ends (the vector already autoreset the env), with probability `frac`
+        the fresh game is replaced by the next unused bank entry (replayed). Logs every late start and episode end."""
 
-    def config(self) -> dict:
-        return {"layer_version": LAYER_VERSION, "bank": self.bank_dir, "bank_sha256": self.meta["bank_sha256"],
-                "bank_entries": len(self.bank), "frac": self.frac, "train_seed": self.train_seed,
-                "start_cursor": self.cursor, "module_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+        def __init__(self, venv, bank_dir: str | Path, frac: float, train_seed: int, log_path: str | Path,
+                     env_flags: dict | None = None):
+            super().__init__(venv)
+            self.meta, self.bank = load_bank(bank_dir)
+            if env_flags is not None and env_flags != self.meta["env_flags"]:
+                raise SystemExit(f"--late-starts: the trainer's env flags {env_flags} differ from the bank's {self.meta['env_flags']}")
+            self.bank_dir, self.frac, self.train_seed = str(bank_dir), float(frac), int(train_seed)
+            self.log_path = Path(log_path)
+            used = []
+            if self.log_path.exists():                       # a recovery: never reuse an entry
+                used = [r["bank_index"] for r in map(json.loads, open(self.log_path)) if r.get("event") == "late_start"]
+            self.cursor = max(used) + 1 if used else 0
+            self.counters = [0] * self.num_envs
+            self._late = [False] * self.num_envs
+            self._steps = [0] * self.num_envs
+            self.total_steps = self.late_steps = 0
+            self._n_wait = 0
 
-    def _log(self, row: dict) -> None:
-        with open(self.log_path, "a") as f:
-            f.write(json.dumps(row) + "\n")
+        def config(self) -> dict:
+            return {"layer_version": LAYER_VERSION, "bank": self.bank_dir, "bank_sha256": self.meta["bank_sha256"],
+                    "bank_entries": len(self.bank), "frac": self.frac, "train_seed": self.train_seed,
+                    "start_cursor": self.cursor, "module_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
-    def _start(self, i: int, obs: dict) -> None:
-        n = self.counters[i]
-        self.counters[i] += 1
-        self._late[i], self._steps[i] = False, 0
-        if not late_draw(self.train_seed, i, n, self.frac):
-            return
-        if self.cursor >= len(self.bank):
-            raise RuntimeError(f"late-start bank exhausted ({len(self.bank)} entries): stop rule (plan section 7)")
-        e = self.bank[self.cursor]
-        self._log({"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
-                   "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])})   # consumed before use (Sol r1 note 7)
-        self.cursor += 1
-        o, info = restore(self.venv, i, e)
-        for k in obs:
-            obs[k][i] = o[k]
-        if hasattr(self.venv, "reset_infos"):
-            self.venv.reset_infos[i] = info
-        self._late[i] = True
+        def _log(self, row: dict) -> None:
+            with open(self.log_path, "a") as f:
+                f.write(json.dumps(row) + "\n")
 
-    def reset(self):
-        obs = self.venv.reset()
-        for i in range(self.num_envs):
-            self._start(i, obs)
-        return obs
+        def _start(self, i: int, obs: dict) -> None:
+            n = self.counters[i]
+            self.counters[i] += 1
+            self._late[i], self._steps[i] = False, 0
+            if not late_draw(self.train_seed, i, n, self.frac):
+                return
+            if self.cursor >= len(self.bank):
+                raise RuntimeError(f"late-start bank exhausted ({len(self.bank)} entries): stop rule (plan section 7)")
+            e = self.bank[self.cursor]
+            self._log({"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
+                       "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])})   # consumed before use (Sol r1 note 7)
+            self.cursor += 1
+            o, info = restore(self.venv, i, e)
+            for k in obs:
+                obs[k][i] = o[k]
+            if hasattr(self.venv, "reset_infos"):
+                self.venv.reset_infos[i] = info
+            self._late[i] = True
 
-    def step_async(self, actions: np.ndarray) -> None:
-        self.venv.step_async(actions)
-
-    def step_wait(self):
-        obs, rew, dones, infos = self.venv.step_wait()
-        for i in range(self.num_envs):
-            self._steps[i] += 1
-            self.total_steps += 1
-            self.late_steps += int(self._late[i])
-            if dones[i]:
-                infos[i]["late/started_late"] = int(self._late[i])
-                self._log({"event": "episode_end", "env": i, "episode": self.counters[i] - 1, "late": self._late[i],
-                           "policy_steps": self._steps[i], "blinds": infos[i].get("run/blinds_beaten")})
+        def reset(self):
+            obs = self.venv.reset()
+            for i in range(self.num_envs):
                 self._start(i, obs)
-        self._n_wait += 1
-        if self._n_wait % 1000 == 0:
-            self._log({"event": "totals", "total_steps": self.total_steps, "late_steps": self.late_steps,
-                       "cursor": self.cursor})
-        return obs, rew, dones, infos
+            return obs
 
-    def close(self) -> None:
-        self._log({"event": "totals", "total_steps": self.total_steps, "late_steps": self.late_steps, "cursor": self.cursor,
-                   "final": True})
-        self.venv.close()
+        def step_async(self, actions: np.ndarray) -> None:
+            self.venv.step_async(actions)
+
+        def step_wait(self):
+            obs, rew, dones, infos = self.venv.step_wait()
+            for i in range(self.num_envs):
+                self._steps[i] += 1
+                self.total_steps += 1
+                self.late_steps += int(self._late[i])
+                if dones[i]:
+                    infos[i]["late/started_late"] = int(self._late[i])
+                    self._log({"event": "episode_end", "env": i, "episode": self.counters[i] - 1, "late": self._late[i],
+                               "policy_steps": self._steps[i], "blinds": infos[i].get("run/blinds_beaten")})
+                    self._start(i, obs)
+            self._n_wait += 1
+            if self._n_wait % 1000 == 0:
+                self._log({"event": "totals", "total_steps": self.total_steps, "late_steps": self.late_steps,
+                           "cursor": self.cursor})
+            return obs, rew, dones, infos
+
+        def close(self) -> None:
+            self._log({"event": "totals", "total_steps": self.total_steps, "late_steps": self.late_steps, "cursor": self.cursor,
+                       "final": True})
+            self.venv.close()
 
 
 def exposure(log_paths: list[str]) -> dict:
@@ -269,6 +274,7 @@ def exposure(log_paths: list[str]) -> dict:
 # --------------------------------------------------------------------------- the exact-replay test
 
 def _digest(o: dict) -> str:
+    import numpy as np
     h = hashlib.sha256()
     for k in sorted(o):
         h.update(k.encode())
@@ -280,6 +286,7 @@ def replaytest(model_path: str, deals: list[int]) -> list[dict]:
     """For each deal: env A plays greedily to the end; a bank entry is cut at its first Ante 4+ blind select; env B
     (env 1 of another vector, dirtied by a few steps of another deal) is restored by `restore` and continues with A's
     actions. Hash, observation, reward, terminated/truncated and mask must equal A's at every step."""
+    import numpy as np
     from sb3_contrib import MaskablePPO
     import balatro_native as bn
     model = MaskablePPO.load(model_path, device="cpu")

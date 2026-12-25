@@ -14,17 +14,13 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import sys
 import time
 from collections import deque
 from pathlib import Path
 
-import numpy as np
-# SB3 / torch are imported inside the functions that use them (the env workers re-import this file as __mp_main__).
-
-import sys
-
+# Keep training imports local. Env workers re-import this file as __mp_main__.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from balatro_wrappers import RunWrapper, make_base_env  # noqa: E402
 
 
 def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, full_combos: bool = True, hand_features: bool = False,
@@ -33,6 +29,8 @@ def make_env(index: int, reward_shaping: bool, max_steps: int, wrapped: bool, fu
     # Each worker needs its own seed_prefix, otherwise all workers play identical runs. run10 (audit item 9):
     # --seed-in-prefix puts the training seed in it too, so different seeds are dealt different games.
     def _init():
+        from balatro_wrappers import RunWrapper, make_base_env
+
         base = make_base_env(max_steps=max_steps, seed_prefix=f"{seed_prefix}{index}",
                              reward_shaping=reward_shaping, full_combos=full_combos, actions=actions)
         if not wrapped:
@@ -92,6 +90,7 @@ def preload_forkserver(start_method: str = "forkserver") -> None:
 
 def stats_callback(window: int = 200, dead_end_log: Path | None = None, diag_interval: int = 0):
     """BalatroStatsCallback, built here so SB3 is imported only when training (see the import note)."""
+    import numpy as np
     from stable_baselines3.common.callbacks import BaseCallback
 
     from v3_callbacks import rollout_callback
@@ -1230,11 +1229,15 @@ def main() -> None:
         os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
         os.environ.setdefault("OMP_NUM_THREADS", "1")
 
+    # Resume only checks an existing directory. Defer creation until the imports succeed.
+    out = output_dir(args) if args.resume else None
+
     from sb3_contrib import MaskablePPO
     from stable_baselines3.common.callbacks import CheckpointCallback
     from stable_baselines3.common.vec_env import DummyVecEnv, SubprocVecEnv
 
-    out = output_dir(args)  # runs/jackdaw_<version>/<name>/: --resume needs it, a new run or --init-from refuses it
+    if out is None:
+        out = output_dir(args)
 
     # Wrapped (default): our reward + idle masking; jackdaw's own reward is ignored.
     # Raw: jackdaw's env untouched, with its shaped (or sparse) reward.
