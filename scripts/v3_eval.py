@@ -521,7 +521,7 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
     arm = one_arm(s["arm"] for s in specs)
     pin(out, pin_doc(specs, block, n, joker_order, fast_amx=bool(fast_amx)))
     jobs = [(s["name"], n, offset) for s in specs]
-    src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")},
+    src = {s["name"]: {**{k: s[k] for k in ("model", "model_sha256", "flags", "trained_obs_version")},
                        "joker_order": bool(joker_order), "batch_size": int(batch_size),
                        "fast_amx": bool(fast_amx)}
            for s in specs}
