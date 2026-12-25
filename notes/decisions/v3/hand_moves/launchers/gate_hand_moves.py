@@ -83,16 +83,18 @@ def parse_log_metrics(log_path: Path) -> dict[str, float]:
             blocks = [b for b in blocks if b["time/total_timesteps"] < t0]
         blocks.extend(file_blocks)
     blocks.sort(key=lambda b: b["time/total_timesteps"])
-    m_vals = [b["move/substep_share"] for b in blocks if "move/substep_share" in b]
-    h_vals = [b["hand_move/substep_share"] for b in blocks if "hand_move/substep_share" in b]
-    msh5 = sum(m_vals[-5:]) / len(m_vals[-5:]) if m_vals else float("nan")
-    hsh5 = sum(h_vals[-5:]) / len(h_vals[-5:]) if h_vals else float("nan")
-    comb = [
-        b.get("move/substep_share", 0.0) + b.get("hand_move/substep_share", 0.0)
-        for b in blocks
-        if "move/substep_share" in b or "hand_move/substep_share" in b
+    paired_blocks = [
+        b for b in blocks if "move/substep_share" in b and "hand_move/substep_share" in b
     ]
-    csh5 = sum(comb[-5:]) / len(comb[-5:]) if comb else float("nan")
+    if len(paired_blocks) >= 5:
+        last5 = paired_blocks[-5:]
+        msh5 = sum(b["move/substep_share"] for b in last5) / 5.0
+        hsh5 = sum(b["hand_move/substep_share"] for b in last5) / 5.0
+        csh5 = sum(b["move/substep_share"] + b["hand_move/substep_share"] for b in last5) / 5.0
+    else:
+        msh5 = float("nan")
+        hsh5 = float("nan")
+        csh5 = float("nan")
     h150_vals = [
         -b["train/entropy_loss"]
         for b in blocks
@@ -191,12 +193,21 @@ def evaluate_gate(job_dir: Path, out_path: Path, validated_summary_fn=None, blin
         msh5 = lm["last5_move_substep_share"]
         hsh5 = lm["last5_hand_move_substep_share"]
         csh5 = lm["last5_combined_substep_share"]
-        jm = c.get("joker_moves") or {}
-        hm = c.get("hand_moves") or {}
-        moves_g = float(jm.get("moves_per_game", 0.0))
-        cap_hits_g = float(jm.get("cap_hits_total", 0)) / max(1, int(c["games"]))
-        hmoves_g = float(hm.get("moves_per_game", 0.0))
-        hcap_hits_g = float(hm.get("cap_hits_total", 0)) / max(1, int(c["games"]))
+        jm = c.get("joker_moves")
+        hm = c.get("hand_moves")
+        n_games = int(c["games"])
+        if isinstance(jm, dict) and "moves_per_game" in jm and "cap_hits_total" in jm and n_games > 0:
+            moves_g = float(jm["moves_per_game"])
+            cap_hits_g = float(jm["cap_hits_total"]) / n_games
+        else:
+            moves_g = float("nan")
+            cap_hits_g = float("nan")
+        if isinstance(hm, dict) and "moves_per_game" in hm and "cap_hits_total" in hm and n_games > 0:
+            hmoves_g = float(hm["moves_per_game"])
+            hcap_hits_g = float(hm["cap_hits_total"]) / n_games
+        else:
+            hmoves_g = float("nan")
+            hcap_hits_g = float("nan")
         wr = float(c["win_rate"])
         bs = blind_stats.get(name)
         lost_ex = float(bs["mean_lost_blind_extra_steps"]) if bs is not None else float("nan")
@@ -204,24 +215,35 @@ def evaluate_gate(job_dir: Path, out_path: Path, validated_summary_fn=None, blin
             tot_lost_blinds += int(bs.get("lost_blinds", 0))
             tot_lost_extra += float(bs.get("sum_lost_blind_extra_steps", 0.0))
         ok_lost = math.isfinite(lost_ex) and lost_ex < LOST_BLIND_EXTRA_STEPS_CEILING
-        ok_fidget = math.isfinite(csh5) and csh5 < 0.25 and cap_hits_g < 1.0 and hcap_hits_g < 1.0 and ok_lost
-        ok_mv = moves_g >= 1.0
+        ok_fidget = (
+            math.isfinite(msh5)
+            and math.isfinite(hsh5)
+            and math.isfinite(csh5)
+            and csh5 < 0.25
+            and math.isfinite(cap_hits_g)
+            and cap_hits_g < 1.0
+            and math.isfinite(hcap_hits_g)
+            and hcap_hits_g < 1.0
+            and ok_lost
+        )
+        ok_mv = math.isfinite(moves_g) and moves_g >= 1.0
         no_lost_stall &= ok_lost
         no_fidget &= ok_fidget
         all_ge_35 &= (wr >= 0.35)
         if ok_mv:
             active_moves += 1
+        hm_d = hm if isinstance(hm, dict) else {}
         copies[f"s{k}"] = {
             "final_zip": final_ok,
             "win_rate": wr,
-            "joker_moves_per_game": moves_g,
-            "joker_cap_hits_per_game": cap_hits_g,
-            "hand_moves_per_game": hmoves_g,
-            "hand_cap_hits_per_game": hcap_hits_g,
-            "hand_plays_after_move_per_game": float(hm.get("plays_after_move_per_game", 0.0)),
-            "hand_play_order_changed_per_game": float(hm.get("play_order_changed_per_game", 0.0)),
-            "hand_held_order_changed_per_game": float(hm.get("held_order_changed_per_game", 0.0)),
-            "hand_score_improved_plays_per_game": float(hm.get("score_improved_plays_per_game", 0.0)),
+            "joker_moves_per_game": moves_g if math.isfinite(moves_g) else None,
+            "joker_cap_hits_per_game": cap_hits_g if math.isfinite(cap_hits_g) else None,
+            "hand_moves_per_game": hmoves_g if math.isfinite(hmoves_g) else None,
+            "hand_cap_hits_per_game": hcap_hits_g if math.isfinite(hcap_hits_g) else None,
+            "hand_plays_after_move_per_game": float(hm_d.get("plays_after_move_per_game", 0.0)) if hm_d else None,
+            "hand_play_order_changed_per_game": float(hm_d.get("play_order_changed_per_game", 0.0)) if hm_d else None,
+            "hand_held_order_changed_per_game": float(hm_d.get("held_order_changed_per_game", 0.0)) if hm_d else None,
+            "hand_score_improved_plays_per_game": float(hm_d.get("score_improved_plays_per_game", 0.0)) if hm_d else None,
             "mean_lost_blind_extra_steps": round(lost_ex, 3) if math.isfinite(lost_ex) else None,
             "train_last5_move_substep_share": round(msh5, 4) if math.isfinite(msh5) else None,
             "train_last5_hand_move_substep_share": round(hsh5, 4) if math.isfinite(hsh5) else None,

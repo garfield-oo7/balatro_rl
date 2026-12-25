@@ -51,6 +51,6 @@ Without `MoveCard`, the agent cannot reorder cards in hand before playing (or in
 - **Parameter delta:** `+22,977` parameters (`+1.05%`) vs `ent100_200m` (`18,817` head + `4,160` trunk for `hand_pending (16,)`).
 - **Live 3-copy benchmark on M5 Pro (exact production flags, Metal 4 NA, exact SiLU, `3 × 131,072` steps):**
   - Wall time `21 s` (`11,621 / 11,541 / 9,743` steps/s including startup; steady-state aggregate `~33,000` steps/s -> full `3 × 200M` projected `~2.3–2.6 h`), max RSS `1,219 MiB` (`1.19 GiB` / copy), initial `p_hand_move = 0.0008–0.0014`, `hand_move/substep_share = 0.0022–0.0037`.
-- **Native extension SHA-256 (`_native.abi3.so`):** `38912d0c59efb54944f16c5191152349cf1d58ae71f32561e23d33ac3c128d63`.
+- **Native extension SHA-256 (`_native.abi3.so`):** `e24633d4c6fcf18b2b9000e06dd268715090af31a641f7d4b818e650bdb8ee89`.
 - **Extended overnight window (owner-approved 26 Dec 2026):** Training `--stop-at 08:15` local IST (`10:45 SGT`), `guard.sh` hard cutoff `11:00 SGT` (`08:30 IST`), AC power logged via `pmset -g batt`, free disk `~179 GiB` vs `~17 GB` expected checkpoint footprint (`guard.sh` `30 GiB` cap).
 - **Job-copy isolation:** Built `_native.abi3.so` copied into `/Users/garfield007/personal_projects/balatro_rl/jobs/v3_hand_moves/run/native/python/balatro_native/_native.abi3.so`; `train_batch.sh`, `eval_batch.sh`, and `chain.sh` export `PYTHONPATH="$J/run/native/python"` and pre-flight verify that `balatro_native._native.__file__` resolves to that isolated path and accepts `joker_moves=True, hand_moves=True`.

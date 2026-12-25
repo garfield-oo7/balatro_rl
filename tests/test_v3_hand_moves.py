@@ -1160,3 +1160,121 @@ def test_recorders_v3_eval_and_cli_resume_smoke(tmp_path, monkeypatch):
     )
     assert r2.returncode == 0, f"CLI --resume failed:\nSTDOUT:\n{r2.stdout}\nSTDERR:\n{r2.stderr}"
     assert (out_dir / "final.zip").is_file()
+
+
+def test_py_vec_mark_all_dirty_clears_shop_cards():
+    """Astra Blocker #1 regression: RolloutBufferBinding.mark_all_dirty() must set bit 2 (store 3) so
+    shop_cards populated during hand_moves=True SelectingHand are zeroed when reset/written at BlindSelect."""
+    venv = v3_train.RecordingNativeVecEnv(
+        ["TRAIN1x0"], **{**V3_BASE, "hand_moves": True, "joker_moves": True, "threads": 1}
+    )
+    try:
+        buf = v3_buffer.V3RolloutBuffer(
+            4, venv.observation_space, venv.action_space, device="cpu", n_envs=1,
+            substep_gamma=0.997, substep_lambda=0.95,
+        )
+        raw_r = np.zeros(1, dtype=np.float32)
+        dones = np.zeros(1, dtype=np.bool_)
+        substeps = np.zeros(1, dtype=np.uint8)
+        binding = venv._vec.bind_rollout_buffer(
+            buf.observations, buf.action_masks, raw_r, dones, 4, v3_buffer.MENU_PREFIX_LEN, substeps
+        )
+        venv.reset()
+        # Advance to SelectingHand so hand has 8 cards and shop_cards is populated at slot pos=0
+        a_sel = next(
+            i for i, t in enumerate(venv._vec.table_tuples_one(0))
+            if t[0] == ACTION_SELECT_BLIND and venv.action_masks()[0, i]
+        )
+        venv.step(np.array([a_sel], dtype=np.int64))
+        venv._vec.copy_current_into(binding, 0)
+        assert float(np.abs(buf.observations["shop_cards"][0, 0]).max()) > 0.0
+
+        # Simulate rollout fallback invalidation + reset back to BlindSelect (hand is empty -> shop_cards must be 0!)
+        binding.mark_all_dirty()
+        venv.reset()
+        venv._vec.copy_current_into(binding, 0)
+        assert float(np.abs(buf.observations["shop_cards"][0, 0]).max()) == 0.0, (
+            "Stale shop_cards remained after mark_all_dirty() + reset to BlindSelect!"
+        )
+    finally:
+        venv.close()
+
+
+def test_gate_hand_moves_rejects_missing_evidence(tmp_path):
+    """Astra Blocker #3 regression: gate_hand_moves.py must FAIL when hand_move/substep_share (<5 paired blocks)
+    or eval hand_moves cap_hits_total are missing."""
+    import importlib.util
+
+    gate_path = ROOT / "notes/decisions/v3/hand_moves/launchers/gate_hand_moves.py"
+    spec = importlib.util.spec_from_file_location("gate_hand_moves", gate_path)
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+
+    job = tmp_path / "job"
+    eval_dir = job / "run/eval/v3_hand_moves_s1-3_hand_moves_200m_dev"
+    eval_dir.mkdir(parents=True)
+    eval_dir.with_suffix(".VALID").write_text("ok\n")
+    log_dir = job / "run/logs/hand_moves_200m"
+    log_dir.mkdir(parents=True)
+    for k in (1, 2, 3):
+        rd = job / f"run/runs/jackdaw_1.3.0/v3_hand_moves_s{k}"
+        rd.mkdir(parents=True)
+        (rd / "final.zip").write_bytes(b"zip")
+
+    def _write_logs(include_hm: bool, n_blocks: int = 5):
+        for k in (1, 2, 3):
+            lines = []
+            for b in range(n_blocks):
+                ts = (b + 1) * 30_000_000
+                lines += [
+                    "--------------------------------",
+                    "| move/                  |       |",
+                    "|    substep_share       | 0.02  |",
+                ]
+                if include_hm:
+                    lines += [
+                        "| hand_move/             |       |",
+                        "|    substep_share       | 0.03  |",
+                    ]
+                lines += [
+                    "| balatro/               |       |",
+                    "|    sells_per_game      | 3.5   |",
+                    "| time/                  |       |",
+                    f"|    total_timesteps     | {ts} |",
+                    "| train/                 |       |",
+                    "|    entropy_loss        | -1.2  |",
+                    "--------------------------------",
+                ]
+            (log_dir / f"v3_hand_moves_s{k}.log").write_text("\n".join(lines) + "\n")
+
+    def _summary(include_hm: bool):
+        copies = {}
+        for k in (1, 2, 3):
+            c = {"games": 1000, "win_rate": 0.42, "joker_moves": {"moves_per_game": 3.0, "cap_hits_total": 0}}
+            if include_hm:
+                c["hand_moves"] = {"moves_per_game": 2.0, "cap_hits_total": 0}
+            copies[f"v3_hand_moves_s{k}"] = c
+        return {"copies": copies, "pooled": {"win_rate": 0.42}}
+
+    blinds = lambda _d: {f"v3_hand_moves_s{k}": {"lost_blinds": 500, "sum_lost_blind_extra_steps": 500.0, "mean_lost_blind_extra_steps": 1.0} for k in (1, 2, 3)}
+    out = tmp_path / "gate.json"
+
+    # Case 1: missing hand_move/substep_share in logs -> MUST FAIL (rc=1)
+    _write_logs(include_hm=False, n_blocks=6)
+    rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True), blind_stats_fn=blinds)
+    assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL"
+
+    # Case 2: fewer than 5 paired blocks -> MUST FAIL (rc=1)
+    _write_logs(include_hm=True, n_blocks=4)
+    rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True), blind_stats_fn=blinds)
+    assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL"
+
+    # Case 3: missing eval hand_moves block -> MUST FAIL (rc=1)
+    _write_logs(include_hm=True, n_blocks=5)
+    rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(False), blind_stats_fn=blinds)
+    assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL"
+
+    # Case 4: complete valid evidence -> PASS_NEW_RECORD (rc=0)
+    rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True), blind_stats_fn=blinds)
+    assert rc == 0 and json.loads(out.read_text())["verdict"] == "PASS_NEW_RECORD"
+

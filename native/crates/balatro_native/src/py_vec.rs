@@ -306,7 +306,7 @@ impl PyRolloutBinding {
     fn mark_all_dirty(&self) {
         let full_menu = self.inner.menu_len.min(usize::from(u16::MAX)) as u16;
         for flag in &self.inner.shop_slot_dirty {
-            flag.store(1, Ordering::Relaxed);
+            flag.store(3, Ordering::Relaxed);
         }
         for flag in &self.inner.menu_slot_dirty {
             flag.store(full_menu, Ordering::Relaxed);

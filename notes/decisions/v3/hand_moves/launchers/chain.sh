@@ -66,12 +66,15 @@ run_one_batch() {
   ARM=$(echo "$ROW" | cut -f3); SEEDS=$(echo "$ROW" | cut -f4); STEPS=$(echo "$ROW" | cut -f5); EXTRA=$(echo "$ROW" | cut -f6)
   RUN="v3_${ARM}"
   first_s=${SEEDS%% *}; last_s=${SEEDS##* }
+  local eval_valid eval_100m_valid eval_150m_valid
   eval_valid="run/eval/${RUN}_s${first_s}-${last_s}_${B}_dev.VALID"
+  eval_100m_valid="run/eval/${RUN}_s${first_s}-${last_s}_${B}_100m_dev.VALID"
+  eval_150m_valid="run/eval/${RUN}_s${first_s}-${last_s}_${B}_150m_dev.VALID"
 
   if [ -f "status/$B" ]; then
     local st; st=$(cat "status/$B")
-    if echo "$st" | grep -q "eval_rc=0" && [ -f "$eval_valid" ]; then
-      log "SKIP $B (validated status: $st)"; return 0
+    if echo "$st" | grep -q "eval_rc=0" && [ -f "$eval_valid" ] && [ -f "$eval_100m_valid" ] && [ -f "$eval_150m_valid" ]; then
+      log "SKIP $B (validated status incl. 100m/150m milestones: $st)"; return 0
     fi
     log "PREVIOUS STATUS FOR $B WAS NOT VALIDATED ($st); stopping safely"; return 1
   fi
@@ -124,12 +127,13 @@ run_one_batch() {
     state "EVAL $idx $B"
     bash eval_batch.sh "$B" < /dev/null; erc=$?
     if [ "$erc" -eq 98 ]; then
-      state "PAUSED_WINDOW in eval_batch.sh $idx $B"
+      state "PAUSED_WINDOW in eval_batch.sh $idx $B (resumable next window)"
+      row "P$idx eval/milestones deferred at window cutoff" "eval_batch.sh $B" "deferred at SGT $(TZ=Asia/Singapore date +%H:%M); resumable next window"
       return 98
     fi
     echo "trained ${mins}m eval_rc=$erc" > "status/$B"
-    row "E$idx batch $B finished + V3_DEV eval" "train_batch.sh $B; eval_batch.sh $B" "train ${mins} min; eval rc=$erc ($(grep "EVAL_DONE $B" run/logs/supervisor.log | tail -1 | cut -d' ' -f3-))"
-    if [ "$erc" -eq 0 ] && [ -f "$eval_valid" ]; then
+    row "E$idx batch $B finished + V3_DEV eval (final+100m+150m)" "train_batch.sh $B; eval_batch.sh $B" "train ${mins} min; eval rc=$erc ($(grep "EVAL_DONE $B" run/logs/supervisor.log | tail -1 | cut -d' ' -f3-))"
+    if [ "$erc" -eq 0 ] && [ -f "$eval_valid" ] && [ -f "$eval_100m_valid" ] && [ -f "$eval_150m_valid" ]; then
       return 0
     fi
     state "EVAL_FAILED $idx $B (erc=$erc)"
