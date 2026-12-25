@@ -47,8 +47,10 @@ MENU_KEYS = ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_r
 REF_KEYS = ("shop_base", "shop_cards", "shop_refs")
 MOVE_ROW_KEYS = ("move_jokers", "move_refs")
 ROW_KEYS = REF_KEYS + ("shop_actions",) + MOVE_ROW_KEYS    # row keys: read by heads/critic pooling, never flattened
-VF_ROW = 64                         # width of one encoded shop row in the critic
+VF_ROW = 64                         # default width of one encoded shop row in the critic
 NET_ARCH = [128, 128]
+SUPPORTED_TRUNK_WIDTHS = (128, 256)
+SUPPORTED_HEAD_WIDTHS = (64, 128)
 
 
 def is_reference(space: gym.spaces.Dict) -> bool:
@@ -218,26 +220,29 @@ def _jm_effective_entropy(
 class V3CriticExtractor(BaseFeaturesExtractor):
     """The critic's input (module docstring): flat keys, pooled shop rows (sum, max), pooled held-joker embeddings."""
 
-    def __init__(self, observation_space: gym.spaces.Dict) -> None:
+    def __init__(self, observation_space: gym.spaces.Dict, vf_row: int = VF_ROW) -> None:
         from jackdaw.env.observation import NUM_CENTER_KEYS
+        if not isinstance(vf_row, int) or isinstance(vf_row, bool) or vf_row <= 0:
+            raise ValueError(f"vf_row must be a positive int, got {vf_row!r}")
         sp = observation_space.spaces
         flat_keys = [k for k in sp if k not in MENU_KEYS and k not in ROW_KEYS]
         flat = sum(int(th.tensor(sp[k].shape).prod()) for k in flat_keys)
-        super().__init__(observation_space, flat + 2 * VF_ROW + EMB)
+        self.vf_row = int(vf_row)
+        super().__init__(observation_space, flat + 2 * self.vf_row + EMB)
         self.flat_keys = flat_keys
         self.n_keys = NUM_CENTER_KEYS
         self.vf_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
-        self.vf_shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + EMB, VF_ROW)
+        self.vf_shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + EMB, self.vf_row)
         self._precomputed_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
 
     def pool_rows(self, obs: dict, n: int) -> tuple[th.Tensor, th.Tensor]:
-        """(n, VF_ROW) sum and max of the encoded populated rows per decision; zeros where a decision has none
+        """(n, vf_row) sum and max of the encoded populated rows per decision; zeros where a decision has none
         (SiLU dips below 0, so an empty max is zero by construction, not by clamping)."""
         rows_tuple = self._precomputed_rows
         self._precomputed_rows = None
         b, _, rows = shop_rows(obs) if rows_tuple is None else rows_tuple
         h = F.silu(self.vf_shop_row(key_inputs(rows, self.vf_key_emb)))
-        zero = h.new_zeros(n, VF_ROW)
+        zero = h.new_zeros(n, self.vf_row)
         total = zero.index_add(0, b, h)
         top = zero.scatter_reduce(0, b.unsqueeze(1).expand_as(h), h, "amax", include_self=False)
         return total, top
@@ -280,27 +285,31 @@ class V3Trunk(th.nn.Module):
 
 
 class V3Policy(ShopHeadPolicy):
-    def __init__(self, *args: Any, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, head_width: int = HIDDEN, **kwargs: Any) -> None:
         if kwargs.get("share_features_extractor", False):
             raise ValueError("V3Policy's critic has its own features extractor (share_features_extractor=False)")
         if kwargs.get("sell_rule") is not None:
             raise ValueError("V3Policy plays every decision itself: no sell_rule")
+        if not isinstance(head_width, int) or isinstance(head_width, bool) or head_width <= 0:
+            raise ValueError(f"head_width must be a positive int, got {head_width!r}")
+        self._init_head_width = int(head_width)
         kwargs["share_features_extractor"] = False
         kwargs.setdefault("offers", True)
         kwargs.setdefault("net_arch", list(NET_ARCH))
         kwargs.setdefault("activation_fn", th.nn.SiLU)
         kwargs.setdefault("features_extractor_class", V3ActorExtractor)
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, head_width=head_width, **kwargs)
         self.reference = is_reference(self.observation_space)
         if self.swaps:
             raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
         self.joker_moves = "move_refs" in self.observation_space.spaces
         if self.joker_moves:
             latent = self.mlp_extractor.latent_dim_pi
-            self.move_row = th.nn.Linear(MOVE_ROW_IN_W, HIDDEN)
-            self.move_ctx = th.nn.Linear(latent, HIDDEN, bias=False)
-            self.move_mid = th.nn.Linear(HIDDEN, HIDDEN)
-            self.move_out = th.nn.Linear(HIDDEN, 1)
+            hw = self.head_width
+            self.move_row = th.nn.Linear(MOVE_ROW_IN_W, hw)
+            self.move_ctx = th.nn.Linear(latent, hw, bias=False)
+            self.move_mid = th.nn.Linear(hw, hw)
+            self.move_out = th.nn.Linear(hw, 1)
             th.nn.init.zeros_(self.move_out.weight)
             th.nn.init.zeros_(self.move_out.bias)
             self.optimizer = self.optimizer_class(
@@ -380,7 +389,7 @@ class V3Policy(ShopHeadPolicy):
 
     def _build_mlp_extractor(self) -> None:
         # runs inside ActorCriticPolicy._build, before action_net, value_net, the ortho init and the optimizer
-        self.vf_features_extractor = V3CriticExtractor(self.observation_space)
+        self.vf_features_extractor = V3CriticExtractor(self.observation_space, vf_row=self._init_head_width)
         self.mlp_extractor = V3Trunk(self.features_dim, self.vf_features_extractor.features_dim, self.net_arch,
                                      self.activation_fn)
 

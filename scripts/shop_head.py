@@ -73,11 +73,11 @@ class ShopFreeExtractor(CombinedExtractor):
 
 
 class ShopHeadPolicy(SlotHeadPolicy):
-    def __init__(self, *args: Any, offers: bool = False, sell_rule: str | None = None, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, offers: bool = False, sell_rule: str | None = None, head_width: int = HIDDEN, **kwargs: Any) -> None:
         if sell_rule not in SELL_RULES:
             raise ValueError(f"sell_rule {sell_rule!r} not in {SELL_RULES}")
         kwargs.setdefault("features_extractor_class", ShopFreeExtractor)
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, head_width=head_width, **kwargs)
         self.offers = offers
         self.sell_rule = sell_rule
         self.sell_rule_changed = 0
@@ -85,14 +85,15 @@ class ShopHeadPolicy(SlotHeadPolicy):
         self.n_keys = NUM_CENTER_KEYS
         sp = self.observation_space.spaces
         latent = self.mlp_extractor.latent_dim_pi
+        hw = self.head_width
         ctx = latent + sp["global"].shape[0] + int(th.tensor(sp["joker"].shape).prod()) + int(th.tensor(sp["consumable"].shape).prod()) + EMB + (2 * OFFER if offers else 0)
         n_rows, width = self._shop_row_shape()
         self.key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
         # the row width comes from the space: 62 for every model before shop08, 63 with the SWAP column (shop08r)
-        self.shop_row = th.nn.Linear(width - 1 + EMB, HIDDEN)
-        self.shop_ctx = th.nn.Linear(ctx, HIDDEN, bias=False)
-        self.shop_mid = th.nn.Linear(HIDDEN, HIDDEN)
-        self.shop_out = th.nn.Linear(HIDDEN, 1)
+        self.shop_row = th.nn.Linear(width - 1 + EMB, hw)
+        self.shop_ctx = th.nn.Linear(ctx, hw, bias=False)
+        self.shop_mid = th.nn.Linear(hw, hw)
+        self.shop_out = th.nn.Linear(hw, 1)
         th.nn.init.zeros_(self.shop_out.weight)
         th.nn.init.zeros_(self.shop_out.bias)
         if offers:

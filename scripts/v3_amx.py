@@ -43,6 +43,7 @@ class _ActorWeightsC(ctypes.Structure):
     _fields_ = [
         ("d_pi", ctypes.c_int), ("d_pi_act", ctypes.c_int), ("d_vf", ctypes.c_int),
         ("d_vf_flat", ctypes.c_int), ("n_actions", ctypes.c_int), ("n_keys", ctypes.c_int),
+        ("trunk_w", ctypes.c_int), ("head_w", ctypes.c_int),
         ("pi_ln_eps", ctypes.c_float), ("vf_ln_eps", ctypes.c_float),
         ("pi_ln_w_act", ctypes.c_void_p), ("pi_ln_b_act", ctypes.c_void_p),
         ("pi_lin1_w_act_T", ctypes.c_void_p), ("pi_lin1_w_act_T0", ctypes.c_void_p), ("pi_lin1_w_act_T1", ctypes.c_void_p),
@@ -354,24 +355,30 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
     if not (
         isinstance(pnet, nn.Sequential) and len(pnet) == 5
         and isinstance(pnet[0], nn.LayerNorm)
-        and isinstance(pnet[1], nn.Linear) and pnet[1].out_features == 128
+        and isinstance(pnet[1], nn.Linear)
         and isinstance(pnet[2], nn.SiLU)
-        and isinstance(pnet[3], nn.Linear) and pnet[3].in_features == 128 and pnet[3].out_features == 128
+        and isinstance(pnet[3], nn.Linear)
         and isinstance(pnet[4], nn.SiLU)
     ):
+        return False
+    tw = int(pnet[1].out_features)
+    hw = int(getattr(policy, "head_width", 64))
+    if tw not in v3_policy.SUPPORTED_TRUNK_WIDTHS or hw not in v3_policy.SUPPORTED_HEAD_WIDTHS:
+        return False
+    if not (pnet[3].in_features == tw and pnet[3].out_features == tw):
         return False
     if not (
         isinstance(vnet, nn.Sequential) and len(vnet) == 5
         and isinstance(vnet[0], nn.LayerNorm)
-        and isinstance(vnet[1], nn.Linear) and vnet[1].out_features == 128
+        and isinstance(vnet[1], nn.Linear) and vnet[1].out_features == tw
         and isinstance(vnet[2], nn.SiLU)
-        and isinstance(vnet[3], nn.Linear) and vnet[3].in_features == 128 and vnet[3].out_features == 128
+        and isinstance(vnet[3], nn.Linear) and vnet[3].in_features == tw and vnet[3].out_features == tw
         and isinstance(vnet[4], nn.SiLU)
     ):
         return False
-    if not (isinstance(policy.value_net, nn.Linear) and policy.value_net.in_features == 128 and policy.value_net.out_features == 1):
+    if not (isinstance(policy.value_net, nn.Linear) and policy.value_net.in_features == tw and policy.value_net.out_features == 1):
         return False
-    if not (isinstance(policy.action_net, nn.Linear) and policy.action_net.in_features == 128 and policy.action_net.out_features == 2304):
+    if not (isinstance(policy.action_net, nn.Linear) and policy.action_net.in_features == tw and policy.action_net.out_features == 2304):
         return False
     if len(policy.menu_keys) != 5:
         return False
@@ -396,7 +403,7 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
     vf_emb = vf_ext.vf_key_emb
     if vf_emb.embedding_dim != 8 or vf_emb.num_embeddings != policy.n_keys + 1:
         return False
-    if not (isinstance(vf_ext.vf_shop_row, nn.Linear) and vf_ext.vf_shop_row.in_features == 115 and vf_ext.vf_shop_row.out_features == 64):
+    if not (isinstance(vf_ext.vf_shop_row, nn.Linear) and vf_ext.vf_shop_row.in_features == 115 and vf_ext.vf_shop_row.out_features == hw):
         return False
     if not getattr(policy, "offers", False):
         return False
@@ -404,15 +411,15 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
         return False
     it_w = int(sp["shop_item"].shape[1])
     cons_dim = int(np.prod(sp["consumable"].shape))
-    ctx_dim = 128 + 235 + 120 + cons_dim + 8 + 32
-    if ctx_dim > 640 or 8 + (it_w - 1) > 32:
+    ctx_dim = tw + 235 + 120 + cons_dim + 8 + 32
+    if ctx_dim > 768 or 8 + (it_w - 1) > 32:
         return False
     if not (
         isinstance(policy.shop_offer, nn.Linear) and policy.shop_offer.in_features == 8 + (it_w - 1) and policy.shop_offer.out_features == 16
-        and isinstance(policy.shop_ctx, nn.Linear) and policy.shop_ctx.in_features == ctx_dim and policy.shop_ctx.out_features == 64 and policy.shop_ctx.bias is None
-        and isinstance(policy.shop_row, nn.Linear) and policy.shop_row.in_features == 115 and policy.shop_row.out_features == 64
-        and isinstance(policy.shop_mid, nn.Linear) and policy.shop_mid.in_features == 64 and policy.shop_mid.out_features == 64
-        and isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == 64 and policy.shop_out.out_features == 1
+        and isinstance(policy.shop_ctx, nn.Linear) and policy.shop_ctx.in_features == ctx_dim and policy.shop_ctx.out_features == hw and policy.shop_ctx.bias is None
+        and isinstance(policy.shop_row, nn.Linear) and policy.shop_row.in_features == 115 and policy.shop_row.out_features == hw
+        and isinstance(policy.shop_mid, nn.Linear) and policy.shop_mid.in_features == hw and policy.shop_mid.out_features == hw
+        and isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == hw and policy.shop_out.out_features == 1
     ):
         return False
     if getattr(policy, "joker_moves", False):
@@ -421,15 +428,15 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
             or sp.get("move_jokers") is None or tuple(sp["move_jokers"].shape) != (16, 15)
             or sp.get("move_refs") is None or tuple(sp["move_refs"].shape) != (32, 5)
             or not (
-                isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == 64
-                and isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == 128 and policy.move_ctx.out_features == 64 and policy.move_ctx.bias is None
-                and isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == 64 and policy.move_mid.out_features == 64
-                and isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == 64 and policy.move_out.out_features == 1
+                isinstance(policy.move_row, nn.Linear) and policy.move_row.in_features == 83 and policy.move_row.out_features == hw
+                and isinstance(policy.move_ctx, nn.Linear) and policy.move_ctx.in_features == tw and policy.move_ctx.out_features == hw and policy.move_ctx.bias is None
+                and isinstance(policy.move_mid, nn.Linear) and policy.move_mid.in_features == hw and policy.move_mid.out_features == hw
+                and isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == hw and policy.move_out.out_features == 1
             )
         ):
             return False
     d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in vf_ext.flat_keys)
-    if vnet[0].normalized_shape != (d_vf_flat + 128 + 8,):
+    if vnet[0].normalized_shape != (d_vf_flat + 2 * hw + 8,):
         return False
     return True
 
@@ -480,6 +487,8 @@ class AMXRolloutActor:
         self.n_keys = pol.n_keys
         self.d_pi = pol.pi_features_extractor.features_dim
         self.d_pi_act = len(self.act_idx)
+        self.trunk_w = int(pol.mlp_extractor.latent_dim_pi)
+        self.head_w = int(getattr(pol, "head_width", 64))
         sp = pol.observation_space.spaces
         self.d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in self.flat_vf_keys)
         self._obs_shapes = {k: tuple(int(d) for d in sp[k].shape) for k in sp}
@@ -557,7 +566,7 @@ class AMXRolloutActor:
         self.x_pi_buf = np.empty((cap, self.d_pi_act), dtype=np.float32)
         self.vf_flat_buf = np.empty((cap, self.d_vf_flat), dtype=np.float32)
         self.out_values = np.empty(cap, dtype=np.float32)
-        self.out_latent = np.empty((cap, 128), dtype=np.float32)
+        self.out_latent = np.empty((cap, self.trunk_w), dtype=np.float32)
         self.out_logits = np.empty((cap, 2304), dtype=np.float32)
         self.out_actions = np.empty(cap, dtype=np.int64)
         self.out_lp = np.empty(cap, dtype=np.float32)
@@ -576,33 +585,36 @@ class AMXRolloutActor:
         vf_ext = pol.vf_features_extractor
 
         c = self._w_cache
+        tw = self.trunk_w
+        tw_half = tw // 2
+        hw = self.head_w
         if c is None:
             d_vf = int(vln0.normalized_shape[0])
             c = {
                 "ln_w_act": th.empty(self.d_pi_act, dtype=th.float32),
                 "ln_b_act": th.empty(self.d_pi_act, dtype=th.float32),
-                "lin_w_act_T": th.empty((self.d_pi_act, 128), dtype=th.float32),
-                "lin_w_act_T0": th.empty((self.d_pi_act, 64), dtype=th.float32),
-                "lin_w_act_T1": th.empty((self.d_pi_act, 64), dtype=th.float32),
-                "wz_gamma": th.empty(128, dtype=th.float32),
-                "lin_b_eff": th.empty(128, dtype=th.float32),
-                "pi_lin2_w_T": th.empty((128, 128), dtype=th.float32),
-                "vf_lin1_w_T": th.empty((d_vf, 128), dtype=th.float32),
-                "vf_lin1_w_T0": th.empty((d_vf, 64), dtype=th.float32),
-                "vf_lin1_w_T1": th.empty((d_vf, 64), dtype=th.float32),
-                "vf_lin2_w_T": th.empty((128, 128), dtype=th.float32),
-                "act_w_T": th.empty((128, 2304), dtype=th.float32),
-                "act_w_436_T": th.empty((128, 436), dtype=th.float32),
-                "s_w_sum": th.empty((64, 15), dtype=th.float32),
-                "s_w_pm_menu_T": th.empty((20, 64), dtype=th.float32),
-                "s_w_smk": th.empty((64, 17), dtype=th.float32),
-                "s_w_kept": th.empty((64, 17), dtype=th.float32),
-                "s_w_lat": th.empty((64, 128), dtype=th.float32),
-                "s_lay_proj": th.empty((36, 436, 64), dtype=th.float32),
-                "s_lay_bias": th.empty((10, 64), dtype=th.float32),
-                "vf_shop_row_w_T": th.empty((115, 64), dtype=th.float32),
-                "shop_row_w_T": th.empty((115, 64), dtype=th.float32),
-                "shop_mid_w_T": th.empty((64, 64), dtype=th.float32),
+                "lin_w_act_T": th.empty((self.d_pi_act, tw), dtype=th.float32),
+                "lin_w_act_T0": th.empty((self.d_pi_act, tw_half), dtype=th.float32),
+                "lin_w_act_T1": th.empty((self.d_pi_act, tw_half), dtype=th.float32),
+                "wz_gamma": th.empty(tw, dtype=th.float32),
+                "lin_b_eff": th.empty(tw, dtype=th.float32),
+                "pi_lin2_w_T": th.empty((tw, tw), dtype=th.float32),
+                "vf_lin1_w_T": th.empty((d_vf, tw), dtype=th.float32),
+                "vf_lin1_w_T0": th.empty((d_vf, tw_half), dtype=th.float32),
+                "vf_lin1_w_T1": th.empty((d_vf, tw_half), dtype=th.float32),
+                "vf_lin2_w_T": th.empty((tw, tw), dtype=th.float32),
+                "act_w_T": th.empty((tw, 2304), dtype=th.float32),
+                "act_w_436_T": th.empty((tw, 436), dtype=th.float32),
+                "s_w_sum": th.empty((hw, 15), dtype=th.float32),
+                "s_w_pm_menu_T": th.empty((20, hw), dtype=th.float32),
+                "s_w_smk": th.empty((hw, 17), dtype=th.float32),
+                "s_w_kept": th.empty((hw, 17), dtype=th.float32),
+                "s_w_lat": th.empty((hw, tw), dtype=th.float32),
+                "s_lay_proj": th.empty((36, 436, hw), dtype=th.float32),
+                "s_lay_bias": th.empty((10, hw), dtype=th.float32),
+                "vf_shop_row_w_T": th.empty((115, hw), dtype=th.float32),
+                "shop_row_w_T": th.empty((115, hw), dtype=th.float32),
+                "shop_mid_w_T": th.empty((hw, hw), dtype=th.float32),
             }
             self._w_cache = c
 
@@ -611,8 +623,8 @@ class AMXRolloutActor:
         th.index_select(ln0.bias, 0, self.act_idx, out=c["ln_b_act"])
         lin_w_act = lin1.weight[:, self.act_idx]
         c["lin_w_act_T"].copy_(lin_w_act.t())
-        c["lin_w_act_T0"].copy_(c["lin_w_act_T"][:, :64])
-        c["lin_w_act_T1"].copy_(c["lin_w_act_T"][:, 64:])
+        c["lin_w_act_T0"].copy_(c["lin_w_act_T"][:, :tw_half])
+        c["lin_w_act_T1"].copy_(c["lin_w_act_T"][:, tw_half:])
         lin_w_zero = lin1.weight[:, self.zero_idx]
         th.mv(lin_w_zero, ln0.weight[self.zero_idx], out=c["wz_gamma"])
         th.mv(lin_w_zero, ln0.bias[self.zero_idx], out=c["lin_b_eff"])
@@ -636,8 +648,8 @@ class AMXRolloutActor:
         vf_ln_w = vln0.weight.contiguous()
         vf_ln_b = vln0.bias.contiguous()
         c["vf_lin1_w_T"].copy_(vlin1.weight.t())
-        c["vf_lin1_w_T0"].copy_(c["vf_lin1_w_T"][:, :64])
-        c["vf_lin1_w_T1"].copy_(c["vf_lin1_w_T"][:, 64:])
+        c["vf_lin1_w_T0"].copy_(c["vf_lin1_w_T"][:, :tw_half])
+        c["vf_lin1_w_T1"].copy_(c["vf_lin1_w_T"][:, tw_half:])
         vf_lin1_b = vlin1.bias.contiguous()
         c["vf_lin2_w_T"].copy_(vlin2.weight.t())
         vf_lin2_b = vlin2.bias.contiguous()
@@ -690,6 +702,8 @@ class AMXRolloutActor:
         W.d_vf_flat = self.d_vf_flat
         W.n_actions = 2304
         W.n_keys = self.n_keys
+        W.trunk_w = tw
+        W.head_w = hw
         W.pi_ln_eps = float(ln0.eps)
         W.vf_ln_eps = float(vln0.eps)
         W.pi_ln_w_act = c["ln_w_act"].data_ptr()

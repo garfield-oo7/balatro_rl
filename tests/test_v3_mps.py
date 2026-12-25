@@ -628,7 +628,7 @@ def test_ineligible_net_arch_records_cpu_and_resumes_without_mps(monkeypatch, tm
         "--ent-coef", "0.03", "--ent-schedule", "linear", "--ent-final", "0.005",
         "--schedule-steps", "512", "--norm-reward", "--seed-in-prefix", "--seed", "1",
         "--torch-threads", "1", "--native-threads", "1", "--ckpt-updates", "1",
-        "--net-arch", "256", "256",
+        "--net-arch", "192", "192",
     ]
     calls = [0]
     def stop_on_second(_d):
@@ -1704,7 +1704,8 @@ def test_slot_bwd_initializes_padded_tg_gcard_row8():
     mm_text = (pathlib.Path(__file__).resolve().parent.parent / "scripts" / "v3_metal_train.mm").read_text()
     msl_start = mm_text.index('kMetalTrainMSL = @R"(') + len('kMetalTrainMSL = @R"(')
     msl_src = mm_text[msl_start : mm_text.index(')";', msl_start)]
-    assert "for (int c = 0; c < 9; c++) tg_gcard[c * 32 + lane] = float2(0.0f);" in msl_src
+    assert "for (int c = 0; c < 9; c++) {" in msl_src
+    assert "tg_gcard[c * HEAD_F2 + g * 32 + (int)lane] = float2(0.0f);" in msl_src
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS Metal scheduler")

@@ -311,7 +311,7 @@ TRAIN_ARGS = frozenset({
     "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move",
     "norm_reward", "no_shaping", "seed",
     "seed_in_prefix", "deal_seed", "reseed", "resume", "fork_from", "resume_lr", "resume_ent_coef", "init_from", "freeze_trunk",
-    "policy", "net_arch", "activation", "slot_act", "menu_init", "subproc", "shop_pool", "torch_threads", "native_threads", "device",
+    "policy", "net_arch", "activation", "slot_act", "trunk_width", "head_width", "menu_init", "subproc", "shop_pool", "torch_threads", "native_threads", "device",
     "keep_ckpt", "keep_ckpt_at", "keep_ckpt_every", "ckpt_updates", "stop_at", "log_interval", "run_name"})
 PLAY_ARGS = (*ENV_ARGS, *FIXED_ARGS, ARM_ARG)             # equal in the launch and every recovery entry
 

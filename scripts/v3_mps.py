@@ -1461,21 +1461,23 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
     if not (isinstance(pnet, th.nn.Sequential) and len(pnet) >= 3
             and isinstance(pnet[0], th.nn.LayerNorm) and isinstance(pnet[1], th.nn.Linear)):
         return False
-    if policy.mlp_extractor.latent_dim_pi != 128:
+    tw = int(policy.mlp_extractor.latent_dim_pi)
+    hw = int(getattr(policy, "head_width", 64))
+    if tw not in v3_policy.SUPPORTED_TRUNK_WIDTHS or hw not in v3_policy.SUPPORTED_HEAD_WIDTHS:
         return False
     if not (
         isinstance(policy.slot_head[0], th.nn.Linear)
-        and policy.slot_head[0].in_features == 200 and policy.slot_head[0].out_features == 64
+        and policy.slot_head[0].in_features == 72 + tw and policy.slot_head[0].out_features == hw
         and slot_head.is_supported_slot_act(policy.slot_head[1])
         and isinstance(policy.slot_head[2], th.nn.Linear)
-        and policy.slot_head[2].in_features == 64 and policy.slot_head[2].out_features == 1
+        and policy.slot_head[2].in_features == hw and policy.slot_head[2].out_features == 1
     ):
         return False
     if not all(p.requires_grad for p in policy.parameters()):
         return False
     if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
         return False
-    if getattr(policy, "joker_moves", False):
+    if getattr(policy, "joker_moves", False) or tw != 128 or hw != 64:
         import v3_metal_train
         return v3_metal_train.can_use_metal_train(policy, buf)
     return True
@@ -2317,6 +2319,9 @@ class V3MPSHybridTrainer:
             # The torch-MPS mirror has no move head and no H_eff entropy; joker moves train on Metal or the CPU only.
             raise RuntimeError("--joker-moves needs the native Metal trainer (or the CPU policy); the torch-MPS mirror "
                                "has no move head")
+        if int(cpu_policy.mlp_extractor.latent_dim_pi) != 128 or int(getattr(cpu_policy, "head_width", 64)) != 64:
+            raise RuntimeError("Non-default trunk/head widths need the native Metal trainer (or the CPU policy); "
+                               "the torch-MPS mirror supports only (128, 64)")
         # Fork CPU RNG so constructing the MPS mirror never perturbs PyTorch's global RNG stream on --resume!
         with th.random.fork_rng(devices=[]):
             self._mps_policy_obj = v3_policy.V3Policy(
