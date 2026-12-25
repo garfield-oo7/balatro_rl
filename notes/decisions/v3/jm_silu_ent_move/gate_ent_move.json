@@ -1,0 +1,58 @@
+{
+ "batch": "jm_silu_200m_entmv015",
+ "run": "v3_entmv_jm200_entmv015",
+ "valid_marker": true,
+ "guard_stopped": null,
+ "recovered_guard_stops": [],
+ "pooled_win_rate": 0.3617,
+ "delta_vs_ent100_pp": -3.73,
+ "active_move_copies": 3,
+ "copies": {
+  "s1": {
+   "final_zip": true,
+   "win_rate": 0.348,
+   "moves_per_game": 3.684,
+   "cap_hits_per_game": 0.002,
+   "mean_lost_blind_extra_steps": 0.037,
+   "train_last5_substep_share": 0.0835,
+   "train_h_150m": 0.7487,
+   "train_last5_sells_per_game": 4.608,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true
+  },
+  "s2": {
+   "final_zip": true,
+   "win_rate": 0.369,
+   "moves_per_game": 6.769,
+   "cap_hits_per_game": 0.001,
+   "mean_lost_blind_extra_steps": 0.005,
+   "train_last5_substep_share": 0.1316,
+   "train_h_150m": 0.7571,
+   "train_last5_sells_per_game": 4.164,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true
+  },
+  "s3": {
+   "final_zip": true,
+   "win_rate": 0.368,
+   "moves_per_game": 2.623,
+   "cap_hits_per_game": 0.002,
+   "mean_lost_blind_extra_steps": 0.237,
+   "train_last5_substep_share": 0.0605,
+   "train_h_150m": 0.7549,
+   "train_last5_sells_per_game": 3.868,
+   "no_lost_blind_stall": true,
+   "no_fidget": true,
+   "active_moves": true
+  }
+ },
+ "gates": {
+  "G0_complete_valid": true,
+  "G1_no_fidget_and_lost_blind_ceiling": true,
+  "G2_active_moves_3of3": true,
+  "G3_new_record": false
+ },
+ "verdict": "PASS_HEALTHY"
+}
