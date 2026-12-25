@@ -271,6 +271,8 @@ def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
         on = on & (th.round(obs["v3"][:, V3_HAND] * 16) <= N_CARDS)
     if "pending" in obs:            # --joker-moves: slot head off on sub-steps (PickFrom / PickTo)
         on = on & (obs["pending"][:, 0] > 0.5)
+    if "tarot_pending" in obs:      # --tarot-steps: slot head off on Tarot/Spectral target sub-steps
+        on = on & (obs["tarot_pending"][:, 0] <= 0.5)
     return lay, on
 
 

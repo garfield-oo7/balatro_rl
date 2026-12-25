@@ -139,6 +139,8 @@ struct RolloutObsPtrs {
     const float* move_jokers;  // (Total, 16, 15) or nullptr
     const float* move_refs;    // (Total, 32, 5) or nullptr
     int          has_move_head;
+    const float* tarot_pending; // (Total, 8) or nullptr
+    int          has_tarot_steps;
 };
 
 struct MinibatchResult {
@@ -2191,6 +2193,7 @@ inline void write_logits_grad(
     // When s == 1.0 (default), g_df == 0 and this is bit-for-bit identical to pure H_eff.
     float g_mv = g_ent_eff * jm_move_scale;
     float g_df = g_ent_eff * (1.0f - jm_move_scale);
+    int sh_s = sh_offs[b], sh_e = sh_offs[b + 1];
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
     float l_gmw[5] = {0,0,0,0,0};
 
@@ -2221,6 +2224,11 @@ inline void write_logits_grad(
                     if (tg_mva[k] == a) { gl = 0.0f; break; }
                 }
             }
+            if (sh_s < sh_e && gl != 0.0f) {
+                for (int r = sh_s; r < sh_e; r++) {
+                    if (sh_a[r] == a) { gl = 0.0f; break; }
+                }
+            }
             gblg[a] = gl;
             if (a < N_SLOTS) {
                 if (hrow >= 0) gso[a] = gl;
@@ -2241,6 +2249,38 @@ inline void write_logits_grad(
             float s = 0.0f;
             for (int r = 0; r < 8; r++) s += tg_mw[r][lane];
             part_gmw[b * 5 + lane] = s;
+        }
+        // Held consumable rows in non-shop phases (--tarot-steps): real actions scored by shop_head.
+        if (sh_s < sh_e) {
+            for (int r = sh_s + (int)tid; r < sh_e; r += 256) {
+                int a = sh_a[r];
+                float gl = 0.0f;
+                if (mk[a]) {
+                    bool is_mv_a = false;
+                    for (int k = 0; k < mv_cnt; k++) {
+                        if (tg_mva[k] == a) { is_mv_a = true; break; }
+                    }
+                    if (!is_mv_a) {
+                        float lsm = (elg[a] - max_v) - log_sum;
+                        float p = exp(lsm);
+                        float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                        gl = g_lp * d_lp;
+                        if (g_ent_eff != 0.0f) {
+                            if (jm_w) {
+                                gl += g_mv * (-p * ((lsm - log_s) + H_out));
+                                if (g_df != 0.0f) {
+                                    float lsm_r = (elg[a] - max_r) - log_sum_r;
+                                    float q = exp(lsm_r);
+                                    gl += g_df * (-q * (lsm_r + H_real));
+                                }
+                            } else {
+                                gl += g_ent_eff * (-p * ((lsm + 1.0f) + H_out - sum_p));
+                            }
+                        }
+                    }
+                }
+                g_z_shop[r] = gl;
+            }
         }
         // Top-level MoveJoker entry: policy gradient plus the decoupled H_eff weight's gradient.
         for (int r = mv_s + (int)tid; r < mv_e; r += 256) {
@@ -2264,21 +2304,20 @@ inline void write_logits_grad(
         }
         if (tid < 5) part_gmw[b * 5 + tid] = 0.0f;
         if (is_shop) {
-            int s = sh_offs[b], e = sh_offs[b + 1];
-            for (int r = s + (int)tid; r < e; r += 256) {
+            for (int r = sh_s + (int)tid; r < sh_e; r += 256) {
                 int a = sh_a[r];
                 float gl = 0.0f;
                 if (mk[a]) {
-                    float lsm = (elg[a] - max_v) - log_sum;
-                    float p = exp(lsm);
-                    float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
-                    gl = g_lp * d_lp;
-                    if (g_ent_eff != 0.0f) {
-                        bool is_mv_a = false;
-                        for (int k = 0; k < mv_cnt; k++) {
-                            if (tg_mva[k] == a) { is_mv_a = true; break; }
-                        }
-                        if (!is_mv_a) {
+                    bool is_mv_a = false;
+                    for (int k = 0; k < mv_cnt; k++) {
+                        if (tg_mva[k] == a) { is_mv_a = true; break; }
+                    }
+                    if (!is_mv_a) {
+                        float lsm = (elg[a] - max_v) - log_sum;
+                        float p = exp(lsm);
+                        float d_lp = ((a == act) ? 1.0f : 0.0f) - p;
+                        gl = g_lp * d_lp;
+                        if (g_ent_eff != 0.0f) {
                             if (jm_w) {
                                 gl += g_mv * (-p * ((lsm - log_s) + H_out));
                                 if (g_df != 0.0f) {
@@ -2294,6 +2333,8 @@ inline void write_logits_grad(
                 }
                 g_z_shop[r] = gl;
             }
+        } else if (sh_s < sh_e) {
+            for (int r = sh_s + (int)tid; r < sh_e; r += 256) g_z_shop[r] = 0.0f;
         }
         // Move rows: a top-level MoveJoker in shop gets the decoupled H_eff weight's gradient; PickFrom/PickTo sub-steps
         // get none (jm_w is false on a sub-step).
@@ -2371,7 +2412,8 @@ inline void logits_ppo(
             vals[i] = m ? elg[a] : -1e8f;
         }
     } else if (!is_shop) {
-        bool need_elg = (!fused) || (mv_s < mv_e);
+        int sh_s = sh_offs[b], sh_e = sh_offs[b + 1];
+        bool need_elg = (!fused) || (sh_s < sh_e) || (mv_s < mv_e);
         #pragma unroll
         for (int i = 0; i < 9; i++) {
             int a = i * 256 + (int)tid;
@@ -2386,9 +2428,13 @@ inline void logits_ppo(
             mks[i] = m;
             vals[i] = m ? v : -1e8f;
         }
-        if (mv_s < mv_e) {
+        if (sh_s < sh_e || mv_s < mv_e) {
             threadgroup_barrier(mem_flags::mem_device);
-            for (int r = mv_s + (int)tid; r < mv_e; r += 256) elg[mv_a[r]] = z_move[r];
+            for (int r = sh_s + (int)tid; r < sh_e; r += 256) elg[sh_a[r]] = z_shop[r];
+            if (mv_s < mv_e) {
+                if (sh_s < sh_e) threadgroup_barrier(mem_flags::mem_device);
+                for (int r = mv_s + (int)tid; r < mv_e; r += 256) elg[mv_a[r]] = z_move[r];
+            }
             threadgroup_barrier(mem_flags::mem_device);
             #pragma unroll
             for (int i = 0; i < 9; i++) {
@@ -5047,6 +5093,7 @@ struct MetalTrainerEngine {
     int n_keys = 299;
     int hc_col_off = 268;
     int has_move_head = 0;
+    int has_tarot_steps = 0;
     float pi_ln_eps = 1e-5f;
     float vf_ln_eps = 1e-5f;
 
@@ -5281,7 +5328,7 @@ struct MetalTrainerEngine {
     }
 
     bool init(int d_pi_, int d_pi_act_, int d_vf_flat_, int d_vf_, int n_keys_,
-              int hc_col_off_, int has_move_head_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
+              int hc_col_off_, int has_move_head_, int has_tarot_steps_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
               const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9) {
         if ((trunk_w_ != 128 && trunk_w_ != 256) || (head_w_ != 64 && head_w_ != 128)) {
             fprintf(stderr, "[v3_metal_train] Unsupported (trunk_w=%d, head_w=%d)\n", trunk_w_, head_w_);
@@ -5297,7 +5344,7 @@ struct MetalTrainerEngine {
         slot_in = 72 + trunk_w;
         shop_ctx_in = trunk_w + 423;
         vf_tail = 2 * head_w + EMB;
-        hc_col_off = hc_col_off_; has_move_head = has_move_head_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
+        hc_col_off = hc_col_off_; has_move_head = has_move_head_; has_tarot_steps = has_tarot_steps_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
 
         dev = MTLCreateSystemDefaultDevice();
         if (!dev) return false;
@@ -5755,6 +5802,7 @@ struct MetalTrainerEngine {
             const int32_t* mv_off_ptr = has_move_head ? h_mv_off.data() : nullptr;
             const int32_t* mv_a_ptr   = (has_move_head && !h_mv_a.empty()) ? h_mv_a.data() : nullptr;
             const bool mv_on = (has_move_head != 0);
+            const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0);
             MBPrepped* mbs = prepped_mbs.data();
 
             auto prep_one = ^(size_t m) {
@@ -5795,14 +5843,16 @@ struct MetalTrainerEngine {
                     }
                     int s0 = sh_off_ptr[idx], s1 = sh_off_ptr[idx + 1];
                     int d_local = -1;
-                    if (shop_all[idx]) {
-                        mb_ns_row[b] = mv_on ? b : -1;
+                    if (shop_all[idx] || s1 > s0) {
                         d_local = n_sh_dec;
                         mb_sh_dec_b[n_sh_dec] = b;
                         mb_sh_dec_bi[n_sh_dec] = idx;
                         n_sh_dec++;
+                    }
+                    if (shop_all[idx]) {
+                        mb_ns_row[b] = unified_lg ? b : -1;
                     } else {
-                        mb_ns_row[b] = mv_on ? b : n_nonshop;
+                        mb_ns_row[b] = unified_lg ? b : n_nonshop;
                         mb_ns_b[n_nonshop] = b;
                         n_nonshop++;
                     }
@@ -5826,7 +5876,7 @@ struct MetalTrainerEngine {
                     mb_mv_offs[b + 1] = n_m;
                 }
                 mp.n_h = n_h;
-                mp.n_nonshop = mv_on ? B : n_nonshop;
+                mp.n_nonshop = unified_lg ? B : n_nonshop;
                 mp.n_sh_dec = n_sh_dec;
                 mp.n_s = n_s;
                 mp.n_m = n_m;
@@ -6004,6 +6054,8 @@ struct MetalTrainerEngine {
         const int pend_off = cur;
         const int* key_offs_ptr = key_offs;
         const bool use_move = (has_move_head != 0 && obs.has_move_head != 0 && obs.pending != nullptr);
+        const bool use_tarot = (has_tarot_steps != 0 && obs.has_tarot_steps != 0 && obs.tarot_pending != nullptr);
+        const int tarot_off = pend_off + (use_move ? 16 : 0);
 
         // Parallelize staging across up to 4 GCD chunks over t (sequential fi reads -> L1/L2 friendly!)
         int n_chunks = (bs >= 256) ? max_chunks : ((bs >= 64) ? 2 : 1);
@@ -6016,17 +6068,23 @@ struct MetalTrainerEngine {
                 int bi = env * bs + t;
                 size_t fi = (size_t)t * ne + env;
 
-                // Pack 9 vf_flat keys (+ pending(16) appended at offset 919 when has_move_head)
+                // Pack 9 vf_flat keys (+ pending(16) + tarot_pending(8) appended at offset 919..)
                 float* vrow = vf_dst + (size_t)bi * d_vf_flat;
                 for (int k = 0; k < 9; k++) {
                     int w = obs.vf_widths[k];
                     memcpy(vrow + key_offs_ptr[k], obs.vf_keys[k] + fi * w, (size_t)w * 4);
                 }
+                bool is_tarot_sub = false;
+                if (use_tarot) {
+                    const float* tp = obs.tarot_pending + fi * 8;
+                    memcpy(vrow + tarot_off, tp, 8 * 4);
+                    is_tarot_sub = (tp[0] > 0.5f);
+                }
                 bool is_sub = false;
                 if (use_move) {
                     const float* pend = obs.pending + fi * 16;
                     memcpy(vrow + pend_off, pend, 16 * 4);
-                    is_sub = (pend[0] <= 0.5f);
+                    is_sub = (!is_tarot_sub) && (pend[0] <= 0.5f);
                 }
                 sub_dst[bi] = is_sub ? 1 : 0;
 
@@ -6066,10 +6124,10 @@ struct MetalTrainerEngine {
                 int hd = (g[14] > 0.0f) ? 1 : 0;
                 lay_dst[bi] = h_clamped * 4 + hp * 2 + hd;
 
-                bool on_h = !is_sub && (g[1] > 0.5f) && (lrintf(g[15] * 15.0f) <= 8) && (h_clamped > 0);
+                bool on_h = !is_sub && !is_tarot_sub && (g[1] > 0.5f) && (lrintf(g[15] * 15.0f) <= 8) && (h_clamped > 0);
                 if (obs.has_v3) on_h = on_h && (lrintf(v3[obs.v3_hand_col] * 16.0f) <= 8);
                 oh_dst[bi] = on_h ? 1 : 0;
-                sh_dst[bi] = (!is_sub && ((g[3] > 0.5f) || (g[4] > 0.5f))) ? 1 : 0;
+                sh_dst[bi] = (is_tarot_sub || (!is_sub && ((g[3] > 0.5f) || (g[4] > 0.5f)))) ? 1 : 0;
 
                 int n_jk = (int)lrintf(ec[1]);
                 int n_hc = (int)lrintf(ec[0]);
@@ -6096,7 +6154,7 @@ struct MetalTrainerEngine {
             hits.clear();
             for (int bi = total * ch / n_chunks; bi < total * (ch + 1) / n_chunks; ++bi) {
                 h_sh_off[bi] = (int32_t)hits.size();
-                if (!sh_dst[bi]) continue;
+                if (!use_tarot && !sh_dst[bi]) continue;
                 int t = bi % bs;
                 int env = bi / bs;
                 size_t fi = (size_t)t * ne + env;
@@ -6306,13 +6364,15 @@ struct MetalTrainerEngine {
                 bool has_shop_phase = (n_sh_dec > 0);
                 bool has_shop_rows = (n_s > 0);
                 bool has_move_rows = (has_move_head && n_m > 0);
+                const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0);
+                bool shop_params_active = has_tarot_steps ? has_shop_rows : has_shop_phase;
                 // Prepare per-slice active flags & Adam bias corrections (matching PyTorch Adam double precision!)
                 ParamInfo* pinfo = (ParamInfo*)b_mb_pinfo[slot].contents;
                 for (int p = 0; p < P_NUM_SLICES; p++) {
                     bool act = true;
                     if (p >= P_SLOT_W1 && p <= P_SLOT_B2) act = has_hand;
-                    else if (p == P_KEY_EMB) act = (has_shop_phase || has_move_rows);
-                    else if (p >= P_SHOP_ROW_W && p <= P_SHOP_OFFER_B) act = has_shop_phase;
+                    else if (p == P_KEY_EMB) act = (shop_params_active || has_move_rows);
+                    else if (p >= P_SHOP_ROW_W && p <= P_SHOP_OFFER_B) act = shop_params_active;
                     else if (p >= P_MOVE_ROW_W) act = has_move_rows;
                     if (param_cnt[p] == 0) act = false;
                     pinfo[p].offset = param_off[p];
@@ -6864,7 +6924,7 @@ struct MetalTrainerEngine {
                         [enc setBytes:&normalize_advantage length:4 atIndex:4];
                         [enc dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        id<MTLComputePipelineState> p_lg = has_move_head
+                        id<MTLComputePipelineState> p_lg = unified_lg
                             ? (check_kl ? p_logits_fwd_mv : p_logits_fused_mv)
                             : (check_kl ? p_logits_fwd : (use_na ? p_na_logits_fused : p_logits_fused));
                         [enc setComputePipelineState:p_lg];
@@ -6892,7 +6952,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_mb_rows offset:0 atIndex:20];
                             [enc setBytes:&B length:4 atIndex:21];
                             [enc setBytes:&clip_range length:4 atIndex:22];
-                            if (has_move_head) {
+                            if (unified_lg) {
                                 [enc setBuffer:b_sub_all offset:0 atIndex:23];
                                 [enc setBuffer:mp.mv_offs offset:0 atIndex:24];
                                 [enc setBuffer:(has_move_rows ? mp.mv_a : b_dummy) offset:0 atIndex:25];
@@ -6911,7 +6971,7 @@ struct MetalTrainerEngine {
                             [enc setBytes:&B length:4 atIndex:22];
                             [enc setBytes:&clip_range length:4 atIndex:23];
                             [enc setBytes:&g_ent_val length:4 atIndex:24];
-                            if (has_move_head) {
+                            if (unified_lg) {
                                 [enc setBuffer:b_sub_all offset:0 atIndex:25];
                                 [enc setBuffer:mp.mv_offs offset:0 atIndex:26];
                                 [enc setBuffer:(has_move_rows ? mp.mv_a : b_dummy) offset:0 atIndex:27];
@@ -6945,7 +7005,7 @@ struct MetalTrainerEngine {
                     if (check_kl) {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
                         float g_ent_val = -ent_coef / (float)B;
-                        if (has_move_head) {
+                        if (unified_lg) {
                             [enc setComputePipelineState:p_logits_bwd_mv];
                             [enc setBuffer:b_eff_lg offset:0 atIndex:0];
                             [enc setBuffer:b_menu_all offset:0 atIndex:1];
@@ -7000,7 +7060,7 @@ struct MetalTrainerEngine {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
                             encode_col_sum(enc, b_part_gmw, n_nonshop, 5, P_MENU_W);
                             encode_col_sum(enc, b_g_base_lg, n_nonshop, A_DIM, P_ACT_B);
-                            if (has_move_head && use_na) {
+                            if (unified_lg && use_na) {
                                 encode_cast16(enc, false, b_g_base_lg, 0, b_na_g_base_lg, (uint32_t)(n_nonshop * A_DIM));
                             }
                             [enc endEncoding];
@@ -7572,12 +7632,12 @@ extern "C" {
 
 void* metal_trainer_create(
     int d_pi, int d_pi_act, int d_vf_flat, int d_vf, int n_keys,
-    int hc_col_off, int has_move_head, int trunk_w, int head_w, float pi_eps, float vf_eps,
+    int hc_col_off, int has_move_head, int has_tarot_steps, int trunk_w, int head_w, float pi_eps, float vf_eps,
     const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9)
 {
     @autoreleasepool {
         auto* eng = new MetalTrainerEngine();
-        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, trunk_w, head_w, pi_eps, vf_eps,
+        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, trunk_w, head_w, pi_eps, vf_eps,
                        card_idx_9x218x5, card_cnt_9x218, h_ncombos_9)) {
             delete eng;
             return nullptr;

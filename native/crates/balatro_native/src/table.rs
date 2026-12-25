@@ -259,6 +259,23 @@ pub fn enumerate_into(
     actions: &mut Vec<TableEntry>,
     vec_pool: &mut Vec<Vec<u32>>,
 ) -> Result<bool, ObsError> {
+    enumerate_into_with_tarot(game, mask, phase, rng, max_actions, v3, false, actions, vec_pool)
+}
+
+/// [`enumerate_into`] with optional `--tarot-steps` (arm T): targeting consumables emit one begin entry
+/// `(t, Some(e), None)` iff a legal finish exists, instead of expanding flat card combinations.
+#[allow(clippy::too_many_arguments)]
+pub fn enumerate_into_with_tarot(
+    game: &Game,
+    mask: &ActionMask,
+    phase: Phase,
+    rng: &mut NpRng,
+    max_actions: usize,
+    v3: bool,
+    tarot_steps: bool,
+    actions: &mut Vec<TableEntry>,
+    vec_pool: &mut Vec<Vec<u32>>,
+) -> Result<bool, ObsError> {
     recycle_table(actions, vec_pool);
     let areas = &game.gs.areas;
     let n_hand = mask.card_mask.len();
@@ -318,7 +335,15 @@ pub fn enumerate_into(
                 // game._g.consumable_target_info(area, e): ValueError ("no card") skips the entity.
                 let Some(card) = cards.get(e) else { continue };
                 let (min_cards, max_cards, needs) = consumable_target_info(card);
-                if needs && card.center.key() != AURA_KEY {
+                if tarot_steps {
+                    if needs {
+                        if crate::tarot_steps::can_begin_target(game, card) {
+                            actions.push(TableEntry::new(t, Some(e as u32), None));
+                        }
+                    } else {
+                        actions.push(TableEntry::new(t, Some(e as u32), None));
+                    }
+                } else if needs && card.center.key() != AURA_KEY {
                     let legal = legal_cards.get_or_insert_with(|| legal_of(mask));
                     push_card_actions(actions, vec_pool, t, Some(e as u32), legal, min_cards, max_cards, rng);
                 } else if card.center.key() == AURA_KEY {

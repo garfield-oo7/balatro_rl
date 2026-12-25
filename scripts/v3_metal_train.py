@@ -157,6 +157,8 @@ class _RolloutObsPtrsC(ctypes.Structure):
         ("move_jokers", ctypes.c_void_p),
         ("move_refs", ctypes.c_void_p),
         ("has_move_head", ctypes.c_int),
+        ("tarot_pending", ctypes.c_void_p),
+        ("has_tarot_steps", ctypes.c_int),
     ]
 
 
@@ -221,7 +223,7 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
@@ -329,18 +331,19 @@ def _paired_combo_tables() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Tensor, int]:
-    """Column permutation mapping canonical `V3ActorExtractor` flat order -> `[vf_flat(919 or 935) | menu_stack(436x5) | zero(9340)]`.
+    """Column permutation mapping canonical `V3ActorExtractor` flat order -> `[vf_flat(919..943) | menu_stack(436x5) | zero(9340)]`.
 
-    When `--joker-moves` is on, `"pending"` (16 floats) is placed at the end of `vf_flat` (offset 919..935) so every
-    existing flat offset (`consumable=0`, `global=33`, `hand_card=268`, `joker=449`, `shop_item=644`, `v3=734`) stays
-    identical in the Metal shaders.
+    Optional `"pending"` (16 floats) and `"tarot_pending"` (8 floats) are appended in that fixed order after offset 919
+    so every existing flat offset (`consumable=0`, `global=33`, `hand_card=268`, `joker=449`, `shop_item=644`, `v3=734`)
+    stays identical in the Metal shaders.
     """
     obs_sp = policy.observation_space.spaces
     pi_keys = policy.pi_features_extractor._keys
     menu_keys = tuple(policy.menu_keys)
     menu_set = set(menu_keys)
     flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
-    metal_vf_keys = [k for k in flat_vf_keys if k != "pending"] + (["pending"] if "pending" in flat_vf_keys else [])
+    extra = (["pending"] if "pending" in flat_vf_keys else []) + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
+    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending")] + extra
 
     # Offset of each key in canonical pi_features_extractor
     key_off: dict[str, int] = {}
@@ -375,14 +378,15 @@ def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Ten
 
 
 def _metal_vf_permutation(policy: v3_policy.V3Policy) -> tuple[np.ndarray, np.ndarray, bool]:
-    """Column permutation mapping canonical `V3CriticExtractor` order -> Metal critic order (pending appended at 919..935)."""
+    """Column permutation mapping canonical `V3CriticExtractor` order -> Metal critic order (pending/tarot_pending appended)."""
     obs_sp = policy.observation_space.spaces
     flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
     d_vf = policy.vf_features_extractor.features_dim
-    if "pending" not in flat_vf_keys:
+    extra = (["pending"] if "pending" in flat_vf_keys else []) + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
+    if not extra:
         ident = np.arange(d_vf, dtype=np.int64)
         return ident, ident, True
-    metal_vf_keys = [k for k in flat_vf_keys if k != "pending"] + ["pending"]
+    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending")] + extra
     key_off: dict[str, int] = {}
     key_sz: dict[str, int] = {}
     off = 0
@@ -472,8 +476,11 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
 
     sp = policy.observation_space.spaces
     joker_moves = bool(getattr(policy, "joker_moves", False))
+    tarot_steps = bool(getattr(policy, "tarot_steps", False))
     base_vf_keys = ["consumable", "entity_counts", "global", "hand_card", "hand_summary", "joker", "pack_card", "shop_item", "v3"]
-    expected_vf_keys = sorted(base_vf_keys + (["pending"] if joker_moves else []))
+    expected_vf_keys = sorted(
+        base_vf_keys + (["pending"] if joker_moves else []) + (["tarot_pending"] if tarot_steps else [])
+    )
     vf_ext = policy.vf_features_extractor
     if list(vf_ext.flat_keys) != expected_vf_keys:
         return False
@@ -503,6 +510,9 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
             or not (isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == hw and policy.move_out.out_features == 1)
         ):
             return False
+    if tarot_steps:
+        if "tarot_pending" not in sp or tuple(sp["tarot_pending"].shape) != (8,):
+            return False
     for mk in policy.menu_keys:
         if tuple(sp[mk].shape) != (2304,):
             return False
@@ -520,7 +530,7 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == hw and policy.shop_out.out_features == 1)
     ):
         return False
-    expected_d_vf = (935 if joker_moves else 919) + 2 * hw + 8
+    expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0)) + 2 * hw + 8
     if vnet[0].normalized_shape != (expected_d_vf,):
         return False
     return True
@@ -563,6 +573,7 @@ class V3MetalTrainer:
         self.lib = lib
         self.cpu_policy = cpu_policy
         self.has_move_head = bool(getattr(cpu_policy, "joker_moves", False))
+        self.has_tarot_steps = bool(getattr(cpu_policy, "tarot_steps", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
             self.fast_tanh = bool(forced_fast)
@@ -582,10 +593,10 @@ class V3MetalTrainer:
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
         self.trunk_w = int(cpu_policy.mlp_extractor.policy_net[1].out_features)
         self.head_w = int(getattr(cpu_policy, "head_width", 64))
-        self.d_vf_flat = 935 if self.has_move_head else 919
+        self.d_vf_flat = 919 + (16 if self.has_move_head else 0) + (8 if self.has_tarot_steps else 0)
         self.d_vf = self.d_vf_flat + 2 * self.head_w + 8
         self.n_keys = cpu_policy.n_keys
-        self.vf_keys = tuple(k for k in cpu_policy.vf_features_extractor.flat_keys if k != "pending")
+        self.vf_keys = tuple(k for k in cpu_policy.vf_features_extractor.flat_keys if k not in ("pending", "tarot_pending"))
         self.menu_keys = tuple(cpu_policy.menu_keys)
         sp = cpu_policy.observation_space.spaces
         self.vf_widths = tuple(int(np.prod(sp[k].shape)) for k in self.vf_keys)
@@ -596,7 +607,8 @@ class V3MetalTrainer:
         vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
-            268, 1 if self.has_move_head else 0, self.trunk_w, self.head_w, pi_eps, vf_eps,
+            268, 1 if self.has_move_head else 0, 1 if self.has_tarot_steps else 0,
+            self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
         if not self._handle:
@@ -884,6 +896,14 @@ class V3MetalTrainer:
             c_obs.move_jokers = 0
             c_obs.move_refs = 0
             c_obs.has_move_head = 0
+        if self.has_tarot_steps:
+            tp = np.ascontiguousarray(obs["tarot_pending"], dtype=np.float32)
+            keep.append(tp)
+            c_obs.tarot_pending = tp.ctypes.data
+            c_obs.has_tarot_steps = 1
+        else:
+            c_obs.tarot_pending = 0
+            c_obs.has_tarot_steps = 0
 
         self.lib.metal_trainer_stage_rollout(self._handle, ctypes.byref(c_obs))
         return total

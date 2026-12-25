@@ -68,6 +68,7 @@ GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/sub
                    "hand/ref_overflow": "balatro/hand_ref_overflow_total",
                    "move/ref_overflow": "balatro/move_ref_overflow_total"}   # arm J: a joker past move_jokers row 16
 SHOP_KEYS += ("move/moves", "move/undos", "move/cap_hits")
+SHOP_KEYS += ("tarot/uses", "tarot/pack_uses", "tarot/held_uses", "tarot/death_uses", "tarot/death_reorders", "tarot/target_steps")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -585,6 +586,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "stays as before")
     p.add_argument("--joker-moves", action="store_true", default=argparse.SUPPRESS, help="arm J: 3-step network-learned "
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
+    p.add_argument("--tarot-steps", action="store_true", default=argparse.SUPPRESS, help="arm T: two-step Tarot/Spectral "
+                   "targeting in packs and hand play, shop_head scoring for held consumables, ordered Death (obs v3 + --policy v3)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -632,7 +635,7 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "slot_act", "trunk_width", "head_width",
+           "hand_cap", "joker_moves", "tarot_steps", "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -657,6 +660,10 @@ def hand_cap(args) -> int:
 
 def joker_moves_on(args) -> bool:
     return bool(getattr(args, "joker_moves", False))
+
+
+def tarot_steps_on(args) -> bool:
+    return bool(getattr(args, "tarot_steps", False))
 
 
 def jm_substep_gamma(args) -> float:
@@ -697,6 +704,8 @@ def check_v3_args(p, args) -> None:
                 f"--obs-version {obs_version(args)} --hand-cap {hand_cap(args)}")
     if joker_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
+    if tarot_steps_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
+        p.error("--tarot-steps needs --obs-version v3 and --policy v3")
     if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not joker_moves_on(args):
         p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves")
     if hasattr(args, "jm_ent_move") and not joker_moves_on(args):
@@ -904,6 +913,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         have["joker_moves"] = [bool(vec.joker_moves(i)) for i in range(n)]
+    if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
+        have["tarot_steps"] = [bool(vec.tarot_steps(i)) for i in range(n)]
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
@@ -922,6 +933,8 @@ def check_effective_v3(model, args, sched) -> dict:
         if hasattr(args, "jm_ent_move"):
             have["joker_moves_ent_move_scale"] = float(getattr(model.policy, "_jm_ent_move_scale", 1.0))
             want["joker_moves_ent_move_scale"] = sched.jm_move_scale_at(t)
+    if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
+        want["tarot_steps"] = [tarot_steps_on(args)] * n
     if args.policy == "v3":
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
@@ -1139,6 +1152,10 @@ def native_vec_env(args, prefix: str, cls=None, **extra):
         if "joker_moves" not in params:
             raise SystemExit("--joker-moves: this NativeVecEnv has no joker_moves argument; rebuild native module")
         kw["joker_moves"] = True
+    if tarot_steps_on(args):
+        if "tarot_steps" not in params:
+            raise SystemExit("--tarot-steps: this NativeVecEnv has no tarot_steps argument; rebuild native module")
+        kw["tarot_steps"] = True
     return (cls or NativeVecEnv)([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
@@ -1432,6 +1449,8 @@ def main() -> None:
                                   joker_moves_substep_lambda=jm_substep_lambda(args))
             if hasattr(args, "jm_ent_move"):
                 manifest["v3"]["joker_moves_ent_move"] = float(args.jm_ent_move)
+        if tarot_steps_on(args):
+            manifest["v3"].update(tarot_steps=True, tarot_steps_substep_gamma=1.0, tarot_steps_substep_lambda=1.0)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):

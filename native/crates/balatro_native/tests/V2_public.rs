@@ -106,6 +106,7 @@ fn v3_noao() -> EnvConfig {
         shop_visit_cap: Some(30),
         hand_cap: 8,
         joker_moves: false,
+        tarot_steps: false,
     }
 }
 

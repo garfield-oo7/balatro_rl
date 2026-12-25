@@ -116,6 +116,17 @@ class RunFace(gym.Wrapper):
                            for t, e, c in self.native.table_tuples()]
         return self._table
 
+    def committed_action(self, a: int) -> FactoredAction | None:
+        """Resolve action index `a` BEFORE stepping into the committed engine action, or None for non-committing substeps."""
+        if hasattr(self.native, "resolve_action"):
+            res = self.native.resolve_action(int(a))
+            if res is None:
+                return None
+            t, e, c = res
+            return FactoredAction(int(t), e, None if c is None else tuple(c))
+        table = self.action_table
+        return table[int(a)] if int(a) < len(table) else None
+
     def _phase(self) -> str:
         return self.native.phase
 
