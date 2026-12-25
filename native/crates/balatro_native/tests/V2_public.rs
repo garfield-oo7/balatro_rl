@@ -107,6 +107,7 @@ fn v3_noao() -> EnvConfig {
         hand_cap: 8,
         joker_moves: false,
         tarot_steps: false,
+        hand_moves: false,
     }
 }
 

@@ -1477,7 +1477,7 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
         return False
     if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
         return False
-    if getattr(policy, "joker_moves", False) or getattr(policy, "tarot_steps", False) or tw != 128 or hw != 64:
+    if getattr(policy, "joker_moves", False) or getattr(policy, "tarot_steps", False) or getattr(policy, "hand_moves", False) or tw != 128 or hw != 64:
         import v3_metal_train
         return v3_metal_train.can_use_metal_train(policy, buf)
     return True
@@ -2158,7 +2158,10 @@ class FastCPURolloutActor:
 
         # 3. Check if any legal action >= 436 exists; if not (and every row has >=1 legal action < 436) and !any_shop,
         #    only score & sample [:436] (0-ULP identical because exp(-1e8 - max_l) == 0.0 in float32).
-        any_mv_substep = bool(getattr(pol, "joker_moves", False) and v3_policy.is_move_substep(obs).any().item())
+        any_mv_substep = bool(
+            (getattr(pol, "joker_moves", False) or getattr(pol, "hand_moves", False))
+            and v3_policy.is_move_substep(obs).any().item()
+        )
         any_sh_rows = bool(b_sh is not None and len(b_sh) > 0)
         head_only = (
             (not any_shop)
@@ -2229,17 +2232,24 @@ class FastCPURolloutActor:
             z = pol.score_rows(rows_sh, ctx[b_sh])
             logits = logits.index_put((b_sh, a_sh), z)
 
-        # 5b. Move head (--joker-moves)
-        if getattr(pol, "joker_moves", False):
+        # 5b/5c. Move heads (--joker-moves / --hand-moves)
+        if getattr(pol, "joker_moves", False) or getattr(pol, "hand_moves", False):
             substep = v3_policy.is_move_substep(obs)
             if substep.any():
                 logits = th.where(substep.unsqueeze(1), -1e8, logits)
+        if getattr(pol, "joker_moves", False):
             bm, am, base67, fk, tk = v3_policy.move_rows(obs, pol.n_keys)
             if len(bm) > 0:
                 xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
                 hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
                 zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
                 logits = logits.index_put((bm, am), zm)
+        if getattr(pol, "hand_moves", False):
+            bh, ah, xh = v3_policy.hmove_rows(obs)
+            if len(bh) > 0:
+                hh = th.tanh(pol.hmove_row(xh) + pol.hmove_ctx(latent_pi)[bh])
+                zh = pol.hmove_out(th.tanh(pol.hmove_mid(hh))).squeeze(-1)
+                logits = logits.index_put((bh, ah), zh)
 
         # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
         #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits
@@ -2320,9 +2330,9 @@ class V3MPSHybridTrainer:
         if self._torch_mps_ready:
             return
         cpu_policy = self.cpu_policy
-        if getattr(cpu_policy, "joker_moves", False) or getattr(cpu_policy, "tarot_steps", False):
-            # The torch-MPS mirror has no move head or tarot-steps path; train on native Metal or CPU only.
-            raise RuntimeError("--joker-moves / --tarot-steps need the native Metal trainer (or the CPU policy); "
+        if getattr(cpu_policy, "joker_moves", False) or getattr(cpu_policy, "tarot_steps", False) or getattr(cpu_policy, "hand_moves", False):
+            # The torch-MPS mirror has no move/hand-move head or tarot-steps path; train on native Metal or CPU only.
+            raise RuntimeError("--joker-moves / --tarot-steps / --hand-moves need the native Metal trainer (or the CPU policy); "
                                "the torch-MPS mirror does not support them")
         if int(cpu_policy.mlp_extractor.latent_dim_pi) != 128 or int(getattr(cpu_policy, "head_width", 64)) != 64:
             raise RuntimeError("Non-default trunk/head widths need the native Metal trainer (or the CPU policy); "

@@ -1522,6 +1522,7 @@ fn make_v3_training_vec(threads: usize) -> NativeVecEnv {
                 hand_cap: 8,
                 joker_moves: false,
                 tarot_steps: false,
+                hand_moves: false,
             };
             cfg.check().unwrap();
             NativeEnv::new(cfg)
@@ -2182,6 +2183,7 @@ fn oracle_b_pillar3_dirty_span_and_reset_invariants() {
         hand_cap: 8,
         joker_moves: false,
         tarot_steps: false,
+        hand_moves: false,
     };
     cfg.check().unwrap();
     let mut env = NativeEnv::new(cfg);
@@ -2268,6 +2270,7 @@ fn oracle_a_100m_fast_path_hit_rate() {
                 hand_cap: 8,
                 joker_moves: false,
                 tarot_steps: false,
+                hand_moves: false,
             };
             cfg.check().unwrap();
             let mut env = NativeEnv::new(cfg);
