@@ -26,6 +26,7 @@ import hashlib
 import io
 import os
 import shutil
+from collections import Counter
 from pathlib import Path
 
 CHUNK = 1 << 20
@@ -80,9 +81,9 @@ def csv_files(folder) -> list[Path]:
     folder = Path(folder)
     names = sorted(p.name[:-3] if p.name.endswith(".gz") else p.name
                    for p in folder.iterdir() if p.name.endswith((".csv", ".csv.gz")) and not p.name.startswith("._"))
-    if twins := sorted({n for n in names if names.count(n) > 1}):
+    if twins := [n for n, count in Counter(names).items() if count > 1]:
         raise FileExistsError(f"{folder}: {twins} exist both plain and gzipped; one of each is stale")
-    return [folder / n for n in dict.fromkeys(names)]
+    return [folder / n for n in names]
 
 
 def csv_tree(root) -> list[Path]:
