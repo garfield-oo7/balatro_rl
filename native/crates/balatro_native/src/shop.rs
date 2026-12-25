@@ -1372,6 +1372,64 @@ pub(crate) fn shop_refs_v3_into_with_tarot(
     dirty_cards: &mut usize,
     dirty_refs: &mut usize,
 ) -> Result<(), ObsError> {
+    shop_refs_v3_into_with_flags(
+        game,
+        table,
+        actions,
+        tarot_steps,
+        pending_target,
+        false,
+        out,
+        dirty_base,
+        dirty_cards,
+        dirty_refs,
+    )
+}
+
+/// Populate only `out.cards[0..n_hand]` with scrubbed public hand-card rows (used by `--hand-moves`
+/// outside shop/pack or during a `PendingHandMove` sub-step so `hand_move_head` can read `shop_cards`).
+pub(crate) fn fill_hand_cards_v3(
+    game: &Game,
+    out: &mut ShopRefs,
+    dirty_cards: &mut usize,
+) -> Result<(), ObsError> {
+    if *dirty_cards > 0 {
+        out.cards[..*dirty_cards * D_PLAYING_CARD].fill(0.0);
+        *dirty_cards = 0;
+    }
+    let hand = game.gs.areas.hand();
+    if hand.is_empty() {
+        return Ok(());
+    }
+    *dirty_cards = SHOP_CARD_ROWS_V3;
+    let mut n_cards = 0usize;
+    for (k, c) in hand.iter().take(SHOP_CARD_ROWS_V3).enumerate() {
+        let fc = fast_center(c);
+        let v = &mut out.cards[k * D_PLAYING_CARD..(k + 1) * D_PLAYING_CARD];
+        encode_playing_card_gs(c, fc, k as u32, v)?;
+        crate::public::scrub_shop_card(v, fc.is_stone, c.facing == Facing::Back);
+        n_cards = k + 1;
+    }
+    *dirty_cards = n_cards;
+    Ok(())
+}
+
+/// [`shop_refs_v3_into_with_tarot`] plus `hand_moves`: when `hand_moves=True` and the hand is non-empty,
+/// always populates `out.cards` with scrubbed public hand rows even outside `SHOP_PHASES` (without
+/// writing `shop_base` or `shop_refs` when no shop/tarot entries exist).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn shop_refs_v3_into_with_flags(
+    game: &Game,
+    table: &[TableEntry],
+    actions: usize,
+    tarot_steps: bool,
+    pending_target: Option<&crate::tarot_steps::PendingTarget>,
+    hand_moves: bool,
+    out: &mut ShopRefs,
+    dirty_base: &mut usize,
+    dirty_cards: &mut usize,
+    dirty_refs: &mut usize,
+) -> Result<(), ObsError> {
     out.overflow = false;
     if *dirty_base > 0 {
         out.base[..*dirty_base * SHOP_BASE_WIDTH_V3].fill(0.0);
@@ -1441,12 +1499,11 @@ pub(crate) fn shop_refs_v3_into_with_tarot(
 
     let in_shop = SHOP_PHASES.contains(&gs.phase);
     if !in_shop {
-        if !tarot_steps {
-            return Ok(());
-        }
-        // Outside shop/pack at top-level: score held UseConsumable entries through shop_head (zero cost when none).
-        let has_use = table.iter().take(actions).any(|fa| fa.action_type == USE);
+        let has_use = tarot_steps && table.iter().take(actions).any(|fa| fa.action_type == USE);
         if !has_use {
+            if hand_moves && !gs.areas.hand().is_empty() {
+                fill_hand_cards_v3(game, out, dirty_cards)?;
+            }
             return Ok(());
         }
     }

@@ -78,7 +78,14 @@ P_MOVE_MID_W = 38
 P_MOVE_MID_B = 39
 P_MOVE_OUT_W = 40
 P_MOVE_OUT_B = 41
-P_NUM_SLICES = 42
+P_HMOVE_ROW_W = 42
+P_HMOVE_ROW_B = 43
+P_HMOVE_CTX_W = 44
+P_HMOVE_MID_W = 45
+P_HMOVE_MID_B = 46
+P_HMOVE_OUT_W = 47
+P_HMOVE_OUT_B = 48
+P_NUM_SLICES = 49
 
 # Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
 _SLICE_PARAM_NAMES: tuple[str, ...] = (
@@ -124,6 +131,13 @@ _SLICE_PARAM_NAMES: tuple[str, ...] = (
     "move_mid.bias",
     "move_out.weight",
     "move_out.bias",
+    "hmove_row.weight",
+    "hmove_row.bias",
+    "hmove_ctx.weight",
+    "hmove_mid.weight",
+    "hmove_mid.bias",
+    "hmove_out.weight",
+    "hmove_out.bias",
 )
 
 
@@ -159,6 +173,9 @@ class _RolloutObsPtrsC(ctypes.Structure):
         ("has_move_head", ctypes.c_int),
         ("tarot_pending", ctypes.c_void_p),
         ("has_tarot_steps", ctypes.c_int),
+        ("hand_pending", ctypes.c_void_p),
+        ("hmove_refs", ctypes.c_void_p),
+        ("has_hmove_head", ctypes.c_int),
     ]
 
 
@@ -223,7 +240,7 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
@@ -342,8 +359,12 @@ def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Ten
     menu_keys = tuple(policy.menu_keys)
     menu_set = set(menu_keys)
     flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
-    extra = (["pending"] if "pending" in flat_vf_keys else []) + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
-    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending")] + extra
+    extra = (
+        (["pending"] if "pending" in flat_vf_keys else [])
+        + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
+        + (["hand_pending"] if "hand_pending" in flat_vf_keys else [])
+    )
+    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending", "hand_pending")] + extra
 
     # Offset of each key in canonical pi_features_extractor
     key_off: dict[str, int] = {}
@@ -382,11 +403,15 @@ def _metal_vf_permutation(policy: v3_policy.V3Policy) -> tuple[np.ndarray, np.nd
     obs_sp = policy.observation_space.spaces
     flat_vf_keys = list(policy.vf_features_extractor.flat_keys)
     d_vf = policy.vf_features_extractor.features_dim
-    extra = (["pending"] if "pending" in flat_vf_keys else []) + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
+    extra = (
+        (["pending"] if "pending" in flat_vf_keys else [])
+        + (["tarot_pending"] if "tarot_pending" in flat_vf_keys else [])
+        + (["hand_pending"] if "hand_pending" in flat_vf_keys else [])
+    )
     if not extra:
         ident = np.arange(d_vf, dtype=np.int64)
         return ident, ident, True
-    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending")] + extra
+    metal_vf_keys = [k for k in flat_vf_keys if k not in ("pending", "tarot_pending", "hand_pending")] + extra
     key_off: dict[str, int] = {}
     key_sz: dict[str, int] = {}
     off = 0
@@ -477,9 +502,13 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
     sp = policy.observation_space.spaces
     joker_moves = bool(getattr(policy, "joker_moves", False))
     tarot_steps = bool(getattr(policy, "tarot_steps", False))
+    hand_moves = bool(getattr(policy, "hand_moves", False))
     base_vf_keys = ["consumable", "entity_counts", "global", "hand_card", "hand_summary", "joker", "pack_card", "shop_item", "v3"]
     expected_vf_keys = sorted(
-        base_vf_keys + (["pending"] if joker_moves else []) + (["tarot_pending"] if tarot_steps else [])
+        base_vf_keys
+        + (["pending"] if joker_moves else [])
+        + (["tarot_pending"] if tarot_steps else [])
+        + (["hand_pending"] if hand_moves else [])
     )
     vf_ext = policy.vf_features_extractor
     if list(vf_ext.flat_keys) != expected_vf_keys:
@@ -513,6 +542,16 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
     if tarot_steps:
         if "tarot_pending" not in sp or tuple(sp["tarot_pending"].shape) != (8,):
             return False
+    if hand_moves:
+        if (
+            "hand_pending" not in sp or tuple(sp["hand_pending"].shape) != (16,)
+            or "hmove_refs" not in sp or tuple(sp["hmove_refs"].shape) != (32, 5)
+            or not (isinstance(policy.hmove_row, nn.Linear) and policy.hmove_row.in_features == 99 and policy.hmove_row.out_features == hw)
+            or not (isinstance(policy.hmove_ctx, nn.Linear) and policy.hmove_ctx.in_features == tw and policy.hmove_ctx.out_features == hw and policy.hmove_ctx.bias is None)
+            or not (isinstance(policy.hmove_mid, nn.Linear) and policy.hmove_mid.in_features == hw and policy.hmove_mid.out_features == hw)
+            or not (isinstance(policy.hmove_out, nn.Linear) and policy.hmove_out.in_features == hw and policy.hmove_out.out_features == 1)
+        ):
+            return False
     for mk in policy.menu_keys:
         if tuple(sp[mk].shape) != (2304,):
             return False
@@ -530,7 +569,7 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == hw and policy.shop_out.out_features == 1)
     ):
         return False
-    expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0)) + 2 * hw + 8
+    expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0) + (16 if hand_moves else 0)) + 2 * hw + 8
     if vnet[0].normalized_shape != (expected_d_vf,):
         return False
     return True
@@ -574,6 +613,7 @@ class V3MetalTrainer:
         self.cpu_policy = cpu_policy
         self.has_move_head = bool(getattr(cpu_policy, "joker_moves", False))
         self.has_tarot_steps = bool(getattr(cpu_policy, "tarot_steps", False))
+        self.has_hmove_head = bool(getattr(cpu_policy, "hand_moves", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
             self.fast_tanh = bool(forced_fast)
@@ -593,10 +633,18 @@ class V3MetalTrainer:
         self.d_pi = cpu_policy.pi_features_extractor.features_dim
         self.trunk_w = int(cpu_policy.mlp_extractor.policy_net[1].out_features)
         self.head_w = int(getattr(cpu_policy, "head_width", 64))
-        self.d_vf_flat = 919 + (16 if self.has_move_head else 0) + (8 if self.has_tarot_steps else 0)
+        self.d_vf_flat = (
+            919
+            + (16 if self.has_move_head else 0)
+            + (8 if self.has_tarot_steps else 0)
+            + (16 if self.has_hmove_head else 0)
+        )
         self.d_vf = self.d_vf_flat + 2 * self.head_w + 8
         self.n_keys = cpu_policy.n_keys
-        self.vf_keys = tuple(k for k in cpu_policy.vf_features_extractor.flat_keys if k not in ("pending", "tarot_pending"))
+        self.vf_keys = tuple(
+            k for k in cpu_policy.vf_features_extractor.flat_keys
+            if k not in ("pending", "tarot_pending", "hand_pending")
+        )
         self.menu_keys = tuple(cpu_policy.menu_keys)
         sp = cpu_policy.observation_space.spaces
         self.vf_widths = tuple(int(np.prod(sp[k].shape)) for k in self.vf_keys)
@@ -607,7 +655,7 @@ class V3MetalTrainer:
         vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
-            268, 1 if self.has_move_head else 0, 1 if self.has_tarot_steps else 0,
+            268, 1 if self.has_move_head else 0, 1 if self.has_tarot_steps else 0, 1 if self.has_hmove_head else 0,
             self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
@@ -904,6 +952,17 @@ class V3MetalTrainer:
         else:
             c_obs.tarot_pending = 0
             c_obs.has_tarot_steps = 0
+        if self.has_hmove_head:
+            hpend = np.ascontiguousarray(obs["hand_pending"], dtype=np.float32)
+            hmr = np.ascontiguousarray(obs["hmove_refs"], dtype=np.float32)
+            keep.extend([hpend, hmr])
+            c_obs.hand_pending = hpend.ctypes.data
+            c_obs.hmove_refs = hmr.ctypes.data
+            c_obs.has_hmove_head = 1
+        else:
+            c_obs.hand_pending = 0
+            c_obs.hmove_refs = 0
+            c_obs.has_hmove_head = 0
 
         self.lib.metal_trainer_stage_rollout(self._handle, ctypes.byref(c_obs))
         return total
