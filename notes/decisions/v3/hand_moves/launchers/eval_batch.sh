@@ -64,11 +64,13 @@ run_eval_with_deadline() {
   fi
   local rc=0
   wait "$ep" || rc=$?
-  [ -n "$wp" ] && kill "$wp" 2>/dev/null && wait "$wp" 2>/dev/null
   if [ -f "$flag_file" ]; then
+    [ -n "$wp" ] && wait "$wp" 2>/dev/null
+    kill -KILL -- "-$ep" 2>/dev/null || true
     echo "$(date -u +%FT%TZ) EVAL_WINDOW_CUTOFF $B ($(cat "$flag_file"))" | tee -a logs/supervisor.log
     return 98
   fi
+  [ -n "$wp" ] && kill "$wp" 2>/dev/null && wait "$wp" 2>/dev/null
   return "$rc"
 }
 
@@ -194,7 +196,7 @@ summary = ve.summarize(data)
 assert pin.get("block") == "V3_DEV" and pin.get("n") == 1000, f"Bad pin: {pin.get('block')} n={pin.get('n')}"
 assert len(summary["copies"]) == len(seeds), f"Expected {len(seeds)} copies, got {list(summary['copies'])}"
 for name, c in summary["copies"].items():
-    assert c["games"] == 1000 and c["dead_ends"] == 0 and c["masked_taken"] == 0 and c["truncated"] == 0, f"Bad copy {name}: {c}"
+    assert c["games"] == 1000 and c["dead_ends"] == 0 and c["masked_taken"] == 0 and c["truncations"] == 0, f"Bad copy {name}: {c}"
     mp = Path(pin["copies"][name]["model"]).expanduser()
     assert mp.is_file(), f"Missing model {mp}"
     got = hashlib.sha256(mp.read_bytes()).hexdigest()

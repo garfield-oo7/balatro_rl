@@ -83,11 +83,8 @@ def parse_log_metrics(log_path: Path) -> dict[str, float]:
             blocks = [b for b in blocks if b["time/total_timesteps"] < t0]
         blocks.extend(file_blocks)
     blocks.sort(key=lambda b: b["time/total_timesteps"])
-    paired_blocks = [
-        b for b in blocks if "move/substep_share" in b and "hand_move/substep_share" in b
-    ]
-    if len(paired_blocks) >= 5:
-        last5 = paired_blocks[-5:]
+    last5 = blocks[-5:] if len(blocks) >= 5 else []
+    if len(last5) == 5 and all("move/substep_share" in b and "hand_move/substep_share" in b for b in last5):
         msh5 = sum(b["move/substep_share"] for b in last5) / 5.0
         hsh5 = sum(b["hand_move/substep_share"] for b in last5) / 5.0
         csh5 = sum(b["move/substep_share"] + b["hand_move/substep_share"] for b in last5) / 5.0

@@ -1274,7 +1274,31 @@ def test_gate_hand_moves_rejects_missing_evidence(tmp_path):
     rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(False), blind_stats_fn=blinds)
     assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL"
 
+    # Case 3b: stale earlier paired blocks followed by latest incomplete blocks -> MUST FAIL (rc=1)
+    for k in (1, 2, 3):
+        p = log_dir / f"v3_hand_moves_s{k}.log"
+        stale = p.read_text()
+        extra = []
+        for b in range(5):
+            ts = 200_000_000 + b * 100_000
+            extra += [
+                "--------------------------------",
+                "| move/                  |       |",
+                "|    substep_share       | 0.30  |",
+                "| balatro/               |       |",
+                "|    sells_per_game      | 3.5   |",
+                "| time/                  |       |",
+                f"|    total_timesteps     | {ts} |",
+                "| train/                 |       |",
+                "|    entropy_loss        | -1.2  |",
+                "--------------------------------",
+            ]
+        p.write_text(stale + "\n".join(extra) + "\n")
+    rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True), blind_stats_fn=blinds)
+    assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL"
+
     # Case 4: complete valid evidence -> PASS_NEW_RECORD (rc=0)
+    _write_logs(include_hm=True, n_blocks=5)
     rc = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True), blind_stats_fn=blinds)
     assert rc == 0 and json.loads(out.read_text())["verdict"] == "PASS_NEW_RECORD"
 
