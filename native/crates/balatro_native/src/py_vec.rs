@@ -18,7 +18,7 @@ use crate::py::{RngTuple, bool_bytes, err, f32_as_ne_bytes, info_dict, make_base
 use crate::public::ObsVersion;
 use crate::types::{
     D_GLOBAL, D_V3, ENTITY_KEYS, MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH, N_HONEST, ObsError, PENDING_DIM,
-    SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3,
+    SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3, TAROT_PENDING_DIM,
 };
 use crate::vector::NativeVecEnv;
 
@@ -107,6 +107,9 @@ fn stacked_obs_compact<'py>(py: Python<'py>, rows: &[&Obs], menu_len: usize) -> 
     if rows.first().is_some_and(|o| o.move_refs.is_some()) {
         d.set_item("move_refs", stacked(py, rows, |o| o.move_refs.as_deref().expect("move_refs key")))?;
     }
+    if rows.first().is_some_and(|o| o.tarot_pending.is_some()) {
+        d.set_item("tarot_pending", stacked(py, rows, |o| o.tarot_pending.as_ref().expect("tarot_pending key")))?;
+    }
     Ok(d)
 }
 
@@ -165,6 +168,9 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
     if rows.first().is_some_and(|o| o.move_refs.is_some()) {
         d.set_item("move_refs", stacked(py, rows, |o| o.move_refs.as_deref().expect("move_refs key")))?;
     }
+    if rows.first().is_some_and(|o| o.tarot_pending.is_some()) {
+        d.set_item("tarot_pending", stacked(py, rows, |o| o.tarot_pending.as_ref().expect("tarot_pending key")))?;
+    }
     Ok(d)
 }
 
@@ -208,6 +214,7 @@ struct V3Slabs {
     pending: Option<SlabPtr>,
     move_jokers: Option<SlabPtr>,
     move_refs: Option<SlabPtr>,
+    tarot_pending: Option<SlabPtr>,
     action_masks: SlabPtr,
     rewards_addr: usize,
     dones_addr: usize,
@@ -560,6 +567,10 @@ unsafe fn write_env_into_binding(
             let mr = obs.move_refs.as_deref().expect("move_refs key");
             mrs.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(mr));
         }
+        if let Some(tps) = s.tarot_pending {
+            let tp = obs.tarot_pending.as_ref().expect("tarot_pending key");
+            tps.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(tp));
+        }
 
         // Shop arrays: skip writing 27 KB/env when both source and destination slot are known zero.
         let (db, dc, dr) = env.shop_dirty_counts();
@@ -640,7 +651,7 @@ fn step_one_compact_into(
         *((bi.slabs.rewards_addr as *mut f32).add(env_i)) = meta.reward as f32;
         *((bi.slabs.dones_addr as *mut u8).add(env_i)) = u8::from(done);
         if bi.slabs.substeps_addr != 0 {
-            *((bi.slabs.substeps_addr as *mut u8).add(env_i)) = u8::from(meta.substep);
+            *((bi.slabs.substeps_addr as *mut u8).add(env_i)) = meta.substep_kind;
         }
     }
     let ev = if done {
@@ -792,7 +803,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -811,6 +822,7 @@ impl PyNativeVecEnv {
         shop_visit_cap: Option<u32>,
         hand_cap: usize,
         joker_moves: bool,
+        tarot_steps: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -843,6 +855,7 @@ impl PyNativeVecEnv {
                     shop_visit_cap,
                     hand_cap,
                     joker_moves,
+                    tarot_steps,
                 };
                 cfg.check().map_err(PyValueError::new_err)?;
                 Ok(NativeEnv::with_base(cfg, make_base(p, max_steps, s)))
@@ -1051,6 +1064,7 @@ impl PyNativeVecEnv {
         }
         let actions = e0.cfg.actions;
         let has_jm = e0.cfg.joker_moves;
+        let has_ts = e0.cfg.tarot_steps;
         if menu_len == 0 || menu_len > actions {
             return Err(PyValueError::new_err(format!("bind_rollout_buffer: invalid menu_len {menu_len}")));
         }
@@ -1059,8 +1073,8 @@ impl PyNativeVecEnv {
             return Err(PyValueError::new_err("bind_rollout_buffer: buffer_size must be > 0"));
         }
 
-        let mut held = Vec::with_capacity(24);
-        let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(24);
+        let mut held = Vec::with_capacity(26);
+        let mut ranges: Vec<(usize, usize)> = Vec::with_capacity(26);
         let global = validate_f32_slab(obs_dict, "global", buffer_size, n_envs, D_GLOBAL, &mut held, &mut ranges)?;
         let hand_card = validate_f32_slab(obs_dict, "hand_card", buffer_size, n_envs, 8 * 15, &mut held, &mut ranges)?;
         let joker = validate_f32_slab(obs_dict, "joker", buffer_size, n_envs, 8 * 15, &mut held, &mut ranges)?;
@@ -1092,6 +1106,11 @@ impl PyNativeVecEnv {
             )
         } else {
             (None, None, None)
+        };
+        let tarot_pending = if has_ts {
+            Some(validate_f32_slab(obs_dict, "tarot_pending", buffer_size, n_envs, TAROT_PENDING_DIM, &mut held, &mut ranges)?)
+        } else {
+            None
         };
 
         let mk_addr = validate_bool_or_u8_buf(action_masks, "action_masks", buffer_size * n_envs * actions, &mut held, &mut ranges)?;
@@ -1151,6 +1170,7 @@ impl PyNativeVecEnv {
                     pending,
                     move_jokers,
                     move_refs,
+                    tarot_pending,
                     action_masks: mk_slab,
                     rewards_addr,
                     dones_addr,
@@ -1590,6 +1610,12 @@ impl PyNativeVecEnv {
     fn move_ref_overflow(&self, i: usize) -> PyResult<i64> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).move_ref_overflow)
+    }
+
+    /// `--tarot-steps`: whether env i has two-step Tarot/Spectral targeting enabled.
+    fn tarot_steps(&self, i: usize) -> PyResult<bool> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.tarot_steps)
     }
 
     /// v3 build plan 2.7: env i's configured step cap (`max_steps` as built; `max_steps(i)` is the live cap, which

@@ -143,6 +143,9 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.move_refs {
         d.set_item("move_refs", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.tarot_pending {
+        d.set_item("tarot_pending", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -311,7 +314,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -329,6 +332,7 @@ impl PyNativeEnv {
         shop_visit_cap: Option<u32>,
         hand_cap: usize,
         joker_moves: bool,
+        tarot_steps: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -350,6 +354,7 @@ impl PyNativeEnv {
             shop_visit_cap,
             hand_cap,
             joker_moves,
+            tarot_steps,
         };
         cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
@@ -405,6 +410,22 @@ impl PyNativeEnv {
     #[getter]
     fn joker_moves(&self) -> bool {
         self.inner.cfg.joker_moves
+    }
+
+    /// `--tarot-steps`: whether two-step Tarot/Spectral targeting is enabled.
+    #[getter]
+    fn tarot_steps(&self) -> bool {
+        self.inner.cfg.tarot_steps
+    }
+
+    /// Resolve action `a` before stepping into `Some((t, e, cards))` for committing actions or `None` for non-committing substeps.
+    #[allow(clippy::type_complexity)]
+    fn resolve_action(&self, a: usize) -> PyResult<Option<(u8, Option<u32>, Option<Vec<u32>>)>> {
+        Ok(self
+            .inner
+            .resolve_action(a)
+            .map_err(err)?
+            .map(|t| (t.action_type, t.entity, t.cards.as_deref().map(|s| s.to_vec()))))
     }
 
     /// RunWrapper's `action_masks()`, a fresh bytearray of 0/1.
@@ -677,11 +698,17 @@ fn v3_move_shapes() -> (usize, (usize, usize), (usize, usize)) {
     (PENDING_DIM, (MOVE_JOKER_ROWS, joker_width), (MOVE_REF_ROWS, MOVE_REF_WIDTH))
 }
 
+/// `--tarot-steps` shapes (`types.rs`): `tarot_pending` dim (8).
+#[pyfunction]
+fn v3_tarot_shapes() -> usize {
+    crate::types::TAROT_PENDING_DIM
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_move_shapes, v3_shapes, v31_hand_shapes};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_move_shapes, v3_shapes, v3_tarot_shapes, v31_hand_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;

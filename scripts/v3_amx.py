@@ -80,6 +80,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("move_ctx_w", ctypes.c_void_p),
         ("move_mid_w", ctypes.c_void_p), ("move_mid_b", ctypes.c_void_p),
         ("move_out_w", ctypes.c_void_p), ("move_out_b", ctypes.c_float),
+        ("has_tarot_steps", ctypes.c_int),
     ]
 
 
@@ -111,6 +112,7 @@ class _BufferSlabsC(ctypes.Structure):
         ("pending_base", ctypes.c_uint64), ("pending_step", ctypes.c_int64),
         ("move_jokers_base", ctypes.c_uint64), ("move_jokers_step", ctypes.c_int64),
         ("move_refs_base", ctypes.c_uint64), ("move_refs_step", ctypes.c_int64),
+        ("tarot_pending_base", ctypes.c_uint64), ("tarot_pending_step", ctypes.c_int64),
     ]
 
 
@@ -181,7 +183,7 @@ def _load_amx_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
@@ -434,6 +436,9 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
                 and isinstance(policy.move_out, nn.Linear) and policy.move_out.in_features == hw and policy.move_out.out_features == 1
             )
         ):
+            return False
+    if getattr(policy, "tarot_steps", False):
+        if sp.get("tarot_pending") is None or tuple(sp["tarot_pending"].shape) != (8,):
             return False
     d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in vf_ext.flat_keys)
     if vnet[0].normalized_shape != (d_vf_flat + 2 * hw + 8,):
@@ -777,6 +782,7 @@ class AMXRolloutActor:
         W.shop_out_w = shop_out_w.data_ptr()
         W.shop_out_b = float(pol.shop_out.bias.item())
         W.has_move_head = 1 if has_mv else 0
+        W.has_tarot_steps = 1 if bool(getattr(pol, "tarot_steps", False)) else 0
         if has_mv:
             W.move_row_w = move_row_w.data_ptr()
             W.move_row_b = move_row_b.data_ptr()
@@ -892,7 +898,7 @@ class AMXRolloutActor:
         for k, s, e in self.vf_slices:
             vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
 
-        pe_ptr = mj_ptr = mr_ptr = 0
+        pe_ptr = mj_ptr = mr_ptr = tp_ptr = 0
         if self.W.has_move_head:
             pe_arr = self._ensure_f32_c(obs_np["pending"])
             mj_arr = self._ensure_f32_c(obs_np["move_jokers"])
@@ -902,6 +908,11 @@ class AMXRolloutActor:
             pe_ptr = pe_arr.ctypes.data
             mj_ptr = mj_arr.ctypes.data
             mr_ptr = mr_arr.ctypes.data
+        if self.W.has_tarot_steps:
+            tp_arr = self._ensure_f32_c(obs_np["tarot_pending"])
+            if tp_arr.shape != (B, 8):
+                raise ValueError(f"AMXRolloutActor expected obs['tarot_pending'] shape {(B, 8)}, got {tp_arr.shape}")
+            tp_ptr = tp_arr.ctypes.data
         # Always draw from PyTorch CPU RNG once per call so resume bundles replay bit-for-bit.
         u_rand_t = th.rand(B, dtype=th.float32)
 
@@ -913,7 +924,7 @@ class AMXRolloutActor:
             m_arrs[3].ctypes.data, m_arrs[4].ctypes.data, menu_stride,
             g_arr.ctypes.data, v3_arr.ctypes.data,
             sb_arr.ctypes.data, sc_arr.ctypes.data, sr_arr.ctypes.data, si_arr.ctypes.data, co_arr.ctypes.data,
-            pe_ptr, mj_ptr, mr_ptr,
+            pe_ptr, mj_ptr, mr_ptr, tp_ptr,
             mk_u8.ctypes.data, u_rand_t.data_ptr(),
             self.use_gcd,
             self.out_values.ctypes.data, self.out_latent.ctypes.data, self.out_logits.ctypes.data,
@@ -949,11 +960,13 @@ class AMXRolloutActor:
             return False
         m_stride = int(m0.shape[2])
         has_mv = bool(self.W.has_move_head)
+        has_tarot = bool(self.W.has_tarot_steps)
         mv_arrays = [obs["pending"], obs["move_jokers"], obs["move_refs"]] if has_mv else []
+        tarot_arrays = [obs["tarot_pending"]] if has_tarot else []
         # Fast cache hit if exact buffer arrays unchanged
         key_arrays = [obs[k] for k in self.pi_keys] + [obs[k] for k in self.flat_vf_keys] + [
             obs["joker"], obs["entity_counts"], obs["hand_card"], obs["global"], obs["v3"],
-            obs["shop_base"], obs["shop_cards"], sr, obs["shop_item"], obs["consumable"], *mv_arrays, mk,
+            obs["shop_base"], obs["shop_cards"], sr, obs["shop_item"], obs["consumable"], *mv_arrays, *tarot_arrays, mk,
         ]
         sig = (T, B, m_stride, tuple((a.ctypes.data, a.shape, a.dtype) for a in key_arrays))
         if self._bound_meta == sig and self._bound_slabs is not None and self._S_ptr != 0 and self._bound_dims == (T, B):
@@ -965,6 +978,8 @@ class AMXRolloutActor:
         }
         if has_mv:
             check_keys |= {"pending", "move_jokers", "move_refs"}
+        if has_tarot:
+            check_keys.add("tarot_pending")
         for k in check_keys:
             a = obs[k]
             exp_shape = (T, B, m_stride) if k in self.menu_set else (T, B, *self._obs_shapes[k])
@@ -1048,6 +1063,11 @@ class AMXRolloutActor:
         else:
             S.pending_base = S.move_jokers_base = S.move_refs_base = 0
             S.pending_step = S.move_jokers_step = S.move_refs_step = 0
+        if has_tarot:
+            _set("tarot_pending_base", "tarot_pending_step", obs["tarot_pending"])
+        else:
+            S.tarot_pending_base = 0
+            S.tarot_pending_step = 0
 
         self._bound_slabs = S
         self._S_ptr = ctypes.addressof(S)

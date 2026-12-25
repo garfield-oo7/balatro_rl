@@ -342,6 +342,9 @@ struct ActorWeights {
     const float* move_mid_b;    // (64,)
     const float* move_out_w;    // (64,)
     float        move_out_b;
+
+    // Two-step tarot/spectral targeting (--tarot-steps)
+    int          has_tarot_steps;
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -794,6 +797,7 @@ struct BufferSlabsC {
     uint64_t pending_base;     int64_t pending_step;
     uint64_t move_jokers_base; int64_t move_jokers_step;
     uint64_t move_refs_base;   int64_t move_refs_step;
+    uint64_t tarot_pending_base; int64_t tarot_pending_step;
 };
 
 // Returns 0, or AMX_NONFINITE when a legal logit, a value or the softmax normaliser is not finite (the actions of such
@@ -851,6 +855,7 @@ static int rollout_forward_amx_chunk(
     const float* __restrict__ pending_obs, // (B, 16) or nullptr if !has_move_head
     const float* __restrict__ move_jokers, // (B, 16, 15) or nullptr if !has_move_head
     const float* __restrict__ move_refs,   // (B, 32, 5) or nullptr if !has_move_head
+    const float* __restrict__ tarot_pending, // (B, 8) or nullptr if !has_tarot_steps
     const uint8_t* __restrict__ masks,     // (B, 2304)
     const float* __restrict__ u_rand,      // (B,)
     int use_gcd,
@@ -860,27 +865,31 @@ static int rollout_forward_amx_chunk(
     int64_t* __restrict__ out_actions,     // (B,)
     float* __restrict__ out_log_probs      // (B,)
 ) {
-    // Detect substep, shop, hand, and other phases per env up front (needed by A-AMX1 sparse act_net & A-AMX5 merged pool).
+    // Detect substep, shop/tarot-replace, hand, and other phases per env up front.
     uint8_t substep_mask[MAX_CHUNK];
     uint8_t shop_mask[MAX_CHUNK];
+    uint8_t scan_shop_mask[MAX_CHUNK];
     uint8_t hand_mask[MAX_CHUNK];
     int env_order[MAX_CHUNK];
     int hand_b[MAX_CHUNK];
     int hand_lay[MAX_CHUNK];
     int n_shop = 0, tail = B, n_hand = 0;
+    const bool tarot_on = (W->has_tarot_steps != 0);
     for (int b = 0; b < B; ++b) {
-        uint8_t is_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
-        substep_mask[b] = is_sub;
+        uint8_t is_tarot_sub = (tarot_on && tarot_pending != nullptr && tarot_pending[(size_t)b * 8] > 0.5f) ? 1 : 0;
+        uint8_t is_mv_sub = (!is_tarot_sub && W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
+        substep_mask[b] = is_mv_sub;
         const float* g = global_obs + (size_t)b * 235;
-        uint8_t is_sh = (!is_sub && (g[3] > 0.5f || g[4] > 0.5f)) ? 1 : 0;
+        uint8_t is_sh = (is_tarot_sub || (!is_mv_sub && (g[3] > 0.5f || g[4] > 0.5f))) ? 1 : 0;
         shop_mask[b] = is_sh;
+        scan_shop_mask[b] = tarot_on ? 1 : is_sh;
         if (is_sh) {
             env_order[n_shop++] = b;
             hand_mask[b] = 0;
         } else {
             env_order[--tail] = b;
             int on = 0;
-            if (!is_sub) {
+            if (!is_mv_sub) {
                 int h = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 0]), 0), 8);
                 on = (g[1] > 0.5f)
                     && (std::lrintf(g[15] * 15.0f) <= 8)
@@ -896,7 +905,7 @@ static int rollout_forward_amx_chunk(
         }
     }
     ShopEnvRows* shop_rows_b = nullptr;
-    if (n_shop) {
+    if (n_shop || tarot_on) {
         // Reserve once per calling thread. Unused action rows stay untouched.
         static thread_local std::unique_ptr<ShopEnvRows[]> cache(new ShopEnvRows[MAX_CHUNK]);
         shop_rows_b = cache.get();
@@ -978,7 +987,7 @@ static int rollout_forward_amx_chunk(
             );
             std::memcpy(dst, vf_flat + (size_t)b * d_vff, (size_t)d_vff * sizeof(float));
         }
-        if (shop_mask[b]) {
+        if (scan_shop_mask[b]) {
             ShopEnvRows& rows = shop_rows_b[b];
             const size_t off = (size_t)b * A_DIM * 4;
             extract_shop_rows_env(W, shop_refs ? shop_refs + off : nullptr,
@@ -1167,17 +1176,18 @@ static int rollout_forward_amx_chunk(
         }
     });
 
-    // One independent shop or pack per task. Reuse the critic's packed inputs + A-AMX4 CblasNoTrans & legal-only -1e8f init.
-    auto shop_head = [&](int i_shop) {
-        const int b = env_order[i_shop];
+    // One independent shop/pack/tarot-substep or held-consumable env per task.
+    auto shop_head_env = [&](int b, bool replace_mode) {
         ShopEnvRows& rows = shop_rows_b[b];
         float* lg = out_logits + (size_t)b * A_DIM;
         const uint8_t* mk = masks + (size_t)b * A_DIM;
-        // Initialize ONLY legal mask entries to -1e8f (preserves exact -1e8f on nr==0 or unreferenced legal actions without 9.2 KB fill!)
-        for (int a = 0; a < A_DIM; a += 16) {
-            if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
-            for (int k = 0; k < 16; ++k) {
-                if (mk[a + k]) lg[a + k] = -1e8f;
+        if (replace_mode) {
+            // Initialize ONLY legal mask entries to -1e8f (preserves exact -1e8f on nr==0 or unreferenced legal actions without 9.2 KB fill!)
+            for (int a = 0; a < A_DIM; a += 16) {
+                if (vmaxvq_u8(vld1q_u8(mk + a)) == 0) continue;
+                for (int k = 0; k < 16; ++k) {
+                    if (mk[a + k]) lg[a + k] = -1e8f;
+                }
             }
         }
 
@@ -1663,12 +1673,21 @@ static int rollout_forward_amx_chunk(
                     prep_hand(ti);
                     run_slot_chunk(ti, 0, preps[ti].half);
                 } else {
-                    shop_head(ti - n_hand);
+                    shop_head_env(env_order[ti - n_hand], true);
                 }
             });
         }
     } else if (n_shop > 0) {
-        pool_for(n_shop, use_gcd, [&](int i) { shop_head(i); });
+        pool_for(n_shop, use_gcd, [&](int i) { shop_head_env(env_order[i], true); });
+    }
+
+    // 5a. Held consumables in non-shop phases (--tarot-steps): overwrite ONLY shop_refs action indices after slot_head.
+    if (tarot_on) {
+        for (int b = 0; b < B; ++b) {
+            if (!shop_mask[b] && !substep_mask[b] && shop_rows_b[b].count > 0) {
+                shop_head_env(b, false);
+            }
+        }
     }
 
     // 5b. Move head (--joker-moves): runs after shop_head / -1e8 fill, overwrites move_refs action indices.
@@ -1833,6 +1852,7 @@ extern "C" int rollout_forward_amx(
     const float* __restrict__ pending_obs,
     const float* __restrict__ move_jokers,
     const float* __restrict__ move_refs,
+    const float* __restrict__ tarot_pending,
     const uint8_t* __restrict__ masks,
     const float* __restrict__ u_rand,
     int use_gcd,
@@ -1871,6 +1891,7 @@ extern "C" int rollout_forward_amx(
             pending_obs ? (pending_obs + (size_t)off * 16) : nullptr,
             move_jokers ? (move_jokers + (size_t)off * MOVE_JOKERS_N * 15) : nullptr,
             move_refs ? (move_refs + (size_t)off * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
+            tarot_pending ? (tarot_pending + (size_t)off * 8) : nullptr,
             masks + (size_t)off * A_DIM,
             u_rand + off,
             use_gcd,
@@ -2120,6 +2141,7 @@ extern "C" int rollout_forward_amx_from_slabs_range(
     const float* pe = S->pending_base ? reinterpret_cast<const float*>(S->pending_base + (uint64_t)(p * S->pending_step)) : nullptr;
     const float* mj = S->move_jokers_base ? reinterpret_cast<const float*>(S->move_jokers_base + (uint64_t)(p * S->move_jokers_step)) : nullptr;
     const float* mr = S->move_refs_base ? reinterpret_cast<const float*>(S->move_refs_base + (uint64_t)(p * S->move_refs_step)) : nullptr;
+    const float* tp = S->tarot_pending_base ? reinterpret_cast<const float*>(S->tarot_pending_base + (uint64_t)(p * S->tarot_pending_step)) : nullptr;
 
     for (int off = 0; off < env_count; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, env_count - off);
@@ -2149,6 +2171,7 @@ extern "C" int rollout_forward_amx_from_slabs_range(
             pe ? (pe + (size_t)goff * 16) : nullptr,
             mj ? (mj + (size_t)goff * MOVE_JOKERS_N * 15) : nullptr,
             mr ? (mr + (size_t)goff * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
+            tp ? (tp + (size_t)goff * 8) : nullptr,
             mk + (size_t)goff * A_DIM,
             u_rand + off,
             use_gcd,
@@ -2378,7 +2401,7 @@ extern "C" int predict_values_amx(
         int n_shop = 0;
         for (int b = 0; b < cb; ++b) {
             const float* g = global_obs + (size_t)(off + b) * 235;
-            shop_mask[b] = g[3] > 0.5f || g[4] > 0.5f;
+            shop_mask[b] = W->has_tarot_steps ? 1 : (g[3] > 0.5f || g[4] > 0.5f);
             if (shop_mask[b]) ++n_shop;
         }
         ShopEnvRows* shop_rows_b = nullptr;

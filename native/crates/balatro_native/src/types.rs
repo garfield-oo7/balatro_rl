@@ -54,6 +54,14 @@ pub const MOVE_SLOT_SENTINEL: f32 = 17.0;
 pub const MOVE_BEGIN_TYPE: u8 = 15;
 pub const MOVE_FROM_TYPE: u8 = 15;
 pub const MOVE_TO_TYPE: u8 = 16;
+/// `--tarot-steps` (arm T) observation shape and sub-step action types (`Target(c)` = 17, `Done` = 18).
+pub const TAROT_PENDING_DIM: usize = 8;
+pub const TAROT_TARGET_TYPE: u8 = 17;
+pub const TAROT_DONE_TYPE: u8 = 18;
+/// Rollout buffer sub-step classification (`0 = commit, 1 = joker_move substep, 2 = tarot_target substep`).
+pub const SUBSTEP_NONE: u8 = 0;
+pub const SUBSTEP_MOVE: u8 = 1;
+pub const SUBSTEP_TAROT: u8 = 2;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).

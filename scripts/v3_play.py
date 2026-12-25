@@ -214,7 +214,10 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
         else:
             a = int(model.predict(obs, action_masks=mask, deterministic=True)[0])
         masked_taken += int(not mask[a])
-        is_substep = ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+        is_substep = (
+            ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+            or ("tarot_pending" in obs and float(obs["tarot_pending"][0]) > 0.5)
+        )
         if phase == "selecting_hand" and not is_substep:
             size = round(float(obs["global"][15]) * 15)
             hand_decisions += 1
@@ -225,11 +228,14 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
                 else:
                     cards_over_8 += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
             table_full += int(len(table) >= len(mask))
-        fa = table[a] if a < len(table) else None
+        fa = rw.committed_action(a) if "tarot_pending" in obs else (table[a] if a < len(table) else None)
         if fa is not None:
             if d is not None:
                 if not ("pending" in obs and int(fa.action_type) == 15):
-                    events.append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+                    ev_row = _event_from_dict(d, phase, fa, seed, centers, ActionType)
+                    if "tarot_pending" in obs and fa.card_target is not None:
+                        ev_row["targets"] = list(fa.card_target)
+                    events.append(ev_row)
                     _count_action_from_dict(d, phase, fa, visits, interest, centers)
             elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
                 d = rs3.snapshot_of(rw.cache).d
@@ -290,7 +296,10 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                                         "dollars_in": int(d["game"].get("dollars", 0))})
                 s["last_phase"] = phase
                 s["masked_taken"] += int(not mask[a])
-                is_substep = ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+                is_substep = (
+                    ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+                    or ("tarot_pending" in obs and float(obs["tarot_pending"][0]) > 0.5)
+                )
                 if phase == "selecting_hand" and not is_substep:
                     size = round(float(obs["global"][15]) * 15)
                     s["hand_decisions"] += 1
@@ -301,11 +310,14 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                         else:
                             s["cards_over_8"] += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
                     s["table_full"] += int(len(table) >= len(mask))
-                fa = table[a] if a < len(table) else None
+                fa = rw.committed_action(a) if "tarot_pending" in obs else (table[a] if a < len(table) else None)
                 if fa is not None:
                     if d is not None:
                         if not ("pending" in obs and int(fa.action_type) == 15):
-                            s["events"].append(_event_from_dict(d, phase, fa, seed, centers, ActionType))
+                            ev_row = _event_from_dict(d, phase, fa, seed, centers, ActionType)
+                            if "tarot_pending" in obs and fa.card_target is not None:
+                                ev_row["targets"] = list(fa.card_target)
+                            s["events"].append(ev_row)
                             _count_action_from_dict(d, phase, fa, s["visits"], s["interest"], centers)
                     elif phase == "round_eval" and int(fa.action_type) == CASH_OUT:
                         d = rs3.snapshot_of(rw.cache).d
@@ -367,11 +379,18 @@ class HandEventWrapper(gym.Wrapper):
             from native_eval import run_of
             rw = self._rw_cache = run_of(self.env)
         if rw._phase() == "selecting_hand":  # noqa: SLF001
-            table = rw.action_table
-            fa = table[int(action)] if int(action) < len(table) else None
+            is_tarot = bool(getattr(getattr(rw, "native", None), "tarot_steps", False))
+            if is_tarot:
+                fa = rw.committed_action(int(action))
+            else:
+                table = rw.action_table
+                fa = table[int(action)] if int(action) < len(table) else None
             t = int(fa.action_type) if fa is not None else -1
             if t in HAND_PHASE_TYPES:
-                self.events.append({"seed": self.seed, **hand_event(rw, t, fa.entity_target)})
+                ev = {"seed": self.seed, **hand_event(rw, t, fa.entity_target)}
+                if is_tarot and fa.card_target is not None:
+                    ev["targets"] = list(fa.card_target)
+                self.events.append(ev)
         return self.env.step(action)
 
 

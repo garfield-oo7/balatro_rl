@@ -40,6 +40,8 @@ pub mod shop;
 pub mod public;
 // arm J: network-learned joker reordering (`--joker-moves`, gated on `EnvConfig::joker_moves`)
 pub mod joker_moves;
+// arm T: two-step Tarot / Spectral targeting (`--tarot-steps`, gated on `EnvConfig::tarot_steps`)
+pub mod tarot_steps;
 // Pillar 1+: zero-mutation MiniCard + bitmask poker-hand evaluator (and compiled fast scorer)
 pub mod fast_scorer;
 

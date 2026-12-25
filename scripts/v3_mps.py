@@ -1477,7 +1477,7 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
         return False
     if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
         return False
-    if getattr(policy, "joker_moves", False) or tw != 128 or hw != 64:
+    if getattr(policy, "joker_moves", False) or getattr(policy, "tarot_steps", False) or tw != 128 or hw != 64:
         import v3_metal_train
         return v3_metal_train.can_use_metal_train(policy, buf)
     return True
@@ -2135,12 +2135,13 @@ class FastCPURolloutActor:
         for layer in pnet[2:]:
             latent_pi = layer(latent_pi)
 
-        # 2. Critic (skip shop_rows entirely when no env is in shop/pack!)
-        shop = v3_policy.shop_phase(obs)
+        # 2. Critic (skip shop_rows when !tarot_steps and no env is in shop/pack!)
+        tarot_on = bool(getattr(pol, "tarot_steps", False))
+        shop = v3_policy.shop_replace_phase(obs) if tarot_on else v3_policy.shop_phase(obs)
         any_shop = bool(shop.any().item())
         vf_ext = pol.vf_features_extractor
         vf_flat = th.cat([obs[k].reshape(B, -1) for k in self.flat_vf_keys], dim=1)
-        if any_shop:
+        if any_shop or tarot_on:
             b_sh, a_sh, rows_sh = v3_policy.shop_rows(obs)
             h_sh = F.silu(vf_ext.vf_shop_row(v3_policy.key_inputs(rows_sh, vf_ext.vf_key_emb)))
             zero = h_sh.new_zeros(B, v3_policy.VF_ROW)
@@ -2157,10 +2158,12 @@ class FastCPURolloutActor:
 
         # 3. Check if any legal action >= 436 exists; if not (and every row has >=1 legal action < 436) and !any_shop,
         #    only score & sample [:436] (0-ULP identical because exp(-1e8 - max_l) == 0.0 in float32).
-        any_substep = bool(getattr(pol, "joker_moves", False) and (obs["pending"][:, 0] <= 0.5).any().item())
+        any_mv_substep = bool(getattr(pol, "joker_moves", False) and v3_policy.is_move_substep(obs).any().item())
+        any_sh_rows = bool(b_sh is not None and len(b_sh) > 0)
         head_only = (
             (not any_shop)
-            and (not any_substep)
+            and (not any_mv_substep)
+            and (not any_sh_rows)
             and (not bool(masks_np[:, slot_head.N_SLOTS :].any()))
             and bool(masks_np[:, : slot_head.N_SLOTS].any(axis=1).all())
         )
@@ -2218,15 +2221,17 @@ class FastCPURolloutActor:
             else:
                 logits[idx, :436] += term
 
-        # 5. Shop head (only when any env is in shop/pack)
+        # 5. Shop head (shop/pack, tarot target substeps, or held consumables in non-shop phases)
         if any_shop:
+            logits = th.where(shop.unsqueeze(1), -1e8, logits)
+        if any_sh_rows:
             ctx = pol.shop_context(obs, latent_pi)
             z = pol.score_rows(rows_sh, ctx[b_sh])
-            logits = th.where(shop.unsqueeze(1), -1e8, logits).index_put((b_sh, a_sh), z)
+            logits = logits.index_put((b_sh, a_sh), z)
 
         # 5b. Move head (--joker-moves)
         if getattr(pol, "joker_moves", False):
-            substep = obs["pending"][:, 0] <= 0.5
+            substep = v3_policy.is_move_substep(obs)
             if substep.any():
                 logits = th.where(substep.unsqueeze(1), -1e8, logits)
             bm, am, base67, fk, tk = v3_policy.move_rows(obs, pol.n_keys)
@@ -2315,10 +2320,10 @@ class V3MPSHybridTrainer:
         if self._torch_mps_ready:
             return
         cpu_policy = self.cpu_policy
-        if getattr(cpu_policy, "joker_moves", False):
-            # The torch-MPS mirror has no move head and no H_eff entropy; joker moves train on Metal or the CPU only.
-            raise RuntimeError("--joker-moves needs the native Metal trainer (or the CPU policy); the torch-MPS mirror "
-                               "has no move head")
+        if getattr(cpu_policy, "joker_moves", False) or getattr(cpu_policy, "tarot_steps", False):
+            # The torch-MPS mirror has no move head or tarot-steps path; train on native Metal or CPU only.
+            raise RuntimeError("--joker-moves / --tarot-steps need the native Metal trainer (or the CPU policy); "
+                               "the torch-MPS mirror does not support them")
         if int(cpu_policy.mlp_extractor.latent_dim_pi) != 128 or int(getattr(cpu_policy, "head_width", 64)) != 64:
             raise RuntimeError("Non-default trunk/head widths need the native Metal trainer (or the CPU policy); "
                                "the torch-MPS mirror supports only (128, 64)")

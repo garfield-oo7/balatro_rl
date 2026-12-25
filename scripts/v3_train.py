@@ -565,10 +565,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
         policy._menu = prev_menu
 
     with th.no_grad():
-        top = (obs["pending"][:, 0] > 0.5) if "pending" in obs else th.ones(logits.shape[0], dtype=th.bool, device=logits.device)
+        tarot_sub = vp.is_tarot_substep(obs)
+        mv_sub = vp.is_move_substep(obs)
+        top = (~tarot_sub) & (~mv_sub)
         real_mask = masks.clone()
-        if "pending" in obs:
-            real_mask[~top] = False
+        if mv_sub.any():
+            real_mask[mv_sub] = False
         if getattr(policy, "joker_moves", False) and "move_refs" in obs:
             mr_kind = obs["move_refs"][:, :, 0]
             has_mv = mr_kind > 0.5
@@ -603,6 +605,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                     mval = float(p_move[msel].mean().item())
                     if math.isfinite(mval):
                         out[f"diag/p_move_{name}"] = mval
+        if tarot_sub.any():
+            tsel = tarot_sub & masks.any(dim=-1)
+            if tsel.any():
+                tval = float(h_real[tsel].mean().item())
+                if math.isfinite(tval):
+                    out["diag/h_tarot"] = tval
 
         # Full-board shop SellJoker probability (on top-level shop decisions with >=5 jokers and legal SellJoker)
         is_shop = top & (g[:, G_PHASE_SHOP] > 0.5)

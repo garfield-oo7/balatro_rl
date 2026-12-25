@@ -246,6 +246,9 @@ def can_use_eval_amx(model: Any) -> bool:
             or not (isinstance(pol.move_out, nn.Linear) and pol.move_out.in_features == hw and pol.move_out.out_features == 1)
         ):
             return False
+    if getattr(pol, "tarot_steps", False):
+        if "tarot_pending" not in sp or tuple(sp["tarot_pending"].shape) != (8,):
+            return False
     return True
 
 
@@ -261,6 +264,7 @@ class AMXEvalActor:
         self.pol: v3_policy.V3Policy = model.policy
         self.pol.set_training_mode(False)
         self.joker_moves = bool(getattr(self.pol, "joker_moves", False))
+        self.tarot_steps = bool(getattr(self.pol, "tarot_steps", False))
         self.lib = lib
         self.tie_margin = float(tie_margin)
         self.fast_amx = bool(fast_amx)
@@ -612,12 +616,16 @@ class AMXEvalActor:
         latent_pi = self.pol.mlp_extractor.policy_net(self.flat_t).contiguous()
 
         g = obs["global"]
-        if self.joker_moves and float(obs["pending"][0]) <= 0.5:
+        is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
+        if (not is_tarot_sub) and self.joker_moves and float(obs["pending"][0]) <= 0.5:
             self.out_margins[0] = 1e9
             return self._predict_substep_exact(obs, mask, latent_pi)
-        if g[3] > 0.5 or g[4] > 0.5:
+        if is_tarot_sub or g[3] > 0.5 or g[4] > 0.5:
             self.out_margins[0] = 1e9
             return self._predict_shop_exact(obs, mask, latent_pi)
+        if self.tarot_steps and bool((obs["shop_refs"][:, 0] > 0.5).any()):
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
         override_a = -1
         override_z = 0.0
@@ -683,12 +691,13 @@ class AMXEvalActor:
         self.mk_u8[:] = mask
         gb = self._f32_c(g)
         ec = self._f32_c(obs["entity_counts"])
-        if self.joker_moves and float(obs["pending"][0]) <= 0.5:
+        is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
+        if (not is_tarot_sub) and self.joker_moves and float(obs["pending"][0]) <= 0.5:
             lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
             self.out_margins[0] = 1e9
             return self._predict_substep_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
-        if g[3] > 0.5 or g[4] > 0.5:
-            if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
+        if is_tarot_sub or g[3] > 0.5 or g[4] > 0.5:
+            if (not is_tarot_sub) and self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
                 lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
                 self.out_margins[0] = 1e9
                 return self._predict_shop_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
@@ -712,6 +721,9 @@ class AMXEvalActor:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
             return int(self.out_action[0])
+        if self.tarot_steps and bool((obs["shop_refs"][:, 0] > 0.5).any()):
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
         override_a = -1
         override_z = 0.0

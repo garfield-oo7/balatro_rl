@@ -16,9 +16,10 @@ use crate::public::{self, ObsVersion};
 use crate::shop::{self, OverCap};
 use crate::state::WrapperState;
 use crate::table;
+use crate::tarot_steps::{self, PendingTarget, TargetSource, TargetStepOutcome, TarotState};
 use crate::types::{
     ACTIONS_V3, Bounds, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH,
-    N_HONEST, ObsError, PENDING_DIM, TableEntry, info_set,
+    N_HONEST, ObsError, PENDING_DIM, SUBSTEP_MOVE, SUBSTEP_NONE, SUBSTEP_TAROT, TAROT_PENDING_DIM, TableEntry, info_set,
 };
 use jackdaw_core::state::Phase;
 
@@ -94,6 +95,9 @@ pub struct EnvConfig {
     /// arm J (`--joker-moves`): 3-step network-learned joker reordering (`Move -> From -> To`) with Rule (d) guard,
     /// `pending` (16), `move_jokers` (16x15), and `move_refs` (32x5). Off by default (obs v3 only).
     pub joker_moves: bool,
+    /// arm T (`--tarot-steps`): two-step Tarot/Spectral targeting in packs and hand play, `shop_head` scoring for
+    /// held consumables, ordered Death with hand-order restoration, and `tarot_pending` (8). Off by default (obs v3).
+    pub tarot_steps: bool,
 }
 
 impl EnvConfig {
@@ -113,6 +117,7 @@ impl EnvConfig {
             shop_visit_cap: None,
             hand_cap: 8,
             joker_moves: false,
+            tarot_steps: false,
         }
     }
 
@@ -173,6 +178,9 @@ impl EnvConfig {
         if self.joker_moves && self.obs_version != ObsVersion::V3 {
             return Err("joker_moves needs obs v3".into());
         }
+        if self.tarot_steps && (self.obs_version != ObsVersion::V3 || !self.shop_actions) {
+            return Err("tarot_steps needs obs v3 with shop_actions=True".into());
+        }
         Ok(())
     }
 }
@@ -200,6 +208,8 @@ pub struct Obs {
     pub pending: Option<[f32; PENDING_DIM]>,
     pub move_jokers: Option<Vec<f32>>,
     pub move_refs: Option<Vec<f32>>,
+    /// `--tarot-steps`: `tarot_pending` (8 floats).
+    pub tarot_pending: Option<[f32; TAROT_PENDING_DIM]>,
 }
 
 impl Obs {
@@ -223,6 +233,7 @@ impl Obs {
             pending: cfg.joker_moves.then_some([0.0f32; PENDING_DIM]),
             move_jokers: cfg.joker_moves.then(|| vec![0.0f32; MOVE_JOKER_ROWS * 15]),
             move_refs: cfg.joker_moves.then(|| vec![0.0f32; MOVE_REF_ROWS * MOVE_REF_WIDTH]),
+            tarot_pending: cfg.tarot_steps.then_some([0.0f32; TAROT_PENDING_DIM]),
         }
     }
 }
@@ -242,7 +253,8 @@ pub struct StepMeta {
     pub terminated: bool,
     pub truncated: bool,
     pub info: Info,
-    pub substep: bool,
+    /// `0 = committing step`, `1 = joker-move substep`, `2 = tarot-target substep`.
+    pub substep_kind: u8,
 }
 
 pub struct NativeEnv {
@@ -384,9 +396,26 @@ impl NativeEnv {
         obscompat::in_visit(phase) && self.cfg.rules().capped(self.ws.run.visit_actions)
     }
 
+    #[inline]
+    fn pending_target(&self) -> Option<&PendingTarget> {
+        if self.cfg.tarot_steps {
+            self.ws.tarot_steps.as_ref().and_then(|ts| ts.pending.as_ref())
+        } else {
+            None
+        }
+    }
+
+    #[inline]
+    fn is_tarot_pending(&self) -> bool {
+        self.pending_target().is_some()
+    }
+
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
         if done {
             table::recycle_table(&mut self.table, &mut self.table_pool);
+        } else if let Some(pt) = self.pending_target().cloned() {
+            let game = self.base.game()?;
+            pt.fill_substep_table(game, &mut self.table);
         } else if self.cfg.joker_moves {
             let phase = self.base.game()?.gs.phase;
             let visit_capped = self.is_visit_capped(phase);
@@ -404,14 +433,16 @@ impl NativeEnv {
                 };
                 let actions = if can_begin { self.cfg.actions - 1 } else { self.cfg.actions };
                 let v3 = self.cfg.obs_version == ObsVersion::V3;
+                let tarot = self.cfg.tarot_steps;
                 let (game, mask, rng) = self.base.table_inputs()?;
-                let subsampled = table::enumerate_into(
+                let subsampled = table::enumerate_into_with_tarot(
                     game,
                     mask,
                     game.gs.phase,
                     rng,
                     actions,
                     v3,
+                    tarot,
                     &mut self.table,
                     &mut self.table_pool,
                 )?;
@@ -425,14 +456,16 @@ impl NativeEnv {
         } else {
             let actions = self.cfg.actions;
             let v3 = self.cfg.obs_version == ObsVersion::V3;
+            let tarot = self.cfg.tarot_steps;
             let (game, mask, rng) = self.base.table_inputs()?;
-            let subsampled = table::enumerate_into(
+            let subsampled = table::enumerate_into_with_tarot(
                 game,
                 mask,
                 game.gs.phase,
                 rng,
                 actions,
                 v3,
+                tarot,
                 &mut self.table,
                 &mut self.table_pool,
             )?;
@@ -460,6 +493,7 @@ impl NativeEnv {
         if !self.cfg.joker_moves {
             return Ok(());
         }
+        let tarot_active = self.is_tarot_pending();
         let cur_best = self.cur_menu_best();
         let phase = self.base.game()?.gs.phase;
         let visit_capped = self.is_visit_capped(phase);
@@ -471,14 +505,31 @@ impl NativeEnv {
         let pending_out = self.obs_buf.pending.as_mut().expect("pending allocated");
         let refs_out = self.obs_buf.move_refs.as_mut().expect("move_refs allocated");
         let overflow = jm.fill_obs(game, &self.table, visit_capped, cur_best, pending_out, refs_out);
+        if tarot_active {
+            // While PendingTarget is active, we are not at top-level and MoveJoker is inactive.
+            pending_out[0] = 0.0;
+            pending_out[1] = 0.0;
+            pending_out[2] = 0.0;
+            refs_out.fill(0.0);
+        }
         if overflow {
             self.move_ref_overflow += 1;
         }
         Ok(())
     }
 
-    /// Zero out `menu*` and `shop_refs` dirty spans when entering a pending move sub-step.
-    fn clear_substep_menus_and_shop(&mut self) {
+    /// Update `tarot_pending` in `self.obs_buf` when `self.cfg.tarot_steps` is on.
+    fn fill_tarot_obs(&mut self) {
+        if !self.cfg.tarot_steps {
+            return;
+        }
+        let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
+        let out = self.obs_buf.tarot_pending.as_mut().expect("tarot_pending allocated");
+        ts.fill_obs(out);
+    }
+
+    /// Zero out `menu*` dirty spans when entering a pending sub-step.
+    fn clear_substep_menus(&mut self) {
         let a = self.cfg.actions;
         if self.menu_dirty > 0 {
             let n = self.menu_dirty.min(a);
@@ -497,6 +548,11 @@ impl NativeEnv {
             }
             self.discard_dirty = 0;
         }
+    }
+
+    /// Zero out `menu*` and `shop_refs` dirty spans when entering a pending move sub-step.
+    fn clear_substep_menus_and_shop(&mut self) {
+        self.clear_substep_menus();
         if let Some(sr) = self.obs_buf.shop_refs.as_mut() {
             if self.shop_dirty_base > 0 {
                 sr.base[..self.shop_dirty_base * crate::types::SHOP_BASE_WIDTH_V3].fill(0.0);
@@ -531,12 +587,14 @@ impl NativeEnv {
                 jm.fill_substep_table(game, &mut self.table);
                 self.clear_substep_menus_and_shop();
                 self.fill_joker_move_obs(false)?;
+                self.fill_tarot_obs();
                 let mut info = Info::new();
                 if !fast {
                     info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
                     info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_MOVE))));
                 }
-                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_MOVE })
             }
             PendingMove::PickFrom => {
                 if a >= self.table.len() {
@@ -544,7 +602,8 @@ impl NativeEnv {
                     let (reward, terminated, truncated, mut info) =
                         self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
                     self.append_move_episode_info(&mut info);
-                    return Ok(StepMeta { reward, terminated, truncated, info, substep: false });
+                    self.append_tarot_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
                 }
                 let game = self.base.game()?;
                 let jm = self.ws.joker_moves.as_mut().expect("joker_moves state");
@@ -555,12 +614,14 @@ impl NativeEnv {
                 jm.fill_substep_table(game, &mut self.table);
                 self.clear_substep_menus_and_shop();
                 self.fill_joker_move_obs(false)?;
+                self.fill_tarot_obs();
                 let mut info = Info::new();
                 if !fast {
                     info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
                     info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_MOVE))));
                 }
-                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_MOVE })
             }
             PendingMove::PickTo { from } => {
                 if a >= self.table.len() {
@@ -568,7 +629,8 @@ impl NativeEnv {
                     let (reward, terminated, truncated, mut info) =
                         self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
                     self.append_move_episode_info(&mut info);
-                    return Ok(StepMeta { reward, terminated, truncated, info, substep: false });
+                    self.append_tarot_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
                 }
                 let to = a;
                 let cur_best_before = self.cur_menu_best();
@@ -591,15 +653,201 @@ impl NativeEnv {
                 self.ws.obs_compat.reapply_readonly(&mut self.last_base.global, self.base.game()?)?;
                 self.augment_in_place()?;
                 self.fill_joker_move_obs(true)?;
+                self.fill_tarot_obs();
                 self.augment_shop_in_place()?;
                 let mut info = Info::new();
                 if !fast {
                     info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
                     info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_MOVE))));
                 }
-                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep: true })
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_MOVE })
             }
         }
+    }
+
+    /// Execute one `--tarot-steps` step: begin, intermediate target selection, or committing final target / Done.
+    fn step_tarot_in_place(&mut self, a: usize, fast: bool) -> Result<StepMeta, ObsError> {
+        let rules = self.cfg.rules();
+        if let Some(pt) = self.pending_target().cloned() {
+            if a >= self.table.len() {
+                let table_len = self.table.len();
+                let (reward, terminated, truncated, mut info) =
+                    self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
+                self.append_move_episode_info(&mut info);
+                self.append_tarot_episode_info(&mut info);
+                return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
+            }
+            let outcome = pt.preview_action(self.base.game()?, a)?;
+            match outcome {
+                TargetStepOutcome::Continue(new_picked) => {
+                    {
+                        let ts = self.ws.tarot_steps.as_mut().expect("tarot_steps state");
+                        ts.ep_target_steps += 1;
+                        if let Some(p) = ts.pending.as_mut() {
+                            p.picked = new_picked;
+                        }
+                    }
+                    let pt_now = self.pending_target().expect("pending target").clone();
+                    let game = self.base.game()?;
+                    pt_now.fill_substep_table(game, &mut self.table);
+                    self.clear_substep_menus();
+                    self.fill_joker_move_obs(false)?;
+                    self.fill_tarot_obs();
+                    self.augment_shop_in_place()?;
+                    let mut info = Info::new();
+                    if !fast {
+                        info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                        info.push(("substep".into(), InfoValue::Bool(true)));
+                        info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_TAROT))));
+                    }
+                    Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_TAROT })
+                }
+                TargetStepOutcome::Commit { entry, is_death, death_pair } => {
+                    let phase_before = self.base.game()?.gs.phase;
+                    let action_type = entry.action_type;
+                    let (st, did_reorder) = if let Some((dst_pos, src_pos)) = death_pair {
+                        self.base.step_death_ordered(&entry, dst_pos, src_pos, fast)?
+                    } else if fast {
+                        (self.base.step_in_place(&entry)?, false)
+                    } else {
+                        (self.base.step(&entry)?, false)
+                    };
+                    self.ws.run.before_step(&entry, phase_before, rules);
+                    {
+                        let ts = self.ws.tarot_steps.as_mut().expect("tarot_steps state");
+                        ts.pending = None;
+                        ts.ep_uses += 1;
+                        match pt.source {
+                            TargetSource::Pack(_) => ts.ep_pack_uses += 1,
+                            TargetSource::Held(_) => ts.ep_held_uses += 1,
+                        }
+                        if is_death {
+                            ts.ep_death_uses += 1;
+                            if did_reorder {
+                                ts.ep_death_reorders += 1;
+                            }
+                        }
+                    }
+                    if self.cfg.joker_moves {
+                        let game = self.base.game()?;
+                        let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                        jm.reset_decision(game);
+                    }
+                    self.enumerate(st.terminated || st.truncated)?;
+                    self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
+                    let prev = self.base.prev_state;
+                    self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, prev.as_ref(), Some(action_type))?;
+                    let mut info = if fast {
+                        self.base.step_info_fast(&st)
+                    } else {
+                        self.base.step_info(&st, prefix_mask(self.table.len(), self.cfg.actions))
+                    };
+                    let game = self.base.game()?;
+                    let (reward, terminated, truncated) =
+                        self.ws.run.after_step(rules, game, prev.as_ref(), st.terminated, st.truncated, &mut info)?;
+                    if terminated || truncated {
+                        obscompat::score_counters_info(&self.ws.score_check, &mut info);
+                    }
+                    self.augment_in_place()?;
+                    self.fill_joker_move_obs(true)?;
+                    self.fill_tarot_obs();
+                    if self.cfg.hand_refs() && (terminated || truncated) {
+                        info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
+                    }
+                    if terminated || truncated {
+                        self.append_move_episode_info(&mut info);
+                        self.append_tarot_episode_info(&mut info);
+                    }
+                    if self.augment_shop_in_place()? && (terminated || truncated) {
+                        if self.cfg.obs_version == ObsVersion::V3 {
+                            info_set(&mut info, "shop/ref_overflow", InfoValue::int(self.ref_overflow));
+                            info_set(&mut info, "table/subsampled", InfoValue::int(self.subsampled));
+                        } else {
+                            info_set(&mut info, "shop/table_over_cap/shop", InfoValue::int(self.over_cap.shop));
+                            info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
+                        }
+                    }
+                    Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE })
+                }
+            }
+        } else {
+            // Top-level Tarot/Spectral begin entry
+            let game = self.base.game()?;
+            let entry = self
+                .table
+                .get(a)
+                .ok_or_else(|| ObsError::Illegal(format!("tarot_steps: begin action {a} out of table")))?;
+            let pt = tarot_steps::begin_pending_for_entry(game, entry)
+                .ok_or_else(|| ObsError::Illegal("tarot_steps: action is not a legal targeting consumable".into()))?;
+            {
+                let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
+                ts.pending = Some(pt.clone());
+                ts.ep_target_steps += 1;
+            }
+            pt.fill_substep_table(game, &mut self.table);
+            self.clear_substep_menus();
+            self.fill_joker_move_obs(false)?;
+            self.fill_tarot_obs();
+            self.augment_shop_in_place()?;
+            let mut info = Info::new();
+            if !fast {
+                info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                info.push(("substep".into(), InfoValue::Bool(true)));
+                info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_TAROT))));
+            }
+            Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_TAROT })
+        }
+    }
+
+    fn append_tarot_episode_info(&self, info: &mut Info) {
+        if !self.cfg.tarot_steps {
+            return;
+        }
+        if let Some(ts) = &self.ws.tarot_steps {
+            info_set(info, "tarot/uses", InfoValue::int(ts.ep_uses));
+            info_set(info, "tarot/pack_uses", InfoValue::int(ts.ep_pack_uses));
+            info_set(info, "tarot/held_uses", InfoValue::int(ts.ep_held_uses));
+            info_set(info, "tarot/death_uses", InfoValue::int(ts.ep_death_uses));
+            info_set(info, "tarot/death_reorders", InfoValue::int(ts.ep_death_reorders));
+            info_set(info, "tarot/target_steps", InfoValue::int(ts.ep_target_steps));
+        }
+    }
+
+    /// Resolve a chosen action index `a` BEFORE stepping into the committed engine action (for evaluation recorders).
+    /// Returns `Ok(None)` for non-committing sub-steps (Move begin, PickFrom, Tarot begin, non-final Target) or
+    /// out-of-table actions, and `Ok(Some(TableEntry))` for every committing action (including final Target / Done
+    /// reconstructed as `UseConsumable` / `PickPackCard` with its explicit target cards).
+    pub fn resolve_action(&self, a: usize) -> Result<Option<TableEntry>, ObsError> {
+        if self.cfg.tarot_steps {
+            if let Some(pt) = self.pending_target() {
+                if a >= self.table.len() {
+                    return Ok(None);
+                }
+                return match pt.preview_action(self.base.game()?, a)? {
+                    TargetStepOutcome::Continue(_) => Ok(None),
+                    TargetStepOutcome::Commit { entry, .. } => Ok(Some(entry)),
+                };
+            }
+            if let Some(entry) = self.table.get(a)
+                && tarot_steps::begin_pending_for_entry(self.base.game()?, entry).is_some()
+            {
+                return Ok(None);
+            }
+        }
+        if self.cfg.joker_moves {
+            let pending = self.ws.joker_moves.as_ref().map_or(PendingMove::None, |jm| jm.pending);
+            match pending {
+                PendingMove::PickFrom => return Ok(None),
+                PendingMove::PickTo { .. } => return Ok(self.table.get(a).cloned()),
+                PendingMove::None => {
+                    if self.table.get(a).is_some_and(joker_moves::is_move_begin_entry) {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        Ok(self.table.get(a).cloned())
     }
 
     fn append_move_episode_info(&self, info: &mut Info) {
@@ -635,6 +883,12 @@ impl NativeEnv {
         } else {
             self.ws.joker_moves = None;
         }
+        if self.cfg.tarot_steps {
+            let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
+            ts.new_episode();
+        } else {
+            self.ws.tarot_steps = None;
+        }
         self.enumerate(false)?;
         self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
         self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
@@ -645,6 +899,7 @@ impl NativeEnv {
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_tarot_obs();
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
@@ -669,6 +924,12 @@ impl NativeEnv {
         } else {
             self.ws.joker_moves = None;
         }
+        if self.cfg.tarot_steps {
+            let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
+            ts.new_episode();
+        } else {
+            self.ws.tarot_steps = None;
+        }
         self.enumerate(false)?;
         self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
         self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
@@ -677,6 +938,7 @@ impl NativeEnv {
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_tarot_obs();
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
         self.augment_shop_in_place()?;
@@ -699,6 +961,16 @@ impl NativeEnv {
     /// while updating all internal wrapper state (`score_check`, `run`, `memo`, `obs_compat`) identically
     /// and emitting every episode-end info key on terminal/truncated/not_ported steps.
     pub fn step_ref_fast(&mut self, a: usize) -> Result<(&Obs, StepMeta), ObsError> {
+        if self.cfg.tarot_steps {
+            let in_tarot = self.is_tarot_pending();
+            let is_tarot_begin = !in_tarot
+                && a < self.table.len()
+                && tarot_steps::begin_pending_for_entry(self.base.game()?, &self.table[a]).is_some();
+            if in_tarot || is_tarot_begin {
+                let meta = self.step_tarot_in_place(a, true)?;
+                return Ok((&self.obs_buf, meta));
+            }
+        }
         if self.cfg.joker_moves {
             let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
             let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
@@ -744,11 +1016,13 @@ impl NativeEnv {
         }
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_tarot_obs();
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
         }
         if terminated || truncated {
             self.append_move_episode_info(&mut info);
+            self.append_tarot_episode_info(&mut info);
         }
         if self.augment_shop_in_place()? && (terminated || truncated) {
             if self.cfg.obs_version == ObsVersion::V3 {
@@ -759,7 +1033,7 @@ impl NativeEnv {
                 info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
-        Ok((&self.obs_buf, StepMeta { reward, terminated, truncated, info, substep: false }))
+        Ok((&self.obs_buf, StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE }))
     }
 
     /// `env.step(a)` through the whole stack.
@@ -832,6 +1106,15 @@ impl NativeEnv {
     }
 
     fn step_ref_with(&mut self, a: usize, scripted: bool) -> Result<StepMeta, ObsError> {
+        if self.cfg.tarot_steps && !scripted {
+            let in_tarot = self.is_tarot_pending();
+            let is_tarot_begin = !in_tarot
+                && a < self.table.len()
+                && tarot_steps::begin_pending_for_entry(self.base.game()?, &self.table[a]).is_some();
+            if in_tarot || is_tarot_begin {
+                return self.step_tarot_in_place(a, false);
+            }
+        }
         if self.cfg.joker_moves && !scripted {
             let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
             let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
@@ -882,11 +1165,13 @@ impl NativeEnv {
         }
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_tarot_obs();
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
         }
         if terminated || truncated {
             self.append_move_episode_info(&mut info);
+            self.append_tarot_episode_info(&mut info);
         }
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
         if self.augment_shop_in_place()? && (terminated || truncated) {
@@ -898,7 +1183,7 @@ impl NativeEnv {
                 info_set(&mut info, "shop/table_over_cap/pack_opening", InfoValue::int(self.over_cap.pack_opening));
             }
         }
-        Ok(StepMeta { reward, terminated, truncated, info, substep: false })
+        Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE })
     }
 
     /// G9 injection (W3, `build/inject_steps.py`, additive): replace the live game's state with `snapshot_text` the
@@ -921,11 +1206,16 @@ impl NativeEnv {
             let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
             jm.reset_decision(game);
         }
+        if self.cfg.tarot_steps {
+            let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
+            ts.pending = None;
+        }
         self.enumerate(false)?;
         self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
         self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_tarot_obs();
         self.augment_shop_in_place()?;
         Ok(self.obs_buf.clone())
     }
@@ -1115,11 +1405,14 @@ impl NativeEnv {
         }
         let game = self.base.game()?;
         if self.cfg.obs_version == ObsVersion::V3 {
+            let pending_t = self.pending_target().cloned();
             let r = self.obs_buf.shop_refs.as_mut().expect("v3 shop_refs allocated");
-            shop::shop_refs_v3_into(
+            shop::shop_refs_v3_into_with_tarot(
                 game,
                 &self.table,
                 self.cfg.actions,
+                self.cfg.tarot_steps,
+                pending_t.as_ref(),
                 r,
                 &mut self.shop_dirty_base,
                 &mut self.shop_dirty_cards,
@@ -1145,7 +1438,7 @@ impl NativeEnv {
     /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit, if it is legal. The base (prefix) mask that
     /// `step_scripted` checks is not touched.
     pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
-        if self.cfg.joker_moves {
+        if self.cfg.joker_moves || self.cfg.tarot_steps {
             let mut u8_mask = vec![0u8; self.cfg.actions];
             self.action_masks_u8_into(&mut u8_mask)?;
             return Ok(u8_mask.into_iter().map(|b| b != 0).collect());
@@ -1166,6 +1459,13 @@ impl NativeEnv {
                 self.cfg.actions,
                 dst.len()
             )));
+        }
+        if let Some(pt) = self.pending_target() {
+            let game = self.base.game()?;
+            if !pt.fill_substep_mask_u8(game, dst) {
+                return Err(ObsError::State("tarot_steps substep produced an all-false action mask".into()));
+            }
+            return Ok(());
         }
         if self.cfg.joker_moves
             && let Some(jm) = &self.ws.joker_moves

@@ -6,6 +6,7 @@ use crate::env::BaseEnv;
 use crate::joker_moves::JokerMoveState;
 use crate::nprng::NpRngState;
 use crate::obscompat::{ObsCompat, RunWrapperState, ScoreCheck, Scored};
+use crate::tarot_steps::TarotState;
 
 /// The base layer's counters (BalatroEnvironment and CompatGymEnv), as the recorder's `fx.counters`/`fx.np_rng`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -55,6 +56,9 @@ pub struct WrapperState {
     /// `--joker-moves` pending move and Rule (d) guard state (absent/skipped when flag is off).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joker_moves: Option<JokerMoveState>,
+    /// `--tarot-steps` pending target and episode counters (absent/skipped when flag is off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tarot_steps: Option<TarotState>,
 }
 
 /// Base counters plus the wrapper state, as JSON (tests, `NativeEnv.wrapper_state_json()`).

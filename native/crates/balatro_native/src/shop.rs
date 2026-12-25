@@ -1351,6 +1351,27 @@ pub(crate) fn shop_refs_v3_into(
     dirty_cards: &mut usize,
     dirty_refs: &mut usize,
 ) -> Result<(), ObsError> {
+    shop_refs_v3_into_with_tarot(game, table, actions, false, None, out, dirty_base, dirty_cards, dirty_refs)
+}
+
+/// [`shop_refs_v3_into`] with optional `--tarot-steps` (arm T):
+/// - On a `PendingTarget` sub-step: fills `shop_base[0]` with the active consumable, `shop_cards` with live
+///   hand cards, and `shop_refs[a]` for each legal `Target(c)` (`[1, picked..., c+1]`) and `Done` (`[1, picked...]`).
+/// - Outside `SHOP_PHASES` at top level (`SelectingHand`, `BlindSelect`, `RoundEval`): fills `shop_base`,
+///   `shop_cards` (when hand is non-empty), and `shop_refs` for held `UseConsumable` entries (zero cost if none).
+/// - When `tarot_steps` is false: identical to [`shop_refs_v3_into`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn shop_refs_v3_into_with_tarot(
+    game: &Game,
+    table: &[TableEntry],
+    actions: usize,
+    tarot_steps: bool,
+    pending_target: Option<&crate::tarot_steps::PendingTarget>,
+    out: &mut ShopRefs,
+    dirty_base: &mut usize,
+    dirty_cards: &mut usize,
+    dirty_refs: &mut usize,
+) -> Result<(), ObsError> {
     out.overflow = false;
     if *dirty_base > 0 {
         out.base[..*dirty_base * SHOP_BASE_WIDTH_V3].fill(0.0);
@@ -1365,8 +1386,69 @@ pub(crate) fn shop_refs_v3_into(
         *dirty_refs = 0;
     }
     let gs = &game.gs;
-    if !SHOP_PHASES.contains(&gs.phase) {
+
+    if tarot_steps && let Some(pt) = pending_target {
+        *dirty_base = SHOP_BASE_ROWS_V3;
+        *dirty_cards = SHOP_CARD_ROWS_V3;
+        *dirty_refs = actions;
+        let mut n_cards = 0usize;
+        for (k, c) in gs.areas.hand().iter().take(SHOP_CARD_ROWS_V3).enumerate() {
+            let fc = fast_center(c);
+            let v = &mut out.cards[k * D_PLAYING_CARD..(k + 1) * D_PLAYING_CARD];
+            encode_playing_card_gs(c, fc, k as u32, v)?;
+            crate::public::scrub_shop_card(v, fc.is_stone, c.facing == Facing::Back);
+            n_cards = k + 1;
+        }
+        *dirty_cards = n_cards;
+        let row = &mut out.base[0..SHOP_BASE_WIDTH_V3];
+        fill_row_gs(gs, pt.action_type(), Some(pt.entity() as u32), 0, true, row)?;
+        let mut max_ref = 0usize;
+        for c in 0..n_cards.min(actions) {
+            if !pt.is_legal_target(game, c) {
+                continue;
+            }
+            let preview = pt.preview_cards_for_target(game, c);
+            if preview.len() >= SHOP_REF_WIDTH_V3 || preview.iter().any(|&k| k >= SHOP_CARD_ROWS_V3) {
+                out.overflow = true;
+                continue;
+            }
+            let r = &mut out.refs[c * SHOP_REF_WIDTH_V3..(c + 1) * SHOP_REF_WIDTH_V3];
+            r[0] = 1.0;
+            for (slot, &k) in r[1..].iter_mut().zip(&preview) {
+                *slot = (k + 1) as f32;
+            }
+            max_ref = c + 1;
+        }
+        if pt.can_done() {
+            let done_idx = pt.done_index(game);
+            if done_idx < actions {
+                if pt.picked.len() >= SHOP_REF_WIDTH_V3 || pt.picked.iter().any(|&k| k >= SHOP_CARD_ROWS_V3) {
+                    out.overflow = true;
+                } else {
+                    let r = &mut out.refs[done_idx * SHOP_REF_WIDTH_V3..(done_idx + 1) * SHOP_REF_WIDTH_V3];
+                    r[0] = 1.0;
+                    for (slot, &k) in r[1..].iter_mut().zip(&pt.picked) {
+                        *slot = (k + 1) as f32;
+                    }
+                    max_ref = max_ref.max(done_idx + 1);
+                }
+            }
+        }
+        *dirty_base = 1;
+        *dirty_refs = max_ref;
         return Ok(());
+    }
+
+    let in_shop = SHOP_PHASES.contains(&gs.phase);
+    if !in_shop {
+        if !tarot_steps {
+            return Ok(());
+        }
+        // Outside shop/pack at top-level: score held UseConsumable entries through shop_head (zero cost when none).
+        let has_use = table.iter().take(actions).any(|fa| fa.action_type == USE);
+        if !has_use {
+            return Ok(());
+        }
     }
     // Mark full buffers dirty before any fallible write so an early `?` error never leaks
     // stale floats into subsequent steps or resets; narrowed to exact written spans on `Ok(())`.
@@ -1387,7 +1469,11 @@ pub(crate) fn shop_refs_v3_into(
     let mut max_ref = 0usize;
     for (i, fa) in table.iter().take(actions).enumerate() {
         let t = fa.action_type;
-        if !((REROLL..=PICK).contains(&t) || t == BUY_USE) {
+        if in_shop {
+            if !((REROLL..=PICK).contains(&t) || t == BUY_USE) {
+                continue;
+            }
+        } else if t != USE {
             continue;
         }
         let key = (t, fa.entity);

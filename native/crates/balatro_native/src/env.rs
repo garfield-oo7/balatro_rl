@@ -351,6 +351,104 @@ impl BaseEnv {
         Ok(())
     }
 
+    /// Execute Death (`UseConsumable` / `PickPackCard`) so `dst_pos` is converted into a copy of `src_pos`.
+    /// When `src_pos < dst_pos`, temporarily moves `dst_pos` left to `src_pos` via `SwapHandLeft` (which
+    /// puts `src` right of `dst` while preserving Cerulean Bell's first-forced-card invariant even when
+    /// multiple cards carry `forced_selection`), executes Death, and restores hand order afterwards iff
+    /// the episode is live and the hand remained open (`SelectingHand` or `PackOpening`).
+    /// Temporary swaps do not increment `step_count`. Returns `(BaseStep, did_reorder)`.
+    pub fn step_death_ordered(
+        &mut self,
+        entry: &TableEntry,
+        dst_pos: usize,
+        src_pos: usize,
+        in_place: bool,
+    ) -> Result<(BaseStep, bool), ObsError> {
+        use jackdaw_core::action::Action;
+        if src_pos > dst_pos {
+            return Ok((self.step_impl(entry, in_place)?, false));
+        }
+        if src_pos == dst_pos {
+            return Err(ObsError::Illegal("tarot_steps: Death dst and src must be distinct".into()));
+        }
+        let backup = (!in_place).then(|| self.game.clone());
+        let (id_dst, id_src) = {
+            let game = self.game.as_ref().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
+            let hand = game.gs.areas.hand();
+            let cd = hand.get(dst_pos).ok_or_else(|| ObsError::Illegal(format!("Death dst {dst_pos} out of range")))?;
+            let cs = hand.get(src_pos).ok_or_else(|| ObsError::Illegal(format!("Death src {src_pos} out of range")))?;
+            (cd.sort_id, cs.sort_id)
+        };
+        let swap_res: Result<(usize, usize), ObsError> = (|| {
+            let game = self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
+            for i in (src_pos + 1..=dst_pos).rev() {
+                let act = Action::SwapHandLeft(i);
+                if in_place {
+                    engine::step_live_in_place(game, &act)?;
+                } else {
+                    engine::step_live(game, &act)?;
+                }
+            }
+            let hand = game.gs.areas.hand();
+            let new_dst = hand
+                .iter()
+                .position(|c| c.sort_id == id_dst)
+                .ok_or_else(|| ObsError::State("tarot_steps: Death dst lost after pre-swap".into()))?;
+            let new_src = hand
+                .iter()
+                .position(|c| c.sort_id == id_src)
+                .ok_or_else(|| ObsError::State("tarot_steps: Death src lost after pre-swap".into()))?;
+            if new_src <= new_dst {
+                return Err(ObsError::State(format!(
+                    "tarot_steps: Death pre-swap failed to place src ({new_src}) right of dst ({new_dst})"
+                )));
+            }
+            Ok((new_dst, new_src))
+        })();
+        let (new_dst, new_src) = match swap_res {
+            Ok(v) => v,
+            Err(e) => {
+                if let Some(prev_game) = backup {
+                    self.game = prev_game;
+                }
+                return Err(e);
+            }
+        };
+        let adj_entry = TableEntry::with_cards_slice(entry.action_type, entry.entity, &[new_dst as u32, new_src as u32]);
+        let st = match self.step_impl(&adj_entry, in_place) {
+            Ok(st) => st,
+            Err(e) => {
+                if let Some(prev_game) = backup {
+                    self.game = prev_game;
+                }
+                return Err(e);
+            }
+        };
+        // Restore hand order only when Death did not close the pack / end the episode and the hand is still live.
+        if !st.terminated && !st.truncated {
+            let game = self.game.as_mut().expect("live game after step");
+            if matches!(game.gs.phase, Phase::SelectingHand | Phase::PackOpening) {
+                let hand_len = game.gs.areas.hand().len();
+                if dst_pos < hand_len
+                    && let Some(cur_dst) = game.gs.areas.hand().iter().position(|c| c.sort_id == id_dst)
+                    && cur_dst < dst_pos
+                {
+                    for i in cur_dst..dst_pos {
+                        let act = Action::SwapHandRight(i);
+                        if in_place {
+                            engine::step_live_in_place(game, &act)?;
+                        } else {
+                            engine::step_live(game, &act)?;
+                        }
+                    }
+                    self.mask.compute(game, Legality::Vanilla);
+                    self.state = Some(StateSummary::of(game));
+                }
+            }
+        }
+        Ok((st, true))
+    }
+
     /// CompatGymEnv's step `info` (`compat_env.py:250-259`): `action_mask` (the base prefix mask, given by the
     /// caller from the table length), `not_ported`, and at the episode end `balatro/ante_reached`,
     /// `balatro/rounds_beaten`, `balatro/won` (`balatro/refused` cannot occur with on_refusal="raise"; there is

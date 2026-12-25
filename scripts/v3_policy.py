@@ -71,12 +71,38 @@ def row_shape(space: gym.spaces.Dict) -> tuple[int, int]:
     return n_rows, width
 
 
+def is_tarot_substep(obs: dict) -> th.Tensor:
+    """(B,) bool: the decision is a `--tarot-steps` target-selection sub-step."""
+    g = obs["global"]
+    if "tarot_pending" in obs:
+        return obs["tarot_pending"][:, 0] > 0.5
+    return th.zeros(g.shape[0], dtype=th.bool, device=g.device)
+
+
+def is_move_substep(obs: dict) -> th.Tensor:
+    """(B,) bool: the decision is a `--joker-moves` sub-step (`PickFrom` or `PickTo`, excluding Tarot target steps)."""
+    g = obs["global"]
+    if "pending" in obs:
+        return (obs["pending"][:, 0] <= 0.5) & (~is_tarot_substep(obs))
+    return th.zeros(g.shape[0], dtype=th.bool, device=g.device)
+
+
 def shop_phase(obs: dict) -> th.Tensor:
-    """(B,) bool: the decision is in the shop or pack_opening phase (and top-level when `pending` is present)."""
+    """(B,) bool: the decision is in the shop or pack_opening phase (and top-level when sub-step keys are present)."""
     g = obs["global"]
     sh = (g[:, G_PHASE_SHOP] > 0.5) | (g[:, G_PHASE_PACK] > 0.5)
     if "pending" in obs:
         sh = sh & (obs["pending"][:, 0] > 0.5)
+    if "tarot_pending" in obs:
+        sh = sh & (obs["tarot_pending"][:, 0] <= 0.5)
+    return sh
+
+
+def shop_replace_phase(obs: dict) -> th.Tensor:
+    """(B,) bool: rows whose non-`shop_refs` logits are replaced with `NEG` (Shop/Pack top-level and Tarot target sub-steps)."""
+    sh = shop_phase(obs)
+    if "tarot_pending" in obs:
+        sh = sh | (obs["tarot_pending"][:, 0] > 0.5)
     return sh
 
 
@@ -116,19 +142,23 @@ def move_rows(obs: dict, n_keys: int) -> tuple[th.Tensor, th.Tensor, th.Tensor, 
 
 
 def shop_rows(obs: dict) -> tuple[th.Tensor, th.Tensor, th.Tensor]:
-    """The populated shop entries of the shop and pack_opening decisions, packed: (b, a, rows) with b the decision,
-    a the action index and rows (P, width) each entry's row with the KEY column. Reference layout: shop_refs[b, a, 0] > 0,
-    row rebuilt from shop_base and shop_cards; dense layout: shop_actions[b, a, VALID] > 0.5. Rows keep the obs dtype
-    (float32 after SB3's preprocessing)."""
-    shop = shop_phase(obs)
+    """The populated shop entries of the shop and pack_opening decisions (plus Tarot target sub-steps and held
+    UseConsumable entries when `--tarot-steps` is on), packed: (b, a, rows) with b the decision, a the action index
+    and rows (P, width) each entry's row with the KEY column. Reference layout: shop_refs[b, a, 0] > 0, row rebuilt
+    from shop_base and shop_cards; dense layout: shop_actions[b, a, VALID] > 0.5. Rows keep the obs dtype."""
     if "shop_refs" in obs:
         refs = obs["shop_refs"]
-        b, a = th.nonzero((refs[..., 0] > 0.5) & shop.unsqueeze(1), as_tuple=True)
+        if "tarot_pending" in obs:
+            allow = ~is_move_substep(obs)
+        else:
+            allow = shop_phase(obs)
+        b, a = th.nonzero((refs[..., 0] > 0.5) & allow.unsqueeze(1), as_tuple=True)
         r = th.round(refs[b, a]).long()
         base = obs["shop_base"][b, r[:, 0] - 1]
         cards = F.pad(obs["shop_cards"], (0, 0, 1, 0))[b.unsqueeze(1), r[:, 1:]]     # index 0: a zero row
         n = (r[:, 1:] > 0).sum(1, keepdim=True).to(base.dtype) / 5
         return b, a, th.cat([base[:, :NCARDS], n, base[:, NCARDS + 1:], cards.flatten(1)], 1)
+    shop = shop_phase(obs)
     sa = obs["shop_actions"]
     b, a = th.nonzero((sa[..., VALID] > 0.5) & shop.unsqueeze(1), as_tuple=True)
     return b, a, sa[b, a]
@@ -303,6 +333,7 @@ class V3Policy(ShopHeadPolicy):
         if self.swaps:
             raise ValueError("V3Policy has no shop08 swap column (shop_actions width 63)")
         self.joker_moves = "move_refs" in self.observation_space.spaces
+        self.tarot_steps = "tarot_pending" in self.observation_space.spaces
         if self.joker_moves:
             latent = self.mlp_extractor.latent_dim_pi
             hw = self.head_width
@@ -360,10 +391,11 @@ class V3Policy(ShopHeadPolicy):
                     ent_mask = th.as_tensor(action_masks, device=raw_logits.device, dtype=th.bool).clone()
                 else:
                     ent_mask = th.ones_like(raw_logits, dtype=th.bool)
-                substep = obs["pending"][:, 0] <= 0.5
+                # Only zero entropy on joker-move sub-steps (PickFrom/PickTo); Tarot target sub-steps keep full entropy.
+                mv_sub = is_move_substep(obs)
                 legal = ent_mask.clone()
-                if substep.any():
-                    ent_mask[substep] = False
+                if mv_sub.any():
+                    ent_mask[mv_sub] = False
                 mr_kind = obs["move_refs"][:, :, 0]
                 has_mv = mr_kind > 0.5
                 if has_mv.any():
@@ -416,21 +448,40 @@ class V3Policy(ShopHeadPolicy):
         logits = SlotHeadPolicy._logits_from_latent(self, latent_pi)
         if obs is None:
             return logits
-        shop = shop_phase(obs)
-        if shop.any():
+        if getattr(self, "tarot_steps", False):
+            replace = shop_replace_phase(obs)
             b, a, rows = shop_rows(obs) if cached_rows is None else cached_rows
-            z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
-            logits = th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
-        if self.joker_moves:
-            substep = obs["pending"][:, 0] <= 0.5
-            if substep.any():
-                logits = th.where(substep.unsqueeze(1), NEG, logits)
-            bm, am, base67, fk, tk = move_rows(obs, self.n_keys)
-            if len(bm) > 0:
-                xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
-                hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
-                zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
-                logits = logits.index_put((bm, am), zm)
+            if replace.any():
+                logits = th.where(replace.unsqueeze(1), NEG, logits)
+            if len(b) > 0:
+                z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
+                logits = logits.index_put((b, a), z)
+            if self.joker_moves:
+                mv_sub = is_move_substep(obs)
+                if mv_sub.any():
+                    logits = th.where(mv_sub.unsqueeze(1), NEG, logits)
+                bm, am, base67, fk, tk = move_rows(obs, self.n_keys)
+                if len(bm) > 0:
+                    xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
+                    hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
+                    zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                    logits = logits.index_put((bm, am), zm)
+        else:
+            shop = shop_phase(obs)
+            if shop.any():
+                b, a, rows = shop_rows(obs) if cached_rows is None else cached_rows
+                z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
+                logits = th.where(shop.unsqueeze(1), NEG, logits).index_put((b, a), z)
+            if self.joker_moves:
+                substep = obs["pending"][:, 0] <= 0.5
+                if substep.any():
+                    logits = th.where(substep.unsqueeze(1), NEG, logits)
+                bm, am, base67, fk, tk = move_rows(obs, self.n_keys)
+                if len(bm) > 0:
+                    xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
+                    hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
+                    zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                    logits = logits.index_put((bm, am), zm)
         if self._capture_raw_logits:
             self._last_raw_logits = logits
         return logits

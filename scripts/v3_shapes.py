@@ -43,6 +43,11 @@ MOVE_REFS_V3 = (32, 5)
 MOVE_SLOT_SENTINEL = 17
 MOVE_ROW_BASE_W = 67
 MOVE_ROW_IN_W = 83
+#: `--tarot-steps` (arm T) observation shape and sub-step kind codes (`0=commit, 1=move_substep, 2=tarot_substep`)
+TAROT_PENDING_DIM = 8
+SUBSTEP_NONE = 0
+SUBSTEP_MOVE = 1
+SUBSTEP_TAROT = 2
 
 
 def check_hand_cap(hand_cap: int, obs_version: str) -> int:
@@ -82,3 +87,9 @@ def move_spaces_v3(actions: int = ACTIONS_V3) -> dict:
     return {"pending": box(-np.inf, np.inf, shape=(PENDING_DIM,), dtype=np.float32),
             "move_jokers": box(-np.inf, np.inf, shape=MOVE_JOKERS_V3, dtype=np.float32),
             "move_refs": box(0.0, float(actions), shape=MOVE_REFS_V3, dtype=np.float32)}
+
+
+def tarot_spaces_v3() -> dict:
+    """The `--tarot-steps` `tarot_pending` key's space, float32."""
+    import gymnasium as gym
+    return {"tarot_pending": gym.spaces.Box(-np.inf, np.inf, shape=(TAROT_PENDING_DIM,), dtype=np.float32)}
