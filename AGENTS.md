@@ -39,6 +39,11 @@ explain what changes for Blue Deck before training on it.
    Every reply that is still waiting on the owner repeats the open questions in full, including short
    status replies and heartbeat check-ins. Never write "see Decision needed above": the owner should not
    have to scroll up to find what is being asked.
+
+   **Post results and status in tables (owner, 25 Dec 2026).** Present experiment results,
+   live training heartbeats, per-seed telemetry, side-by-side recipe comparisons, and
+   performance/memory breakdowns in clean Markdown tables (consistent with the readout tables
+   used across campaign threads) rather than walls of bullet points.
 2. **One honest, reproducible result.** Numbers come from the fixed evaluation panel with
    confidence intervals and multiple training seeds, never from a single lucky copy. An
    agent that beats more blinds because it found a loophole (stalling, reward hacking) is a
