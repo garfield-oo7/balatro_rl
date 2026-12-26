@@ -43,11 +43,19 @@ MOVE_REFS_V3 = (32, 5)
 MOVE_SLOT_SENTINEL = 17
 MOVE_ROW_BASE_W = 67
 MOVE_ROW_IN_W = 83
-#: `--tarot-steps` (arm T) observation shape and sub-step kind codes (`0=commit, 1=move_substep, 2=tarot_substep`)
+#: `--tarot-steps` (arm T) observation shape and sub-step kind codes (`0=commit, 1=move_substep, 2=tarot_substep, 3=hand_move_substep`)
 TAROT_PENDING_DIM = 8
+#: `--hand-moves` (`MoveCard`) observation shapes: `hand_pending` (16 floats), `hmove_refs` (32 x 5),
+#: reusing `shop_cards` (32 x 15) for scrubbed public hand cards.
+HAND_PENDING_DIM = 16
+HAND_MOVE_SLOTS = SHOP_CARDS_V3[0]
+HMOVE_REFS_V3 = (32, 5)
+HMOVE_SLOT_SENTINEL = 33
+HMOVE_ROW_IN_W = 3 + 15 + HAND_MOVE_SLOTS + 15 + HAND_MOVE_SLOTS + 2  # 99
 SUBSTEP_NONE = 0
 SUBSTEP_MOVE = 1
 SUBSTEP_TAROT = 2
+SUBSTEP_HAND_MOVE = 3
 
 
 def check_hand_cap(hand_cap: int, obs_version: str) -> int:
@@ -93,3 +101,11 @@ def tarot_spaces_v3() -> dict:
     """The `--tarot-steps` `tarot_pending` key's space, float32."""
     import gymnasium as gym
     return {"tarot_pending": gym.spaces.Box(-np.inf, np.inf, shape=(TAROT_PENDING_DIM,), dtype=np.float32)}
+
+
+def hand_move_spaces_v3(actions: int = ACTIONS_V3) -> dict:
+    """The two `--hand-moves` keys' spaces (`hand_pending`, `hmove_refs`), float32."""
+    import gymnasium as gym
+    box = gym.spaces.Box
+    return {"hand_pending": box(-np.inf, np.inf, shape=(HAND_PENDING_DIM,), dtype=np.float32),
+            "hmove_refs": box(0.0, float(actions), shape=HMOVE_REFS_V3, dtype=np.float32)}

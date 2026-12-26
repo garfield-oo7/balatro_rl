@@ -17,8 +17,9 @@ use crate::native::{EnvConfig, NativeEnv, Obs, RewardMode};
 use crate::py::{RngTuple, bool_bytes, err, f32_as_ne_bytes, info_dict, make_base, obs_dict, rng_from_tuple, rng_tuple, table_list};
 use crate::public::ObsVersion;
 use crate::types::{
-    D_GLOBAL, D_V3, ENTITY_KEYS, MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH, N_HONEST, ObsError, PENDING_DIM,
-    SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3, SHOP_REF_WIDTH_V3, TAROT_PENDING_DIM,
+    D_GLOBAL, D_V3, ENTITY_KEYS, HAND_PENDING_DIM, HMOVE_REF_ROWS, HMOVE_REF_WIDTH, MOVE_JOKER_ROWS, MOVE_REF_ROWS,
+    MOVE_REF_WIDTH, N_HONEST, ObsError, PENDING_DIM, SHOP_BASE_ROWS_V3, SHOP_BASE_WIDTH_V3, SHOP_CARD_ROWS_V3,
+    SHOP_REF_WIDTH_V3, TAROT_PENDING_DIM,
 };
 use crate::vector::NativeVecEnv;
 
@@ -110,6 +111,12 @@ fn stacked_obs_compact<'py>(py: Python<'py>, rows: &[&Obs], menu_len: usize) -> 
     if rows.first().is_some_and(|o| o.tarot_pending.is_some()) {
         d.set_item("tarot_pending", stacked(py, rows, |o| o.tarot_pending.as_ref().expect("tarot_pending key")))?;
     }
+    if rows.first().is_some_and(|o| o.hand_pending.is_some()) {
+        d.set_item("hand_pending", stacked(py, rows, |o| o.hand_pending.as_ref().expect("hand_pending key")))?;
+    }
+    if rows.first().is_some_and(|o| o.hmove_refs.is_some()) {
+        d.set_item("hmove_refs", stacked(py, rows, |o| o.hmove_refs.as_deref().expect("hmove_refs key")))?;
+    }
     Ok(d)
 }
 
@@ -171,6 +178,12 @@ fn stacked_obs<'py>(py: Python<'py>, rows: &[&Obs]) -> PyResult<Bound<'py, PyDic
     if rows.first().is_some_and(|o| o.tarot_pending.is_some()) {
         d.set_item("tarot_pending", stacked(py, rows, |o| o.tarot_pending.as_ref().expect("tarot_pending key")))?;
     }
+    if rows.first().is_some_and(|o| o.hand_pending.is_some()) {
+        d.set_item("hand_pending", stacked(py, rows, |o| o.hand_pending.as_ref().expect("hand_pending key")))?;
+    }
+    if rows.first().is_some_and(|o| o.hmove_refs.is_some()) {
+        d.set_item("hmove_refs", stacked(py, rows, |o| o.hmove_refs.as_deref().expect("hmove_refs key")))?;
+    }
     Ok(d)
 }
 
@@ -215,6 +228,8 @@ struct V3Slabs {
     move_jokers: Option<SlabPtr>,
     move_refs: Option<SlabPtr>,
     tarot_pending: Option<SlabPtr>,
+    hand_pending: Option<SlabPtr>,
+    hmove_refs: Option<SlabPtr>,
     action_masks: SlabPtr,
     rewards_addr: usize,
     dones_addr: usize,
@@ -291,7 +306,7 @@ impl PyRolloutBinding {
     fn mark_all_dirty(&self) {
         let full_menu = self.inner.menu_len.min(usize::from(u16::MAX)) as u16;
         for flag in &self.inner.shop_slot_dirty {
-            flag.store(1, Ordering::Relaxed);
+            flag.store(3, Ordering::Relaxed);
         }
         for flag in &self.inner.menu_slot_dirty {
             flag.store(full_menu, Ordering::Relaxed);
@@ -571,31 +586,35 @@ unsafe fn write_env_into_binding(
             let tp = obs.tarot_pending.as_ref().expect("tarot_pending key");
             tps.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(tp));
         }
+        if let Some(hps) = s.hand_pending {
+            let hp = obs.hand_pending.as_ref().expect("hand_pending key");
+            hps.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(hp));
+        }
+        if let Some(hmrs) = s.hmove_refs {
+            let hmr = obs.hmove_refs.as_deref().expect("hmove_refs key");
+            hmrs.env_slice_mut(pos, env_i, n_envs).copy_from_slice(f32_as_ne_bytes(hmr));
+        }
 
-        // Shop arrays: skip writing 27 KB/env when both source and destination slot are known zero.
+        // Shop arrays: bit 1 tracks shop_base+shop_refs dirty, bit 2 tracks shop_cards dirty.
+        // Splitting cards from base/refs avoids zeroing 25 KB of untouched base/refs on hand-play steps when hand_moves=True.
         let (db, dc, dr) = env.shop_dirty_counts();
         let mut refs_exact = true;
-        if db == 0 && dc == 0 && dr == 0 {
-            if binding.shop_slot_dirty[slot_idx].load(Ordering::Relaxed) != 0 {
+        let was_dirty = binding.shop_slot_dirty[slot_idx].load(Ordering::Relaxed);
+        let sr = obs.shop_refs.as_ref().expect("v3 shop_refs");
+        let mut new_dirty: u8 = 0;
+
+        if db == 0 && dr == 0 {
+            if (was_dirty & 1) != 0 {
                 s.shop_base.env_slice_mut(pos, env_i, n_envs).fill(0);
-                s.shop_cards.env_slice_mut(pos, env_i, n_envs).fill(0);
                 s.shop_refs.env_slice_mut(pos, env_i, n_envs).fill(0);
-                binding.shop_slot_dirty[slot_idx].store(0, Ordering::Relaxed);
             }
         } else {
-            let sr = obs.shop_refs.as_ref().expect("v3 shop_refs");
-            let was_dirty = binding.shop_slot_dirty[slot_idx].load(Ordering::Relaxed) != 0;
+            let br_dirty = (was_dirty & 1) != 0;
             let dst_base = s.shop_base.env_slice_mut(pos, env_i, n_envs);
             let base_bytes = db * SHOP_BASE_WIDTH_V3 * 4;
             dst_base[..base_bytes].copy_from_slice(f32_as_ne_bytes(&sr.base[..db * SHOP_BASE_WIDTH_V3]));
-            if was_dirty && base_bytes < dst_base.len() {
+            if br_dirty && base_bytes < dst_base.len() {
                 dst_base[base_bytes..].fill(0);
-            }
-            let dst_cards = s.shop_cards.env_slice_mut(pos, env_i, n_envs);
-            let cards_bytes = dc * 15 * 4;
-            dst_cards[..cards_bytes].copy_from_slice(f32_as_ne_bytes(&sr.cards[..dc * 15]));
-            if was_dirty && cards_bytes < dst_cards.len() {
-                dst_cards[cards_bytes..].fill(0);
             }
             let dst_refs = s.shop_refs.env_slice_mut(pos, env_i, n_envs);
             let refs_elems = dr * SHOP_REF_WIDTH_V3;
@@ -613,10 +632,28 @@ unsafe fn write_env_into_binding(
                     *d = 0;
                 }
             }
-            if was_dirty && refs_elems < dst_refs.len() {
+            if br_dirty && refs_elems < dst_refs.len() {
                 dst_refs[refs_elems..].fill(0);
             }
-            binding.shop_slot_dirty[slot_idx].store(1, Ordering::Relaxed);
+            new_dirty |= 1;
+        }
+
+        if dc == 0 {
+            if (was_dirty & 2) != 0 {
+                s.shop_cards.env_slice_mut(pos, env_i, n_envs).fill(0);
+            }
+        } else {
+            let c_dirty = (was_dirty & 2) != 0;
+            let dst_cards = s.shop_cards.env_slice_mut(pos, env_i, n_envs);
+            let cards_bytes = dc * 15 * 4;
+            dst_cards[..cards_bytes].copy_from_slice(f32_as_ne_bytes(&sr.cards[..dc * 15]));
+            if c_dirty && cards_bytes < dst_cards.len() {
+                dst_cards[cards_bytes..].fill(0);
+            }
+            new_dirty |= 2;
+        }
+        if new_dirty != was_dirty {
+            binding.shop_slot_dirty[slot_idx].store(new_dirty, Ordering::Relaxed);
         }
 
         let dst_mask = s.action_masks.env_slice_mut(pos, env_i, n_envs);
@@ -803,7 +840,7 @@ impl PyNativeVecEnv {
     /// Env i is `NativeEnv(seed_prefixes[i], actions, max_steps, honest_menu, discard_menu, discard_draws,
     /// rng_seeds[i])`; `threads` threads step them (1: all on the calling thread).
     #[new]
-    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false))]
+    #[pyo3(signature = (seed_prefixes, actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, threads=1, rng_seeds=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false, hand_moves=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefixes: Vec<String>,
@@ -823,6 +860,7 @@ impl PyNativeVecEnv {
         hand_cap: usize,
         joker_moves: bool,
         tarot_steps: bool,
+        hand_moves: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -856,6 +894,7 @@ impl PyNativeVecEnv {
                     hand_cap,
                     joker_moves,
                     tarot_steps,
+                    hand_moves,
                 };
                 cfg.check().map_err(PyValueError::new_err)?;
                 Ok(NativeEnv::with_base(cfg, make_base(p, max_steps, s)))
@@ -1065,6 +1104,7 @@ impl PyNativeVecEnv {
         let actions = e0.cfg.actions;
         let has_jm = e0.cfg.joker_moves;
         let has_ts = e0.cfg.tarot_steps;
+        let has_hm = e0.cfg.hand_moves;
         if menu_len == 0 || menu_len > actions {
             return Err(PyValueError::new_err(format!("bind_rollout_buffer: invalid menu_len {menu_len}")));
         }
@@ -1112,6 +1152,14 @@ impl PyNativeVecEnv {
         } else {
             None
         };
+        let (hand_pending, hmove_refs) = if has_hm {
+            (
+                Some(validate_f32_slab(obs_dict, "hand_pending", buffer_size, n_envs, HAND_PENDING_DIM, &mut held, &mut ranges)?),
+                Some(validate_f32_slab(obs_dict, "hmove_refs", buffer_size, n_envs, HMOVE_REF_ROWS * HMOVE_REF_WIDTH, &mut held, &mut ranges)?),
+            )
+        } else {
+            (None, None)
+        };
 
         let mk_addr = validate_bool_or_u8_buf(action_masks, "action_masks", buffer_size * n_envs * actions, &mut held, &mut ranges)?;
         let mk_slab = SlabPtr { addr: mk_addr, row_bytes: actions };
@@ -1139,7 +1187,7 @@ impl PyNativeVecEnv {
         }
 
         let full_menu = menu_len.min(usize::from(u16::MAX)) as u16;
-        let shop_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU8::new(1)).collect();
+        let shop_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU8::new(3)).collect();
         let menu_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU16::new(full_menu)).collect();
         let discard_slot_dirty = (0..buffer_size * n_envs).map(|_| AtomicU16::new(full_menu)).collect();
         Ok(PyRolloutBinding {
@@ -1171,6 +1219,8 @@ impl PyNativeVecEnv {
                     move_jokers,
                     move_refs,
                     tarot_pending,
+                    hand_pending,
+                    hmove_refs,
                     action_masks: mk_slab,
                     rewards_addr,
                     dones_addr,
@@ -1616,6 +1666,18 @@ impl PyNativeVecEnv {
     fn tarot_steps(&self, i: usize) -> PyResult<bool> {
         let i = self.index(i)?;
         Ok(self.vec()?.env(i).cfg.tarot_steps)
+    }
+
+    /// `--hand-moves`: whether env i has network-learned hand card moves enabled.
+    fn hand_moves(&self, i: usize) -> PyResult<bool> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).cfg.hand_moves)
+    }
+
+    /// `--hand-moves`: env i's `hand_move/ref_overflow` count this episode.
+    fn hand_move_ref_overflow(&self, i: usize) -> PyResult<i64> {
+        let i = self.index(i)?;
+        Ok(self.vec()?.env(i).hand_move_ref_overflow)
     }
 
     /// v3 build plan 2.7: env i's configured step cap (`max_steps` as built; `max_steps(i)` is the live cap, which

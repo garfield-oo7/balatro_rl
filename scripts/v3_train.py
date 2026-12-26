@@ -578,12 +578,25 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                 bm, rm = has_mv.nonzero(as_tuple=True)
                 am = obs["move_refs"][bm, rm, 1].round().long()
                 real_mask[bm, am] = False
+        hmv_mask = th.zeros_like(masks)
+        if getattr(policy, "hand_moves", False) and "hmove_refs" in obs:
+            hmr_kind = obs["hmove_refs"][:, :, 0]
+            has_hmv = hmr_kind > 0.5
+            if has_hmv.any():
+                bhm, rhm = has_hmv.nonzero(as_tuple=True)
+                ahm = obs["hmove_refs"][bhm, rhm, 1].round().long()
+                real_mask[bhm, ahm] = False
+                hmv_mask[bhm, ahm] = True
         h_real, _lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
         lse_legal = vp._masked_lse(logits, masks)  # noqa: SLF001
         move_mask = masks & ~real_mask
         has_mv_legal = move_mask.any(dim=-1) & real_mask.any(dim=-1) & top
         lse_move = vp._masked_lse(logits, move_mask)  # noqa: SLF001
         p_move = th.where(has_mv_legal, th.exp((lse_move - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+        hmv_legal_mask = masks & hmv_mask
+        has_hmv_legal = hmv_legal_mask.any(dim=-1) & real_mask.any(dim=-1) & top
+        lse_hmv = vp._masked_lse(logits, hmv_legal_mask)  # noqa: SLF001
+        p_hand_move = th.where(has_hmv_legal, th.exp((lse_hmv - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
 
         g = obs["global"]
         out: dict[str, float] = {}
@@ -605,6 +618,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                     mval = float(p_move[msel].mean().item())
                     if math.isfinite(mval):
                         out[f"diag/p_move_{name}"] = mval
+        if getattr(policy, "hand_moves", False):
+            hsel = has_hmv_legal & (g[:, G_PHASE_HAND] > 0.5)
+            if hsel.any():
+                hval = float(p_hand_move[hsel].mean().item())
+                if math.isfinite(hval):
+                    out["diag/p_hand_move"] = hval
         if tarot_sub.any():
             tsel = tarot_sub & masks.any(dim=-1)
             if tsel.any():
