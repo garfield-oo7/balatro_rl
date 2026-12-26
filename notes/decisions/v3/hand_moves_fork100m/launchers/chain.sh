@@ -41,9 +41,9 @@ in_train_window() {
 
 in_eval_window() {
   [ "${ALLOW_DAYTIME_OVERRIDE:-0}" = "1" ] && return 0
-  local h
-  h=$((10#$(TZ=Asia/Singapore date +%H)))
-  [ "$h" -ge 23 ] || [ "$h" -lt 8 ]
+  local hm
+  hm=$((10#$(TZ=Asia/Singapore date +%H%M)))
+  [ "$hm" -ge 2300 ] || [ "$hm" -lt 758 ]
 }
 
 all_finals_present() {

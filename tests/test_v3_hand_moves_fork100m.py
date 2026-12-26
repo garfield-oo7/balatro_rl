@@ -492,3 +492,106 @@ def test_gate_hm_fork100m_rejects_missing_evidence_and_passes_valid(tmp_path):
 
     rc2 = gate.evaluate_gate(job, out, validated_summary_fn=lambda *a, **kw: _summary(True, 0.38), blind_stats_fn=ok_blinds)
     assert rc2 == 2 and json.loads(out.read_text())["verdict"] == "PASS_HEALTHY"
+
+
+def test_astra_blockers_eval_amx_and_phase_diagnostics(tmp_path):
+    """Regression tests for GPT-6.3-Astra pre-launch blockers #1 and #2:
+    1) V3EvalAMX (both fast_amx=False and fast_amx=True) applies the exact same hmove_anchor as canonical model.predict
+       across both SelectingHand (+60 slot_head offset) and Shop/Pack (-15 shop_head offset), including when MoveCard wins!
+    2) v3_train.phase_diagnostics passes legal action_masks so diag/p_hand_move matches true sigmoid(-4.0)=0.0180
+       (not 0.9975 from illegal logits), and _apply_hmove_anchor refuses action_masks=None loudly."""
+    import v3_eval_amx
+
+    parent_zip, _ = _make_parent_ckpt(tmp_path, slot_act="silu", with_bundle=True)
+    p_data, p_params, _ = load_from_zip_file(parent_zip, device="cpu")
+    env_v = NativeVecEnv(["ASTRAx0", "ASTRAx1"], **{**V3_BASE, "hand_moves": True, "threads": 1})
+    try:
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy,
+            env_v,
+            n_steps=16,
+            batch_size=32,
+            n_epochs=1,
+            seed=21,
+            device="cpu",
+            policy_kwargs={"slot_act": "silu", "hmove_anchor": True, "hmove_init_bias": -4.0},
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            substep_gamma=0.997,
+            substep_lambda=0.95,
+        )
+        v3_policy.expand_v3_policy_for_hand_moves(
+            p_data["observation_space"],
+            p_data["action_space"],
+            p_data["policy_class"],
+            p_data.get("policy_kwargs"),
+            p_params["policy"],
+            model.policy,
+        )
+
+        # Blocker #2a: _apply_hmove_anchor must refuse action_masks=None loudly
+        e_single = NativeEnv(**{**V3_BASE, "hand_moves": True})
+        o0, _ = e_single.reset(seed=1098991)
+        m0 = e_single.action_masks()
+        o1, _, _, _, _ = e_single.step(int(np.where(m0)[0][0]))
+        m1 = e_single.action_masks()
+        o1_t = {k: th.as_tensor(v).unsqueeze(0) for k, v in o1.items()}
+        with pytest.raises(RuntimeError, match="requires action_masks"):
+            v3_policy._apply_hmove_anchor(th.zeros((1, 2304)), o1_t, None)
+
+        # Blocker #2b: v3_train.phase_diagnostics reports exact ~0.0180 (not ~0.9975!)
+        buf = model.rollout_buffer
+        buf.reset()
+        obs = env_v.reset()
+        ep_s = np.ones(2, dtype=bool)
+        for _ in range(16):
+            mk = env_v.action_masks()
+            a_arr = np.array([int(np.where(mk[i])[0][0]) for i in range(2)], dtype=np.int64)
+            buf.add(obs, a_arr, np.zeros(2, dtype=np.float32), ep_s, th.zeros(2), th.zeros(2), action_masks=mk)
+            obs, _, done, _ = env_v.step(a_arr)
+            ep_s = done
+        diag = v3_train.phase_diagnostics(model.policy, buf, max_rows=32)
+        assert "diag/p_hand_move" in diag
+        expected_p = 1.0 / (1.0 + np.exp(4.0))
+        assert abs(diag["diag/p_hand_move"] - expected_p) < 2e-3, (
+            f"phase_diagnostics diag/p_hand_move={diag['diag/p_hand_move']} != {expected_p:.4f}"
+        )
+
+        # Blocker #1: AMXEvalActor (fast_amx=False AND fast_amx=True) must match canonical model.predict
+        # Give legal play action 0 a realistic peaked logit (+10) so lse_real ≈ max_real (like trained 100M policy).
+        with th.no_grad():
+            model.policy.action_net.bias[0] = 10.0
+            model.policy.hmove_out.bias.fill_(2.0)
+        hm_a = int(round(float(o1["hmove_refs"][0, 1])))
+        for fast_flag in (False, True):
+            ev = v3_eval_amx.AMXEvalActor(model, fast_amx=fast_flag)
+            a_canon = int(model.predict(o1, action_masks=m1, deterministic=True)[0])
+            a_amx = ev.predict_one(o1, m1)
+            assert a_canon == hm_a, f"Expected canonical MoveCard {hm_a}, got {a_canon}"
+            assert a_amx == a_canon, f"AMXEvalActor(fast_amx={fast_flag}) chose {a_amx}, canonical chose {a_canon}"
+            assert ev.fallback_count == 0, f"Expected AMX path without fallback, got fallback_count={ev.fallback_count}"
+
+        # Case B: bias = -4.0 -> MoveCard must NOT win in SelectingHand OR in Pack/Shop (-15 shop_head offset)!
+        with th.no_grad():
+            model.policy.hmove_out.bias.fill_(-4.0)
+        # Construct a synthetic PackOpening obs with negative shop_head logits (-15) and legal MoveCard
+        o_pack = {k: v.copy() for k, v in o1.items()}
+        o_pack["global"][:] = 0.0
+        o_pack["global"][4] = 1.0  # G_PHASE_PACK
+        o_pack["shop_base"][0, :] = 0.0
+        o_pack["shop_refs"][:, :] = 0.0
+        o_pack["shop_refs"][0, 0] = 1.0
+        o_pack["shop_refs"][1, 0] = 1.0
+        m_pack = np.zeros(2304, dtype=bool)
+        m_pack[0] = True
+        m_pack[1] = True
+        m_pack[hm_a] = True
+        for fast_flag in (False, True):
+            ev = v3_eval_amx.AMXEvalActor(model, fast_amx=fast_flag)
+            for test_obs, test_mk, lbl in ((o1, m1, "SelectingHand"), (o_pack, m_pack, "PackOpening")):
+                a_canon = int(model.predict(test_obs, action_masks=test_mk, deterministic=True)[0])
+                a_amx = ev.predict_one(test_obs, test_mk)
+                assert a_canon != hm_a, f"{lbl}: MoveCard should not win at bias=-4.0"
+                assert a_amx == a_canon, f"{lbl} AMXEvalActor(fast_amx={fast_flag}) chose {a_amx}, canonical {a_canon}"
+    finally:
+        env_v.close()
+

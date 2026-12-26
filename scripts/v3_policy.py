@@ -622,13 +622,12 @@ def _apply_hmove_anchor(logits: th.Tensor, obs: dict, action_masks: Any) -> th.T
     is_entry = (th.round(hr[..., 0]).long() == 1) & top.unsqueeze(1)
     if not is_entry.any():
         return logits
-    if action_masks is not None:
-        legal = th.as_tensor(action_masks, device=logits.device, dtype=th.bool)
-        if legal.ndim == 1:
-            legal = legal.unsqueeze(0)
-        real_mask = legal.clone()
-    else:
-        real_mask = th.ones_like(logits, dtype=th.bool)
+    if action_masks is None:
+        raise RuntimeError("hmove_anchor=True requires action_masks (cannot anchor over illegal actions)")
+    legal = th.as_tensor(action_masks, device=logits.device, dtype=th.bool)
+    if legal.ndim == 1:
+        legal = legal.unsqueeze(0)
+    real_mask = legal.clone()
     if "move_refs" in obs:
         mr = obs["move_refs"]
         has_mv = mr[..., 0] > 0.5

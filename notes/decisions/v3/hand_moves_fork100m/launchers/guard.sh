@@ -70,9 +70,9 @@ while :; do
     [ "${pct:-100}" -lt 20 ] && stop "battery ${pct}% on battery power"
   fi
   if [ "${ALLOW_DAYTIME_OVERRIDE:-0}" != "1" ]; then
-    sgt_h=$((10#$(TZ=Asia/Singapore date +%H)))
-    if [ "$sgt_h" -ge 8 ] && [ "$sgt_h" -lt 23 ]; then
-      stop "outside approved 23:00-08:00 SGT compute window (now SGT $(TZ=Asia/Singapore date +%H:%M))"
+    sgt_hm=$((10#$(TZ=Asia/Singapore date +%H%M)))
+    if [ "$sgt_hm" -ge 758 ] && [ "$sgt_hm" -lt 2300 ]; then
+      stop "approaching/outside approved 23:00-08:00 SGT compute window (cutoff trigger 07:58 SGT, now SGT $(TZ=Asia/Singapore date +%H:%M:%S))"
     fi
   fi
   if [ $((i % 10)) -eq 0 ]; then

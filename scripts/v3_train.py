@@ -545,6 +545,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
     prev_shop_obs = getattr(policy, "_shop_obs", None)
     prev_slot_obs = getattr(policy, "_slot_obs", None)
     prev_menu = getattr(policy, "_menu", None)
+    prev_masks = getattr(policy, "_cur_action_masks", None)
     try:
         with th.no_grad():
             obs = preprocess_obs(raw_obs, policy.observation_space, normalize_images=policy.normalize_images)
@@ -553,6 +554,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
             policy._capture_raw_logits = False
             policy._menu = policy._bias_inputs(obs)
             policy._shop_obs = obs
+            policy._cur_action_masks = masks
             latent_pi = policy.extract_latent(obs)
             logits = policy._logits_from_latent(latent_pi)
     finally:
@@ -563,6 +565,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
         policy._shop_obs = prev_shop_obs
         policy._slot_obs = prev_slot_obs
         policy._menu = prev_menu
+        policy._cur_action_masks = prev_masks
 
     with th.no_grad():
         tarot_sub = vp.is_tarot_substep(obs)

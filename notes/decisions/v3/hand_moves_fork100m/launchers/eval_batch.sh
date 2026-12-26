@@ -15,13 +15,13 @@ for v in $(env | grep -o '^BALATRO_[A-Z0-9_]*'); do unset "$v"; done
 export PYTHONPATH="$J/run/native/python"
 PY=".venvs/py-j130-fast/bin/python"
 
-# Enforce standard 23:00-08:00 SGT overnight compute window.
+# Enforce standard 23:00-08:00 SGT overnight compute window (hard stop initiated by 07:59:00 SGT so all workers exit before 08:00:00 SGT).
 check_window() {
   [ "${ALLOW_DAYTIME_OVERRIDE:-0}" = "1" ] && return 0
-  local sgt_h
-  sgt_h=$((10#$(TZ=Asia/Singapore date +%H)))
-  if [ "$sgt_h" -ge 8 ] && [ "$sgt_h" -lt 23 ]; then
-    echo "REFUSING TO EVAL $B outside approved 23:00-08:00 SGT compute window (now SGT $(TZ=Asia/Singapore date +%H:%M))" >&2
+  local sgt_hm
+  sgt_hm=$((10#$(TZ=Asia/Singapore date +%H%M)))
+  if [ "$sgt_hm" -ge 758 ] && [ "$sgt_hm" -lt 2300 ]; then
+    echo "REFUSING TO EVAL $B outside approved 23:00-07:58 SGT eval start window (hard cutoff 08:00 SGT, now SGT $(TZ=Asia/Singapore date +%H:%M))" >&2
     return 98
   fi
   return 0
@@ -40,15 +40,15 @@ run_eval_with_deadline() {
   if [ "${ALLOW_DAYTIME_OVERRIDE:-0}" != "1" ]; then
     (
       while kill -0 "$ep" 2>/dev/null; do
-        sgt_h=$((10#$(TZ=Asia/Singapore date +%H)))
-        if [ "$sgt_h" -ge 8 ] && [ "$sgt_h" -lt 23 ]; then
-          echo "WINDOW_CUTOFF $(date -u +%FT%TZ) SGT $(TZ=Asia/Singapore date +%H:%M) >= 08:00" > "$flag_file"
+        sgt_hm=$((10#$(TZ=Asia/Singapore date +%H%M)))
+        if [ "$sgt_hm" -ge 759 ] && [ "$sgt_hm" -lt 2300 ]; then
+          echo "WINDOW_CUTOFF $(date -u +%FT%TZ) SGT $(TZ=Asia/Singapore date +%H:%M:%S) >= 07:59 (hard cutoff 08:00 SGT)" > "$flag_file"
           kill -TERM -- "-$ep" 2>/dev/null || kill -TERM "$ep" 2>/dev/null
           sleep 10
           kill -KILL -- "-$ep" 2>/dev/null || kill -KILL "$ep" 2>/dev/null
           exit 0
         fi
-        sleep 15
+        sleep 5
       done
     ) &
     wp=$!
