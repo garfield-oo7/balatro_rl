@@ -1,6 +1,6 @@
 # Pre-registration: `v3_synergy_stack` (Option S2 — 3-Way Pure-RL Synergy Stack + Dual Relative Move Anchoring)
 
-**Status:** **OWNER APPROVED FOR EXTENDED WINDOW (`27 Dec 2026`, through `11:30 AM SGT` / `09:00 IST`) PENDING FRESH CLAUDE OPUS 5.6 PRE-LAUNCH BLOCKER REVIEW.**
+**Status:** **OWNER APPROVED & CLAUDE OPUS 5.6 PRE-LAUNCH REVIEW APPROVED (`notes/decisions/advisor/v3_synergy_stack_opus_review.md`) — READY FOR EXTENDED WINDOW (`27 Dec 2026`, through `11:30 AM SGT` / `09:00 IST`).**
 **Date:** 27 Dec 2026
 **Driver:** Gemini 4 Neon (`gemini-4-neon-high`).
 **Pre-launch blocker & post-run raw-artifact reviewer:** Claude Opus 5.6 (`claudeAgent`, `claude-opus-5-6`, `effort: "high"`, strictly read-only).
@@ -53,6 +53,6 @@ Raw-artifact inspection (`design.md`) further showed that unbounded `slot_head(S
 
 ## 4. Compute & Disk Budget
 
-- **Wall time:** `~2.3–2.6 h` training (`3 × 200M` parallel on M5 Pro) + `~3.5 min` `V3_DEV` eval (`200M` + `100M` + `150M` = `9,000` games). Expected completion `~09:05–09:20 SGT`, leaving `> 2 h` margin before `11:30 AM SGT`.
+- **Wall time:** `~3.0–3.6 h` training (`3 × 200M` parallel on M5 Pro at `15.6k–18.5k fps` observed with `--hand-moves`) + `~3.5 min` `V3_DEV` eval (`200M` + `100M` + `150M` = `9,000` games). Launching at `~06:35 SGT` finishes `~09:45–10:15 SGT`, leaving `> 1 h` margin before `11:30 AM SGT`.
 - **Disk estimate:** `~18 GB` checkpoints (`--keep-ckpt 2`, ~200 ckpts/copy × 30 MB) + `~250 MB` eval panels (`~19 GB` total vs `32 GiB` `guard.sh` cap; `113 GiB` free on disk).
-- **Isolated native extension:** `HEAD` `_native.abi3.so` copied into `$J/run/native/python/balatro_native/_native.abi3.so` with SHA-256 verified in pre-flight of `train_batch.sh`, `eval_batch.sh`, and `chain.sh`.
+- **Isolated native extension:** `HEAD` `_native.abi3.so` copied into `$J/run/native/python/balatro_native/_native.abi3.so` with SHA-256 verified at staging (`0ddf0796d20e...`), isolated path + all-3-flag pre-flight verified in `train_batch.sh`, `eval_batch.sh`, and `chain.sh`, and SHA-256 prefix logged by `chain.sh`.
