@@ -64,9 +64,13 @@ SHOP_KEYS += ("shop/ref_overflow", "table/subsampled", "run/forced_exits")
 # ... and the two that must stay 0 as per-process totals (Astra r2 B3; a 200-episode mean can hide one event)
 GATE_TOTAL_KEYS = {"shop/ref_overflow": "balatro/ref_overflow_total", "table/subsampled": "balatro/subsampled_total",
                    "hand/ref_overflow": "balatro/hand_ref_overflow_total",
-                   "move/ref_overflow": "balatro/move_ref_overflow_total"}   # arm J: a joker past move_jokers row 16
+                   "move/ref_overflow": "balatro/move_ref_overflow_total",
+                   "hand_move/ref_overflow": "balatro/hand_move_ref_overflow_total"}
 SHOP_KEYS += ("move/moves", "move/undos", "move/cap_hits")
 SHOP_KEYS += ("tarot/uses", "tarot/pack_uses", "tarot/held_uses", "tarot/death_uses", "tarot/death_reorders", "tarot/target_steps")
+SHOP_KEYS += ("hand_move/moves", "hand_move/undos", "hand_move/cap_hits",
+              "hand_move/plays_after_move", "hand_move/play_order_changed",
+              "hand_move/held_order_changed", "hand_move/score_improved_plays")
 
 
 FORKSERVER_PRELOAD = ["__main__", "stable_baselines3.common.vec_env.subproc_vec_env"]
@@ -587,6 +591,8 @@ def build_parser() -> argparse.ArgumentParser:
                    "joker reordering (Move -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--tarot-steps", action="store_true", default=argparse.SUPPRESS, help="arm T: two-step Tarot/Spectral "
                    "targeting in packs and hand play, shop_head scoring for held consumables, ordered Death (obs v3 + --policy v3)")
+    p.add_argument("--hand-moves", action="store_true", default=argparse.SUPPRESS, help="MoveCard: 3-step network-learned "
+                   "hand card reordering (MoveCard -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -634,7 +640,7 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "tarot_steps", "slot_act", "trunk_width", "head_width",
+           "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -663,6 +669,10 @@ def joker_moves_on(args) -> bool:
 
 def tarot_steps_on(args) -> bool:
     return bool(getattr(args, "tarot_steps", False))
+
+
+def hand_moves_on(args) -> bool:
+    return bool(getattr(args, "hand_moves", False))
 
 
 def jm_substep_gamma(args) -> float:
@@ -705,10 +715,12 @@ def check_v3_args(p, args) -> None:
         p.error("--joker-moves needs --obs-version v3 and --policy v3")
     if tarot_steps_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--tarot-steps needs --obs-version v3 and --policy v3")
-    if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not joker_moves_on(args):
-        p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves")
-    if hasattr(args, "jm_ent_move") and not joker_moves_on(args):
-        p.error("--jm-ent-move requires --joker-moves")
+    if hand_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
+        p.error("--hand-moves needs --obs-version v3 and --policy v3")
+    if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not (joker_moves_on(args) or hand_moves_on(args)):
+        p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves or --hand-moves")
+    if hasattr(args, "jm_ent_move") and not (joker_moves_on(args) or hand_moves_on(args)):
+        p.error("--jm-ent-move requires --joker-moves or --hand-moves")
     import math
     if not (math.isfinite(float(args.ent_coef)) and float(args.ent_coef) >= 0.0):
         p.error("--ent-coef must be finite and >= 0")
@@ -810,27 +822,37 @@ def check_resume_v3(p, args, old_manifest: dict, *, allow_varying=V3_RESUME_VARY
 
 
 def check_resume_jm_ent_mode(p, args, old_manifest: dict) -> None:
-    """--joker-moves: a --resume keeps the entropy bonus the run started with. A manifest with `joker_moves_ent_mask`
-    and no `joker_moves_ent_mode` trained with Fix A's unweighted H_real ("real"), which this code no longer computes."""
-    if not joker_moves_on(args):
+    """--joker-moves / --hand-moves: a --resume keeps the entropy bonus and substep discount the run started with."""
+    if not (joker_moves_on(args) or hand_moves_on(args)):
         return
     import v3_policy
     old_v3 = old_manifest.get("v3") or {}
-    was = old_v3.get("joker_moves_ent_mode") or ("real" if old_v3.get("joker_moves_ent_mask") else "full")
-    if was != v3_policy.JM_ENT_MODE:
-        p.error(f"--resume: this run trained with joker-moves entropy mode {was!r}; this code trains with "
-                f"{v3_policy.JM_ENT_MODE!r} (H_eff = (1 - p_M) * H_real). Start a new run, or resume on the commit it "
-                f"started on")
-    was_sg = float(old_v3.get("joker_moves_substep_gamma", 1.0))
-    was_sl = float(old_v3.get("joker_moves_substep_lambda", 1.0))
-    if was_sg != jm_substep_gamma(args) or was_sl != jm_substep_lambda(args):
-        p.error(f"--resume: this run trained with substep (gamma, lambda)=({was_sg}, {was_sl}), not "
-                f"({jm_substep_gamma(args)}, {jm_substep_lambda(args)})")
-    if not getattr(args, "fork_from", None):
-        was_em = old_v3.get("joker_moves_ent_move", None)
-        now_em = float(args.jm_ent_move) if hasattr(args, "jm_ent_move") else None
-        if was_em != now_em:
-            p.error(f"--resume: this run trained with joker_moves_ent_move={was_em!r}, not {now_em!r}")
+    if joker_moves_on(args):
+        was = old_v3.get("joker_moves_ent_mode") or ("real" if old_v3.get("joker_moves_ent_mask") else "full")
+        if was != v3_policy.JM_ENT_MODE:
+            p.error(f"--resume: this run trained with joker-moves entropy mode {was!r}; this code trains with "
+                    f"{v3_policy.JM_ENT_MODE!r} (H_eff = (1 - p_M) * H_real). Start a new run, or resume on the commit it "
+                    f"started on")
+        was_sg = float(old_v3.get("joker_moves_substep_gamma", 1.0))
+        was_sl = float(old_v3.get("joker_moves_substep_lambda", 1.0))
+        if was_sg != jm_substep_gamma(args) or was_sl != jm_substep_lambda(args):
+            p.error(f"--resume: this run trained with substep (gamma, lambda)=({was_sg}, {was_sl}), not "
+                    f"({jm_substep_gamma(args)}, {jm_substep_lambda(args)})")
+        if not getattr(args, "fork_from", None):
+            was_em = old_v3.get("joker_moves_ent_move", None)
+            now_em = float(args.jm_ent_move) if hasattr(args, "jm_ent_move") else None
+            if was_em != now_em:
+                p.error(f"--resume: this run trained with joker_moves_ent_move={was_em!r}, not {now_em!r}")
+    if hand_moves_on(args):
+        was_hm = old_v3.get("hand_moves_ent_mode")
+        if was_hm != v3_policy.JM_ENT_MODE:
+            p.error(f"--resume: this run trained with hand-moves entropy mode {was_hm!r}; this code trains with "
+                    f"{v3_policy.JM_ENT_MODE!r}")
+        was_hsg = float(old_v3.get("hand_moves_substep_gamma", 1.0))
+        was_hsl = float(old_v3.get("hand_moves_substep_lambda", 1.0))
+        if was_hsg != jm_substep_gamma(args) or was_hsl != jm_substep_lambda(args):
+            p.error(f"--resume: this run trained with hand-moves substep (gamma, lambda)=({was_hsg}, {was_hsl}), not "
+                    f"({jm_substep_gamma(args)}, {jm_substep_lambda(args)})")
 
 
 def check_resume_ckpt_in_ledger(p, out: Path, resume: str) -> None:
@@ -914,6 +936,8 @@ def check_effective_v3(model, args, sched) -> dict:
         have["joker_moves"] = [bool(vec.joker_moves(i)) for i in range(n)]
     if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
         have["tarot_steps"] = [bool(vec.tarot_steps(i)) for i in range(n)]
+    if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
+        have["hand_moves"] = [bool(vec.hand_moves(i)) for i in range(n)]
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
@@ -923,6 +947,10 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [args.max_steps] * n}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         want["joker_moves"] = [joker_moves_on(args)] * n
+    if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
+        want["hand_moves"] = [hand_moves_on(args)] * n
+    if (joker_moves_on(args) or getattr(model.policy, "joker_moves", False)
+            or hand_moves_on(args) or getattr(model.policy, "hand_moves", False)):
         import v3_policy
         have["joker_moves_ent_mode"] = want["joker_moves_ent_mode"] = v3_policy.JM_ENT_MODE
         have["joker_moves_substep_gamma"] = float(getattr(model.rollout_buffer, "substep_gamma", 1.0))
@@ -1155,6 +1183,10 @@ def native_vec_env(args, prefix: str, cls=None, **extra):
         if "tarot_steps" not in params:
             raise SystemExit("--tarot-steps: this NativeVecEnv has no tarot_steps argument; rebuild native module")
         kw["tarot_steps"] = True
+    if hand_moves_on(args):
+        if "hand_moves" not in params:
+            raise SystemExit("--hand-moves: this NativeVecEnv has no hand_moves argument; rebuild native module")
+        kw["hand_moves"] = True
     return (cls or NativeVecEnv)([f"{prefix}{i}" for i in range(args.n_envs)], honest_menu=True, discard_menu=args.discard_menu,
                         actions=args.actions, max_steps=args.max_steps, discard_draws=args.discard_draws,
                         threads=args.native_threads or min(args.n_envs, 4), shop_actions=args.shop_actions,
@@ -1454,6 +1486,11 @@ def main() -> None:
                 manifest["v3"]["joker_moves_ent_move"] = float(args.jm_ent_move)
         if tarot_steps_on(args):
             manifest["v3"].update(tarot_steps=True, tarot_steps_substep_gamma=1.0, tarot_steps_substep_lambda=1.0)
+        if hand_moves_on(args):
+            import v3_policy
+            manifest["v3"].update(hand_moves=True, hand_moves_ent_mode=v3_policy.JM_ENT_MODE,
+                                  hand_moves_substep_gamma=jm_substep_gamma(args),
+                                  hand_moves_substep_lambda=jm_substep_lambda(args))
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):
@@ -1485,7 +1522,7 @@ def main() -> None:
             manifest["v3"]["trunk_width"] = int(args.trunk_width)
         if hasattr(args, "head_width"):
             manifest["v3"]["head_width"] = int(args.head_width)
-        if joker_moves_on(args):
+        if joker_moves_on(args) or hand_moves_on(args):
             buf_kw["substep_gamma"] = jm_substep_gamma(args)
             buf_kw["substep_lambda"] = jm_substep_lambda(args)
     if start:

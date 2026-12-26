@@ -60,5 +60,6 @@ tests/test_v3_slot_act.py
 tests/test_v3_slot_gate.py
 tests/test_v3_stuck_pack.py
 tests/test_v3_tarot_steps.py
+tests/test_v3_hand_moves.py
 tests/test_v3_trainer.py
 --deselect=tests/test_shop09_versioning.py::test_trained_version_registry_covers_ov2_models

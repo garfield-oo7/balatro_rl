@@ -369,11 +369,13 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
         next_pending: np.ndarray | None,
         dones: np.ndarray,
         next_tarot_pending: np.ndarray | None = None,
+        next_hand_pending: np.ndarray | None = None,
     ) -> None:
-        """Populate `self.substeps` (`0=commit, 1=move_substep, 2=tarot_substep`) when filled by SB3's base collect_rollouts."""
+        """Populate `self.substeps` (`0=commit, 1=joker_move, 2=tarot, 3=hand_move`) when filled by SB3's base collect_rollouts."""
         has_p = "pending" in self.observations
         has_tp = "tarot_pending" in self.observations
-        if not has_p and not has_tp:
+        has_hp = "hand_pending" in self.observations
+        if not has_p and not has_tp and not has_hp:
             return
         T = self.buffer_size
         sub = np.zeros((T, self.n_envs), dtype=np.uint8)
@@ -385,17 +387,33 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
             if next_tarot_pending is not None:
                 tr[T - 1] |= (~np.asarray(dones, dtype=bool)) & (np.asarray(next_tarot_pending)[:, 0] > 0.5)
             sub[tr] = 2
+        if has_hp:
+            hp_sub = (self.observations["hand_pending"][:, :, 1] > 0.5) | (self.observations["hand_pending"][:, :, 2] > 0.5)
+            hm = hp_sub.copy()
+            if T > 1:
+                hm[:-1] |= (self.episode_starts[1:] < 0.5) & hp_sub[1:]
+            if next_hand_pending is not None:
+                nhp = np.asarray(next_hand_pending)
+                nhp_sub = (nhp[:, 1] > 0.5) | (nhp[:, 2] > 0.5)
+                hm[T - 1] |= (~np.asarray(dones, dtype=bool)) & nhp_sub
+            sub[hm & (sub == 0)] = 3
         if has_p:
-            p_sub = self.observations["pending"][:, :, 0] <= 0.5
-            if has_tp:
-                p_sub = p_sub & ~(self.observations["tarot_pending"][:, :, 0] > 0.5)
+            p_sub = (self.observations["pending"][:, :, 1] > 0.5) | (self.observations["pending"][:, :, 2] > 0.5)
+            if not has_hp:
+                p_sub = self.observations["pending"][:, :, 0] <= 0.5
+                if has_tp:
+                    p_sub = p_sub & ~(self.observations["tarot_pending"][:, :, 0] > 0.5)
             mv = p_sub.copy()
             if T > 1:
                 mv[:-1] |= (self.episode_starts[1:] < 0.5) & p_sub[1:]
             if next_pending is not None:
-                np_sub = np.asarray(next_pending)[:, 0] <= 0.5
-                if next_tarot_pending is not None:
-                    np_sub = np_sub & ~(np.asarray(next_tarot_pending)[:, 0] > 0.5)
+                np_arr = np.asarray(next_pending)
+                if has_hp:
+                    np_sub = (np_arr[:, 1] > 0.5) | (np_arr[:, 2] > 0.5)
+                else:
+                    np_sub = np_arr[:, 0] <= 0.5
+                    if next_tarot_pending is not None:
+                        np_sub = np_sub & ~(np.asarray(next_tarot_pending)[:, 0] > 0.5)
                 mv[T - 1] |= (~np.asarray(dones, dtype=bool)) & np_sub
             sub[mv & (sub == 0)] = 1
         self.substeps[:] = sub
@@ -413,7 +431,7 @@ class V3RolloutBuffer(MaskableDictRolloutBuffer):
                 next_non_terminal = 1.0 - self.episode_starts[step + 1]
                 next_values = self.values[step + 1]
             sk = self.substeps[step]
-            is_mv = (sk == 1)
+            is_mv = (sk == 1) | (sk == 3)
             is_tr = (sk == 2)
             g = np.where(is_tr, 1.0, np.where(is_mv, self.substep_gamma, self.gamma))
             lam = np.where(is_tr, 1.0, np.where(is_mv, self.substep_lambda, self.gae_lambda))
@@ -795,13 +813,14 @@ class V3MaskablePPO(MaskablePPO):
                 self._total_env_steps = int(self.num_timesteps)
             jm_flag = bool(getattr(self.policy, "joker_moves", False))
             tarot_flag = bool(getattr(self.policy, "tarot_steps", False))
-            if not jm_flag and not tarot_flag:
+            hm_flag = bool(getattr(self.policy, "hand_moves", False))
+            if not jm_flag and not tarot_flag and not hm_flag:
                 t_before = int(self.num_timesteps)
                 ok = super(V3MaskablePPO, self).collect_rollouts(env, callback, rollout_buffer, n_rollout_steps, use_masking=use_masking)
                 self._total_env_steps += int(self.num_timesteps) - t_before
                 return ok
 
-            # CPU fallback with --joker-moves / --tarot-steps ON: account for substeps BEFORE callback.on_step()
+            # CPU fallback with --joker-moves / --tarot-steps / --hand-moves ON: account for substeps BEFORE callback.on_step()
             # and callback.on_rollout_end() so schedules and checkpoint boundaries see real committing steps.
             assert self._last_obs is not None, "No previous observation was provided"
             self.policy.set_training_mode(False)
@@ -816,6 +835,7 @@ class V3MaskablePPO(MaskablePPO):
             is_v3_buf = isinstance(rollout_buffer, V3RolloutBuffer)
             rollout_mv_substeps = 0
             rollout_tr_substeps = 0
+            rollout_hm_substeps = 0
             rollout_env_steps = 0
             while n_steps < n_rollout_steps:
                 with th.no_grad():
@@ -835,6 +855,7 @@ class V3MaskablePPO(MaskablePPO):
                 n_sub_step = int(np.count_nonzero(sub_kind))
                 rollout_mv_substeps += int((sub_kind == 1).sum())
                 rollout_tr_substeps += int((sub_kind == 2).sum())
+                rollout_hm_substeps += int((sub_kind == 3).sum())
                 rollout_env_steps += env.num_envs
                 self._total_env_steps += env.num_envs
                 self.num_timesteps += int(env.num_envs - n_sub_step)
@@ -892,6 +913,8 @@ class V3MaskablePPO(MaskablePPO):
                 self.logger.record("move/substep_share", float(rollout_mv_substeps) / float(max(rollout_env_steps, 1)))
             if tarot_flag:
                 self.logger.record("tarot/tarot_substep_share", float(rollout_tr_substeps) / float(max(rollout_env_steps, 1)))
+            if hm_flag:
+                self.logger.record("hand_move/substep_share", float(rollout_hm_substeps) / float(max(rollout_env_steps, 1)))
             callback.on_rollout_end()
             return True
 
@@ -917,7 +940,8 @@ class V3MaskablePPO(MaskablePPO):
         rollout_buffer.reset()
         jm_on = bool(getattr(self.policy, "joker_moves", False))
         tarot_on = bool(getattr(self.policy, "tarot_steps", False))
-        sub_modes_on = jm_on or tarot_on
+        hm_on = bool(getattr(self.policy, "hand_moves", False))
+        sub_modes_on = jm_on or tarot_on or hm_on
         if not hasattr(self, "_total_env_steps"):
             self._total_env_steps = int(self.num_timesteps)
         callback.on_rollout_start()
@@ -1409,6 +1433,9 @@ class V3MaskablePPO(MaskablePPO):
                             if tarot_on:
                                 rollout_tr_substeps = int((rollout_buffer.substeps == 2).sum())
                                 self.logger.record("tarot/tarot_substep_share", float(rollout_tr_substeps) / float(max(rollout_env_steps, 1)))
+                            if hm_on:
+                                rollout_hm_substeps = int((rollout_buffer.substeps == 3).sum())
+                                self.logger.record("hand_move/substep_share", float(rollout_hm_substeps) / float(max(rollout_env_steps, 1)))
                         callback.on_rollout_end()
                         return True
 
@@ -1499,6 +1526,9 @@ class V3MaskablePPO(MaskablePPO):
             if tarot_on:
                 rollout_tr_substeps = int((rollout_buffer.substeps == 2).sum())
                 self.logger.record("tarot/tarot_substep_share", float(rollout_tr_substeps) / float(max(rollout_env_steps, 1)))
+            if hm_on:
+                rollout_hm_substeps = int((rollout_buffer.substeps == 3).sum())
+                self.logger.record("hand_move/substep_share", float(rollout_hm_substeps) / float(max(rollout_env_steps, 1)))
         callback.on_rollout_end()
         return True
 
