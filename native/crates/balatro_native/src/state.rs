@@ -3,6 +3,7 @@
 
 use crate::discard::DiscardsLeftMemo;
 use crate::env::BaseEnv;
+use crate::hand_moves::HandMoveState;
 use crate::joker_moves::JokerMoveState;
 use crate::nprng::NpRngState;
 use crate::obscompat::{ObsCompat, RunWrapperState, ScoreCheck, Scored};
@@ -59,6 +60,9 @@ pub struct WrapperState {
     /// `--tarot-steps` pending target and episode counters (absent/skipped when flag is off).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tarot_steps: Option<TarotState>,
+    /// `--hand-moves` pending move and Rule (d) guard state (absent/skipped when flag is off).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand_moves: Option<HandMoveState>,
 }
 
 /// Base counters plus the wrapper state, as JSON (tests, `NativeEnv.wrapper_state_json()`).
