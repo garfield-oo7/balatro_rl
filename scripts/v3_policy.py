@@ -360,6 +360,8 @@ class V3Policy(ShopHeadPolicy):
         self,
         *args: Any,
         head_width: int = HIDDEN,
+        jmove_anchor: bool = False,
+        jmove_init_bias: float = 0.0,
         hmove_anchor: bool = False,
         hmove_init_bias: float = 0.0,
         **kwargs: Any,
@@ -371,11 +373,17 @@ class V3Policy(ShopHeadPolicy):
         if not isinstance(head_width, int) or isinstance(head_width, bool) or head_width <= 0:
             raise ValueError(f"head_width must be a positive int, got {head_width!r}")
         import math
+        if not isinstance(jmove_anchor, bool):
+            raise ValueError(f"jmove_anchor must be bool, got {jmove_anchor!r}")
+        if not (isinstance(jmove_init_bias, (int, float)) and not isinstance(jmove_init_bias, bool) and math.isfinite(float(jmove_init_bias))):
+            raise ValueError(f"jmove_init_bias must be a finite float, got {jmove_init_bias!r}")
         if not isinstance(hmove_anchor, bool):
             raise ValueError(f"hmove_anchor must be bool, got {hmove_anchor!r}")
         if not (isinstance(hmove_init_bias, (int, float)) and not isinstance(hmove_init_bias, bool) and math.isfinite(float(hmove_init_bias))):
             raise ValueError(f"hmove_init_bias must be a finite float, got {hmove_init_bias!r}")
         self._init_head_width = int(head_width)
+        self.jmove_anchor = bool(jmove_anchor)
+        self.jmove_init_bias = float(jmove_init_bias)
         self.hmove_anchor = bool(hmove_anchor)
         self.hmove_init_bias = float(hmove_init_bias)
         kwargs["share_features_extractor"] = False
@@ -390,6 +398,8 @@ class V3Policy(ShopHeadPolicy):
         self.joker_moves = "move_refs" in self.observation_space.spaces
         self.tarot_steps = "tarot_pending" in self.observation_space.spaces
         self.hand_moves = "hmove_refs" in self.observation_space.spaces
+        if (self.jmove_anchor or self.jmove_init_bias != 0.0) and not self.joker_moves:
+            raise ValueError("jmove_anchor / jmove_init_bias require joker_moves (move_refs in observation space)")
         if (self.hmove_anchor or self.hmove_init_bias != 0.0) and not self.hand_moves:
             raise ValueError("hmove_anchor / hmove_init_bias require hand_moves (hmove_refs in observation space)")
         if self.joker_moves:
@@ -400,7 +410,7 @@ class V3Policy(ShopHeadPolicy):
             self.move_mid = th.nn.Linear(hw, hw)
             self.move_out = th.nn.Linear(hw, 1)
             th.nn.init.zeros_(self.move_out.weight)
-            th.nn.init.zeros_(self.move_out.bias)
+            th.nn.init.constant_(self.move_out.bias, self.jmove_init_bias)
         if self.hand_moves:
             latent = self.mlp_extractor.latent_dim_pi
             hw = self.head_width
@@ -599,56 +609,88 @@ class V3Policy(ShopHeadPolicy):
                     hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                     zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
                     logits = logits.index_put((bm, am), zm)
-        if getattr(self, "hmove_anchor", False) and getattr(self, "hand_moves", False):
-            logits = _apply_hmove_anchor(logits, obs, getattr(self, "_cur_action_masks", None))
+        jm_anc = bool(getattr(self, "jmove_anchor", False) and self.joker_moves)
+        hm_anc = bool(getattr(self, "hmove_anchor", False) and getattr(self, "hand_moves", False))
+        if jm_anc or hm_anc:
+            logits = _apply_move_anchors(
+                logits, obs, getattr(self, "_cur_action_masks", None),
+                jmove_anchor=jm_anc, hmove_anchor=hm_anc,
+            )
         if self._capture_raw_logits:
             self._last_raw_logits = logits
         return logits
 
 
-def _apply_hmove_anchor(logits: th.Tensor, obs: dict, action_masks: Any) -> th.Tensor:
-    """Anchor top-level `MoveCard` entry (`kind == 1`) logit to `stop_grad(lse_real)` across legal non-move actions.
+def _apply_move_anchors(
+    logits: th.Tensor,
+    obs: dict,
+    action_masks: Any,
+    *,
+    jmove_anchor: bool = False,
+    hmove_anchor: bool = False,
+) -> th.Tensor:
+    """Anchor top-level `MoveJoker` and/or `MoveCard` entry (`kind == 1`) logits to `stop_grad(lse_real)` across
+    legal non-move actions.
 
-    Makes `p(MoveCard) / p(real_actions) = exp(z_hm_raw)` invariant to state-dependent additive offsets in
-    `slot_head(SiLU)` (`+30..+240` in `SelectingHand`) vs `shop_head(Tanh)` (`-20..+25` in `PackOpening`).
-    Sub-steps (`PickFrom` kind==2, `PickTo` kind==3, or Tarot sub-steps) are untouched.
+    Makes `p(Move) / p(real_actions) = exp(z_raw)` invariant to state-dependent additive offsets in
+    `slot_head(SiLU)` (`+30..+350` in `SelectingHand`) vs `shop_head(Tanh)` (`-25..+25` in `Shop`/`PackOpening`)
+    vs `action_net` (`+20` in `BlindSelect`). Sub-steps (`PickFrom`/`PickTo`/Tarot) are untouched.
     """
-    if "hmove_refs" not in obs:
+    if not jmove_anchor and not hmove_anchor:
         return logits
     top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
     if not top.any():
         return logits
-    hr = obs["hmove_refs"]
-    is_entry = (th.round(hr[..., 0]).long() == 1) & top.unsqueeze(1)
-    if not is_entry.any():
+    mr = obs.get("move_refs") if jmove_anchor else None
+    hr = obs.get("hmove_refs") if hmove_anchor else None
+    is_jm_entry = (th.round(mr[..., 0]).long() == 1) & top.unsqueeze(1) if mr is not None else None
+    is_hm_entry = (th.round(hr[..., 0]).long() == 1) & top.unsqueeze(1) if hr is not None else None
+    has_jm_e = bool(is_jm_entry is not None and is_jm_entry.any())
+    has_hm_e = bool(is_hm_entry is not None and is_hm_entry.any())
+    if not has_jm_e and not has_hm_e:
         return logits
     if action_masks is None:
-        raise RuntimeError("hmove_anchor=True requires action_masks (cannot anchor over illegal actions)")
+        raise RuntimeError("jmove_anchor/hmove_anchor=True requires action_masks (cannot anchor over illegal actions)")
     legal = th.as_tensor(action_masks, device=logits.device, dtype=th.bool)
     if legal.ndim == 1:
         legal = legal.unsqueeze(0)
     real_mask = legal.clone()
     if "move_refs" in obs:
-        mr = obs["move_refs"]
-        has_mv = mr[..., 0] > 0.5
+        mr_all = obs["move_refs"]
+        has_mv = mr_all[..., 0] > 0.5
         if has_mv.any():
             bm, rm = has_mv.nonzero(as_tuple=True)
-            am = th.round(mr[bm, rm, 1]).long()
+            am = th.round(mr_all[bm, rm, 1]).long()
             real_mask[bm, am] = False
-    has_hm = hr[..., 0] > 0.5
-    if has_hm.any():
-        bh, rh = has_hm.nonzero(as_tuple=True)
-        ah = th.round(hr[bh, rh, 1]).long()
-        real_mask[bh, ah] = False
+    if "hmove_refs" in obs:
+        hr_all = obs["hmove_refs"]
+        has_hm = hr_all[..., 0] > 0.5
+        if has_hm.any():
+            bh, rh = has_hm.nonzero(as_tuple=True)
+            ah = th.round(hr_all[bh, rh, 1]).long()
+            real_mask[bh, ah] = False
     any_real = real_mask.any(dim=-1)
     lse_real = _masked_lse(logits.detach(), real_mask)
-    be, re = is_entry.nonzero(as_tuple=True)
-    ok = any_real[be]
-    if not ok.any():
-        return logits
-    be_ok = be[ok]
-    ae_ok = th.round(hr[be_ok, re[ok], 1]).long()
-    return logits.index_put((be_ok, ae_ok), logits[be_ok, ae_ok] + lse_real[be_ok])
+    if has_jm_e:
+        be, re = is_jm_entry.nonzero(as_tuple=True)
+        ok = any_real[be]
+        if ok.any():
+            be_ok = be[ok]
+            ae_ok = th.round(mr[be_ok, re[ok], 1]).long()
+            logits = logits.index_put((be_ok, ae_ok), logits[be_ok, ae_ok] + lse_real[be_ok])
+    if has_hm_e:
+        be, re = is_hm_entry.nonzero(as_tuple=True)
+        ok = any_real[be]
+        if ok.any():
+            be_ok = be[ok]
+            ae_ok = th.round(hr[be_ok, re[ok], 1]).long()
+            logits = logits.index_put((be_ok, ae_ok), logits[be_ok, ae_ok] + lse_real[be_ok])
+    return logits
+
+
+def _apply_hmove_anchor(logits: th.Tensor, obs: dict, action_masks: Any) -> th.Tensor:
+    """Backward-compatible wrapper anchoring top-level `MoveCard` entry (`kind == 1`) logit to `stop_grad(lse_real)`."""
+    return _apply_move_anchors(logits, obs, action_masks, jmove_anchor=False, hmove_anchor=True)
 
 
 HMOVE_NEW_PARAMS = frozenset({

@@ -356,6 +356,7 @@ struct ActorWeights {
     const float* hmove_out_w;    // (hw,)
     float        hmove_out_b;
     int          hmove_anchor;
+    int          jmove_anchor;
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -905,7 +906,7 @@ static int rollout_forward_amx_chunk(
         const float* g = global_obs + (size_t)b * 235;
         uint8_t is_sh = (is_tarot_sub || (!is_mv_sub && (g[3] > 0.5f || g[4] > 0.5f))) ? 1 : 0;
         shop_mask[b] = is_sh;
-        scan_shop_mask[b] = tarot_on ? 1 : is_sh;
+        scan_shop_mask[b] = tarot_on ? (uint8_t)(!is_mv_sub) : is_sh;
         if (is_sh) {
             env_order[n_shop++] = b;
             hand_mask[b] = 0;
@@ -1723,6 +1724,9 @@ static int rollout_forward_amx_chunk(
             }
         }
     }
+    int jm_entry_a[MAX_CHUNK];
+    int hm_entry_a[MAX_CHUNK];
+    for (int b = 0; b < B; ++b) { jm_entry_a[b] = -1; hm_entry_a[b] = -1; }
     if (W->has_move_head && move_jokers != nullptr && move_refs != nullptr) {
         alignas(64) float xm[MOVE_REFS_N * MOVE_ROW_IN_W];
         alignas(64) float ctx_m[MAX_HEAD_W];
@@ -1740,6 +1744,7 @@ static int rollout_forward_amx_chunk(
                 if (rr[0] <= 0.5f) continue;
                 int kind = (int)std::lrintf(rr[0]);
                 int a_idx = (int)std::lrintf(rr[1]);
+                if (kind == 1) jm_entry_a[b] = a_idx;
                 int fr = (int)std::lrintf(rr[2]);
                 int to = (int)std::lrintf(rr[3]);
                 float is_undo = (float)std::lrintf(rr[4]);
@@ -1811,13 +1816,12 @@ static int rollout_forward_amx_chunk(
             const float* refs = hmove_refs + (size_t)b * HMOVE_REFS_N * HMOVE_REFS_W;
             const float* sc = shop_cards + (size_t)b * HMOVE_SLOTS_N * 15;
             int nhm = 0;
-            int hm_entry_a = -1;
             for (int r = 0; r < HMOVE_REFS_N; ++r) {
                 const float* rr = refs + r * HMOVE_REFS_W;
                 if (rr[0] <= 0.5f) continue;
                 int kind = (int)std::lrintf(rr[0]);
                 int a_idx = (int)std::lrintf(rr[1]);
-                if (kind == 1) hm_entry_a = a_idx;
+                if (kind == 1) hm_entry_a[b] = a_idx;
                 int fr = (int)std::lrintf(rr[2]);
                 int to = (int)std::lrintf(rr[3]);
                 float is_undo = (float)std::lrintf(rr[4]);
@@ -1870,41 +1874,57 @@ static int rollout_forward_amx_chunk(
             for (int r = 0; r < nhm; ++r) {
                 lg[act_hm[r]] = z_hm[r] + hmob;
             }
-            if (W->hmove_anchor && hm_entry_a >= 0 && !substep_mask[b] && !tarot_sub_mask[b]) {
-                const uint8_t* mk = masks + (size_t)b * A_DIM;
-                int excl[64];
-                int n_excl = 0;
-                for (int r = 0; r < nhm && n_excl < 64; ++r) excl[n_excl++] = act_hm[r];
-                if (W->has_move_head && move_refs != nullptr) {
-                    const float* mrefs = move_refs + (size_t)b * MOVE_REFS_N * MOVE_REFS_W;
-                    for (int r = 0; r < MOVE_REFS_N && n_excl < 64; ++r) {
-                        if (mrefs[r * MOVE_REFS_W] > 0.5f) {
-                            excl[n_excl++] = (int)std::lrintf(mrefs[r * MOVE_REFS_W + 1]);
-                        }
+        }
+    }
+    if (W->jmove_anchor || W->hmove_anchor) {
+        for (int b = 0; b < B; ++b) {
+            if (substep_mask[b] || tarot_sub_mask[b]) continue;
+            const int ja = W->jmove_anchor ? jm_entry_a[b] : -1;
+            const int ha = W->hmove_anchor ? hm_entry_a[b] : -1;
+            if (ja < 0 && ha < 0) continue;
+            float* lg = out_logits + (size_t)b * A_DIM;
+            const uint8_t* mk = masks + (size_t)b * A_DIM;
+            int excl[64];
+            int n_excl = 0;
+            if (W->has_move_head && move_refs != nullptr) {
+                const float* mrefs = move_refs + (size_t)b * MOVE_REFS_N * MOVE_REFS_W;
+                for (int r = 0; r < MOVE_REFS_N && n_excl < 64; ++r) {
+                    if (mrefs[r * MOVE_REFS_W] > 0.5f) {
+                        excl[n_excl++] = (int)std::lrintf(mrefs[r * MOVE_REFS_W + 1]);
                     }
                 }
-                float max_r = -INFINITY;
-                int any_r = 0;
+            }
+            if (W->has_hmove_head && hmove_refs != nullptr) {
+                const float* hrefs = hmove_refs + (size_t)b * HMOVE_REFS_N * HMOVE_REFS_W;
+                for (int r = 0; r < HMOVE_REFS_N && n_excl < 64; ++r) {
+                    if (hrefs[r * HMOVE_REFS_W] > 0.5f) {
+                        excl[n_excl++] = (int)std::lrintf(hrefs[r * HMOVE_REFS_W + 1]);
+                    }
+                }
+            }
+            float max_r = -INFINITY;
+            int any_r = 0;
+            for (int a = 0; a < A_DIM; ++a) {
+                if (!mk[a]) continue;
+                bool is_ex = false;
+                for (int k = 0; k < n_excl; ++k) if (excl[k] == a) { is_ex = true; break; }
+                if (is_ex) continue;
+                float v = lg[a];
+                if (!any_r || v > max_r) max_r = v;
+                any_r = 1;
+            }
+            if (any_r) {
+                float sum_e = 0.0f;
                 for (int a = 0; a < A_DIM; ++a) {
                     if (!mk[a]) continue;
                     bool is_ex = false;
                     for (int k = 0; k < n_excl; ++k) if (excl[k] == a) { is_ex = true; break; }
                     if (is_ex) continue;
-                    float v = lg[a];
-                    if (!any_r || v > max_r) max_r = v;
-                    any_r = 1;
+                    sum_e += std::exp(lg[a] - max_r);
                 }
-                if (any_r) {
-                    float sum_e = 0.0f;
-                    for (int a = 0; a < A_DIM; ++a) {
-                        if (!mk[a]) continue;
-                        bool is_ex = false;
-                        for (int k = 0; k < n_excl; ++k) if (excl[k] == a) { is_ex = true; break; }
-                        if (is_ex) continue;
-                        sum_e += std::exp(lg[a] - max_r);
-                    }
-                    lg[hm_entry_a] += max_r + std::log(sum_e);
-                }
+                const float lse_r = max_r + std::log(sum_e);
+                if (ja >= 0) lg[ja] += lse_r;
+                if (ha >= 0) lg[ha] += lse_r;
             }
         }
     }
@@ -2517,6 +2537,9 @@ extern "C" int predict_values_amx(
     const float* __restrict__ shop_base,
     const float* __restrict__ shop_cards,
     const float* __restrict__ shop_refs,
+    const float* __restrict__ pending_obs,
+    const float* __restrict__ tarot_pending,
+    const float* __restrict__ hand_pending,
     int use_gcd,
     float* __restrict__ out_values
 ) {
@@ -2544,9 +2567,16 @@ extern "C" int predict_values_amx(
 
         uint8_t shop_mask[MAX_CHUNK];
         int n_shop = 0;
+        const bool tarot_on = (W->has_tarot_steps != 0);
         for (int b = 0; b < cb; ++b) {
-            const float* g = global_obs + (size_t)(off + b) * 235;
-            shop_mask[b] = W->has_tarot_steps ? 1 : (g[3] > 0.5f || g[4] > 0.5f);
+            const int gb = off + b;
+            const float* g = global_obs + (size_t)gb * 235;
+            uint8_t is_tarot_sub = (tarot_on && tarot_pending != nullptr && tarot_pending[(size_t)gb * 8] > 0.5f) ? 1 : 0;
+            uint8_t is_jm_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)gb * 16] <= 0.5f) ? 1 : 0;
+            uint8_t is_hm_sub = (W->has_hmove_head && hand_pending != nullptr && hand_pending[(size_t)gb * 16] <= 0.5f) ? 1 : 0;
+            uint8_t is_mv_sub = (!is_tarot_sub && (is_jm_sub || is_hm_sub)) ? 1 : 0;
+            uint8_t is_sh = (is_tarot_sub || (!is_mv_sub && (g[3] > 0.5f || g[4] > 0.5f))) ? 1 : 0;
+            shop_mask[b] = tarot_on ? (uint8_t)(!is_mv_sub) : is_sh;
             if (shop_mask[b]) ++n_shop;
         }
         ShopEnvRows* shop_rows_b = nullptr;

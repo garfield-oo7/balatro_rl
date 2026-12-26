@@ -574,6 +574,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
         real_mask = masks.clone()
         if mv_sub.any():
             real_mask[mv_sub] = False
+        jmv_mask = th.zeros_like(masks)
         if getattr(policy, "joker_moves", False) and "move_refs" in obs:
             mr_kind = obs["move_refs"][:, :, 0]
             has_mv = mr_kind > 0.5
@@ -581,6 +582,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                 bm, rm = has_mv.nonzero(as_tuple=True)
                 am = obs["move_refs"][bm, rm, 1].round().long()
                 real_mask[bm, am] = False
+                jmv_mask[bm, am] = True
         hmv_mask = th.zeros_like(masks)
         if getattr(policy, "hand_moves", False) and "hmove_refs" in obs:
             hmr_kind = obs["hmove_refs"][:, :, 0]
@@ -596,6 +598,10 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
         has_mv_legal = move_mask.any(dim=-1) & real_mask.any(dim=-1) & top
         lse_move = vp._masked_lse(logits, move_mask)  # noqa: SLF001
         p_move = th.where(has_mv_legal, th.exp((lse_move - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+        jmv_legal_mask = masks & jmv_mask
+        has_jmv_legal = jmv_legal_mask.any(dim=-1) & real_mask.any(dim=-1) & top
+        lse_jmv = vp._masked_lse(logits, jmv_legal_mask)  # noqa: SLF001
+        p_joker_move = th.where(has_jmv_legal, th.exp((lse_jmv - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
         hmv_legal_mask = masks & hmv_mask
         has_hmv_legal = hmv_legal_mask.any(dim=-1) & real_mask.any(dim=-1) & top
         lse_hmv = vp._masked_lse(logits, hmv_legal_mask)  # noqa: SLF001
@@ -621,6 +627,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                     mval = float(p_move[msel].mean().item())
                     if math.isfinite(mval):
                         out[f"diag/p_move_{name}"] = mval
+        if getattr(policy, "joker_moves", False):
+            jsel = has_jmv_legal & (g[:, G_PHASE_HAND] > 0.5)
+            if jsel.any():
+                jval = float(p_joker_move[jsel].mean().item())
+                if math.isfinite(jval):
+                    out["diag/p_joker_move_hand"] = jval
         if getattr(policy, "hand_moves", False):
             hsel = has_hmv_legal & (g[:, G_PHASE_HAND] > 0.5)
             if hsel.any():

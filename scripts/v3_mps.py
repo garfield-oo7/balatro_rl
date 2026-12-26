@@ -2250,8 +2250,10 @@ class FastCPURolloutActor:
                 hh = th.tanh(pol.hmove_row(xh) + pol.hmove_ctx(latent_pi)[bh])
                 zh = pol.hmove_out(th.tanh(pol.hmove_mid(hh))).squeeze(-1)
                 logits = logits.index_put((bh, ah), zh)
-            if getattr(pol, "hmove_anchor", False):
-                logits = v3_policy._apply_hmove_anchor(logits, obs, masks_np)
+        jm_anc = bool(getattr(pol, "jmove_anchor", False) and getattr(pol, "joker_moves", False))
+        hm_anc = bool(getattr(pol, "hmove_anchor", False) and getattr(pol, "hand_moves", False))
+        if jm_anc or hm_anc:
+            logits = v3_policy._apply_move_anchors(logits, obs, masks_np, jmove_anchor=jm_anc, hmove_anchor=hm_anc)
 
         # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
         #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits
