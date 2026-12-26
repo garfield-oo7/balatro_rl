@@ -595,11 +595,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hand-moves", action="store_true", default=argparse.SUPPRESS, help="MoveCard: 3-step network-learned "
                    "hand card reordering (MoveCard -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
     p.add_argument("--hmove-anchor", action="store_true", default=argparse.SUPPRESS,
-                   help="v3 --hand-moves: anchor top-level MoveCard entry logit to stop_grad(lse_real) across legal real actions")
+                   help="v3 --hand-moves: anchor top-level MoveCard entry logit to lse_real across legal real actions")
     p.add_argument("--hmove-init-bias", type=float, default=argparse.SUPPRESS,
                    help="v3 --hand-moves: initial scalar bias for hmove_out (absent: -4.0 with --hmove-anchor, else 0.0)")
     p.add_argument("--jmove-anchor", action="store_true", default=argparse.SUPPRESS,
-                   help="v3 --joker-moves: anchor top-level MoveJoker entry logit to stop_grad(lse_real) across legal real actions")
+                   help="v3 --joker-moves: anchor top-level MoveJoker entry logit to lse_real across legal real actions")
     p.add_argument("--jmove-init-bias", type=float, default=argparse.SUPPRESS,
                    help="v3 --joker-moves: initial scalar bias for move_out (absent: -3.0 with --jmove-anchor, else 0.0)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,

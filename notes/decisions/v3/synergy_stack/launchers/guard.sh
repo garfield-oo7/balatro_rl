@@ -3,7 +3,7 @@
 # Prereg: notes/decisions/v3/synergy_stack/prereg.md.
 # usage: guard.sh BATCH RUN "SEEDS" [LOG_EXT].
 B=$1; RUN=$2; SEEDS=$3; LOG_EXT=${4:-.log}
-J="/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack"
+J="/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2"
 COPY="run-name ${RUN}_s($(echo $SEEDS | tr ' ' '|'))( |$)"
 DISK_KB_MAX=33554432 # 32 GiB for 3x200M (~18 GB expected)
 cd "$J/run" || exit 1

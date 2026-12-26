@@ -5,7 +5,7 @@
 # Exit codes: 0 = all copies reached final.zip; 10 = clean resumable --stop-at window cutoff; non-zero = error/guard stop.
 set -u
 B=$1; MODE=${2:-full}
-J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack
+J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2
 ROW=$(awk -F'\t' -v b="$B" '$2==b' "$J/batches.tsv")
 [ -n "$ROW" ] || { echo "unknown batch $B"; exit 2; }
 ARM=$(echo "$ROW" | cut -f3); SEEDS=$(echo "$ROW" | cut -f4); STEPS=$(echo "$ROW" | cut -f5); EXTRA=$(echo "$ROW" | cut -f6)

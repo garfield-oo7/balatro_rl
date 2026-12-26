@@ -629,8 +629,8 @@ def _apply_move_anchors(
     jmove_anchor: bool = False,
     hmove_anchor: bool = False,
 ) -> th.Tensor:
-    """Anchor top-level `MoveJoker` and/or `MoveCard` entry (`kind == 1`) logits to `stop_grad(lse_real)` across
-    legal non-move actions.
+    """Anchor top-level `MoveJoker` and/or `MoveCard` entry (`kind == 1`) logits to `lse_real` across
+    legal non-move actions (with exact gradient flowing through `lse_real` to preserve shift invariance in `z_R`).
 
     Makes `p(Move) / p(real_actions) = exp(z_raw)` invariant to state-dependent additive offsets in
     `slot_head(SiLU)` (`+30..+350` in `SelectingHand`) vs `shop_head(Tanh)` (`-25..+25` in `Shop`/`PackOpening`)
@@ -670,7 +670,9 @@ def _apply_move_anchors(
             ah = th.round(hr_all[bh, rh, 1]).long()
             real_mask[bh, ah] = False
     any_real = real_mask.any(dim=-1)
-    lse_real = _masked_lse(logits.detach(), real_mask)
+    # Keep gradient through lse_real so pi(real) = softmax_R(z_R) * s_r(z_mv) is exactly shift-invariant in z_R;
+    # detaching lse_real creates a positive-feedback shift gradient (+ent_coef * s_r * p_m * H_real) into z_R.
+    lse_real = _masked_lse(logits, real_mask)
     if has_jm_e:
         be, re = is_jm_entry.nonzero(as_tuple=True)
         ok = any_real[be]
@@ -689,7 +691,7 @@ def _apply_move_anchors(
 
 
 def _apply_hmove_anchor(logits: th.Tensor, obs: dict, action_masks: Any) -> th.Tensor:
-    """Backward-compatible wrapper anchoring top-level `MoveCard` entry (`kind == 1`) logit to `stop_grad(lse_real)`."""
+    """Backward-compatible wrapper anchoring top-level `MoveCard` entry (`kind == 1`) logit to `lse_real`."""
     return _apply_move_anchors(logits, obs, action_masks, jmove_anchor=False, hmove_anchor=True)
 
 

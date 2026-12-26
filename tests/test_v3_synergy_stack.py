@@ -796,3 +796,57 @@ def test_gate_synergy_stack_verdicts_and_missing_evidence_rejection(tmp_path):
         out = j / "gate.json"
         rc = gate.evaluate_gate(j, out, validated_summary_fn=lambda *a, **kw2: sm, blind_stats_fn=lambda *a: bs)
         assert rc == 1 and json.loads(out.read_text())["verdict"] == "FAIL", f"Expected FAIL for {kw}"
+
+
+def test_anchored_lse_real_exact_shift_invariance_gradients():
+    """Regression test for the 06:28 SGT detached-lse_real gradient bug:
+    With gradient flowing through lse_real (no detach), BOTH log_prob and H_eff are exactly
+    shift-invariant in the real logits z_R (sum_{j in R} dL/dz_j == 0), preventing the positive-feedback
+    +ent_coef * s_r * p_m * H_real shift rocket that blew up policy_net under --jmove-anchor/--hmove-anchor."""
+    e = NativeEnv(**V3_SYNERGY)
+    e.reset(seed=1098998)
+    e.step(int(np.where(e.action_masks())[0][0]))
+    obs = _inject_jokers_and_consumables(e, jokers=["j_joker", "j_stencil"])
+    mask = e.action_masks()
+    jm_a = int(round(float(obs["move_refs"][0, 1])))
+    hm_a = int(round(float(obs["hmove_refs"][0, 1])))
+    real_mask = mask.copy()
+    real_mask[jm_a] = False
+    real_mask[hm_a] = False
+    real_idx = np.flatnonzero(real_mask)
+
+    ot = {k: th.as_tensor(v).unsqueeze(0) for k, v in obs.items()}
+    mt = th.as_tensor(mask, dtype=th.bool).unsqueeze(0)
+    base_logits = th.randn(1, 2304, dtype=th.float32)
+    base_logits[0, jm_a] = -3.0
+    base_logits[0, hm_a] = -4.0
+
+    # 1. H_eff shift invariance in z_R: sum_{j in R} d(H_eff)/dz_j == 0
+    z = base_logits.clone().detach().requires_grad_(True)
+    z_anc = v3_policy._apply_move_anchors(z, ot, mt, jmove_anchor=True, hmove_anchor=True)
+    masked_z = th.where(mt, z_anc, th.full_like(z_anc, -1e8))
+    lsm = th.log_softmax(masked_z, dim=-1)
+    p = th.exp(lsm)
+    r_t = th.as_tensor(real_mask, dtype=th.bool).unsqueeze(0)
+    s_r = p[r_t].sum()
+    ent_r = -(p[r_t] * lsm[r_t]).sum()
+    h_eff = ent_r + s_r * th.log(s_r)
+    h_eff.backward()
+    sum_grad_r = float(z.grad[0, real_idx].sum().item())
+    assert abs(sum_grad_r) < 1e-5, f"H_eff gradient in z_R is not shift-invariant: sum={sum_grad_r}"
+
+    # 2. log_prob(real_action) shift invariance in z_R: sum_{j in R} d(log pi(a_r))/dz_j == 0
+    z2 = base_logits.clone().detach().requires_grad_(True)
+    z2_anc = v3_policy._apply_move_anchors(z2, ot, mt, jmove_anchor=True, hmove_anchor=True)
+    lsm2 = th.log_softmax(th.where(mt, z2_anc, th.full_like(z2_anc, -1e8)), dim=-1)
+    lsm2[0, int(real_idx[0])].backward()
+    sum_grad_lp_r = float(z2.grad[0, real_idx].sum().item())
+    assert abs(sum_grad_lp_r) < 1e-5, f"log_prob(real) gradient in z_R is not shift-invariant: sum={sum_grad_lp_r}"
+
+    # 3. log_prob(anchored move) has ZERO gradient into z_R!
+    z3 = base_logits.clone().detach().requires_grad_(True)
+    z3_anc = v3_policy._apply_move_anchors(z3, ot, mt, jmove_anchor=True, hmove_anchor=True)
+    lsm3 = th.log_softmax(th.where(mt, z3_anc, th.full_like(z3_anc, -1e8)), dim=-1)
+    lsm3[0, jm_a].backward()
+    max_grad_mv_r = float(z3.grad[0, real_idx].abs().max().item())
+    assert max_grad_mv_r < 1e-6, f"log_prob(MoveJoker) leaked gradient into z_R: max={max_grad_mv_r}"

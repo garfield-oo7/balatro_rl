@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>balatro.v3synergystack.chain</string>
-  <key>ProgramArguments</key><array><string>/usr/bin/caffeinate</string><string>-i</string><string>/bin/bash</string><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack/chain.sh</string></array>
+  <key>ProgramArguments</key><array><string>/usr/bin/caffeinate</string><string>-i</string><string>/bin/bash</string><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2/chain.sh</string></array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><false/>
   <key>AbandonProcessGroup</key><true/>
   <key>ProcessType</key><string>Interactive</string>
-  <key>StandardOutPath</key><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack/chain.out</string>
-  <key>StandardErrorPath</key><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack/chain.err</string>
+  <key>StandardOutPath</key><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2/chain.out</string>
+  <key>StandardErrorPath</key><string>/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2/chain.err</string>
 </dict></plist>

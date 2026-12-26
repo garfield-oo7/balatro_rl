@@ -56,3 +56,12 @@ Raw-artifact inspection (`design.md`) further showed that unbounded `slot_head(S
 - **Wall time:** `~3.0–3.6 h` training (`3 × 200M` parallel on M5 Pro at `15.6k–18.5k fps` observed with `--hand-moves`) + `~3.5 min` `V3_DEV` eval (`200M` + `100M` + `150M` = `9,000` games). Launching at `~06:35 SGT` finishes `~09:45–10:15 SGT`, leaving `> 1 h` margin before `11:30 AM SGT`.
 - **Disk estimate:** `~18 GB` checkpoints (`--keep-ckpt 2`, ~200 ckpts/copy × 30 MB) + `~250 MB` eval panels (`~19 GB` total vs `32 GiB` `guard.sh` cap; `113 GiB` free on disk).
 - **Isolated native extension:** `HEAD` `_native.abi3.so` copied into `$J/run/native/python/balatro_native/_native.abi3.so` with SHA-256 verified at staging (`0ddf0796d20e...`), isolated path + all-3-flag pre-flight verified in `train_batch.sh`, `eval_batch.sh`, and `chain.sh`, and SHA-256 prefix logged by `chain.sh`.
+
+---
+
+## 5. Amendment 1 (`27 Dec 2026`, `07:07 SGT`): Exact `lse_real` Gradient Fix & Clean Relaunch (`jobs/v3_synergy_stack_v2`)
+
+- **Launch 1 (`06:28–06:33 SGT`, `jobs/v3_synergy_stack`, `70f4085f`):** Stopped by `guard.sh` at `4.16M` steps (`s2` `FloatingPointError` on non-finite `pg_loss`/`ent_loss`/`approx_kl`; `h_hand`/`h_blind` collapsed to `0.00`; `policy_net.1.weight` norm blew up to `181.2`). Preserved untouched on disk as audit evidence (zero deletions).
+- **Root cause & fix (`design.md` §6):** `stop_grad(lse_real)` broke shift invariance in `z_R` (`sum_{j in R} d(H_eff)/dz_j = +s_r * pi_m * H_real > 0`), driving a positive-feedback shift rocket at from-scratch `ent_coef = 0.03`. Fixed by keeping exact gradient through `lse_real` in `scripts/v3_policy.py` and adding the exact chain-rule term `g_anc_sum / s_r * p` in Metal `write_logits_grad` (`scripts/v3_metal_train.mm`). Verified `< 5e-6` Metal FP32 parity, exact shift-invariance regression test, and `1M`-step live Metal 4 NA `seed 2` run (`H = 2.12`, `ev = 0.730`, `kl = 0.0149`, `policy_net` norm `18.05`, `26,907 fps`).
+- **Relaunch job directory:** Fresh APFS clone at `/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2` (same Option S2 recipe, same `2026-12-27` `11:30 AM SGT` extended window, `V3_CONF_1`/`V3_CONF_2` strictly untouched).
+

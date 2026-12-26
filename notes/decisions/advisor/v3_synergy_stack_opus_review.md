@@ -34,3 +34,15 @@ None.
 2. **Plist cleanup on completion/pause:** Unload `balatro.v3synergystack.chain` from `launchd` upon completion or pause so `RunAtLoad` never restarts unapproved.
 3. **Preflight wording in `prereg.md`:** Clarified that `train_batch.sh`/`eval_batch.sh`/`chain.sh` verify isolated `_native.abi3.so` path + 3-flag support, `chain.sh` logs its SHA-256 prefix, and staging explicitly verifies full SHA-256 `0ddf0796d20e...`.
 4. **Smoke log check:** Explicitly verify zero `ref_overflow` rows in the `16,384`-step staging smoke log before full launch.
+
+---
+
+## Round-2 Focused Review (Exact `lse_real` Chain-Rule Gradient Fix) — `27 Dec 2026` (`07:11 SGT`)
+- **Commit audited:** `402ca77e` (diff `882701c3..402ca77e`)
+- **Thread:** `thread:delegated-task:command%3Amcp%3A403e55a6-c79e-45c8-b337-73da72e08520%3Adelegate-task%3Av3-synergy-stack-opus56-prelaunch-review-2`
+- **Verdict:** **`APPROVE`** (zero blockers)
+- **Independent checks verified by reviewer:**
+  - Formula vs autograd across `4,320` float64 cases (`anchors on/off`, illegal entries, `0/1` real actions, `jm_move_scale` `1.0/0.2/0.0`): worst error **`6.7e-16`**.
+  - Real Metal trainer vs PyTorch across `192` custom rows (dual anchors + held consumables + shop + sub-steps, `ent_coef = 0.03`, `target_kl = None` & `100`): worst parameter diff **`1.2e-7`** (vs `5.9e-4` when `.detach()` bug is restored).
+  - All 4 launcher scripts + plist consistently point to `jobs/v3_synergy_stack_v2`, pass `bash -n` and `plutil -lint`.
+- **Minor notes actioned:** Updated stale `stop_grad(lse_real)` docstrings in `scripts/v3_policy.py`; explicitly run `launchctl bootout` before installing & bootstrapping the `v3_synergy_stack_v2` plist.
