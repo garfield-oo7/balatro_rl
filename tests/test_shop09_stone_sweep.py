@@ -83,3 +83,64 @@ def test_native_route():
     assert not s["not_exercised"], s["not_exercised"]
     assert not s["real_not_identical"], s["real_not_identical"]
     assert not s["py_nat_differ"], s["py_nat_differ"]
+
+
+@pytest.mark.parametrize("kind,variant,joker", [
+    ("py", "a1", "j_joker"),
+    ("py", "b", "j_vampire"),
+    ("py", "b", "j_turtle_bean"),
+    ("py", "b_many", "j_juggler"),
+    ("nat", "a", "j_vampire"),
+    ("nat", "a", "j_joker"),
+])
+def test_snapshot_matches_replay(monkeypatch, kind, variant, joker):
+    if kind == "nat":
+        pytest.importorskip("balatro_native")
+    import shop09_support as S
+
+    monkeypatch.setattr(W, "BASES", W.BASES[::4])
+    route = W._route(kind)
+    deal = 909851 if variant == "b" else 909850
+    diff = S.diff
+    members = []
+
+    def capture(a, b):
+        members.append(b)
+        return diff(a, b)
+
+    monkeypatch.setattr(S, "diff", capture)
+    run = W.run_probe if joker == "j_vampire" and kind == "py" else W.run_variant
+    reference = run(route, variant, joker, deal, fresh_prefix=True)
+    expected = members.copy()
+    members.clear()
+    actual = run(route, variant, joker, deal)
+    assert not diff(reference.pop("a"), actual.pop("a"))
+    assert actual == reference
+    assert len(members) == actual["bases_compared"] > 0
+    for before, after in zip(expected, members, strict=True):
+        assert not diff(before, after)
+
+
+@pytest.mark.parametrize("kind,probe", [("py", False), ("py", True), ("nat", False)])
+def test_snapshot_reports_corrupt_member(monkeypatch, kind, probe):
+    if kind == "nat":
+        pytest.importorskip("balatro_native")
+    import shop09_support as S
+
+    monkeypatch.setattr(W, "BASES", W.BASES[:3])
+    diff = S.diff
+
+    def corrupt(a, b):
+        b["obs"]["global"].view("uint8").flat[0] ^= 1
+        b["mask"][0] = not b["mask"][0]
+        b["table"][0][0] += 1
+        return diff(a, b)
+
+    monkeypatch.setattr(S, "diff", corrupt)
+    run = W.run_probe if probe else W.run_variant
+    route = W._route(kind)
+    reference = run(route, "a", "j_joker", 909850, fresh_prefix=True)
+    actual = run(route, "a", "j_joker", 909850)
+    assert actual["per_base"] == reference["per_base"]
+    assert len(actual["per_base"]) == actual["bases_compared"] >= 2
+    assert all(set(d) == {"global", "mask", "table"} for d in actual["per_base"].values())

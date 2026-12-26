@@ -38,7 +38,8 @@ Usage (Mac; never on the Linux box):
         --workers 6 --out /tmp/sweep_nat.json
     <either python> -I notes/decisions/rust_port/shop09/build/stone_sweep.py --merge /tmp/sweep_py.json \
         /tmp/sweep_nat.json --out notes/decisions/rust_port/shop09/build/stone_sweep_result.json
-Options: --jokers j_a j_b (a subset), --variants a b. Exit status 1 when a requirement fails (a FINDING).
+Options: --jokers j_a j_b (a subset), --variants a b, --fresh-prefix (replay setup for every member).
+Exit status 1 when a requirement fails (a FINDING).
 """
 from __future__ import annotations
 
@@ -253,12 +254,26 @@ def _member_facts(route, m: dict) -> dict:
             "discard_ran": bool(m["obs"]["menu_discard_ratio"].any())}
 
 
-def run_variant(route, variant: str, joker: str, deal: int) -> dict:
+def _member_from_snapshot(route, s0_text: str, edit) -> dict:
+    """Decode a private tree for each edit. Both routes reseed the action table on injection."""
+    import numpy as np
+    obs = route.inject(json.dumps(edit(json.loads(s0_text))))
+    return {"obs": {k: np.asarray(v).copy() for k, v in obs.items()}, "table": route.table(), "mask": route.mask().copy()}
+
+
+def run_variant(route, variant: str, joker: str, deal: int, *, fresh_prefix: bool = False) -> dict:
     """A once, then each B; returns the union of differing keys, per-base diffs (non-empty only), skipped bases and
     A's facts."""
     import shop09_support as S
     fx0 = fixture(variant, joker, deal, None)
-    a = S.member(route, fx0, "a")
+    if fresh_prefix:
+        a = S.member(route, fx0, "a")
+    else:
+        # Only these hand-play edits share setup. Injection overwrites ObsCompat's last hand
+        # and never steps the discard memo. The probe starts its own prefix.
+        S.run_prefix(route, fx0)
+        s0_text = route.nat.snapshot() if hasattr(route, "nat") else route.game._g.snapshot()
+        a = _member_from_snapshot(route, s0_text, fx0.edit_a)
     facts = _member_facts(route, a)
     keys: set[str] = set()
     per_base: dict[str, dict] = {}
@@ -270,7 +285,7 @@ def run_variant(route, variant: str, joker: str, deal: int) -> dict:
             continue
         fx = fixture(variant, joker, deal, base)
         try:
-            b = S.member(route, fx, "b")
+            b = S.member(route, fx, "b") if fresh_prefix else _member_from_snapshot(route, s0_text, fx.edit_b)
         except LookupError as e:
             skipped[str(base)] = str(e)
             continue
@@ -283,13 +298,13 @@ def run_variant(route, variant: str, joker: str, deal: int) -> dict:
             "facts": facts, "a": a}
 
 
-def run_probe(route, variant, joker, deal) -> dict:
+def run_probe(route, variant, joker, deal, *, fresh_prefix: bool = False) -> dict:
     """run_variant with public_view.STONE_SUPPRESS empty (the only patch); restored afterwards."""
     import public_view as pv
     saved = pv.STONE_SUPPRESS
     pv.STONE_SUPPRESS = frozenset()
     try:
-        return run_variant(route, variant, joker, deal)
+        return run_variant(route, variant, joker, deal, fresh_prefix=fresh_prefix)
     finally:
         pv.STONE_SUPPRESS = saved
 
@@ -331,14 +346,14 @@ def _n_targets(route, variant, joker, deal) -> int:
 
 
 def py_job(args) -> dict:
-    joker, variants, deals = args
+    joker, variants, deals, fresh_prefix = args
     route = _route("py")
     out = {}
     for v in variants:
         rec: dict = {"board_intended": board(v, joker), "deal": deals[v]}
         try:
-            real = run_variant(route, v, joker, deals[v])
-            prb = run_probe(route, v, joker, deals[v])
+            real = run_variant(route, v, joker, deals[v], fresh_prefix=fresh_prefix)
+            prb = run_probe(route, v, joker, deals[v], fresh_prefix=fresh_prefix)
             nt = _n_targets(route, v, joker, deals[v])
         except Exception as e:  # noqa: BLE001  (recorded as a skip with the reason, never dropped)
             rec.update(status="skip", reason=f"{type(e).__name__}: {e}", trace=traceback.format_exc()[-1500:])
@@ -354,12 +369,12 @@ def py_job(args) -> dict:
 
 
 def nat_job(args) -> dict:
-    joker, _variants, deals = args
+    joker, _variants, deals, fresh_prefix = args
     import shop09_support as S
     route = _route("nat")
     rec: dict = {"board_intended": board("a", joker), "deal": deals["a"]}
     try:
-        real = run_variant(route, "a", joker, deals["a"])
+        real = run_variant(route, "a", joker, deals["a"], fresh_prefix=fresh_prefix)
         py_a = S.member(route.py, fixture("a", joker, deals["a"], None), "a")   # the companion, same member A
         pn = S.diff(py_a, real["a"])
         nt = 1
@@ -430,7 +445,7 @@ def evaluate_nat(results: dict) -> dict:
             "skips": skips, "pass": not bad and not par and not brd}
 
 
-def vampire_b_deal(route) -> tuple[int, list]:
+def vampire_b_deal(route, *, fresh_prefix: bool = False) -> tuple[int, list]:
     """The first deal in DEALS that suits variant b and where the Vampire probe differs with one draw-pile Stone."""
     tried = []
     for deal in DEALS:
@@ -439,7 +454,7 @@ def vampire_b_deal(route) -> tuple[int, list]:
             obs = S.run_prefix(route, S.Fixture("p", deal, steps("b")))
             if not deal_ok(route, obs, "b"):
                 continue
-            keys = run_probe(route, "b", "j_vampire", deal)["keys"]
+            keys = run_probe(route, "b", "j_vampire", deal, fresh_prefix=fresh_prefix)["keys"]
         except LookupError:
             continue
         tried.append([deal, keys])
@@ -448,7 +463,7 @@ def vampire_b_deal(route) -> tuple[int, list]:
     raise LookupError(f"no deal where the Vampire probe sees a single draw-pile Stone: {tried}")
 
 
-def sweep(kind: str, jokers: list[str] | None, variants: list[str], workers: int) -> dict:
+def sweep(kind: str, jokers: list[str] | None, variants: list[str], workers: int, *, fresh_prefix: bool = False) -> dict:
     t0 = time.time()
     keys, src = wheel_jokers()
     vend = vendored_jokers()
@@ -463,10 +478,10 @@ def sweep(kind: str, jokers: list[str] | None, variants: list[str], workers: int
         deals[v] = deals["a"]
     b_tried: list = []
     if kind == "py" and "b" in variants:
-        deals["b"], b_tried = vampire_b_deal(py)
+        deals["b"], b_tried = vampire_b_deal(py, fresh_prefix=fresh_prefix)
     if kind == "nat":
         variants = ["a"]
-    jobs = [(j, variants, deals) for j in sel]
+    jobs = [(j, variants, deals, fresh_prefix) for j in sel]
     fn = nat_job if kind == "nat" else py_job
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers, initializer=_init) as ex:
@@ -478,7 +493,7 @@ def sweep(kind: str, jokers: list[str] | None, variants: list[str], workers: int
             "joker_count_vendored": len(vend), "wheel_equals_vendored": (keys == vend) if vend else None,
             "jokers_swept": len(sel), "prefix": PREFIX, "deal_range": [DEALS.start, DEALS.stop - 1], "deals": deals,
             "b_deal_search": b_tried, "variants": variants, "bases": [list(b) for b in BASES], "high_need": HIGH_NEED,
-            "workers": workers, "seconds": round(time.time() - t0, 1), "v2_digest": pv.digest(),
+            "workers": workers, "fresh_prefix": fresh_prefix, "seconds": round(time.time() - t0, 1), "v2_digest": pv.digest(),
             "stone_suppress": sorted(pv.STONE_SUPPRESS),
             "finished_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     try:
@@ -515,6 +530,7 @@ def main() -> int:
     ap.add_argument("--jokers", nargs="*")
     ap.add_argument("--variants", nargs="*", default=list(VARIANTS))
     ap.add_argument("--workers", type=int, default=1)
+    ap.add_argument("--fresh-prefix", action="store_true", help="Replay the full setup for every A and B member")
     ap.add_argument("--out", required=True)
     ap.add_argument("--merge", nargs="+", metavar="JSON")
     a = ap.parse_args()
@@ -526,7 +542,7 @@ def main() -> int:
         bad = sorted(set(a.variants) - set(VARIANTS))
         if bad or not a.route:
             ap.error(f"--route required; unknown variants {bad}")
-        res = sweep(a.route, a.jokers, a.variants, a.workers)
+        res = sweep(a.route, a.jokers, a.variants, a.workers, fresh_prefix=a.fresh_prefix)
         ok = res["summary"]["pass"]
         s = res["summary"]
         print(json.dumps({k: s[k] for k in s if k not in ("probe_sensitive",)}, indent=1)[:6000])
