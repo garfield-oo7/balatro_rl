@@ -74,11 +74,43 @@ Audited `env.rs`, `hand_moves.rs`, `tarot_steps.rs`, `joker_moves.rs`, `vector.r
 
 ---
 
-## 4. Post-`v3_hand_moves_fork100m` Findings & Head-to-Head `163k`-Step Prototype Matrix
+## 4. Raw-Data Bottleneck Analysis (`v3_hand_moves_fork100m` Decay + `36%–40%` Ceiling Decomposition)
 
-*(To be populated immediately after `v3_hand_moves_fork100m` reaches `DONE` and passes its `>= 35%` + `G0–G2` gate — zero CPU contention while `fork100m` runs.)*
+### 4.1 Why Anchored `diag/p_hand_move` Decays in `v3_hand_moves_fork100m` (`0 -> 35M` Live Logs)
 
-Planned head-to-head `163,840`-step single-copy prototypes:
+| Copy (`v3_hand_moves_fork100m`) | `0.07M` (`p_hm` / `moves/g` / `imp/g`) | `0.5M` | `1.0M` | `2.0M` | `5.0M` | `10M` | `30M` |
+|---|---|---|---|---|---|---|---|
+| `s1` | `1.71e-2` / `0.91` / `0.005` | `5.57e-3` / `0.16` | `5.48e-3` / `0.27` | `1.65e-3` / `0.08` | `1.74e-4` / `0.00` | `2.71e-5` / `0.00` | `1.22e-5` / `0.00` |
+| `s2` | `1.84e-2` / `0.77` / `0.005` | `9.99e-3` / `0.51` | `2.26e-3` / `0.12` | `1.54e-3` / `0.07` | `4.24e-5` / `0.00` | `1.92e-5` / `0.00` | `9.82e-6` / `0.00` |
+| `s3` | `1.79e-2` / `0.86` / `0.000` | `9.26e-3` / `0.48` | `1.92e-3` / `0.10` | `7.13e-4` / `0.02` | `2.36e-4` / `0.01` | `3.52e-5` / `0.00` | `1.23e-5` / `0.00` |
+
+Three compounding mechanisms explain the rapid decay even with `--hmove-anchor`:
+1. **3-step substep discount tax (`jm_substep_gamma = 0.997`):** Each `MoveCard` (`Enter -> PickFrom -> PickTo`) multiplies downstream return by $0.997^3 = 0.99103$, imposing a guaranteed negative TD advantage $\Delta A \approx -0.009 V(s)$ on every neutral card reorder.
+2. **Sparse positive signal (< 1% of random moves):** At `0.07M`, `hand_move/score_improved_plays = 0.005/g` vs `plays_after_move = 0.62/g` (`< 1%` of random reorders improve score). Over `99%` of exploratory `MoveCard`s are score-neutral and pay the `-0.9%` discount tax.
+3. **Low entropy floor + fresh-Adam warm-start shock:** `fork100m` started at constant `ent_coef = 0.005` (overall `ent_H` fell from `0.30 -> 0.10`) with fresh Adam (`s1` Train Win % dropped from `24.5% -> 2.5%` at `10M` before recovering). At `ent_coef = 0.005` with zero entropy bonus on move substeps (`H_eff`), equilibrium probability `p_eq ~ exp(-|A|/ent_coef)` collapses to `~1e-5` before the network sees enough order-sensitive hands (`Photograph`, `Hanging Chad`, `Raised Fist`, `Steel`/`Glass` + `Mime`/`Baron`). Clean from-scratch training (`0 -> 200M`, `ent_coef 0.03 -> 0.005` over `100M`) avoids fresh-Adam shock and provides `6×` higher early exploration entropy.
+
+### 4.2 Raw `V3_DEV` Decomposition of the `36%–40%` `(128, 64)` Ceiling (`ent100_200m` & `arm_t_200m`)
+
+| Metric (Raw `V3_DEV`, `3 × 1,000` games) | `ent100_200m` (`39.90%`) | `arm_t_200m` (`39.77%`) | Takeaway |
+|---|---:|---:|---|
+| Deal-level `>= 1/3` winnable (`1/3`, `2/3`, `3/3`) | **`61.8%`** (`221 / 215 / 182`) | **`62.6%`** (`250 / 185 / 191`) | `~44%` of deals are split across copies (execution/planning variance, not unwinnable seeds). |
+| Losses in Antes 6–8 (`%` of all losses) | **`1,330` (`73.8%`)** | **`1,360` (`75.3%`)** | Ante 8 alone is `33%` of all losses (`20%` of all games). |
+| Antes 6–8 losses on **Boss Blinds** | **`1,142` (`85.9%`)** | **`1,155` (`84.9%`)** | Boss mechanics + late scaling decide nearly all runs. |
+| Antes 6–8 near-misses (`chips/target >= 75%` / `>= 90%`) | **`48.6%` / `22.3%`** (med `0.74`) | **`50.1%` / `21.7%`** (med `0.75`) | Half of late losses are narrow misses, not hopeless boards. |
+| `#1` Boss killer: `bl_final_vessel` (Violet Vessel) | `216` losses (`41.5%` beat rate) | `219` losses | Pure late-game `xMult` / deck scaling gap. |
+| `#2` Boss killer: `bl_final_acorn` (Amber Acorn) | `111` losses (`68.7%` beat; **`19.8%` rescue**) | `121` losses | Shuffles jokers in `SelectingHand`; unanchored `MoveJoker` is `p = 0.000` -> cannot recover! |
+| `#5` Boss killer: `bl_final_leaf` (Verdant Leaf) | `88` losses (`0/88` sold a joker!) | `86` losses | `SellJoker` (`action_net` `+2.1`) is ALSO crushed by `slot_head(SiLU)` (`+33..+300`) in `SelectingHand`! |
+| Economy: `Won` vs `Lost A6–8` (`$/shop`, `% >= $25`, `vouchers`) | `$52.9` vs `$40.9`, `72%` vs `65%`, `0.90` vs `0.71` | `$52.4` vs `$40.7`, `72%` vs `64%`, `0.80` vs `0.63` | Same `shop_visits` (`15.9` vs `15.0`) & `n_jokers` (`5.5` vs `5.5`), but `+$12/shop` cash + more `SkipBlind`/`Throwback`. |
+| Scaling: `Won` vs `Lost A6–8` (`n_xmult`, `>=2 xMult`) | `1.50` vs `1.18`, `46.5%` vs `34.3%` | `1.50` vs `1.18`, `46.5%` vs `34.3%` | `Arcana` packs barely opened (`0.06` / `0.57` per game) vs `Celestial` (`4.3–4.7/g`). |
+| Training critic & entropy (`25M -> 200M`) | `ev 0.76->0.79`, `v_loss 0.23->0.47`, `H 1.74->0.13` | `ev 0.75->0.78`, `v_loss 0.25->0.47`, `H_shop 0.13`, `H_blind 0.03` | Critic saturates at `ev ~ 0.78` (`v_loss` doubles on long episodes); late `H_blind/H_shop` collapse freezes exploration. |
+
+---
+
+## 5. Post-`v3_hand_moves_fork100m` Head-to-Head `163k`-Step Prototype Matrix
+
+*(To be populated immediately after `v3_hand_moves_fork100m` finishes with zero live processes — zero CPU contention while `fork100m` runs.)*
+
+Planned head-to-head `163,840`-step single-copy from-scratch prototypes (clean `0 -> 200M`, `ent_coef 0.03 -> 0.005` over `100M`):
 - **Option S1:** From scratch (`3 × 200M`), `--joker-moves --tarot-steps --hand-moves --hmove-anchor` (unanchored `MoveJoker`, anchored `MoveCard`).
-- **Option S2:** From scratch (`3 × 200M`), `--joker-moves --tarot-steps --hand-moves --hmove-anchor --jmove-anchor` (dual relative anchoring on both `MoveJoker` and `MoveCard`).
-- **Option S3 (conditional):** Evaluated only if `v3_hand_moves_fork100m` raw findings or wall-time budget make an alternative (e.g., warm-start from `arm_t_200m` `100M` or bias tuning) clearly superior within the `11:30 AM SGT` `2026-12-27` cutoff.
+- **Option S2:** From scratch (`3 × 200M`), `--joker-moves --tarot-steps --hand-moves --hmove-anchor --jmove-anchor` (dual relative anchoring on both `MoveJoker` and `MoveCard` — directly unlocking mid-blind `MoveJoker` on `bl_final_acorn` & rescue hands!).
+
