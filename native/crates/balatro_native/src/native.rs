@@ -7,6 +7,7 @@
 use crate::bounds;
 use crate::discard;
 use crate::env::{BaseEnv, BaseObs, prefix_mask};
+use crate::hand_moves::{self, HandMoveState, PendingHandMove};
 use crate::honest;
 use crate::joker_moves::{self, JokerMoveState, PendingMove};
 use crate::menus;
@@ -18,8 +19,9 @@ use crate::state::WrapperState;
 use crate::table;
 use crate::tarot_steps::{self, PendingTarget, TargetSource, TargetStepOutcome, TarotState};
 use crate::types::{
-    ACTIONS_V3, Bounds, HAND_CAPS, HAND_ROWS_V31, Info, InfoValue, MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH,
-    N_HONEST, ObsError, PENDING_DIM, SUBSTEP_MOVE, SUBSTEP_NONE, SUBSTEP_TAROT, TAROT_PENDING_DIM, TableEntry, info_set,
+    ACTIONS_V3, Bounds, HAND_CAPS, HAND_PENDING_DIM, HAND_ROWS_V31, HMOVE_REF_ROWS, HMOVE_REF_WIDTH, Info, InfoValue,
+    MOVE_JOKER_ROWS, MOVE_REF_ROWS, MOVE_REF_WIDTH, N_HONEST, ObsError, PENDING_DIM, SUBSTEP_HAND_MOVE, SUBSTEP_MOVE,
+    SUBSTEP_NONE, SUBSTEP_TAROT, TAROT_PENDING_DIM, TableEntry, info_set,
 };
 use jackdaw_core::state::Phase;
 
@@ -98,6 +100,9 @@ pub struct EnvConfig {
     /// arm T (`--tarot-steps`): two-step Tarot/Spectral targeting in packs and hand play, `shop_head` scoring for
     /// held consumables, ordered Death with hand-order restoration, and `tarot_pending` (8). Off by default (obs v3).
     pub tarot_steps: bool,
+    /// `--hand-moves` (`MoveCard`): 3-step network-learned hand card reordering (`MoveCard -> From -> To`) with
+    /// Rule (d) guard, `hand_pending` (16), and `hmove_refs` (32x5) reusing `shop_cards` (32x15). Off by default (obs v3).
+    pub hand_moves: bool,
 }
 
 impl EnvConfig {
@@ -118,6 +123,7 @@ impl EnvConfig {
             hand_cap: 8,
             joker_moves: false,
             tarot_steps: false,
+            hand_moves: false,
         }
     }
 
@@ -181,6 +187,9 @@ impl EnvConfig {
         if self.tarot_steps && (self.obs_version != ObsVersion::V3 || !self.shop_actions) {
             return Err("tarot_steps needs obs v3 with shop_actions=True".into());
         }
+        if self.hand_moves && (self.obs_version != ObsVersion::V3 || !self.shop_actions) {
+            return Err("hand_moves needs obs v3 with shop_actions=True".into());
+        }
         Ok(())
     }
 }
@@ -210,6 +219,9 @@ pub struct Obs {
     pub move_refs: Option<Vec<f32>>,
     /// `--tarot-steps`: `tarot_pending` (8 floats).
     pub tarot_pending: Option<[f32; TAROT_PENDING_DIM]>,
+    /// `--hand-moves`: `hand_pending` (16 floats), `hmove_refs` (32 x 5).
+    pub hand_pending: Option<[f32; HAND_PENDING_DIM]>,
+    pub hmove_refs: Option<Vec<f32>>,
 }
 
 impl Obs {
@@ -234,6 +246,8 @@ impl Obs {
             move_jokers: cfg.joker_moves.then(|| vec![0.0f32; MOVE_JOKER_ROWS * 15]),
             move_refs: cfg.joker_moves.then(|| vec![0.0f32; MOVE_REF_ROWS * MOVE_REF_WIDTH]),
             tarot_pending: cfg.tarot_steps.then_some([0.0f32; TAROT_PENDING_DIM]),
+            hand_pending: cfg.hand_moves.then_some([0.0f32; HAND_PENDING_DIM]),
+            hmove_refs: cfg.hand_moves.then(|| vec![0.0f32; HMOVE_REF_ROWS * HMOVE_REF_WIDTH]),
         }
     }
 }
@@ -294,6 +308,8 @@ pub struct NativeEnv {
     pub hand_ref_overflow: i64,
     /// `--joker-moves`: observations with a joker past the 16 `move_jokers` rows (or 32 `move_refs`) this episode.
     pub move_ref_overflow: i64,
+    /// `--hand-moves`: observations with a hand card past the 32 `shop_cards` / `hmove_refs` slots this episode.
+    pub hand_move_ref_overflow: i64,
     /// The step cap the env was built with; `step_scripted` raises `base.max_steps` and `reset` restores this.
     cap: u64,
 }
@@ -332,6 +348,7 @@ impl NativeEnv {
             ref_overflow: 0,
             hand_ref_overflow: 0,
             move_ref_overflow: 0,
+            hand_move_ref_overflow: 0,
         }
     }
 
@@ -410,48 +427,73 @@ impl NativeEnv {
         self.pending_target().is_some()
     }
 
+    #[inline]
+    fn is_joker_move_pending(&self) -> bool {
+        self.cfg.joker_moves && self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None)
+    }
+
+    #[inline]
+    fn is_hand_move_pending(&self) -> bool {
+        self.cfg.hand_moves && self.ws.hand_moves.as_ref().is_some_and(|hm| hm.pending != PendingHandMove::None)
+    }
+
     fn enumerate(&mut self, done: bool) -> Result<(), ObsError> {
         if done {
             table::recycle_table(&mut self.table, &mut self.table_pool);
         } else if let Some(pt) = self.pending_target().cloned() {
             let game = self.base.game()?;
             pt.fill_substep_table(game, &mut self.table);
-        } else if self.cfg.joker_moves {
+        } else if self.is_joker_move_pending() {
+            let game = self.base.game()?;
+            let jm = self.ws.joker_moves.as_ref().expect("joker_moves state");
+            jm.fill_substep_table(game, &mut self.table);
+        } else if self.is_hand_move_pending() {
+            let game = self.base.game()?;
+            let hm = self.ws.hand_moves.as_ref().expect("hand_moves state");
+            hm.fill_substep_table(game, &mut self.table);
+        } else if self.cfg.joker_moves || self.cfg.hand_moves {
             let phase = self.base.game()?.gs.phase;
             let visit_capped = self.is_visit_capped(phase);
-            let pending = self.ws.joker_moves.as_ref().map_or(PendingMove::None, |jm| jm.pending);
-            if pending != PendingMove::None {
+            let can_begin_joker = if self.cfg.joker_moves {
                 let game = self.base.game()?;
-                let jm = self.ws.joker_moves.as_ref().expect("joker_moves state");
-                jm.fill_substep_table(game, &mut self.table);
+                let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
+                jm.sync_with_game(game);
+                jm.can_begin(game, visit_capped)
             } else {
-                let can_begin = {
-                    let game = self.base.game()?;
-                    let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
-                    jm.sync_with_game(game);
-                    jm.can_begin(game, visit_capped)
-                };
-                let actions = if can_begin { self.cfg.actions - 1 } else { self.cfg.actions };
-                let v3 = self.cfg.obs_version == ObsVersion::V3;
-                let tarot = self.cfg.tarot_steps;
-                let (game, mask, rng) = self.base.table_inputs()?;
-                let subsampled = table::enumerate_into_with_tarot(
-                    game,
-                    mask,
-                    game.gs.phase,
-                    rng,
-                    actions,
-                    v3,
-                    tarot,
-                    &mut self.table,
-                    &mut self.table_pool,
-                )?;
-                if v3 {
-                    self.subsampled += i64::from(subsampled);
-                }
-                if can_begin {
-                    self.table.push(joker_moves::move_begin_entry());
-                }
+                false
+            };
+            let can_begin_hand = if self.cfg.hand_moves {
+                let game = self.base.game()?;
+                let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+                hm.sync_with_game(game);
+                hm.can_begin(game, visit_capped)
+            } else {
+                false
+            };
+            let reserve = usize::from(can_begin_joker) + usize::from(can_begin_hand);
+            let actions = self.cfg.actions - reserve;
+            let v3 = self.cfg.obs_version == ObsVersion::V3;
+            let tarot = self.cfg.tarot_steps;
+            let (game, mask, rng) = self.base.table_inputs()?;
+            let subsampled = table::enumerate_into_with_tarot(
+                game,
+                mask,
+                game.gs.phase,
+                rng,
+                actions,
+                v3,
+                tarot,
+                &mut self.table,
+                &mut self.table_pool,
+            )?;
+            if v3 {
+                self.subsampled += i64::from(subsampled);
+            }
+            if can_begin_joker {
+                self.table.push(joker_moves::move_begin_entry());
+            }
+            if can_begin_hand {
+                self.table.push(hand_moves::hmove_begin_entry());
             }
         } else {
             let actions = self.cfg.actions;
@@ -493,7 +535,7 @@ impl NativeEnv {
         if !self.cfg.joker_moves {
             return Ok(());
         }
-        let tarot_active = self.is_tarot_pending();
+        let other_sub = self.is_tarot_pending() || self.is_hand_move_pending();
         let cur_best = self.cur_menu_best();
         let phase = self.base.game()?.gs.phase;
         let visit_capped = self.is_visit_capped(phase);
@@ -505,8 +547,8 @@ impl NativeEnv {
         let pending_out = self.obs_buf.pending.as_mut().expect("pending allocated");
         let refs_out = self.obs_buf.move_refs.as_mut().expect("move_refs allocated");
         let overflow = jm.fill_obs(game, &self.table, visit_capped, cur_best, pending_out, refs_out);
-        if tarot_active {
-            // While PendingTarget is active, we are not at top-level and MoveJoker is inactive.
+        if other_sub {
+            // While PendingTarget or PendingHandMove is active, we are not at top-level and MoveJoker is inactive.
             pending_out[0] = 0.0;
             pending_out[1] = 0.0;
             pending_out[2] = 0.0;
@@ -514,6 +556,36 @@ impl NativeEnv {
         }
         if overflow {
             self.move_ref_overflow += 1;
+        }
+        Ok(())
+    }
+
+    /// Update `hand_pending` and `hmove_refs` in `self.obs_buf` when `self.cfg.hand_moves` is on.
+    fn fill_hand_move_obs(&mut self, observe_best: bool) -> Result<(), ObsError> {
+        if !self.cfg.hand_moves {
+            return Ok(());
+        }
+        let other_sub = self.is_tarot_pending() || self.is_joker_move_pending();
+        let cur_best = self.cur_menu_best();
+        let phase = self.base.game()?.gs.phase;
+        let visit_capped = self.is_visit_capped(phase);
+        let game = self.base.game()?;
+        let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+        if observe_best {
+            hm.observe_menu_best(cur_best);
+        }
+        let pending_out = self.obs_buf.hand_pending.as_mut().expect("hand_pending allocated");
+        let refs_out = self.obs_buf.hmove_refs.as_mut().expect("hmove_refs allocated");
+        let overflow = hm.fill_obs(game, &self.table, visit_capped, cur_best, pending_out, refs_out);
+        if other_sub {
+            // While PendingTarget or PendingMove is active, we are not at top-level and MoveCard is inactive.
+            pending_out[0] = 0.0;
+            pending_out[1] = 0.0;
+            pending_out[2] = 0.0;
+            refs_out.fill(0.0);
+        }
+        if overflow {
+            self.hand_move_ref_overflow += 1;
         }
         Ok(())
     }
@@ -570,6 +642,26 @@ impl NativeEnv {
         }
     }
 
+    /// Zero out `menu*`, `shop_base`, and `shop_refs` while keeping `shop_cards` populated with live
+    /// scrubbed hand cards (used on `--hand-moves` `PickFrom` / `PickTo` sub-steps).
+    fn clear_substep_menus_and_shop_keep_cards(&mut self) -> Result<(), ObsError> {
+        self.clear_substep_menus();
+        if let Some(sr) = self.obs_buf.shop_refs.as_mut() {
+            if self.shop_dirty_base > 0 {
+                sr.base[..self.shop_dirty_base * crate::types::SHOP_BASE_WIDTH_V3].fill(0.0);
+                self.shop_dirty_base = 0;
+            }
+            if self.shop_dirty_refs > 0 {
+                sr.refs[..self.shop_dirty_refs * crate::types::SHOP_REF_WIDTH_V3].fill(0.0);
+                self.shop_dirty_refs = 0;
+            }
+            sr.overflow = false;
+            let game = self.base.game()?;
+            shop::fill_hand_cards_v3(game, sr, &mut self.shop_dirty_cards)?;
+        }
+        Ok(())
+    }
+
     /// Execute one `--joker-moves` sub-step (`Move`, `From`, or `To`). Shared by `step_ref_with` and `step_ref_fast`.
     fn step_joker_move_in_place(&mut self, a: usize, fast: bool) -> Result<StepMeta, ObsError> {
         let rules = self.cfg.rules();
@@ -587,6 +679,7 @@ impl NativeEnv {
                 jm.fill_substep_table(game, &mut self.table);
                 self.clear_substep_menus_and_shop();
                 self.fill_joker_move_obs(false)?;
+                self.fill_hand_move_obs(false)?;
                 self.fill_tarot_obs();
                 let mut info = Info::new();
                 if !fast {
@@ -602,6 +695,7 @@ impl NativeEnv {
                     let (reward, terminated, truncated, mut info) =
                         self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
                     self.append_move_episode_info(&mut info);
+                    self.append_hand_move_episode_info(&mut info);
                     self.append_tarot_episode_info(&mut info);
                     return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
                 }
@@ -614,6 +708,7 @@ impl NativeEnv {
                 jm.fill_substep_table(game, &mut self.table);
                 self.clear_substep_menus_and_shop();
                 self.fill_joker_move_obs(false)?;
+                self.fill_hand_move_obs(false)?;
                 self.fill_tarot_obs();
                 let mut info = Info::new();
                 if !fast {
@@ -629,6 +724,7 @@ impl NativeEnv {
                     let (reward, terminated, truncated, mut info) =
                         self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
                     self.append_move_episode_info(&mut info);
+                    self.append_hand_move_episode_info(&mut info);
                     self.append_tarot_episode_info(&mut info);
                     return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
                 }
@@ -653,6 +749,7 @@ impl NativeEnv {
                 self.ws.obs_compat.reapply_readonly(&mut self.last_base.global, self.base.game()?)?;
                 self.augment_in_place()?;
                 self.fill_joker_move_obs(true)?;
+                self.fill_hand_move_obs(true)?;
                 self.fill_tarot_obs();
                 self.augment_shop_in_place()?;
                 let mut info = Info::new();
@@ -666,6 +763,107 @@ impl NativeEnv {
         }
     }
 
+    /// Execute one `--hand-moves` sub-step (`MoveCard`, `From`, or `To`). Shared by `step_ref_with` and `step_ref_fast`.
+    fn step_hand_move_in_place(&mut self, a: usize, fast: bool) -> Result<StepMeta, ObsError> {
+        let rules = self.cfg.rules();
+        let pending = self.ws.hand_moves.as_ref().map_or(PendingHandMove::None, |hm| hm.pending);
+        match pending {
+            PendingHandMove::None => {
+                let phase = self.base.game()?.gs.phase;
+                let visit_capped = self.is_visit_capped(phase);
+                let game = self.base.game()?;
+                let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+                if !hm.can_begin(game, visit_capped) {
+                    return Err(ObsError::Illegal("hand_moves: Move Card is not legal in this state".into()));
+                }
+                hm.pending = PendingHandMove::PickFrom;
+                hm.fill_substep_table(game, &mut self.table);
+                self.clear_substep_menus_and_shop_keep_cards()?;
+                self.fill_joker_move_obs(false)?;
+                self.fill_hand_move_obs(false)?;
+                self.fill_tarot_obs();
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_HAND_MOVE))));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_HAND_MOVE })
+            }
+            PendingHandMove::PickFrom => {
+                if a >= self.table.len() {
+                    let table_len = self.table.len();
+                    let (reward, terminated, truncated, mut info) =
+                        self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
+                    self.append_move_episode_info(&mut info);
+                    self.append_hand_move_episode_info(&mut info);
+                    self.append_tarot_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
+                }
+                let game = self.base.game()?;
+                let hm = self.ws.hand_moves.as_mut().expect("hand_moves state");
+                if !hm.has_legal_to(game, a) {
+                    return Err(ObsError::Illegal(format!("hand_moves: PickFrom slot {a} has no legal target")));
+                }
+                hm.pending = PendingHandMove::PickTo { from: a };
+                hm.fill_substep_table(game, &mut self.table);
+                self.clear_substep_menus_and_shop_keep_cards()?;
+                self.fill_joker_move_obs(false)?;
+                self.fill_hand_move_obs(false)?;
+                self.fill_tarot_obs();
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_HAND_MOVE))));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_HAND_MOVE })
+            }
+            PendingHandMove::PickTo { from } => {
+                if a >= self.table.len() {
+                    let table_len = self.table.len();
+                    let (reward, terminated, truncated, mut info) =
+                        self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
+                    self.append_move_episode_info(&mut info);
+                    self.append_hand_move_episode_info(&mut info);
+                    self.append_tarot_episode_info(&mut info);
+                    return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
+                }
+                let to = a;
+                let cur_best_before = self.cur_menu_best();
+                {
+                    let game = self.base.game()?;
+                    let hm = self.ws.hand_moves.as_ref().expect("hand_moves state");
+                    if hm.check_move(game, from, to).is_none() {
+                        return Err(ObsError::Illegal(format!("hand_moves: move ({from} -> {to}) is illegal")));
+                    }
+                }
+                self.base.swap_hand(from, to, fast)?;
+                {
+                    let game = self.base.game()?;
+                    let hm = self.ws.hand_moves.as_mut().expect("hand_moves state");
+                    hm.record_commit(game, from, to, cur_best_before);
+                }
+                self.ws.run.record_hand_move();
+                self.enumerate(false)?;
+                self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
+                self.ws.obs_compat.reapply_readonly(&mut self.last_base.global, self.base.game()?)?;
+                self.augment_in_place()?;
+                self.fill_joker_move_obs(true)?;
+                self.fill_hand_move_obs(true)?;
+                self.fill_tarot_obs();
+                self.augment_shop_in_place()?;
+                let mut info = Info::new();
+                if !fast {
+                    info.push(("action_mask".into(), InfoValue::BoolArray(prefix_mask(self.table.len(), self.cfg.actions))));
+                    info.push(("substep".into(), InfoValue::Bool(true)));
+                    info.push(("substep_kind".into(), InfoValue::int(u32::from(SUBSTEP_HAND_MOVE))));
+                }
+                Ok(StepMeta { reward: 0.0, terminated: false, truncated: false, info, substep_kind: SUBSTEP_HAND_MOVE })
+            }
+        }
+    }
+
     /// Execute one `--tarot-steps` step: begin, intermediate target selection, or committing final target / Done.
     fn step_tarot_in_place(&mut self, a: usize, fast: bool) -> Result<StepMeta, ObsError> {
         let rules = self.cfg.rules();
@@ -675,6 +873,7 @@ impl NativeEnv {
                 let (reward, terminated, truncated, mut info) =
                     self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?;
                 self.append_move_episode_info(&mut info);
+                self.append_hand_move_episode_info(&mut info);
                 self.append_tarot_episode_info(&mut info);
                 return Ok(StepMeta { reward, terminated, truncated, info, substep_kind: SUBSTEP_NONE });
             }
@@ -693,6 +892,7 @@ impl NativeEnv {
                     pt_now.fill_substep_table(game, &mut self.table);
                     self.clear_substep_menus();
                     self.fill_joker_move_obs(false)?;
+                    self.fill_hand_move_obs(false)?;
                     self.fill_tarot_obs();
                     self.augment_shop_in_place()?;
                     let mut info = Info::new();
@@ -734,6 +934,11 @@ impl NativeEnv {
                         let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
                         jm.reset_decision(game);
                     }
+                    if self.cfg.hand_moves {
+                        let game = self.base.game()?;
+                        let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+                        hm.reset_decision(game);
+                    }
                     self.enumerate(st.terminated || st.truncated)?;
                     self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
                     let prev = self.base.prev_state;
@@ -751,12 +956,14 @@ impl NativeEnv {
                     }
                     self.augment_in_place()?;
                     self.fill_joker_move_obs(true)?;
+                    self.fill_hand_move_obs(true)?;
                     self.fill_tarot_obs();
                     if self.cfg.hand_refs() && (terminated || truncated) {
                         info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
                     }
                     if terminated || truncated {
                         self.append_move_episode_info(&mut info);
+                        self.append_hand_move_episode_info(&mut info);
                         self.append_tarot_episode_info(&mut info);
                     }
                     if self.augment_shop_in_place()? && (terminated || truncated) {
@@ -788,6 +995,7 @@ impl NativeEnv {
             pt.fill_substep_table(game, &mut self.table);
             self.clear_substep_menus();
             self.fill_joker_move_obs(false)?;
+            self.fill_hand_move_obs(false)?;
             self.fill_tarot_obs();
             self.augment_shop_in_place()?;
             let mut info = Info::new();
@@ -847,6 +1055,18 @@ impl NativeEnv {
                 }
             }
         }
+        if self.cfg.hand_moves {
+            let pending = self.ws.hand_moves.as_ref().map_or(PendingHandMove::None, |hm| hm.pending);
+            match pending {
+                PendingHandMove::PickFrom => return Ok(None),
+                PendingHandMove::PickTo { .. } => return Ok(self.table.get(a).cloned()),
+                PendingHandMove::None => {
+                    if self.table.get(a).is_some_and(hand_moves::is_hmove_begin_entry) {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
         Ok(self.table.get(a).cloned())
     }
 
@@ -859,6 +1079,22 @@ impl NativeEnv {
             info_set(info, "move/moves", InfoValue::int(jm.ep_moves));
             info_set(info, "move/undos", InfoValue::int(jm.ep_undos));
             info_set(info, "move/cap_hits", InfoValue::int(jm.ep_cap_hits));
+        }
+    }
+
+    fn append_hand_move_episode_info(&self, info: &mut Info) {
+        if !self.cfg.hand_moves {
+            return;
+        }
+        info_set(info, "hand_move/ref_overflow", InfoValue::int(self.hand_move_ref_overflow));
+        if let Some(hm) = &self.ws.hand_moves {
+            info_set(info, "hand_move/moves", InfoValue::int(hm.ep_moves));
+            info_set(info, "hand_move/undos", InfoValue::int(hm.ep_undos));
+            info_set(info, "hand_move/cap_hits", InfoValue::int(hm.ep_cap_hits));
+            info_set(info, "hand_move/plays_after_move", InfoValue::int(hm.ep_plays_after_move));
+            info_set(info, "hand_move/play_order_changed", InfoValue::int(hm.ep_play_order_changed));
+            info_set(info, "hand_move/held_order_changed", InfoValue::int(hm.ep_held_order_changed));
+            info_set(info, "hand_move/score_improved_plays", InfoValue::int(hm.ep_score_improved_plays));
         }
     }
 
@@ -877,11 +1113,18 @@ impl NativeEnv {
         // RunWrapper.reset
         self.ws.run.reset(self.base.game()?)?;
         self.move_ref_overflow = 0;
+        self.hand_move_ref_overflow = 0;
         if self.cfg.joker_moves {
             let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
             jm.new_episode(self.base.game()?);
         } else {
             self.ws.joker_moves = None;
+        }
+        if self.cfg.hand_moves {
+            let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+            hm.new_episode(self.base.game()?);
+        } else {
+            self.ws.hand_moves = None;
         }
         if self.cfg.tarot_steps {
             let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
@@ -899,6 +1142,7 @@ impl NativeEnv {
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_hand_move_obs(true)?;
         self.fill_tarot_obs();
         // ShopActionsWrapper.reset: the counter cleared after the inner reset, then _augment.
         self.over_cap = OverCap::default();
@@ -918,11 +1162,18 @@ impl NativeEnv {
         }
         self.ws.run.reset(self.base.game()?)?;
         self.move_ref_overflow = 0;
+        self.hand_move_ref_overflow = 0;
         if self.cfg.joker_moves {
             let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
             jm.new_episode(self.base.game()?);
         } else {
             self.ws.joker_moves = None;
+        }
+        if self.cfg.hand_moves {
+            let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+            hm.new_episode(self.base.game()?);
+        } else {
+            self.ws.hand_moves = None;
         }
         if self.cfg.tarot_steps {
             let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
@@ -938,6 +1189,7 @@ impl NativeEnv {
         self.hand_ref_overflow = 0;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_hand_move_obs(true)?;
         self.fill_tarot_obs();
         self.over_cap = OverCap::default();
         self.ref_overflow = 0;
@@ -972,10 +1224,18 @@ impl NativeEnv {
             }
         }
         if self.cfg.joker_moves {
-            let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
-            let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
+            let in_pending = self.is_joker_move_pending();
+            let is_begin = !in_pending && !self.is_hand_move_pending() && a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
             if in_pending || is_begin {
                 let meta = self.step_joker_move_in_place(a, true)?;
+                return Ok((&self.obs_buf, meta));
+            }
+        }
+        if self.cfg.hand_moves {
+            let in_pending = self.is_hand_move_pending();
+            let is_begin = !in_pending && a < self.table.len() && hand_moves::is_hmove_begin_entry(&self.table[a]);
+            if in_pending || is_begin {
+                let meta = self.step_hand_move_in_place(a, true)?;
                 return Ok((&self.obs_buf, meta));
             }
         }
@@ -989,12 +1249,25 @@ impl NativeEnv {
             self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?
         } else {
             let action_type = self.table[a].action_type;
+            if self.cfg.hand_moves && action_type == obscompat::PLAY_HAND {
+                let cur_best = self.cur_menu_best();
+                let cards = self.table[a].cards.as_deref().unwrap_or(&[]);
+                let game = self.base.game()?;
+                if let Some(hm) = self.ws.hand_moves.as_mut() {
+                    hm.record_play_hand_telemetry(game, cards, cur_best);
+                }
+            }
             self.ws.run.before_step(&self.table[a], self.base.game()?.gs.phase, rules);
             let st = self.base.step_in_place(&self.table[a])?;
             if self.cfg.joker_moves {
                 let game = self.base.game()?;
                 let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
                 jm.reset_decision(game);
+            }
+            if self.cfg.hand_moves {
+                let game = self.base.game()?;
+                let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+                hm.reset_decision(game);
             }
             self.enumerate(st.terminated || st.truncated)?;
             self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
@@ -1016,12 +1289,14 @@ impl NativeEnv {
         }
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_hand_move_obs(true)?;
         self.fill_tarot_obs();
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
         }
         if terminated || truncated {
             self.append_move_episode_info(&mut info);
+            self.append_hand_move_episode_info(&mut info);
             self.append_tarot_episode_info(&mut info);
         }
         if self.augment_shop_in_place()? && (terminated || truncated) {
@@ -1116,10 +1391,17 @@ impl NativeEnv {
             }
         }
         if self.cfg.joker_moves && !scripted {
-            let in_pending = self.ws.joker_moves.as_ref().is_some_and(|jm| jm.pending != PendingMove::None);
-            let is_begin = a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
+            let in_pending = self.is_joker_move_pending();
+            let is_begin = !in_pending && !self.is_hand_move_pending() && a < self.table.len() && joker_moves::is_move_begin_entry(&self.table[a]);
             if in_pending || is_begin {
                 return self.step_joker_move_in_place(a, false);
+            }
+        }
+        if self.cfg.hand_moves && !scripted {
+            let in_pending = self.is_hand_move_pending();
+            let is_begin = !in_pending && a < self.table.len() && hand_moves::is_hmove_begin_entry(&self.table[a]);
+            if in_pending || is_begin {
+                return self.step_hand_move_in_place(a, false);
             }
         }
         // HandSummaryWrapper.step: the pending check and the memo, before the step.
@@ -1134,6 +1416,14 @@ impl NativeEnv {
             self.ws.run.dead_end(rules, self.base.game()?, a, table_len, &self.base)?
         } else {
             let action_type = self.table[a].action_type;
+            if self.cfg.hand_moves && !scripted && action_type == obscompat::PLAY_HAND {
+                let cur_best = self.cur_menu_best();
+                let cards = self.table[a].cards.as_deref().unwrap_or(&[]);
+                let game = self.base.game()?;
+                if let Some(hm) = self.ws.hand_moves.as_mut() {
+                    hm.record_play_hand_telemetry(game, cards, cur_best);
+                }
+            }
             if !scripted {
                 self.ws.run.before_step(&self.table[a], self.base.game()?.gs.phase, rules);
             }
@@ -1143,6 +1433,11 @@ impl NativeEnv {
                 let game = self.base.game()?;
                 let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
                 jm.reset_decision(game);
+            }
+            if self.cfg.hand_moves {
+                let game = self.base.game()?;
+                let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+                hm.reset_decision(game);
             }
             self.enumerate(st.terminated || st.truncated)?;
             self.base.encode_with_move_jokers(&mut self.last_base, self.obs_buf.move_jokers.as_deref_mut())?;
@@ -1165,12 +1460,14 @@ impl NativeEnv {
         }
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_hand_move_obs(true)?;
         self.fill_tarot_obs();
         if self.cfg.hand_refs() && (terminated || truncated) {
             info_set(&mut info, "hand/ref_overflow", InfoValue::int(self.hand_ref_overflow));
         }
         if terminated || truncated {
             self.append_move_episode_info(&mut info);
+            self.append_hand_move_episode_info(&mut info);
             self.append_tarot_episode_info(&mut info);
         }
         // ShopActionsWrapper.step: _augment, then the over-cap counts at the episode end.
@@ -1206,6 +1503,11 @@ impl NativeEnv {
             let jm = self.ws.joker_moves.get_or_insert_with(JokerMoveState::default);
             jm.reset_decision(game);
         }
+        if self.cfg.hand_moves {
+            let game = self.base.game()?;
+            let hm = self.ws.hand_moves.get_or_insert_with(HandMoveState::default);
+            hm.reset_decision(game);
+        }
         if self.cfg.tarot_steps {
             let ts = self.ws.tarot_steps.get_or_insert_with(TarotState::default);
             ts.pending = None;
@@ -1215,6 +1517,7 @@ impl NativeEnv {
         self.ws.obs_compat.apply(&mut self.last_base.global, self.base.game()?, None, None)?;
         self.augment_in_place()?;
         self.fill_joker_move_obs(true)?;
+        self.fill_hand_move_obs(true)?;
         self.fill_tarot_obs();
         self.augment_shop_in_place()?;
         Ok(self.obs_buf.clone())
@@ -1407,12 +1710,13 @@ impl NativeEnv {
         if self.cfg.obs_version == ObsVersion::V3 {
             let pending_t = self.pending_target().cloned();
             let r = self.obs_buf.shop_refs.as_mut().expect("v3 shop_refs allocated");
-            shop::shop_refs_v3_into_with_tarot(
+            shop::shop_refs_v3_into_with_flags(
                 game,
                 &self.table,
                 self.cfg.actions,
                 self.cfg.tarot_steps,
                 pending_t.as_ref(),
+                self.cfg.hand_moves,
                 r,
                 &mut self.shop_dirty_base,
                 &mut self.shop_dirty_cards,
@@ -1438,7 +1742,7 @@ impl NativeEnv {
     /// (`table::visit_cap_mask`): a visit that has used its cap keeps only its exit, if it is legal. The base (prefix) mask that
     /// `step_scripted` checks is not touched.
     pub fn action_masks(&self) -> Result<Vec<bool>, ObsError> {
-        if self.cfg.joker_moves || self.cfg.tarot_steps {
+        if self.cfg.joker_moves || self.cfg.tarot_steps || self.cfg.hand_moves {
             let mut u8_mask = vec![0u8; self.cfg.actions];
             self.action_masks_u8_into(&mut u8_mask)?;
             return Ok(u8_mask.into_iter().map(|b| b != 0).collect());
@@ -1477,6 +1781,16 @@ impl NativeEnv {
             }
             return Ok(());
         }
+        if self.cfg.hand_moves
+            && let Some(hm) = &self.ws.hand_moves
+            && hm.pending != PendingHandMove::None
+        {
+            let game = self.base.game()?;
+            if !hm.fill_substep_mask_u8(game, dst) {
+                return Err(ObsError::State("hand_moves substep produced an all-false action mask".into()));
+            }
+            return Ok(());
+        }
         if self.cfg.shop_swaps {
             let mask = self.action_masks()?;
             for (d, &b) in dst.iter_mut().zip(&mask) {
@@ -1497,6 +1811,13 @@ impl NativeEnv {
         if self.cfg.joker_moves
             && !visit_capped
             && let Some(idx) = self.table.iter().position(joker_moves::is_move_begin_entry)
+            && idx < dst.len()
+        {
+            dst[idx] = 1;
+        }
+        if self.cfg.hand_moves
+            && !visit_capped
+            && let Some(idx) = self.table.iter().position(hand_moves::is_hmove_begin_entry)
             && idx < dst.len()
         {
             dst[idx] = 1;
