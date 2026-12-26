@@ -670,7 +670,9 @@ def _apply_move_anchors(
             ah = th.round(hr_all[bh, rh, 1]).long()
             real_mask[bh, ah] = False
     any_real = real_mask.any(dim=-1)
-    lse_real = _masked_lse(logits.detach(), real_mask)
+    # Keep gradient through lse_real so pi(real) = softmax_R(z_R) * s_r(z_mv) is exactly shift-invariant in z_R;
+    # detaching lse_real creates a positive-feedback shift gradient (+ent_coef * s_r * p_m * H_real) into z_R.
+    lse_real = _masked_lse(logits, real_mask)
     if has_jm_e:
         be, re = is_jm_entry.nonzero(as_tuple=True)
         ok = any_real[be]

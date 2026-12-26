@@ -126,4 +126,36 @@ Three compounding mechanisms explain the rapid decay even with `--hmove-anchor`:
 - `Option S2` (`-3.0`) keeps `diag/p_move_shop` calm (`4.9%–5.8%`), keeps `MoveJoker` active across both `Shop` and `SelectingHand` (verified `0.0166` at `-4.0`, `300,000×` higher than `S1`), yields higher critic `ev` (`0.227` vs `0.184`), calmer `approx_kl` (`0.0125` vs `0.0142`), and faster initial `MoveJoker` activation (`0.070/g`, `move/substep_share = 0.0090 < 1%`) to guarantee `G2_active_moves_3of3`.
 - Throughput is `~23.8k fps` single-copy (`~20–23k fps` × 3 parallel -> `3 × 200M` finishes in `~2.3–2.6 h`, completing around `~09:00–09:15 SGT`, well inside the owner-approved `11:30 AM SGT` extended window).
 
+---
+
+## 6. Post-Mortem of Launch 1 (`06:28–06:33 SGT`) & Exact `lse_real` Chain-Rule Fix
+
+### 6.1 What Happened
+Launch 1 (`jobs/v3_synergy_stack`, commit `70f4085f`) hit `guard.STOPPED` at `06:33:10 SGT` (`4.16M` steps) after `s2` raised `FloatingPointError` on non-finite `pg_loss`/`ent_loss`/`approx_kl` (and all 3 copies collapsed `diag/h_hand` & `diag/h_blind` to `0.00` by `0.3M–1.5M`, with `policy_net.1.weight` norm exploding `10×` to `181.2` while `value_net.1.weight` stayed `16.3`).
+
+### 6.2 Exact Root Cause (Detached `stop_grad(lse_real)` Violated Shift Invariance)
+When top-level move entry logits were parameterized as $z_{\text{final}}[a_m] = \text{stop\_grad}(\text{lse}_R) + z_{m,\text{raw}}$:
+- Treating $L = \text{stop\_grad}(\text{lse}_R)$ as a constant breaks softmax shift invariance across real logits $z_R$:
+  $$\sum_{j \in R} \frac{\partial H_{\text{eff}}}{\partial z_j} = +s_r \cdot \pi_m \cdot H_{\text{real}} > 0$$
+- Maximizing `ent_coef * H_eff` therefore injected a perpetual positive shift gradient into every real logit $z_j$ (`policy_net` + `slot_head(SiLU)`), because the optimizer expected raising $z_R$ to shrink $\pi_m$, yet on the very next forward pass `lse_R` recomputed at the higher level so $\pi_m$ never shrank.
+- At from-scratch `ent_coef = 0.03`, `H_real ~ 5.7`, and dual-anchored $\pi_m \approx 6.5\%$ (`300×` larger force than `hm_fork100m`'s `0.005 * 0.018 * 0.2`), this positive-feedback shift rocket pumped `policy_net` norm to `181.2`, reversed `pg_loss` positive (`+0.0988`), spiked `approx_kl` to `1.82 -> 3250`, and overflowed to `NaN` at `4.16M`.
+
+### 6.3 Exact Fix & `1M`-Step Live Verification (`seed 2`, Metal 4 NA, Exact SiLU)
+- **PyTorch (`scripts/v3_policy.py`):** Removed `.detach()` on `lse_real = _masked_lse(logits, real_mask)`. Now $\pi(a_r) = \text{softmax}_R(z_R) \cdot s_r(z_{\text{jm}}, z_{\text{hm}})$ factorizes cleanly, so $\sum_{j \in R} \partial H_{\text{eff}}/\partial z_j = 0$, $\sum_{j \in R} \partial \log\pi(a_r)/\partial z_j = 0$, and $\partial \log\pi(a_m)/\partial z_j = 0$.
+- **Metal (`scripts/v3_metal_train.mm`):** Added the exact chain-rule term `g_anc_sum / s_r * p` inside `write_logits_grad` (used by both `check_kl=0` fused and `check_kl=1` separate backward, bit-identical when anchors are off).
+- **Verified:**
+  - `test_v3_synergy_stack.py` + `test_v3_hand_moves_fork100m.py`: **100% pass**, including `< 5e-6` Metal FP32 vs PyTorch parity across all 49 params (`target_kl=None` & `100.0`) and exact shift-invariance regression test (`< 1e-5` / `< 1e-6`).
+  - Live **`1M`-step Metal 4 NA verification on `seed 2`** (`dbg_s2_fixed`, exact seed that crashed in Launch 1):
+
+| Metric (`seed 2`, `~1M` steps, Metal 4 NA) | Launch 1 (`stop_grad(lse_real)`) | Fixed (exact `lse_real` grad) | `ent100_200m` `s1` (`1M` ref) |
+|---|---:|---:|---:|
+| `train/approx_kl` | `1.8200` (`-> 3250 -> NaN`) | **`0.0149`** | `~0.015` |
+| `train/policy_gradient_loss` | `+0.0988` | **`-0.0224`** | negative |
+| `train/explained_variance` | `0.295` | **`0.730`** | `0.746` |
+| `train/entropy_loss` (`H`) | `0.48 -> 0.09` | **`2.12`** | `2.13` |
+| `diag/h_hand` / `h_blind` / `h_shop` | `0.49->0.00` / `0.00` / `1.45` | **`3.75` / `0.09` / `0.99`** | — |
+| `policy_net.1.weight` norm | **`181.202`** (`10×` blowup) | **`18.054`** (`value_net = 17.150`) | — |
+| `tarot/uses` / `fps` (1-copy) | `0.00` / `14,873` | **`0.56–0.72` / `26,907`** | — |
+
+
 

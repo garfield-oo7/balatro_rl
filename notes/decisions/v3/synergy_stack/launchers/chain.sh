@@ -1,7 +1,7 @@
 #!/bin/bash
 # Single-batch gated chain for v3_synergy_stack (3-way Pure-RL Synergy Stack).
 set -u
-J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack
+J=/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_stack_v2
 LOGTSV=$J/launch_log.tsv
 cd "$J" || exit 1
 mkdir -p status
