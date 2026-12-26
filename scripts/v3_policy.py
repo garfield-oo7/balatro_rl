@@ -41,7 +41,7 @@ from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, Combine
 from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, ShopHeadPolicy
 from shop_view import KEY, NCARDS, VALID
 from slot_head import SlotHeadPolicy
-from v3_shapes import HAND_MOVE_SLOTS, HMOVE_ROW_IN_W, MOVE_JOKERS_V3, MOVE_ROW_IN_W
+from v3_shapes import HAND_MOVE_SLOTS, HAND_PENDING_DIM, HMOVE_REFS_V3, HMOVE_ROW_IN_W, MOVE_JOKERS_V3, MOVE_ROW_IN_W
 
 MENU_KEYS = ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio")
 REF_KEYS = ("shop_base", "shop_cards", "shop_refs")
@@ -356,14 +356,28 @@ class V3Trunk(th.nn.Module):
 
 
 class V3Policy(ShopHeadPolicy):
-    def __init__(self, *args: Any, head_width: int = HIDDEN, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        head_width: int = HIDDEN,
+        hmove_anchor: bool = False,
+        hmove_init_bias: float = 0.0,
+        **kwargs: Any,
+    ) -> None:
         if kwargs.get("share_features_extractor", False):
             raise ValueError("V3Policy's critic has its own features extractor (share_features_extractor=False)")
         if kwargs.get("sell_rule") is not None:
             raise ValueError("V3Policy plays every decision itself: no sell_rule")
         if not isinstance(head_width, int) or isinstance(head_width, bool) or head_width <= 0:
             raise ValueError(f"head_width must be a positive int, got {head_width!r}")
+        import math
+        if not isinstance(hmove_anchor, bool):
+            raise ValueError(f"hmove_anchor must be bool, got {hmove_anchor!r}")
+        if not (isinstance(hmove_init_bias, (int, float)) and not isinstance(hmove_init_bias, bool) and math.isfinite(float(hmove_init_bias))):
+            raise ValueError(f"hmove_init_bias must be a finite float, got {hmove_init_bias!r}")
         self._init_head_width = int(head_width)
+        self.hmove_anchor = bool(hmove_anchor)
+        self.hmove_init_bias = float(hmove_init_bias)
         kwargs["share_features_extractor"] = False
         kwargs.setdefault("offers", True)
         kwargs.setdefault("net_arch", list(NET_ARCH))
@@ -376,6 +390,8 @@ class V3Policy(ShopHeadPolicy):
         self.joker_moves = "move_refs" in self.observation_space.spaces
         self.tarot_steps = "tarot_pending" in self.observation_space.spaces
         self.hand_moves = "hmove_refs" in self.observation_space.spaces
+        if (self.hmove_anchor or self.hmove_init_bias != 0.0) and not self.hand_moves:
+            raise ValueError("hmove_anchor / hmove_init_bias require hand_moves (hmove_refs in observation space)")
         if self.joker_moves:
             latent = self.mlp_extractor.latent_dim_pi
             hw = self.head_width
@@ -393,7 +409,7 @@ class V3Policy(ShopHeadPolicy):
             self.hmove_mid = th.nn.Linear(hw, hw)
             self.hmove_out = th.nn.Linear(hw, 1)
             th.nn.init.zeros_(self.hmove_out.weight)
-            th.nn.init.zeros_(self.hmove_out.bias)
+            th.nn.init.constant_(self.hmove_out.bias, self.hmove_init_bias)
         if self.joker_moves or self.hand_moves:
             self.optimizer = self.optimizer_class(
                 self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs
@@ -403,7 +419,15 @@ class V3Policy(ShopHeadPolicy):
         self._cached_shop_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
         self._capture_raw_logits: bool = False
         self._last_raw_logits: th.Tensor | None = None
+        self._cur_action_masks: Any = None
         self._jm_ent_move_scale: float = 1.0
+
+    def get_distribution(self, obs, action_masks=None):
+        self._cur_action_masks = action_masks
+        try:
+            return super().get_distribution(obs, action_masks=action_masks)
+        finally:
+            self._cur_action_masks = None
 
     def train(self, mode: bool = True):
         self._mode_synced = mode
@@ -421,12 +445,14 @@ class V3Policy(ShopHeadPolicy):
     def forward(self, obs, deterministic: bool = False, action_masks=None):
         self._cache_shop_rows = True
         self._cached_shop_rows = None
+        self._cur_action_masks = action_masks
         self.vf_features_extractor._precomputed_rows = None
         try:
             return super().forward(obs, deterministic=deterministic, action_masks=action_masks)
         finally:
             self._cache_shop_rows = False
             self._cached_shop_rows = None
+            self._cur_action_masks = None
             self.vf_features_extractor._precomputed_rows = None
 
     def evaluate_actions(self, obs, actions, action_masks=None):
@@ -435,6 +461,7 @@ class V3Policy(ShopHeadPolicy):
         any_move = bool(self.joker_moves or getattr(self, "hand_moves", False))
         self._capture_raw_logits = any_move
         self._last_raw_logits = None
+        self._cur_action_masks = action_masks
         self.vf_features_extractor._precomputed_rows = None
         try:
             values, log_prob, entropy = super().evaluate_actions(obs, actions, action_masks=action_masks)
@@ -475,6 +502,7 @@ class V3Policy(ShopHeadPolicy):
             self._cached_shop_rows = None
             self._capture_raw_logits = False
             self._last_raw_logits = None
+            self._cur_action_masks = None
             self.vf_features_extractor._precomputed_rows = None
 
     def _shop_row_shape(self) -> tuple[int, int]:
@@ -571,6 +599,267 @@ class V3Policy(ShopHeadPolicy):
                     hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                     zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
                     logits = logits.index_put((bm, am), zm)
+        if getattr(self, "hmove_anchor", False) and getattr(self, "hand_moves", False):
+            logits = _apply_hmove_anchor(logits, obs, getattr(self, "_cur_action_masks", None))
         if self._capture_raw_logits:
             self._last_raw_logits = logits
         return logits
+
+
+def _apply_hmove_anchor(logits: th.Tensor, obs: dict, action_masks: Any) -> th.Tensor:
+    """Anchor top-level `MoveCard` entry (`kind == 1`) logit to `stop_grad(lse_real)` across legal non-move actions.
+
+    Makes `p(MoveCard) / p(real_actions) = exp(z_hm_raw)` invariant to state-dependent additive offsets in
+    `slot_head(SiLU)` (`+30..+240` in `SelectingHand`) vs `shop_head(Tanh)` (`-20..+25` in `PackOpening`).
+    Sub-steps (`PickFrom` kind==2, `PickTo` kind==3, or Tarot sub-steps) are untouched.
+    """
+    if "hmove_refs" not in obs:
+        return logits
+    top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
+    if not top.any():
+        return logits
+    hr = obs["hmove_refs"]
+    is_entry = (th.round(hr[..., 0]).long() == 1) & top.unsqueeze(1)
+    if not is_entry.any():
+        return logits
+    if action_masks is not None:
+        legal = th.as_tensor(action_masks, device=logits.device, dtype=th.bool)
+        if legal.ndim == 1:
+            legal = legal.unsqueeze(0)
+        real_mask = legal.clone()
+    else:
+        real_mask = th.ones_like(logits, dtype=th.bool)
+    if "move_refs" in obs:
+        mr = obs["move_refs"]
+        has_mv = mr[..., 0] > 0.5
+        if has_mv.any():
+            bm, rm = has_mv.nonzero(as_tuple=True)
+            am = th.round(mr[bm, rm, 1]).long()
+            real_mask[bm, am] = False
+    has_hm = hr[..., 0] > 0.5
+    if has_hm.any():
+        bh, rh = has_hm.nonzero(as_tuple=True)
+        ah = th.round(hr[bh, rh, 1]).long()
+        real_mask[bh, ah] = False
+    any_real = real_mask.any(dim=-1)
+    lse_real = _masked_lse(logits.detach(), real_mask)
+    be, re = is_entry.nonzero(as_tuple=True)
+    ok = any_real[be]
+    if not ok.any():
+        return logits
+    be_ok = be[ok]
+    ae_ok = th.round(hr[be_ok, re[ok], 1]).long()
+    return logits.index_put((be_ok, ae_ok), logits[be_ok, ae_ok] + lse_real[be_ok])
+
+
+HMOVE_NEW_PARAMS = frozenset({
+    "hmove_row.weight",
+    "hmove_row.bias",
+    "hmove_ctx.weight",
+    "hmove_mid.weight",
+    "hmove_mid.bias",
+    "hmove_out.weight",
+    "hmove_out.bias",
+})
+_ACTOR_EXPAND_PARAMS = (
+    "mlp_extractor.policy_net.0.weight",
+    "mlp_extractor.policy_net.0.bias",
+    "mlp_extractor.policy_net.1.weight",
+)
+_CRITIC_EXPAND_PARAMS = (
+    "mlp_extractor.value_net.0.weight",
+    "mlp_extractor.value_net.0.bias",
+    "mlp_extractor.value_net.1.weight",
+)
+
+
+def _norm_net_arch(arch: Any) -> dict[str, list[int]]:
+    if arch is None:
+        return {"pi": list(NET_ARCH), "vf": list(NET_ARCH)}
+    if isinstance(arch, dict):
+        return {"pi": [int(x) for x in arch["pi"]], "vf": [int(x) for x in arch["vf"]]}
+    return {"pi": [int(x) for x in arch], "vf": [int(x) for x in arch]}
+
+
+def _expand_flat_key_slices(
+    obs_space: gym.spaces.Dict,
+    keys: tuple[str, ...] | list[str],
+    inserted_key: str,
+    tail_dim: int = 0,
+) -> tuple[list[tuple[int, int, int, int]], tuple[int, int], int, int]:
+    """Compute `(old_start, old_end, new_start, new_end)` copy slices and `(ins_start, ins_end)` for `inserted_key`."""
+    slices: list[tuple[int, int, int, int]] = []
+    ins_slice: tuple[int, int] | None = None
+    old_off = 0
+    new_off = 0
+    for k in keys:
+        dim = int(th.tensor(obs_space.spaces[k].shape).prod().item())
+        if k == inserted_key:
+            if ins_slice is not None:
+                raise ValueError(f"Duplicate key {inserted_key!r} in extractor keys")
+            ins_slice = (new_off, new_off + dim)
+            new_off += dim
+        else:
+            slices.append((old_off, old_off + dim, new_off, new_off + dim))
+            old_off += dim
+            new_off += dim
+    if ins_slice is None:
+        raise ValueError(f"Inserted key {inserted_key!r} not found in extractor keys {list(keys)}")
+    if tail_dim > 0:
+        slices.append((old_off, old_off + tail_dim, new_off, new_off + tail_dim))
+        old_off += tail_dim
+        new_off += tail_dim
+    return slices, ins_slice, old_off, new_off
+
+
+def _expand_ln_and_linear(
+    parent_sd: dict[str, th.Tensor],
+    child_sd: dict[str, th.Tensor],
+    ln_w_key: str,
+    ln_b_key: str,
+    lin_w_key: str,
+    slices: list[tuple[int, int, int, int]],
+    old_dim: int,
+    new_dim: int,
+) -> dict[str, th.Tensor]:
+    """Map parent LayerNorm(old_dim) + Linear1(old_dim -> W) into LayerNorm(new_dim) + Linear1(new_dim -> W).
+
+    Inserted columns get LayerNorm weight=1.0, bias=0.0 and Linear1 column=0.0 so the inserted feature contributes
+    zero to the first hidden pre-activation at step 0 while keeping non-zero LayerNorm output for gradient flow.
+    """
+    pw_ln = parent_sd[ln_w_key]
+    pb_ln = parent_sd[ln_b_key]
+    pw_lin = parent_sd[lin_w_key]
+    cw_ln = child_sd[ln_w_key]
+    cb_ln = child_sd[ln_b_key]
+    cw_lin = child_sd[lin_w_key]
+    if pw_ln.shape != (old_dim,) or pb_ln.shape != (old_dim,):
+        raise ValueError(f"Parent {ln_w_key}/{ln_b_key} shape {tuple(pw_ln.shape)}/{tuple(pb_ln.shape)} != ({old_dim},)")
+    if cw_ln.shape != (new_dim,) or cb_ln.shape != (new_dim,):
+        raise ValueError(f"Child {ln_w_key}/{ln_b_key} shape {tuple(cw_ln.shape)}/{tuple(cb_ln.shape)} != ({new_dim},)")
+    if pw_lin.ndim != 2 or cw_lin.ndim != 2 or pw_lin.shape != (cw_lin.shape[0], old_dim) or cw_lin.shape[1] != new_dim:
+        raise ValueError(f"Incompatible Linear1 shapes for {lin_w_key}: parent {tuple(pw_lin.shape)} vs child {tuple(cw_lin.shape)} (expected (*, {old_dim}) -> (*, {new_dim}))")
+    out_ln_w = th.ones_like(cw_ln)
+    out_ln_b = th.zeros_like(cb_ln)
+    out_lin_w = th.zeros_like(cw_lin)
+    for os_, oe, ns, ne in slices:
+        out_ln_w[ns:ne] = pw_ln[os_:oe].to(device=cw_ln.device, dtype=cw_ln.dtype)
+        out_ln_b[ns:ne] = pb_ln[os_:oe].to(device=cb_ln.device, dtype=cb_ln.dtype)
+        out_lin_w[:, ns:ne] = pw_lin[:, os_:oe].to(device=cw_lin.device, dtype=cw_lin.dtype)
+    return {ln_w_key: out_ln_w, ln_b_key: out_ln_b, lin_w_key: out_lin_w}
+
+
+def expand_v3_policy_for_hand_moves(
+    parent_obs_space: gym.spaces.Dict,
+    parent_action_space: gym.Space,
+    parent_policy_class: type,
+    parent_policy_kwargs: dict[str, Any] | None,
+    parent_state_dict: dict[str, th.Tensor],
+    child_policy: V3Policy,
+) -> dict[str, Any]:
+    """Surgically transfer a no-`hand_moves` V3Policy checkpoint into a `hand_moves=True` V3Policy.
+
+    Strictly validates that:
+    - parent and child are both `V3Policy` with identical architecture (`net_arch`, `slot_act`, `head_width`,
+      `activation_fn`, `offers`, `sell_rule=None`) and identical `action_space`;
+    - the ONLY observation-space change is adding `hand_pending (16,)` and `hmove_refs (32, 5)`;
+    - every shared parameter copies 1:1 except actor/critic trunk LayerNorm + Linear1, which map existing feature
+      indices around the 16 inserted `hand_pending` slots (LayerNorm weight=1, bias=0; Linear1 columns=0);
+    - the 7 `hmove_*` parameters stay freshly initialized with `hmove_out` strictly zero-initialized.
+    """
+    import slot_head
+
+    if type(child_policy) is not V3Policy or not getattr(child_policy, "hand_moves", False):
+        raise ValueError("Target policy must be a V3Policy with hand_moves=True")
+    if parent_policy_class is not V3Policy:
+        raise ValueError(f"Parent checkpoint policy_class must be V3Policy, got {parent_policy_class!r}")
+    if parent_action_space != child_policy.action_space:
+        raise ValueError(f"Action space mismatch: parent {parent_action_space!r} != child {child_policy.action_space!r}")
+    if not isinstance(parent_obs_space, gym.spaces.Dict) or not isinstance(child_policy.observation_space, gym.spaces.Dict):
+        raise ValueError("Both parent and child observation spaces must be gym.spaces.Dict")
+
+    p_spaces = parent_obs_space.spaces
+    c_spaces = child_policy.observation_space.spaces
+    added = set(c_spaces) - set(p_spaces)
+    removed = set(p_spaces) - set(c_spaces)
+    if added != {"hand_pending", "hmove_refs"} or removed:
+        raise ValueError(
+            f"Unsupported observation-space diff for hand_moves expansion: added={sorted(added)}, removed={sorted(removed)}"
+        )
+    for k in sorted(p_spaces):
+        ps, cs = p_spaces[k], c_spaces[k]
+        if ps.shape != cs.shape or ps.dtype != cs.dtype:
+            raise ValueError(f"Observation key {k!r} changed: parent {(ps.shape, ps.dtype)} != child {(cs.shape, cs.dtype)}")
+    if c_spaces["hand_pending"].shape != (HAND_PENDING_DIM,):
+        raise ValueError(f"Unexpected hand_pending shape {c_spaces['hand_pending'].shape}")
+    if c_spaces["hmove_refs"].shape != HMOVE_REFS_V3:
+        raise ValueError(f"Unexpected hmove_refs shape {c_spaces['hmove_refs'].shape}")
+
+    pkw = dict(parent_policy_kwargs or {})
+    if pkw.get("sell_rule") is not None or child_policy.sell_rule is not None:
+        raise ValueError("Refusing warm-start involving a sell_rule policy")
+    if _norm_net_arch(pkw.get("net_arch")) != _norm_net_arch(child_policy.net_arch):
+        raise ValueError(f"net_arch mismatch: parent {pkw.get('net_arch')!r} != child {child_policy.net_arch!r}")
+    p_slot_act = pkw.get("slot_act", "tanh")
+    c_slot_act = slot_head.slot_act_name(child_policy)
+    if p_slot_act != c_slot_act:
+        raise ValueError(f"slot_act mismatch: parent {p_slot_act!r} != child {c_slot_act!r}")
+    p_hw = int(pkw.get("head_width", HIDDEN))
+    if p_hw != int(child_policy.head_width):
+        raise ValueError(f"head_width mismatch: parent {p_hw} != child {child_policy.head_width}")
+    p_act = pkw.get("activation_fn", th.nn.SiLU)
+    if p_act is not child_policy.activation_fn:
+        raise ValueError(f"activation_fn mismatch: parent {p_act!r} != child {child_policy.activation_fn!r}")
+    if bool(pkw.get("offers", True)) != bool(child_policy.offers):
+        raise ValueError(f"offers mismatch: parent {pkw.get('offers', True)!r} != child {child_policy.offers!r}")
+
+    child_sd = child_policy.state_dict()
+    p_keys = set(parent_state_dict.keys())
+    c_keys = set(child_sd.keys())
+    unexpected = sorted(p_keys - c_keys)
+    missing = sorted(c_keys - p_keys)
+    if unexpected:
+        raise ValueError(f"Parent checkpoint has unexpected parameters not in child: {unexpected}")
+    if set(missing) != HMOVE_NEW_PARAMS:
+        raise ValueError(f"Expected only {sorted(HMOVE_NEW_PARAMS)} new parameters, got {missing}")
+
+    actor_slices, actor_hp_slice, actor_old_d, actor_new_d = _expand_flat_key_slices(
+        child_policy.observation_space, child_policy.pi_features_extractor._keys, "hand_pending", tail_dim=0,
+    )
+    critic_tail = 2 * int(child_policy.vf_features_extractor.vf_row) + EMB
+    critic_slices, critic_hp_slice, critic_old_d, critic_new_d = _expand_flat_key_slices(
+        child_policy.observation_space, child_policy.vf_features_extractor.flat_keys, "hand_pending", tail_dim=critic_tail,
+    )
+
+    new_sd: dict[str, th.Tensor] = {}
+    expanded_keys = set(_ACTOR_EXPAND_PARAMS) | set(_CRITIC_EXPAND_PARAMS)
+    new_sd.update(_expand_ln_and_linear(
+        parent_state_dict, child_sd, *_ACTOR_EXPAND_PARAMS, actor_slices, actor_old_d, actor_new_d,
+    ))
+    new_sd.update(_expand_ln_and_linear(
+        parent_state_dict, child_sd, *_CRITIC_EXPAND_PARAMS, critic_slices, critic_old_d, critic_new_d,
+    ))
+    for k in sorted(HMOVE_NEW_PARAMS):
+        new_sd[k] = child_sd[k].clone()
+    want_bias = float(getattr(child_policy, "hmove_init_bias", 0.0))
+    if float(new_sd["hmove_out.weight"].abs().max().item()) != 0.0 or abs(float(new_sd["hmove_out.bias"].item()) - want_bias) > 1e-7:
+        raise ValueError(f"hmove_out must have zero weight and bias={want_bias} on hand_moves warm-start")
+
+    copied_keys: list[str] = []
+    for k in sorted(p_keys - expanded_keys):
+        pt, ct = parent_state_dict[k], child_sd[k]
+        if pt.shape != ct.shape or pt.dtype != ct.dtype:
+            raise ValueError(f"Parameter {k!r} shape/dtype mismatch: parent {(tuple(pt.shape), pt.dtype)} != child {(tuple(ct.shape), ct.dtype)}")
+        new_sd[k] = pt.to(device=ct.device, dtype=ct.dtype)
+        copied_keys.append(k)
+
+    child_policy.load_state_dict(new_sd, strict=True)
+    return {
+        "actor_dim": [actor_old_d, actor_new_d],
+        "actor_hand_pending_slice": list(actor_hp_slice),
+        "critic_dim": [critic_old_d, critic_new_d],
+        "critic_hand_pending_slice": list(critic_hp_slice),
+        "copied_params": len(copied_keys),
+        "expanded_params": sorted(expanded_keys),
+        "fresh_params": sorted(HMOVE_NEW_PARAMS),
+    }

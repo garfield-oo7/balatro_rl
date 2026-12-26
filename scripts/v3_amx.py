@@ -86,6 +86,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("hmove_ctx_w", ctypes.c_void_p),
         ("hmove_mid_w", ctypes.c_void_p), ("hmove_mid_b", ctypes.c_void_p),
         ("hmove_out_w", ctypes.c_void_p), ("hmove_out_b", ctypes.c_float),
+        ("hmove_anchor", ctypes.c_int),
     ]
 
 
@@ -834,9 +835,11 @@ class AMXRolloutActor:
             W.hmove_mid_b = hmove_mid_b.data_ptr()
             W.hmove_out_w = hmove_out_w.data_ptr()
             W.hmove_out_b = float(pol.hmove_out.bias.item())
+            W.hmove_anchor = 1 if bool(getattr(pol, "hmove_anchor", False)) else 0
         else:
             W.hmove_row_w = W.hmove_row_b = W.hmove_ctx_w = W.hmove_mid_w = W.hmove_mid_b = W.hmove_out_w = 0
             W.hmove_out_b = 0.0
+            W.hmove_anchor = 0
 
     def _validate_critic_obs(
         self, obs_np: dict[str, np.ndarray]

@@ -2406,6 +2406,14 @@ inline void write_logits_grad(
 
 // A KL limit needs the losses before deciding whether to compute any gradients.
 // Otherwise each lane keeps its nine probabilities for the backward pass.
+struct LogitsPpoParams {
+    int   B;
+    float clip_rng;
+    float g_ent_val;
+    float jm_move_scale;
+    int   has_hmove_anchor;
+};
+
 template <bool fused>
 inline void logits_ppo(
     device const float* base_lg, device const float* act_b, device const float* menu_all,
@@ -2413,14 +2421,15 @@ inline void logits_ppo(
     device const uchar* shop_all, device const int* sh_offs, device const int* sh_a,
     device const float* z_shop,
     device const uchar* sub_all, device const int* mv_offs, device const int* mv_a,
-    device const float* z_move,
+    device const float* z_move, device const int* hm_anchor_all,
     device const uchar* masks_all, device const int* bi,
     device const int* act_all, device const float* olp_all, device const float* adv_all,
     device const float* adv_stat, device float* eff_lg, device float* mb_rows,
     device float* out_lse, device float* out_ent, device float* out_glp,
     device float* g_base_lg, device float* g_slot_out, device float* g_z_shop,
     device float* g_z_move, device float* part_gmw,
-    int B, float clip_rng, float g_ent_val, float jm_move_scale, uint b, uint tid, uint lane, uint sid,
+    int B, float clip_rng, float g_ent_val, float jm_move_scale, int has_hmove_anchor,
+    uint b, uint tid, uint lane, uint sid,
     threadgroup float& tg_act_val, threadgroup float* tg_max, threadgroup float* tg_sum,
     threadgroup float* tg_ent, threadgroup float* tg_mp, threadgroup float& tg_glp,
     threadgroup float (*tg_mw)[5], threadgroup int* tg_mva)
@@ -2513,6 +2522,59 @@ inline void logits_ppo(
             uchar m = mk[a];
             mks[i] = m;
             vals[i] = m ? elg[a] : -1e8f;
+        }
+    }
+
+    int hm_anc_a = (has_hmove_anchor != 0 && !is_sub) ? hm_anchor_all[b_orig] : -1;
+    if (hm_anc_a >= 0) {
+        float lmr = -INFINITY;
+        #pragma unroll
+        for (int i = 0; i < 9; i++) {
+            if (mks[i]) {
+                int a = i * 256 + (int)tid;
+                bool is_ex = false;
+                for (int k = 0; k < mv_cnt; k++) if (tg_mva[k] == a) { is_ex = true; break; }
+                if (!is_ex) lmr = max(lmr, vals[i]);
+            }
+        }
+        float smr = simd_max(lmr);
+        if (lane == 0) tg_max[sid] = smr;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        if (sid == 0) {
+            float x = simd_max((lane < 8) ? tg_max[lane] : -INFINITY);
+            if (lane == 0) tg_max[0] = x;
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        float max_r0 = tg_max[0];
+        if (isfinite(max_r0)) {
+            float lser = 0.0f;
+            #pragma unroll
+            for (int i = 0; i < 9; i++) {
+                if (mks[i]) {
+                    int a = i * 256 + (int)tid;
+                    bool is_ex = false;
+                    for (int k = 0; k < mv_cnt; k++) if (tg_mva[k] == a) { is_ex = true; break; }
+                    if (!is_ex) lser += exp(vals[i] - max_r0);
+                }
+            }
+            float sser = simd_sum(lser);
+            if (lane == 0) tg_sum[sid] = sser;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            if (sid == 0) {
+                float x = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
+                if (lane == 0) tg_sum[0] = x;
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            float lse_r0 = max_r0 + log(tg_sum[0]);
+            #pragma unroll
+            for (int i = 0; i < 9; i++) {
+                int a = i * 256 + (int)tid;
+                if (a == hm_anc_a) {
+                    elg[a] += lse_r0;
+                    if (mks[i]) vals[i] = elg[a];
+                }
+            }
+            threadgroup_barrier(mem_flags::mem_device);
         }
     }
 
@@ -2752,13 +2814,12 @@ kernel void fused_logits_cat_ppo_fwd(
     device float*       out_ent   [[buffer(18)]], // (B,)
     device float*       out_glp   [[buffer(19)]], // (B,)
     device float*       mb_rows   [[buffer(20)]], // (B, 4): [pg_loss_i, ent_i, clip_i, kl_i]
-    constant int&       B         [[buffer(21)]],
-    constant float&     clip_rng  [[buffer(22)]],
-    device const uchar* sub_all   [[buffer(23)]], // (Total,)
-    device const int*   mv_offs   [[buffer(24)]], // (B+1,)
-    device const int*   mv_a      [[buffer(25)]], // (n_m,) or dummy
-    device const float* z_move    [[buffer(26)]], // (n_m,) or dummy
-    constant float&     jm_move_scale [[buffer(27)]],
+    constant LogitsPpoParams& prm [[buffer(21)]],
+    device const uchar* sub_all   [[buffer(22)]], // (Total,)
+    device const int*   mv_offs   [[buffer(23)]], // (B+1,)
+    device const int*   mv_a      [[buffer(24)]], // (n_m,) or dummy
+    device const float* z_move    [[buffer(25)]], // (n_m,) or dummy
+    device const int*   hm_anchor_all [[buffer(26)]], // (Total,) or dummy
     uint b    [[threadgroup_position_in_grid]],
     uint tid  [[thread_index_in_threadgroup]],
     uint lane [[thread_index_in_simdgroup]],
@@ -2768,11 +2829,11 @@ kernel void fused_logits_cat_ppo_fwd(
     threadgroup int tg_mva[64];
     logits_ppo<false>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
                      shop_all, sh_offs, sh_a, z_shop,
-                     sub_all, mv_offs, mv_a, z_move,
+                     sub_all, mv_offs, mv_a, z_move, hm_anchor_all,
                      masks_all, bi, act_all,
                      olp_all, adv_all, adv_stat, eff_lg, mb_rows,
                      out_lse, out_ent, out_glp, nullptr, nullptr, nullptr, nullptr, nullptr,
-                     B, clip_rng, 0.0f, jm_move_scale, b, tid, lane, sid,
+                     prm.B, prm.clip_rng, 0.0f, prm.jm_move_scale, prm.has_hmove_anchor, b, tid, lane, sid,
                      tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
 }
 
@@ -3211,15 +3272,13 @@ kernel void fused_logits_cat_ppo_fwd_bwd(
     device float*       g_slot_out [[buffer(19)]],
     device float*       g_z_shop   [[buffer(20)]],
     device float*       part_gmw   [[buffer(21)]],
-    constant int&       B          [[buffer(22)]],
-    constant float&     clip_rng   [[buffer(23)]],
-    constant float&     g_ent_val  [[buffer(24)]],
-    device const uchar* sub_all    [[buffer(25)]],
-    device const int*   mv_offs    [[buffer(26)]],
-    device const int*   mv_a       [[buffer(27)]],
-    device const float* z_move     [[buffer(28)]],
-    device float*       g_z_move   [[buffer(29)]],
-    constant float&     jm_move_scale [[buffer(30)]],
+    constant LogitsPpoParams& prm  [[buffer(22)]],
+    device const uchar* sub_all    [[buffer(23)]],
+    device const int*   mv_offs    [[buffer(24)]],
+    device const int*   mv_a       [[buffer(25)]],
+    device const float* z_move     [[buffer(26)]],
+    device float*       g_z_move   [[buffer(27)]],
+    device const int*   hm_anchor_all [[buffer(28)]],
     uint b    [[threadgroup_position_in_grid]],
     uint tid  [[thread_index_in_threadgroup]],
     uint lane [[thread_index_in_simdgroup]],
@@ -3229,11 +3288,11 @@ kernel void fused_logits_cat_ppo_fwd_bwd(
     threadgroup int tg_mva[64];
     logits_ppo<true>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
                      shop_all, sh_offs, sh_a, z_shop,
-                     sub_all, mv_offs, mv_a, z_move,
+                     sub_all, mv_offs, mv_a, z_move, hm_anchor_all,
                      masks_all, bi, act_all,
                      olp_all, adv_all, adv_stat, eff_lg, mb_rows,
                      nullptr, nullptr, nullptr, g_base_lg, g_slot_out, g_z_shop, g_z_move, part_gmw,
-                     B, clip_rng, g_ent_val, jm_move_scale, b, tid, lane, sid,
+                     prm.B, prm.clip_rng, prm.g_ent_val, prm.jm_move_scale, prm.has_hmove_anchor, b, tid, lane, sid,
                      tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
 }
 
@@ -5149,6 +5208,7 @@ struct MetalTrainerEngine {
     int has_move_head = 0;
     int has_tarot_steps = 0;
     int has_hmove_head = 0;
+    int has_hmove_anchor = 0;
     float pi_ln_eps = 1e-5f;
     float vf_ln_eps = 1e-5f;
 
@@ -5213,6 +5273,7 @@ struct MetalTrainerEngine {
     id<MTLBuffer> b_on_hand_all = nil;
     id<MTLBuffer> b_shop_all = nil;
     id<MTLBuffer> b_sub_all = nil;
+    id<MTLBuffer> b_hm_anchor_a = nil;
     id<MTLBuffer> b_jk_all = nil;
     id<MTLBuffer> b_held_j_all = nil;
     id<MTLBuffer> b_inh_all = nil;
@@ -5650,6 +5711,7 @@ struct MetalTrainerEngine {
             b_on_hand_all = alloc_shared((size_t)total);
             b_shop_all    = alloc_shared((size_t)total);
             b_sub_all     = alloc_shared((size_t)total);
+            b_hm_anchor_a = alloc_shared((size_t)total * 4);
             b_jk_all      = alloc_shared((size_t)total * 8 * 4);
             b_held_j_all  = alloc_shared((size_t)total * 8 * 4);
             b_inh_all     = alloc_shared((size_t)total * 8 * 4);
@@ -6395,6 +6457,8 @@ struct MetalTrainerEngine {
         cur_m_tot = m_tot;
 
         // Pass 3b: Extract hand-move rows when has_hmove_head (in bi order)
+        int32_t* hm_anchor_dst = (int32_t*)b_hm_anchor_a.contents;
+        for (int bi = 0; bi < total; bi++) hm_anchor_dst[bi] = -1;
         std::vector<MoveHit> hmhits;
         if (use_hmove && obs.hmove_refs != nullptr && obs.shop_cards != nullptr) {
             h_hmv_off.resize(total + 1);
@@ -6404,12 +6468,18 @@ struct MetalTrainerEngine {
                 int t = bi % bs;
                 int env = bi / bs;
                 size_t fi = (size_t)t * ne + env;
+                bool is_tarot_bi = (use_tarot && obs.tarot_pending != nullptr && obs.tarot_pending[fi * 8] > 0.5f);
                 const float* refs = obs.hmove_refs + fi * HMOVE_REFS_N * HMOVE_REFS_W;
                 for (int r = 0; r < HMOVE_REFS_N; r++) {
                     const float* rr = refs + r * HMOVE_REFS_W;
                     if (rr[0] > 0.5f) {
+                        int knd = (int)lrintf(rr[0]);
+                        int a_idx = (int)lrintf(rr[1]);
+                        if (has_hmove_anchor && knd == 1 && sub_dst[bi] == 0 && !is_tarot_bi) {
+                            hm_anchor_dst[bi] = a_idx;
+                        }
                         hmhits.push_back({
-                            bi, (int)lrintf(rr[0]), (int)lrintf(rr[1]),
+                            bi, knd, a_idx,
                             (int)lrintf(rr[2]), (int)lrintf(rr[3]), (int)lrintf(rr[4])
                         });
                     }
@@ -7254,18 +7324,21 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_ent offset:0 atIndex:18];
                             [enc setBuffer:b_glp offset:0 atIndex:19];
                             [enc setBuffer:b_mb_rows offset:0 atIndex:20];
-                            [enc setBytes:&B length:4 atIndex:21];
-                            [enc setBytes:&clip_range length:4 atIndex:22];
                             if (unified_lg) {
+                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; };
+                                HostLogitsPpoParams lprm = {B, clip_range, 0.0f, jm_move_scale, has_hmove_anchor};
                                 id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
                                 id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
                                 id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
-                                [enc setBuffer:b_sub_all offset:0 atIndex:23];
-                                [enc setBuffer:mv_offs_b offset:0 atIndex:24];
-                                [enc setBuffer:mv_a_b offset:0 atIndex:25];
-                                [enc setBuffer:z_mv_b offset:0 atIndex:26];
-                                [enc setBytes:&jm_move_scale length:4 atIndex:27];
+                                [enc setBytes:&lprm length:sizeof(lprm) atIndex:21];
+                                [enc setBuffer:b_sub_all offset:0 atIndex:22];
+                                [enc setBuffer:mv_offs_b offset:0 atIndex:23];
+                                [enc setBuffer:mv_a_b offset:0 atIndex:24];
+                                [enc setBuffer:z_mv_b offset:0 atIndex:25];
+                                [enc setBuffer:(has_hmove_anchor ? b_hm_anchor_a : b_dummy) offset:0 atIndex:26];
                             } else {
+                                [enc setBytes:&B length:4 atIndex:21];
+                                [enc setBytes:&clip_range length:4 atIndex:22];
                                 [enc setBuffer:mp.nonshop_row offset:0 atIndex:23];
                             }
                         } else {
@@ -7275,21 +7348,24 @@ struct MetalTrainerEngine {
                             [enc setBuffer:(has_hand ? b_g_slot_out : b_dummy) offset:0 atIndex:19];
                             [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:20];
                             [enc setBuffer:b_part_gmw offset:0 atIndex:21];
-                            [enc setBytes:&B length:4 atIndex:22];
-                            [enc setBytes:&clip_range length:4 atIndex:23];
-                            [enc setBytes:&g_ent_val length:4 atIndex:24];
                             if (unified_lg) {
+                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; };
+                                HostLogitsPpoParams lprm = {B, clip_range, g_ent_val, jm_move_scale, has_hmove_anchor};
                                 id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
                                 id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
                                 id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
                                 id<MTLBuffer> gz_mv_b   = has_any_move_rows ? (has_hmove_head ? b_g_z_move_comb : b_g_z_move) : b_dummy;
-                                [enc setBuffer:b_sub_all offset:0 atIndex:25];
-                                [enc setBuffer:mv_offs_b offset:0 atIndex:26];
-                                [enc setBuffer:mv_a_b offset:0 atIndex:27];
-                                [enc setBuffer:z_mv_b offset:0 atIndex:28];
-                                [enc setBuffer:gz_mv_b offset:0 atIndex:29];
-                                [enc setBytes:&jm_move_scale length:4 atIndex:30];
+                                [enc setBytes:&lprm length:sizeof(lprm) atIndex:22];
+                                [enc setBuffer:b_sub_all offset:0 atIndex:23];
+                                [enc setBuffer:mv_offs_b offset:0 atIndex:24];
+                                [enc setBuffer:mv_a_b offset:0 atIndex:25];
+                                [enc setBuffer:z_mv_b offset:0 atIndex:26];
+                                [enc setBuffer:gz_mv_b offset:0 atIndex:27];
+                                [enc setBuffer:(has_hmove_anchor ? b_hm_anchor_a : b_dummy) offset:0 atIndex:28];
                             } else {
+                                [enc setBytes:&B length:4 atIndex:22];
+                                [enc setBytes:&clip_range length:4 atIndex:23];
+                                [enc setBytes:&g_ent_val length:4 atIndex:24];
                                 [enc setBuffer:mp.nonshop_row offset:0 atIndex:25];
                                 if (use_na) [enc setBuffer:b_na_g_base_lg offset:0 atIndex:26];
                             }
@@ -8059,6 +8135,11 @@ void metal_trainer_set_fast_tanh(void* handle, int enabled) {
 
 void metal_trainer_set_fast_silu(void* handle, int enabled) {
     ((MetalTrainerEngine*)handle)->fast_silu = (enabled != 0);
+}
+
+void metal_trainer_set_hmove_anchor(void* handle, int enabled) {
+    auto* eng = (MetalTrainerEngine*)handle;
+    eng->has_hmove_anchor = (enabled != 0 && eng->has_hmove_head != 0) ? 1 : 0;
 }
 
 void metal_trainer_set_slot_act(void* handle, int mode) {

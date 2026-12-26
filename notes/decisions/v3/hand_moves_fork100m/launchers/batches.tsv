@@ -1,0 +1,1 @@
+0	hm_fork100m	hm_fork100m	1 2 3	100000000	--ent-coef 0.005 --ent-schedule constant --schedule-steps 100000000 --joker-moves --hand-moves --hmove-anchor --slot-act silu --jm-substep-gamma 0.997 --jm-substep-lambda 0.95 --keep-ckpt-at 50000000

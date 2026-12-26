@@ -594,6 +594,10 @@ def build_parser() -> argparse.ArgumentParser:
                    "targeting in packs and hand play, shop_head scoring for held consumables, ordered Death (obs v3 + --policy v3)")
     p.add_argument("--hand-moves", action="store_true", default=argparse.SUPPRESS, help="MoveCard: 3-step network-learned "
                    "hand card reordering (MoveCard -> From -> To) with Rule (d) guard, zero scripted play (obs v3 + --policy v3)")
+    p.add_argument("--hmove-anchor", action="store_true", default=argparse.SUPPRESS,
+                   help="v3 --hand-moves: anchor top-level MoveCard entry logit to stop_grad(lse_real) across legal real actions")
+    p.add_argument("--hmove-init-bias", type=float, default=argparse.SUPPRESS,
+                   help="v3 --hand-moves: initial scalar bias for hmove_out (absent: -4.0 with --hmove-anchor, else 0.0)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -641,7 +645,8 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "slot_act", "trunk_width", "head_width",
+           "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "hmove_anchor", "hmove_init_bias",
+           "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
@@ -674,6 +679,16 @@ def tarot_steps_on(args) -> bool:
 
 def hand_moves_on(args) -> bool:
     return bool(getattr(args, "hand_moves", False))
+
+
+def hmove_anchor_on(args) -> bool:
+    return bool(getattr(args, "hmove_anchor", False))
+
+
+def hmove_init_bias_val(args) -> float:
+    if hasattr(args, "hmove_init_bias"):
+        return float(args.hmove_init_bias)
+    return -4.0 if hmove_anchor_on(args) else 0.0
 
 
 def jm_substep_gamma(args) -> float:
@@ -718,6 +733,12 @@ def check_v3_args(p, args) -> None:
         p.error("--tarot-steps needs --obs-version v3 and --policy v3")
     if hand_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--hand-moves needs --obs-version v3 and --policy v3")
+    if (hmove_anchor_on(args) or hasattr(args, "hmove_init_bias")) and not hand_moves_on(args):
+        p.error("--hmove-anchor and --hmove-init-bias require --hand-moves")
+    if hasattr(args, "hmove_init_bias"):
+        import math as _m
+        if not _m.isfinite(float(args.hmove_init_bias)):
+            p.error("--hmove-init-bias must be finite")
     if (hasattr(args, "jm_substep_gamma") or hasattr(args, "jm_substep_lambda")) and not (joker_moves_on(args) or hand_moves_on(args)):
         p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves or --hand-moves")
     if hasattr(args, "jm_ent_move") and not (joker_moves_on(args) or hand_moves_on(args)):
@@ -939,6 +960,8 @@ def check_effective_v3(model, args, sched) -> dict:
         have["tarot_steps"] = [bool(vec.tarot_steps(i)) for i in range(n)]
     if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
         have["hand_moves"] = [bool(vec.hand_moves(i)) for i in range(n)]
+        if hmove_anchor_on(args) or getattr(model.policy, "hmove_anchor", False):
+            have["hmove_anchor"] = bool(getattr(model.policy, "hmove_anchor", False))
     want = {"policy": V3_POLICIES[args.policy][1], "gamma": args.gamma, "gae_lambda": getattr(args, "gae_lambda", 0.95),
             "n_steps": args.n_steps, "batch_size": args.batch_size, "n_epochs": args.n_epochs, "n_envs": args.n_envs,
             "learning_rate": sched.lr_at(t), "ent_coef": sched.ent_at(t), "obs_version": obs_version(args),
@@ -950,6 +973,8 @@ def check_effective_v3(model, args, sched) -> dict:
         want["joker_moves"] = [joker_moves_on(args)] * n
     if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
         want["hand_moves"] = [hand_moves_on(args)] * n
+        if hmove_anchor_on(args) or getattr(model.policy, "hmove_anchor", False):
+            want["hmove_anchor"] = hmove_anchor_on(args)
     if (joker_moves_on(args) or getattr(model.policy, "joker_moves", False)
             or hand_moves_on(args) or getattr(model.policy, "hand_moves", False)):
         import v3_policy
@@ -1135,6 +1160,11 @@ def policy_kwargs_of(args) -> dict:
         kw["net_arch"] = [tw, tw]
     if hasattr(args, "head_width"):
         kw["head_width"] = int(args.head_width)
+    if hmove_anchor_on(args):
+        kw["hmove_anchor"] = True
+        kw["hmove_init_bias"] = hmove_init_bias_val(args)
+    elif hasattr(args, "hmove_init_bias"):
+        kw["hmove_init_bias"] = float(args.hmove_init_bias)
     return kw
 
 
@@ -1488,6 +1518,10 @@ def main() -> None:
             manifest["v3"].update(hand_moves=True, hand_moves_ent_mode=v3_policy.JM_ENT_MODE,
                                   hand_moves_substep_gamma=jm_substep_gamma(args),
                                   hand_moves_substep_lambda=jm_substep_lambda(args))
+            if hmove_anchor_on(args):
+                manifest["v3"].update(hmove_anchor=True, hmove_init_bias=hmove_init_bias_val(args))
+            elif hasattr(args, "hmove_init_bias"):
+                manifest["v3"]["hmove_init_bias"] = float(args.hmove_init_bias)
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):
@@ -1507,14 +1541,24 @@ def main() -> None:
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
     start = args.resume or args.init_from or getattr(args, "fork_from", None)
+    hm_expand_payload = None
+    if is_v3(args) and args.init_from and hand_moves_on(args):
+        from stable_baselines3.common.save_util import load_from_zip_file
+        init_p = Path(args.init_from)
+        if not init_p.is_file():
+            p.error(f"--init-from: checkpoint not found: {init_p}")
+        p_data, p_params, _ = load_from_zip_file(init_p, device="cpu")
+        p_obs = p_data.get("observation_space")
+        if hasattr(p_obs, "spaces") and "hand_pending" not in p_obs.spaces:
+            hm_expand_payload = (p_data, p_params)
     buf_kw = {}
     algo_cls = MaskablePPO
     if is_v3(args):
         algo_cls = V3MaskablePPO
         buf_kw["rollout_buffer_class"] = V3RolloutBuffer
         buf_kw["microbatch_size"] = v3_mb
-        buf_kw["mps_hybrid"] = v3_want_mps if start else False
-        buf_kw["amx_actor"] = v3_want_amx if start else False
+        buf_kw["mps_hybrid"] = v3_want_mps if (start and hm_expand_payload is None) else False
+        buf_kw["amx_actor"] = v3_want_amx if (start and hm_expand_payload is None) else False
         if hasattr(args, "trunk_width"):
             manifest["v3"]["trunk_width"] = int(args.trunk_width)
         if hasattr(args, "head_width"):
@@ -1522,7 +1566,7 @@ def main() -> None:
         if joker_moves_on(args) or hand_moves_on(args):
             buf_kw["substep_gamma"] = jm_substep_gamma(args)
             buf_kw["substep_lambda"] = jm_substep_lambda(args)
-    if start:
+    if start and hm_expand_payload is None:
         overrides = {k: v for k, v in (("learning_rate", args.resume_lr), ("ent_coef", args.resume_ent_coef)) if v is not None}
         overrides.update(buf_kw)
         if reseeded(args):                         # shop19: load's _setup_model seeds from this, not the zip's seed
@@ -1618,6 +1662,60 @@ def main() -> None:
             **({"gae_lambda": args.gae_lambda} if hasattr(args, "gae_lambda") else {}),
         )
         remaining = args.timesteps
+        if hm_expand_payload is not None:
+            import v3_policy
+            from stable_baselines3.common.vec_env import VecNormalize
+            p_data, p_params = hm_expand_payload
+            try:
+                expand_info = v3_policy.expand_v3_policy_for_hand_moves(
+                    parent_obs_space=p_data["observation_space"],
+                    parent_action_space=p_data["action_space"],
+                    parent_policy_class=p_data["policy_class"],
+                    parent_policy_kwargs=p_data.get("policy_kwargs"),
+                    parent_state_dict=p_params["policy"],
+                    child_policy=model.policy,
+                )
+            except ValueError as exc:
+                p.error(f"--init-from hand_moves warm-start failed: {exc}")
+            vn = v3t.layer_of(env, VecNormalize)
+            vecnorm_bundle_path = None
+            vecnorm_bundle_sha = None
+            vecnorm_rms_info = None
+            if vn is not None:
+                bp = v3t.bundle_path(args.init_from)
+                if not bp.is_file():
+                    p.error(f"--init-from hand_moves warm-start with --norm-reward needs parent bundle {bp} for VecNormalize ret_rms")
+                p_bundle = v3t.load_bundle(args.init_from)
+                if p_bundle.get("joker_layer") is not None:
+                    p.error("--init-from: parent bundle was written with the retired AO joker layer")
+                b_vn = p_bundle.get("vecnorm")
+                if b_vn is None:
+                    p.error(f"--init-from: --norm-reward is on, but parent bundle {bp} has no vecnorm state")
+                if (vn.gamma, vn.clip_reward, vn.epsilon) != (b_vn["gamma"], b_vn["clip_reward"], b_vn["epsilon"]):
+                    p.error(f"--init-from: VecNormalize settings {(vn.gamma, vn.clip_reward, vn.epsilon)} differ from parent bundle's "
+                            f"{(b_vn['gamma'], b_vn['clip_reward'], b_vn['epsilon'])}")
+                b_rms = b_vn["ret_rms"]
+                rms_mean = float(b_rms.mean)
+                rms_var = float(b_rms.var)
+                rms_count = float(b_rms.count)
+                if not (math.isfinite(rms_mean) and math.isfinite(rms_var) and math.isfinite(rms_count) and rms_var > 0.0 and rms_count > 0.0):
+                    p.error(f"--init-from: parent bundle ret_rms is invalid: mean={rms_mean}, var={rms_var}, count={rms_count}")
+                vn.ret_rms.mean = rms_mean
+                vn.ret_rms.var = rms_var
+                vn.ret_rms.count = rms_count
+                vn.returns[:] = 0.0
+                vecnorm_bundle_path = str(bp)
+                vecnorm_bundle_sha = zip_sha256(bp)
+                vecnorm_rms_info = {"mean": rms_mean, "var": rms_var, "count": rms_count}
+            manifest["init_from"].update({
+                "hand_moves_expand": True,
+                "parent_num_timesteps": int(p_data.get("num_timesteps", 0)),
+                "expand_info": expand_info,
+                "vecnorm_bundle_path": vecnorm_bundle_path,
+                "vecnorm_bundle_sha256": vecnorm_bundle_sha,
+                "vecnorm_ret_rms": vecnorm_rms_info,
+            })
+            manifest["milestone_anchor"] = 0
         if is_v3(args):
             actual_mps = bool(v3_want_mps and v3_mps.can_use_mps_hybrid(model.policy, model.rollout_buffer))
             actual_amx = bool(actual_mps and v3_want_amx and v3_amx.can_use_amx_actor(model.policy, model.rollout_buffer))
@@ -1645,7 +1743,15 @@ def main() -> None:
             v3t.base_of(env)._reset_seeds()        # the first deal of env i is <prefix>i_0, never str(seed + i)
             v3t.apply_schedules(model, sched)
             manifest["effective"] = {"v3": check_effective_v3(model, args, sched)}
+            if reseeded(args):
+                if model.seed != args.seed:
+                    raise SystemExit(f"--reseed: the model's seed is {model.seed}, not --seed {args.seed}")
+                manifest["effective"]["seed"] = model.seed
             (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+            if hm_expand_payload is not None:
+                print(f"warm start (hand_moves expand) from {args.init_from} (parent step {manifest['init_from']['parent_num_timesteps']}) "
+                      f"at 0 steps; {remaining} to go; lr {model.lr_schedule(1.0)}, ent {model.ent_coef}, "
+                      f"ret_rms={vecnorm_rms_info}")
     log_interval = getattr(args, "log_interval", 10 if is_v3(args) else 1)
     callbacks = [
         stats_callback(dead_end_log=out / "dead_ends.jsonl", diag_interval=log_interval if is_v3(args) else 0),
@@ -1691,7 +1797,7 @@ def main() -> None:
     try:
         try:
             model.learn(total_timesteps=remaining, callback=callbacks, log_interval=log_interval, tb_log_name="ppo",
-                        reset_num_timesteps=not start)
+                        reset_num_timesteps=(not start) or (hm_expand_payload is not None))
         except stop_at_boundary as stop:       # --stop-at: the bundle of this boundary is written; no final.zip
             print(f"--stop-at {args.stop_at}: stopped at the update boundary {stop.args[0]}; resume from "
                   f"{out / 'ckpt' / f'ppo_{stop.args[0]}_steps.zip'}")

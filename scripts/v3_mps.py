@@ -2250,6 +2250,8 @@ class FastCPURolloutActor:
                 hh = th.tanh(pol.hmove_row(xh) + pol.hmove_ctx(latent_pi)[bh])
                 zh = pol.hmove_out(th.tanh(pol.hmove_mid(hh))).squeeze(-1)
                 logits = logits.index_put((bh, ah), zh)
+            if getattr(pol, "hmove_anchor", False):
+                logits = v3_policy._apply_hmove_anchor(logits, obs, masks_np)
 
         # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
         #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits
