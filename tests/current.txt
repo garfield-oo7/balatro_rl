@@ -1,3 +1,4 @@
+tests/test_branch_inventory.py
 tests/test_ao_rule.py
 tests/test_crash_capture.py
 tests/test_data_csv_gz.py
