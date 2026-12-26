@@ -260,6 +260,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_fast_silu.restype = None
         lib.metal_trainer_set_hmove_anchor.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_hmove_anchor.restype = None
+        lib.metal_trainer_set_jmove_anchor.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_jmove_anchor.restype = None
         lib.metal_trainer_set_na_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_na_mode.restype = None
         lib.metal_trainer_get_na_active.argtypes = [ctypes.c_void_p]
@@ -616,6 +618,7 @@ class V3MetalTrainer:
         self.has_move_head = bool(getattr(cpu_policy, "joker_moves", False))
         self.has_tarot_steps = bool(getattr(cpu_policy, "tarot_steps", False))
         self.has_hmove_head = bool(getattr(cpu_policy, "hand_moves", False))
+        self.has_jmove_anchor = bool(self.has_move_head and getattr(cpu_policy, "jmove_anchor", False))
         self.has_hmove_anchor = bool(self.has_hmove_head and getattr(cpu_policy, "hmove_anchor", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
@@ -672,6 +675,7 @@ class V3MetalTrainer:
         self.fast_silu = bool(want_silu) and self.slot_act_id == slot_head.SLOT_ACT_IDS["silu"]
         lib.metal_trainer_set_fast_silu(self._handle, 1 if self.fast_silu else 0)
         lib.metal_trainer_set_hmove_anchor(self._handle, 1 if self.has_hmove_anchor else 0)
+        lib.metal_trainer_set_jmove_anchor(self._handle, 1 if self.has_jmove_anchor else 0)
         if self.metal_na:
             lib.metal_trainer_set_na_mode(self._handle, 1)
             if int(lib.metal_trainer_get_na_active(self._handle)) != 1:

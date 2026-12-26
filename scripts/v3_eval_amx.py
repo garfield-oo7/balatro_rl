@@ -143,7 +143,8 @@ def _load_eval_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p,
-            ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_int,
+            ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.eval_nonshop_exact_amx.restype = None
@@ -276,6 +277,7 @@ class AMXEvalActor:
         self.joker_moves = bool(getattr(self.pol, "joker_moves", False))
         self.tarot_steps = bool(getattr(self.pol, "tarot_steps", False))
         self.hand_moves = bool(getattr(self.pol, "hand_moves", False))
+        self.jmove_anchor = bool(self.joker_moves and getattr(self.pol, "jmove_anchor", False))
         self.hmove_anchor = bool(self.hand_moves and getattr(self.pol, "hmove_anchor", False))
         self.lib = lib
         self.tie_margin = float(tie_margin)
@@ -558,18 +560,15 @@ class AMXEvalActor:
         return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
     @th.no_grad()
-    def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor,
-                            extra_margin: float = 0.0) -> int:
-        """0-ULP bit-exact shop/pack greedy prediction using canonical PyTorch B=1 ops (skips action_net/slot_head)."""
+    def _score_shop_rows_exact(self, obs: dict[str, np.ndarray], latent_pi: th.Tensor) -> tuple[np.ndarray, th.Tensor]:
+        """Exact B=1 PyTorch shop_head logits for populated `shop_refs` rows: returns `(a_np, z)`."""
         pol = self.pol
         refs_np = obs["shop_refs"]
         a_np = np.flatnonzero(refs_np[:, 0] > 0.5)
         n_rows = len(a_np)
         if n_rows == 0:
-            self.fallback_count += 1
-            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+            return a_np, latent_pi.new_empty(0)
 
-        # Build exact same shop_context(obs, latent_pi) as ShopHeadPolicy.shop_context (B=1)
         g_t = th.from_numpy(obs["global"]).unsqueeze(0)
         jk_t = th.from_numpy(obs["joker"]).unsqueeze(0)
         cons_t = th.from_numpy(obs["consumable"]).unsqueeze(0)
@@ -588,9 +587,8 @@ class AMXEvalActor:
         off_top = e_it.masked_fill(~valid_it, -2.0).amax(1) * (n_it > 0).unsqueeze(1)
 
         ctx_in = th.cat([latent_pi, g_t, jk_t.flatten(1), cons_t.flatten(1), pooled, off_tot, off_top], -1)
-        ctx = pol.shop_ctx(ctx_in)  # (1, 64)
+        ctx = pol.shop_ctx(ctx_in)  # (1, head_w)
 
-        # Build exact same populated rows as v3_policy.shop_rows (B=1, P=n_rows)
         r = th.round(th.from_numpy(refs_np[a_np])).long()
         base = th.from_numpy(obs["shop_base"])[r[:, 0] - 1]
         sc_pad = th.cat([self._zero_card, th.from_numpy(obs["shop_cards"])], 0)
@@ -599,10 +597,22 @@ class AMXEvalActor:
         rows = th.cat([base[:, :shop_view.NCARDS], n_c, base[:, shop_view.NCARDS + 1:], cards], 1)
 
         z = pol.score_rows(rows, ctx.expand(n_rows, -1))
+        return a_np, z
+
+    @th.no_grad()
+    def _predict_shop_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor,
+                            extra_margin: float = 0.0) -> int:
+        """0-ULP bit-exact shop/pack greedy prediction using canonical PyTorch B=1 ops (skips action_net/slot_head)."""
+        a_np, z = self._score_shop_rows_exact(obs, latent_pi)
+        if len(a_np) == 0:
+            self.fallback_count += 1
+            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+
         logits = latent_pi.new_full((2304,), v3_policy.NEG)
         logits[th.from_numpy(a_np)] = z
         max_all_z = float(z.max().item())
         am_list = None
+        ahm_list = None
         if self.joker_moves:
             am, zm = self._score_move_exact(obs, latent_pi)
             if len(am) > 0:
@@ -613,22 +623,36 @@ class AMXEvalActor:
             ahm, zhm = self._score_hmove_exact(obs, latent_pi)
             if len(ahm) > 0:
                 logits[ahm] = zhm
-                is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
-                if self.hmove_anchor and not is_tarot_sub:
-                    hr = obs["hmove_refs"]
-                    entry_rows = np.where(np.rint(hr[:, 0]).astype(np.int64) == 1)[0]
-                    if len(entry_rows) > 0:
-                        real_mask = mask.astype(bool, copy=True)
-                        if am_list is not None:
-                            real_mask[am_list.numpy()] = False
-                        real_mask[ahm.numpy()] = False
-                        if real_mask.any():
-                            lse_real = float(th.logsumexp(logits[th.from_numpy(real_mask)], dim=0).item())
-                            for r_i in entry_rows:
-                                a_hm = int(round(float(hr[r_i, 1])))
-                                logits[a_hm] = logits[a_hm] + lse_real
-                                max_all_z = max(max_all_z, float(logits[a_hm].item()))
-                max_all_z = max(max_all_z, float(logits[ahm].max().item()))
+                max_all_z = max(max_all_z, float(zhm.max().item()))
+                ahm_list = ahm
+        is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
+        if (not is_tarot_sub) and (self.jmove_anchor or self.hmove_anchor):
+            jm_entries = (
+                np.where(np.rint(obs["move_refs"][:, 0]).astype(np.int64) == 1)[0]
+                if (self.jmove_anchor and am_list is not None)
+                else np.empty(0, dtype=np.int64)
+            )
+            hm_entries = (
+                np.where(np.rint(obs["hmove_refs"][:, 0]).astype(np.int64) == 1)[0]
+                if (self.hmove_anchor and ahm_list is not None)
+                else np.empty(0, dtype=np.int64)
+            )
+            if len(jm_entries) > 0 or len(hm_entries) > 0:
+                real_mask = mask.astype(bool, copy=True)
+                if am_list is not None:
+                    real_mask[am_list.numpy()] = False
+                if ahm_list is not None:
+                    real_mask[ahm_list.numpy()] = False
+                if real_mask.any():
+                    lse_real = float(th.logsumexp(logits[th.from_numpy(real_mask)], dim=0).item())
+                    for r_i in jm_entries:
+                        a_jm = int(round(float(obs["move_refs"][r_i, 1])))
+                        logits[a_jm] = logits[a_jm] + lse_real
+                        max_all_z = max(max_all_z, float(logits[a_jm].item()))
+                    for r_i in hm_entries:
+                        a_hm = int(round(float(obs["hmove_refs"][r_i, 1])))
+                        logits[a_hm] = logits[a_hm] + lse_real
+                        max_all_z = max(max_all_z, float(logits[a_hm].item()))
         # Exact SB3 pre-mask logsumexp guard: unpopulated slots are -1e8, so max_all_z bounds logsumexp(logits).
         masked = th.where(th.from_numpy(mask), logits, -1e8)
         top2_vals, top2_idx = th.topk(masked, 2)
@@ -687,20 +711,30 @@ class AMXEvalActor:
         if is_tarot_sub or g[3] > 0.5 or g[4] > 0.5:
             self.out_margins[0] = 1e9
             return self._predict_shop_exact(obs, mask, latent_pi)
+
+        n_shop_ov = 0
+        shop_ov_a_np = None
+        shop_ov_z_np = None
         if self.tarot_steps and bool((obs["shop_refs"][:, 0] > 0.5).any()):
-            self.fallback_count += 1
-            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+            sa_np, sz_t = self._score_shop_rows_exact(obs, latent_pi)
+            n_shop_ov = len(sa_np)
+            if n_shop_ov > 0:
+                shop_ov_a_np = np.ascontiguousarray(sa_np, dtype=np.int32)
+                shop_ov_z_np = np.ascontiguousarray(sz_t.numpy(), dtype=np.float32)
 
         override_a = -1
         override_z = 0.0
         override_a2 = -1
         override_z2 = 0.0
+        jmove_anc = 0
         hmove_anc = 0
         if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
             am, zm = self._score_move_exact(obs, latent_pi)
             if len(am) == 1:
                 override_a = int(am[0].item())
                 override_z = float(zm[0].item())
+                if self.jmove_anchor and bool((np.rint(obs["move_refs"][:, 0]).astype(np.int64) == 1).any()):
+                    jmove_anc = 1
             elif len(am) > 1:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
@@ -734,7 +768,10 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
-            override_a, override_z, override_a2, override_z2, hmove_anc,
+            override_a, override_z, override_a2, override_z2, jmove_anc, hmove_anc,
+            n_shop_ov,
+            shop_ov_a_np.ctypes.data if shop_ov_a_np is not None else 0,
+            shop_ov_z_np.ctypes.data if shop_ov_z_np is not None else 0,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])
@@ -806,26 +843,39 @@ class AMXEvalActor:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
             return int(self.out_action[0])
+        n_shop_ov = 0
+        shop_ov_a_np = None
+        shop_ov_z_np = None
+        lat_t = None
         if self.tarot_steps and bool((obs["shop_refs"][:, 0] > 0.5).any()):
-            self.fallback_count += 1
-            return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            sa_np, sz_t = self._score_shop_rows_exact(obs, lat_t)
+            n_shop_ov = len(sa_np)
+            if n_shop_ov > 0:
+                shop_ov_a_np = np.ascontiguousarray(sa_np, dtype=np.int32)
+                shop_ov_z_np = np.ascontiguousarray(sz_t.numpy(), dtype=np.float32)
 
         override_a = -1
         override_z = 0.0
         override_a2 = -1
         override_z2 = 0.0
+        jmove_anc = 0
         hmove_anc = 0
         if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
-            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            if lat_t is None:
+                lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
             am, zm = self._score_move_exact(obs, lat_t)
             if len(am) == 1:
                 override_a = int(am[0].item())
                 override_z = float(zm[0].item())
+                if self.jmove_anchor and bool((np.rint(obs["move_refs"][:, 0]).astype(np.int64) == 1).any()):
+                    jmove_anc = 1
             elif len(am) > 1:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
         if self.hand_moves and bool((obs["hmove_refs"][:, 0] > 0.5).any()):
-            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            if lat_t is None:
+                lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
             ahm, zhm = self._score_hmove_exact(obs, lat_t)
             if len(ahm) == 1:
                 override_a2 = int(ahm[0].item())
@@ -844,7 +894,10 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
-            override_a, override_z, override_a2, override_z2, hmove_anc,
+            override_a, override_z, override_a2, override_z2, jmove_anc, hmove_anc,
+            n_shop_ov,
+            shop_ov_a_np.ctypes.data if shop_ov_a_np is not None else 0,
+            shop_ov_z_np.ctypes.data if shop_ov_z_np is not None else 0,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])

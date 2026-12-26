@@ -87,6 +87,7 @@ class _ActorWeightsC(ctypes.Structure):
         ("hmove_mid_w", ctypes.c_void_p), ("hmove_mid_b", ctypes.c_void_p),
         ("hmove_out_w", ctypes.c_void_p), ("hmove_out_b", ctypes.c_float),
         ("hmove_anchor", ctypes.c_int),
+        ("jmove_anchor", ctypes.c_int),
     ]
 
 
@@ -259,6 +260,7 @@ def _load_amx_lib():
         lib.predict_values_amx.argtypes = [
             ctypes.POINTER(_ActorWeightsC), ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_int, ctypes.c_void_p,
         ]
@@ -824,9 +826,11 @@ class AMXRolloutActor:
             W.move_mid_b = move_mid_b.data_ptr()
             W.move_out_w = move_out_w.data_ptr()
             W.move_out_b = float(pol.move_out.bias.item())
+            W.jmove_anchor = 1 if bool(getattr(pol, "jmove_anchor", False)) else 0
         else:
             W.move_row_w = W.move_row_b = W.move_ctx_w = W.move_mid_w = W.move_mid_b = W.move_out_w = 0
             W.move_out_b = 0.0
+            W.jmove_anchor = 0
         if has_hmv:
             W.hmove_row_w = hmove_row_w.data_ptr()
             W.hmove_row_b = hmove_row_b.data_ptr()
@@ -882,10 +886,27 @@ class AMXRolloutActor:
         vf_flat = self.vf_flat_buf[:B]
         for k, s, e in self.vf_slices:
             vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
+        pe_ptr = tp_ptr = hp_ptr = 0
+        if self.W.has_move_head:
+            pe_arr = self._ensure_f32_c(obs_np["pending"])
+            if pe_arr.shape != (B, 16):
+                raise ValueError(f"AMXRolloutActor expected obs['pending'] shape {(B, 16)}, got {pe_arr.shape}")
+            pe_ptr = pe_arr.ctypes.data
+        if self.W.has_tarot_steps:
+            tp_arr = self._ensure_f32_c(obs_np["tarot_pending"])
+            if tp_arr.shape != (B, 8):
+                raise ValueError(f"AMXRolloutActor expected obs['tarot_pending'] shape {(B, 8)}, got {tp_arr.shape}")
+            tp_ptr = tp_arr.ctypes.data
+        if self.W.has_hmove_head:
+            hp_arr = self._ensure_f32_c(obs_np["hand_pending"])
+            if hp_arr.shape != (B, 16):
+                raise ValueError(f"AMXRolloutActor expected obs['hand_pending'] shape {(B, 16)}, got {hp_arr.shape}")
+            hp_ptr = hp_arr.ctypes.data
         rc = self.lib.predict_values_amx(
             self._W_ref, B,
             self._vf_flat_ptr, jk_arr.ctypes.data, ec_arr.ctypes.data, g_arr.ctypes.data,
             sb_arr.ctypes.data, sc_arr.ctypes.data, sr_arr.ctypes.data,
+            pe_ptr, tp_ptr, hp_ptr,
             self.use_gcd, self.out_values.ctypes.data,
         )
         _check_status(rc, "predict_values")

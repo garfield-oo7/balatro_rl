@@ -598,6 +598,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 --hand-moves: anchor top-level MoveCard entry logit to stop_grad(lse_real) across legal real actions")
     p.add_argument("--hmove-init-bias", type=float, default=argparse.SUPPRESS,
                    help="v3 --hand-moves: initial scalar bias for hmove_out (absent: -4.0 with --hmove-anchor, else 0.0)")
+    p.add_argument("--jmove-anchor", action="store_true", default=argparse.SUPPRESS,
+                   help="v3 --joker-moves: anchor top-level MoveJoker entry logit to stop_grad(lse_real) across legal real actions")
+    p.add_argument("--jmove-init-bias", type=float, default=argparse.SUPPRESS,
+                   help="v3 --joker-moves: initial scalar bias for move_out (absent: -3.0 with --jmove-anchor, else 0.0)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -645,7 +649,7 @@ V3_LR_KINDS, V3_ENT_KINDS = ("constant", "linear", "cosine"), ("constant", "line
 V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
-           "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "hmove_anchor", "hmove_init_bias",
+           "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -679,6 +683,16 @@ def tarot_steps_on(args) -> bool:
 
 def hand_moves_on(args) -> bool:
     return bool(getattr(args, "hand_moves", False))
+
+
+def jmove_anchor_on(args) -> bool:
+    return bool(getattr(args, "jmove_anchor", False))
+
+
+def jmove_init_bias_val(args) -> float:
+    if hasattr(args, "jmove_init_bias"):
+        return float(args.jmove_init_bias)
+    return -3.0 if jmove_anchor_on(args) else 0.0
 
 
 def hmove_anchor_on(args) -> bool:
@@ -733,6 +747,12 @@ def check_v3_args(p, args) -> None:
         p.error("--tarot-steps needs --obs-version v3 and --policy v3")
     if hand_moves_on(args) and (obs_version(args) != "v3" or args.policy != "v3"):
         p.error("--hand-moves needs --obs-version v3 and --policy v3")
+    if (jmove_anchor_on(args) or hasattr(args, "jmove_init_bias")) and not joker_moves_on(args):
+        p.error("--jmove-anchor and --jmove-init-bias require --joker-moves")
+    if hasattr(args, "jmove_init_bias"):
+        import math as _m
+        if not _m.isfinite(float(args.jmove_init_bias)):
+            p.error("--jmove-init-bias must be finite")
     if (hmove_anchor_on(args) or hasattr(args, "hmove_init_bias")) and not hand_moves_on(args):
         p.error("--hmove-anchor and --hmove-init-bias require --hand-moves")
     if hasattr(args, "hmove_init_bias"):
@@ -956,6 +976,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [int(vec.configured_max_steps(i)) for i in range(n)]}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         have["joker_moves"] = [bool(vec.joker_moves(i)) for i in range(n)]
+        if jmove_anchor_on(args) or getattr(model.policy, "jmove_anchor", False):
+            have["jmove_anchor"] = bool(getattr(model.policy, "jmove_anchor", False))
     if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
         have["tarot_steps"] = [bool(vec.tarot_steps(i)) for i in range(n)]
     if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
@@ -971,6 +993,8 @@ def check_effective_v3(model, args, sched) -> dict:
             "max_steps": [args.max_steps] * n}
     if joker_moves_on(args) or getattr(model.policy, "joker_moves", False):
         want["joker_moves"] = [joker_moves_on(args)] * n
+        if jmove_anchor_on(args) or getattr(model.policy, "jmove_anchor", False):
+            want["jmove_anchor"] = jmove_anchor_on(args)
     if hand_moves_on(args) or getattr(model.policy, "hand_moves", False):
         want["hand_moves"] = [hand_moves_on(args)] * n
         if hmove_anchor_on(args) or getattr(model.policy, "hmove_anchor", False):
@@ -1160,6 +1184,11 @@ def policy_kwargs_of(args) -> dict:
         kw["net_arch"] = [tw, tw]
     if hasattr(args, "head_width"):
         kw["head_width"] = int(args.head_width)
+    if jmove_anchor_on(args):
+        kw["jmove_anchor"] = True
+        kw["jmove_init_bias"] = jmove_init_bias_val(args)
+    elif hasattr(args, "jmove_init_bias"):
+        kw["jmove_init_bias"] = float(args.jmove_init_bias)
     if hmove_anchor_on(args):
         kw["hmove_anchor"] = True
         kw["hmove_init_bias"] = hmove_init_bias_val(args)
@@ -1511,6 +1540,10 @@ def main() -> None:
                                   joker_moves_substep_lambda=jm_substep_lambda(args))
             if hasattr(args, "jm_ent_move"):
                 manifest["v3"]["joker_moves_ent_move"] = float(args.jm_ent_move)
+            if jmove_anchor_on(args):
+                manifest["v3"].update(jmove_anchor=True, jmove_init_bias=jmove_init_bias_val(args))
+            elif hasattr(args, "jmove_init_bias"):
+                manifest["v3"]["jmove_init_bias"] = float(args.jmove_init_bias)
         if tarot_steps_on(args):
             manifest["v3"].update(tarot_steps=True, tarot_steps_substep_gamma=1.0, tarot_steps_substep_lambda=1.0)
         if hand_moves_on(args):

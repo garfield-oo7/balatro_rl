@@ -160,7 +160,11 @@ extern "C" void eval_nonshop_exact_amx(
     float override_z,                      // exact PyTorch move_head logit for override_a
     int override_a2,                       // -1 if unused, else second action index overwritten by hand_move_head
     float override_z2,                     // exact PyTorch hand_move_head logit for override_a2
+    int jmove_anchor_flag,                 // 1 when override_a is anchored to lse_real across legal non-move actions
     int hmove_anchor_flag,                 // 1 when override_a2 is anchored to lse_real across legal non-move actions
+    int n_shop_ov,                         // held-consumable shop_head overrides in non-shop phases (--tarot-steps)
+    const int32_t* __restrict__ shop_ov_a, // (n_shop_ov,) action indices or nullptr
+    const float* __restrict__ shop_ov_z,   // (n_shop_ov,) exact PyTorch shop_head logits or nullptr
     int64_t* __restrict__ out_action,
     float* __restrict__ out_margin,
     float* __restrict__ out_err_bound
@@ -479,27 +483,56 @@ extern "C" void eval_nonshop_exact_amx(
         }
     }
 
-    // 3. Evaluate remaining legal actions >= N_SLOTS, optionally anchor override_a2 to lse_real, then argmax
-    alignas(64) float val_ge[A_DIM];
+    // 3. Apply held-consumable shop_head overrides (--tarot-steps), evaluate legal actions >= N_SLOTS,
+    //    optionally anchor override_a / override_a2 to lse_real, then argmax.
     bool bad = false;
-    for (int i = 0; i < n_leg_ge; ++i) {
-        int a = leg_ge[i];
-        float v;
-        if (a == override_a) {
-            v = override_z;
-        } else if (a == override_a2) {
-            v = override_z2;
+    double max_shop_ov_ub = 0.0;
+    if (n_shop_ov > 0) {
+        if (shop_ov_a == nullptr || shop_ov_z == nullptr) {
+            bad = true;
         } else {
-            v = dot_tw(W->act_w + (size_t)a * (size_t)tw, latent_pi, tw) + W->act_b[a];
-            double ea = g_act * ((double)W->act_w_l2[a] * lat_l2 + (double)W->act_b_abs[a]);
-            if (ea > max_act_err) max_act_err = ea;
+            for (int k = 0; k < n_shop_ov; ++k) {
+                int a = shop_ov_a[k];
+                float z = shop_ov_z[k];
+                if (a < 0 || a >= A_DIM || !std::isfinite(z)) { bad = true; break; }
+                double az = std::fabs((double)z);
+                if (az > max_shop_ov_ub) max_shop_ov_ub = az;
+                if (a < N_SLOTS && mask[a]) lg_lt[a] = z;
+            }
         }
-        if (!std::isfinite(v)) { bad = true; break; }
-        val_ge[i] = v;
+    }
+
+    alignas(64) float val_ge[A_DIM];
+    if (!bad) {
+        for (int i = 0; i < n_leg_ge; ++i) {
+            int a = leg_ge[i];
+            float v;
+            if (a == override_a) {
+                v = override_z;
+            } else if (a == override_a2) {
+                v = override_z2;
+            } else {
+                int found_sh = -1;
+                for (int k = 0; k < n_shop_ov; ++k) {
+                    if (shop_ov_a[k] == a) { found_sh = k; break; }
+                }
+                if (found_sh >= 0) {
+                    v = shop_ov_z[found_sh];
+                } else {
+                    v = dot_tw(W->act_w + (size_t)a * (size_t)tw, latent_pi, tw) + W->act_b[a];
+                    double ea = g_act * ((double)W->act_w_l2[a] * lat_l2 + (double)W->act_b_abs[a]);
+                    if (ea > max_act_err) max_act_err = ea;
+                }
+            }
+            if (!std::isfinite(v)) { bad = true; break; }
+            val_ge[i] = v;
+        }
     }
 
     double anchor_err = 0.0;
-    if (!bad && hmove_anchor_flag != 0 && override_a2 >= 0) {
+    const bool do_jm_anc = (jmove_anchor_flag != 0 && override_a >= 0);
+    const bool do_hm_anc = (hmove_anchor_flag != 0 && override_a2 >= 0);
+    if (!bad && (do_jm_anc || do_hm_anc)) {
         float max_r = -INFINITY;
         int any_r = 0;
         for (int i = 0; i < n_leg_lt; ++i) {
@@ -535,9 +568,17 @@ extern "C" void eval_nonshop_exact_amx(
             if (!std::isfinite(lse_r)) {
                 bad = true;
             } else {
-                override_z2 += lse_r;
-                for (int i = 0; i < n_leg_ge; ++i) {
-                    if (leg_ge[i] == override_a2) val_ge[i] = override_z2;
+                if (do_jm_anc) {
+                    override_z += lse_r;
+                    for (int i = 0; i < n_leg_ge; ++i) {
+                        if (leg_ge[i] == override_a) val_ge[i] = override_z;
+                    }
+                }
+                if (do_hm_anc) {
+                    override_z2 += lse_r;
+                    for (int i = 0; i < n_leg_ge; ++i) {
+                        if (leg_ge[i] == override_a2) val_ge[i] = override_z2;
+                    }
                 }
                 anchor_err = max_act_err + max_slot_err + 8.0 * U32 * (std::fabs((double)lse_r) + 8.0);
             }
@@ -586,6 +627,7 @@ extern "C" void eval_nonshop_exact_amx(
                           + (double)W->max_act_b_abs
                           + max_menu_bias_all
                           + max_slot_raw_ub;
+    if (max_shop_ov_ub > max_raw_all_ub) max_raw_all_ub = max_shop_ov_ub;
     if (override_a >= 0) {
         if (!std::isfinite(override_z)) bad = true;
         double oz = std::fabs((double)override_z);
