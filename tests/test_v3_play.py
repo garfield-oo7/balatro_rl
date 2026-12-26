@@ -2,10 +2,12 @@
 
 The byte-for-byte equality with the old scripted-shop path (every rule off) was proved once, on 50 test deals, before
 that path left the tree: notes/decisions/v3/ao_cut/proof/. These tests keep the properties that proof rests on.
-Deal 1098540 (a test deal; never a v3 block)."""
+Deals 1098540 and 1098642 are test deals outside the v3 blocks."""
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -55,6 +57,229 @@ print(json.dumps({{"steps": r["rows"][0]["steps"], "calls": len(calls), "agent":
     assert got["steps"] == got["calls"] == got["agent"] == got["acted"] > 0
     assert got["arm"] == "V3" and got["ao_check"] == []
     assert not set(RULES) & set(got["local"]), sorted(set(RULES) & set(got["local"]))
+
+
+@pytest.fixture
+def model_zip(tmp_path, monkeypatch):
+    from sb3_contrib import MaskablePPO
+
+    monkeypatch.setattr(v3_play, "_MODEL_CACHE", {})
+    model = MaskablePPO("MlpPolicy", "CartPole-v1", n_steps=8, batch_size=8, device="cpu", seed=1)
+    path = tmp_path / "model.zip"
+    model.save(path)
+    return path, model
+
+
+def test_model_cache_reloads_replaced_weights_and_stays_bounded(model_zip):
+    path, model = model_zip
+    stamp = path.stat()
+    for i in range(5):
+        model.policy.action_net.bias.detach().fill_(i)
+        model.save(path)
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert path.stat().st_size == stamp.st_size
+        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        loaded, _ = v3_play._load_model_cached(str(path), model_sha256=sha)
+        assert loaded.policy.action_net.bias[0].item() == i
+        assert v3_play._load_model_cached(str(path), model_sha256=sha)[0] is loaded
+        assert len(v3_play._MODEL_CACHE) <= 2
+
+
+def test_no_digest_never_reuses_same_size_and_timestamp(model_zip):
+    path, model = model_zip
+    stamp = path.stat()
+    for i in (1, 2):
+        model.policy.action_net.bias.detach().fill_(i)
+        model.save(path)
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        assert path.stat().st_size == stamp.st_size
+        loaded, _ = v3_play._load_model_cached(str(path))
+        assert loaded.policy.action_net.bias[0].item() == i
+    path.write_bytes(bytes(stamp.st_size))
+    os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises(ValueError, match="zip"):
+        v3_play._load_model_cached(str(path))
+    assert not v3_play._MODEL_CACHE
+
+
+@pytest.mark.parametrize("patch_base", [False, True])
+def test_patched_load_bypasses_warm_cache(model_zip, monkeypatch, patch_base):
+    from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.base_class import BaseAlgorithm
+
+    path, replacement = model_zip
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    original, _ = v3_play._load_model_cached(str(path), model_sha256=sha)
+    calls = []
+
+    def load(cls, filename, device):
+        calls.append((filename, device))
+        return replacement
+
+    with monkeypatch.context() as patch:
+        patch.setattr(BaseAlgorithm if patch_base else MaskablePPO, "load", classmethod(load))
+        for _ in range(2):
+            assert v3_play._load_model_cached(str(path), model_sha256=sha)[0] is replacement
+    assert calls == [(str(path), "cpu")] * 2
+    assert v3_play._load_model_cached(str(path), model_sha256=sha)[0] is original
+
+
+def test_truncated_model_does_not_poison_cache(model_zip):
+    path, _ = model_zip
+    original = path.read_bytes()
+    original_sha = hashlib.sha256(original).hexdigest()
+    loaded, _ = v3_play._load_model_cached(str(path), model_sha256=original_sha)
+    path.write_bytes(original[:32])
+    with pytest.raises(SystemExit, match="sha256"):
+        v3_play._load_model_cached(str(path), model_sha256=original_sha)
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    with pytest.raises(ValueError) as err:
+        v3_play._load_model_cached(str(path), model_sha256=sha)
+    assert str(err.value) == f"Error: the file {path} wasn't a zip-file"
+    assert len(v3_play._MODEL_CACHE) == 1
+    path.write_bytes(original)
+    assert v3_play._load_model_cached(str(path), model_sha256=original_sha)[0] is loaded
+    assert v3_play._load_model_cached(str(path.with_suffix("")))[0].n_steps == 1
+
+
+def _empty_job(path, **options):
+    src = {"model": str(path), "flags": {"obs_version": "v3"}, "trained_obs_version": "v3", **options}
+    return v3_play.run_job(("stub", 0, 0), str(path.parent), "", src)
+
+
+def test_job_uses_hashed_snapshot_even_if_path_swaps_and_returns(model_zip, monkeypatch):
+    pytest.importorskip("balatro_native")
+    from stable_baselines3.common import base_class
+    import v3_eval_amx as amx
+
+    path, replacement = model_zip
+    original = path.read_bytes()
+    sha = hashlib.sha256(original).hexdigest()
+    replacement.policy.action_net.bias.detach().fill_(7)
+    load_zip = base_class.load_from_zip_file
+    calls = []
+
+    def swap(file, **kwargs):
+        calls.append(file)
+        assert not file.writable()
+        replacement.save(path)
+        try:
+            return load_zip(file, **kwargs)
+        finally:
+            path.write_bytes(original)
+
+    monkeypatch.setattr(base_class, "load_from_zip_file", swap)
+    monkeypatch.setattr(amx, "can_use_eval_amx", lambda model: True)
+    monkeypatch.setattr(amx, "AMXEvalActor", lambda model, fast_amx: SimpleNamespace(model=model, fast=fast_amx))
+    for fast in (False, True):
+        result = _empty_job(path, fast_amx=fast)
+        assert result["identity"]["model_sha256"] == sha
+        model, actor = v3_play._load_model_cached(str(path), fast, sha)
+        assert model.policy.action_net.bias[0].item() == 0
+        assert actor.model is model and actor.fast is fast
+        assert _empty_job(path, fast_amx=fast)["rows"] == []
+        model.policy.sell_rule = "mass"
+        with pytest.raises(SystemExit) as err:
+            _empty_job(path, fast_amx=fast)
+        assert str(err.value) == f"stub V3 {path}: arm V3 plays the network's own choices; this policy has sell_rule 'mass'"
+    assert len(calls) == 2
+
+
+def test_job_refuses_mismatched_digest_before_cache_or_checkpoint(model_zip):
+    pytest.importorskip("balatro_native")
+    path, _ = model_zip
+    with pytest.raises(SystemExit, match="sha256"):
+        _empty_job(path, model_sha256="0" * 64)
+    assert not v3_play._MODEL_CACHE and not (path.parent / "stub_V3.jsonl").exists()
+
+
+def test_worker_checks_parent_pin_before_loading(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    pytest.importorskip("balatro_native")
+    import v3_eval
+
+    path = tmp_path / "model.zip"
+    path.write_bytes(b"new weights")
+    spec = dict(name="stub", arm="V3", model=str(path), model_sha256=hashlib.sha256(b"old weights").hexdigest(),
+                manifest_sha256="0" * 64, trained_obs_version="v3", training_module_sha256s=[],
+                flags={"obs_version": "v3"})
+    monkeypatch.setattr(v3_eval, "ProcessPoolExecutor", lambda *a, **kw: nullcontext(SimpleNamespace(map=map)))
+    monkeypatch.setattr(v3_play, "_load_model_cached", lambda *a, **kw: pytest.fail("loaded unpinned weights"))
+
+    with pytest.raises(SystemExit, match="model sha256 differs"):
+        v3_eval.play([spec], "V3_DEV", 1, tmp_path / "out", workers=1)
+    assert not (tmp_path / "out" / "ckpt").exists()
+
+
+def test_eval_cli_summary_and_missing_options_never_load_models(monkeypatch, capsys):
+    import v3_eval
+
+    monkeypatch.setattr(v3_play, "_load_model_cached", lambda *a, **kw: pytest.fail("unexpected model load"))
+    summaries = []
+    monkeypatch.setattr(v3_eval, "summary_only", summaries.append)
+    v3_eval.main(["--summary-only", "existing"])
+    assert summaries == [Path("existing")]
+    with pytest.raises(SystemExit) as err:
+        v3_eval.main([])
+    assert err.value.code == 2
+    assert "--models, --block and --out are required (or --summary-only OUT)" in capsys.readouterr().err
+
+
+def test_scripted_model_never_enters_cache(tmp_path, monkeypatch):
+    pytest.importorskip("balatro_native")
+    from test_v3_eval import shop_head_copy
+
+    monkeypatch.setattr(v3_play, "_MODEL_CACHE", {})
+    path = shop_head_copy(tmp_path, "sellrule_s1", "mass")
+    with pytest.raises(SystemExit) as err:
+        _empty_job(path)
+    assert str(err.value) == f"stub V3 {path}: arm V3 plays the network's own choices; this policy has sell_rule 'mass'"
+    assert not v3_play._MODEL_CACHE
+
+
+def test_inference_load_preserves_driver_and_game(monkeypatch):
+    pytest.importorskip("balatro_native")
+    import numpy as np
+    from sb3_contrib import MaskablePPO
+    import unit6_support as u
+
+    def policy_hash(model):
+        digest = hashlib.sha256()
+        for name, tensor in sorted(model.policy.state_dict().items()):
+            digest.update(name.encode())
+            digest.update(tensor.detach().cpu().numpy().tobytes())
+        return digest.digest()
+
+    def array_bytes(value):
+        if isinstance(value, dict):
+            return sum(map(array_bytes, value.values()))
+        return value.nbytes if isinstance(value, np.ndarray) else 0
+
+    monkeypatch.setattr(v3_play, "_MODEL_CACHE", {})
+    full = u.driver()
+    path = str(u.DRIVER)
+    src = {"model": path, "flags": u.scoring_flags(), "trained_obs_version": "v3"}
+    job = (("unit6drv_s1", 1, 1098642), None, "", src)
+    with monkeypatch.context() as patch:
+        patch.setattr(MaskablePPO, "load", staticmethod(lambda path, device: full))
+        reference = v3_play.run_job(*job)
+    actual = v3_play.run_job(*job)
+    for result in (actual, reference):
+        result.pop("seconds")
+    assert json.dumps(actual, sort_keys=True) == json.dumps(reference, sort_keys=True)
+
+    sha = actual["identity"]["model_sha256"]
+    model, _ = v3_play._load_model_cached(path, model_sha256=sha)
+    assert model.n_steps == 1 and model.n_envs == full.n_envs
+    slim_bytes = array_bytes(vars(model.rollout_buffer))
+    full_bytes = array_bytes(vars(full.rollout_buffer))
+    assert 0 < slim_bytes * full.n_steps == full_bytes
+    if full.n_steps >= 100:  # BALATRO_DRIVER_MODEL can also name a short test fixture.
+        assert slim_bytes <= full_bytes / 100
+    assert type(model.policy) is type(full.policy)
+    for attr in ("observation_space", "action_space", "policy_kwargs", "device"):
+        assert getattr(model, attr) == getattr(full, attr)
+    assert policy_hash(model) == policy_hash(full)
 
 
 def _card(kind: str) -> SimpleNamespace:

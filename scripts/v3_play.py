@@ -20,6 +20,8 @@ unchanged (proof: notes/decisions/v3/ao_cut/proof/):
 from __future__ import annotations
 
 import hashlib
+import inspect
+import io
 import json
 import time
 from pathlib import Path
@@ -454,7 +456,21 @@ def manifest_obs_version(model_path: str, root: Path | None = None) -> str:
     return seen.pop()
 
 
-def identity(model_path: str, flags: dict, trained: str, joker_order: bool = True) -> dict:
+class _ModelZip(io.BufferedReader):
+    """Hash the archive once and give SB3 a read-only stream over the same bytes."""
+
+    def __init__(self, path: Path):
+        data = path.read_bytes()
+        self.sha256 = hashlib.sha256(data).hexdigest()
+        self.path = path
+        super().__init__(io.BytesIO(data))
+
+    def __str__(self) -> str:
+        return str(self.path)
+
+
+def identity(model_path: str, flags: dict, trained: str, joker_order: bool = True, *,
+             snapshot: _ModelZip | None = None) -> dict:
     """What a cached game depends on besides its deal and the thresholds: the model's sha256, the native engine block,
     the env flags, the crate's bell guard, the scoring code's sha256s (`native_eval.code_pins`), the joker-order
     check's setting and configuration, the mechanics row's version, the blind recorder's configuration and the obs
@@ -465,7 +481,9 @@ def identity(model_path: str, flags: dict, trained: str, joker_order: bool = Tru
     import native_eval as ne
     import public_view as pv
     import v3_eval as ve
-    return {"model_sha256": hashlib.sha256((ROOT / model_path).read_bytes()).hexdigest(),
+    if snapshot is None:
+        snapshot = _ModelZip(ROOT / model_path)
+    return {"model_sha256": snapshot.sha256,
             "engine": ne.engine_block(), "flags": dict(sorted(flags.items())),
             "bell_guard": int(bn.BELL_GUARD_VERSION), "code": ne.code_pins(),
             "joker_order": {"on": bool(joker_order), **joc.config()}, "mech": {"version": ve.MECH_VERSION},
@@ -508,33 +526,44 @@ def cached_games(path: Path, ident: dict, fast_amx: bool = False) -> dict[int, d
     return done
 
 
-_MODEL_CACHE: dict[tuple[str, int, int, bool], tuple] = {}
+_MODEL_CACHE: dict[tuple[str, str, bool], tuple] = {}
 
 
-def _load_model_cached(model_path: str, fast_amx: bool = False):
-    """Load `(model, AMXEvalActor | None)` with a small process-local cache when `MaskablePPO.load` is unpatched."""
+def _load_model_cached(model_path: str, fast_amx: bool = False, model_sha256: str | None = None, *,
+                       snapshot: _ModelZip | None = None, where: str | None = None):
+    """Return an inference-only (model, actor) pair. Never resume training from this one-step buffer."""
     from sb3_contrib import MaskablePPO
+    from stable_baselines3.common.base_class import BaseAlgorithm
     import v3_eval_amx as eval_amx
 
-    full = (ROOT / model_path).resolve()
-    unpatched = isinstance(MaskablePPO.__dict__.get("load"), classmethod)
+    # MaskablePPO inherits load. A replacement on BaseAlgorithm also changes the inherited descriptor.
+    loader = inspect.getattr_static(MaskablePPO, "load")
+    unpatched = (isinstance(loader, classmethod) and loader is vars(BaseAlgorithm).get("load")
+                 and inspect.isfunction(loader.__func__)
+                 and inspect.getfile(loader.__func__) == inspect.getfile(BaseAlgorithm))
+    path = ROOT / model_path
     key = None
-    if unpatched:
-        try:
-            st = full.stat()
-            key = (str(full), st.st_mtime_ns, st.st_size, bool(fast_amx))
-            cached = _MODEL_CACHE.get(key)
-            if cached is not None:
-                return cached
-        except OSError:
-            key = None
-    model = MaskablePPO.load(str(ROOT / model_path), device="cpu")
+    if not unpatched:
+        model = MaskablePPO.load(str(path), device="cpu")
+    elif model_sha256 is None:
+        model = MaskablePPO.load(str(path), device="cpu", n_steps=1)
+    else:
+        if snapshot is None:
+            snapshot = _ModelZip(path)
+        if snapshot.sha256 != model_sha256:
+            raise SystemExit(f"{where or model_path}: model sha256 differs from the expected digest")
+        key = (str(path.resolve()), model_sha256, bool(fast_amx))
+        if key in _MODEL_CACHE:
+            return _MODEL_CACHE[key]
+        model = MaskablePPO.load(snapshot, device="cpu", n_steps=1)
+    refuse_scripted_policy(model, where or model_path)
     actor = eval_amx.AMXEvalActor(model, fast_amx=bool(fast_amx)) if eval_amx.can_use_eval_amx(model) else None
+    pair = (model, actor)
     if key is not None:
         if len(_MODEL_CACHE) >= 2:
             _MODEL_CACHE.clear()
-        _MODEL_CACHE[key] = (model, actor)
-    return model, actor
+        _MODEL_CACHE[key] = pair
+    return pair
 
 
 def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
@@ -549,14 +578,18 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
     joker_order = bool(source.get("joker_order", True))
     batch_size = max(1, int(source.get("batch_size", 1)))
     fast_amx = bool(source.get("fast_amx", False))
-    ident = identity(model_path, flags, source["trained_obs_version"], joker_order)
+    where = f"{agent} {ARM} {model_path}"
     path = None if not ckpt else Path(ckpt) / f"{agent}_{ARM}{tag}.jsonl"
     done: dict[int, dict] = {}
-    if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        done = cached_games(path, ident, fast_amx=fast_amx)
-    model, actor = _load_model_cached(model_path, fast_amx=fast_amx)
-    refuse_scripted_policy(model, f"{agent} {ARM} {model_path}")
+    with _ModelZip(ROOT / model_path) as snapshot:
+        if source.get("model_sha256", snapshot.sha256) != snapshot.sha256:
+            raise SystemExit(f"{where}: model sha256 differs from the expected digest")
+        ident = identity(model_path, flags, source["trained_obs_version"], joker_order, snapshot=snapshot)
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            done = cached_games(path, ident, fast_amx=fast_amx)
+        model, actor = _load_model_cached(model_path, fast_amx, ident["model_sha256"], snapshot=snapshot, where=where)
+    refuse_scripted_policy(model, where)
     seeds = list(range(offset, offset + n))
     remaining = [s for s in seeds if s not in done]
     t0 = time.perf_counter()
