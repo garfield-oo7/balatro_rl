@@ -42,6 +42,8 @@ pub mod public;
 pub mod joker_moves;
 // arm T: two-step Tarot / Spectral targeting (`--tarot-steps`, gated on `EnvConfig::tarot_steps`)
 pub mod tarot_steps;
+// MoveCard: network-learned hand card reordering (`--hand-moves`, gated on `EnvConfig::hand_moves`)
+pub mod hand_moves;
 // Pillar 1+: zero-mutation MiniCard + bitmask poker-hand evaluator (and compiled fast scorer)
 pub mod fast_scorer;
 

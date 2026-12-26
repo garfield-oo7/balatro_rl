@@ -345,6 +345,16 @@ struct ActorWeights {
 
     // Two-step tarot/spectral targeting (--tarot-steps)
     int          has_tarot_steps;
+
+    // Hand move head (--hand-moves, optional: has_hmove_head == 0 leaves everything as before)
+    int          has_hmove_head;
+    const float* hmove_row_w;    // (hw, 99)
+    const float* hmove_row_b;    // (hw,)
+    const float* hmove_ctx_w;    // (hw, tw)
+    const float* hmove_mid_w;    // (hw, hw)
+    const float* hmove_mid_b;    // (hw,)
+    const float* hmove_out_w;    // (hw,)
+    float        hmove_out_b;
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -358,6 +368,10 @@ static constexpr int MOVE_JOKERS_N = 16;
 static constexpr int MOVE_REFS_N = 32;
 static constexpr int MOVE_REFS_W = 5;
 static constexpr int MOVE_ROW_IN_W = 83;
+static constexpr int HMOVE_SLOTS_N = 32;
+static constexpr int HMOVE_REFS_N = 32;
+static constexpr int HMOVE_REFS_W = 5;
+static constexpr int HMOVE_ROW_IN_W = 99;
 
 static inline float32x4_t softsign_vec(float32x4_t x) {
     // Exact IEEE-754 float32 softsign: x / (1 + |x|). Propagates NaN -> NaN and +-Inf -> NaN.
@@ -798,6 +812,8 @@ struct BufferSlabsC {
     uint64_t move_jokers_base; int64_t move_jokers_step;
     uint64_t move_refs_base;   int64_t move_refs_step;
     uint64_t tarot_pending_base; int64_t tarot_pending_step;
+    uint64_t hand_pending_base; int64_t hand_pending_step;
+    uint64_t hmove_refs_base;  int64_t hmove_refs_step;
 };
 
 // Returns 0, or AMX_NONFINITE when a legal logit, a value or the softmax normaliser is not finite (the actions of such
@@ -856,6 +872,8 @@ static int rollout_forward_amx_chunk(
     const float* __restrict__ move_jokers, // (B, 16, 15) or nullptr if !has_move_head
     const float* __restrict__ move_refs,   // (B, 32, 5) or nullptr if !has_move_head
     const float* __restrict__ tarot_pending, // (B, 8) or nullptr if !has_tarot_steps
+    const float* __restrict__ hand_pending,  // (B, 16) or nullptr if !has_hmove_head
+    const float* __restrict__ hmove_refs,    // (B, 32, 5) or nullptr if !has_hmove_head
     const uint8_t* __restrict__ masks,     // (B, 2304)
     const float* __restrict__ u_rand,      // (B,)
     int use_gcd,
@@ -877,7 +895,9 @@ static int rollout_forward_amx_chunk(
     const bool tarot_on = (W->has_tarot_steps != 0);
     for (int b = 0; b < B; ++b) {
         uint8_t is_tarot_sub = (tarot_on && tarot_pending != nullptr && tarot_pending[(size_t)b * 8] > 0.5f) ? 1 : 0;
-        uint8_t is_mv_sub = (!is_tarot_sub && W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
+        uint8_t is_jm_sub = (W->has_move_head && pending_obs != nullptr && pending_obs[(size_t)b * 16] <= 0.5f) ? 1 : 0;
+        uint8_t is_hm_sub = (W->has_hmove_head && hand_pending != nullptr && hand_pending[(size_t)b * 16] <= 0.5f) ? 1 : 0;
+        uint8_t is_mv_sub = (!is_tarot_sub && (is_jm_sub || is_hm_sub)) ? 1 : 0;
         substep_mask[b] = is_mv_sub;
         const float* g = global_obs + (size_t)b * 235;
         uint8_t is_sh = (is_tarot_sub || (!is_mv_sub && (g[3] > 0.5f || g[4] > 0.5f))) ? 1 : 0;
@@ -1690,7 +1710,16 @@ static int rollout_forward_amx_chunk(
         }
     }
 
-    // 5b. Move head (--joker-moves): runs after shop_head / -1e8 fill, overwrites move_refs action indices.
+    // 5b. Move heads (--joker-moves / --hand-moves): fill -1e8 on move sub-steps, then overwrite move/hmove indices.
+    if (W->has_move_head || W->has_hmove_head) {
+        for (int b = 0; b < B; ++b) {
+            if (substep_mask[b]) {
+                float* lg = out_logits + (size_t)b * A_DIM;
+                float32x4_t vneg = vdupq_n_f32(-1e8f);
+                for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
+            }
+        }
+    }
     if (W->has_move_head && move_jokers != nullptr && move_refs != nullptr) {
         alignas(64) float xm[MOVE_REFS_N * MOVE_ROW_IN_W];
         alignas(64) float ctx_m[MAX_HEAD_W];
@@ -1700,10 +1729,6 @@ static int rollout_forward_amx_chunk(
         int act_m[MOVE_REFS_N];
         for (int b = 0; b < B; ++b) {
             float* lg = out_logits + (size_t)b * A_DIM;
-            if (substep_mask[b]) {
-                float32x4_t vneg = vdupq_n_f32(-1e8f);
-                for (int a = 0; a < A_DIM; a += 4) vst1q_f32(lg + a, vneg);
-            }
             const float* refs = move_refs + (size_t)b * MOVE_REFS_N * MOVE_REFS_W;
             const float* mj = move_jokers + (size_t)b * MOVE_JOKERS_N * 15;
             int nm = 0;
@@ -1768,6 +1793,77 @@ static int rollout_forward_amx_chunk(
             const float mob = W->move_out_b;
             for (int r = 0; r < nm; ++r) {
                 lg[act_m[r]] = z_m[r] + mob;
+            }
+        }
+    }
+    if (W->has_hmove_head && shop_cards != nullptr && hmove_refs != nullptr) {
+        alignas(64) float xhm[HMOVE_REFS_N * HMOVE_ROW_IN_W];
+        alignas(64) float ctx_hm[MAX_HEAD_W];
+        alignas(64) float h1_hm[HMOVE_REFS_N * MAX_HEAD_W];
+        alignas(64) float h2_hm[HMOVE_REFS_N * MAX_HEAD_W];
+        alignas(64) float z_hm[HMOVE_REFS_N];
+        int act_hm[HMOVE_REFS_N];
+        for (int b = 0; b < B; ++b) {
+            float* lg = out_logits + (size_t)b * A_DIM;
+            const float* refs = hmove_refs + (size_t)b * HMOVE_REFS_N * HMOVE_REFS_W;
+            const float* sc = shop_cards + (size_t)b * HMOVE_SLOTS_N * 15;
+            int nhm = 0;
+            for (int r = 0; r < HMOVE_REFS_N; ++r) {
+                const float* rr = refs + r * HMOVE_REFS_W;
+                if (rr[0] <= 0.5f) continue;
+                int kind = (int)std::lrintf(rr[0]);
+                int a_idx = (int)std::lrintf(rr[1]);
+                int fr = (int)std::lrintf(rr[2]);
+                int to = (int)std::lrintf(rr[3]);
+                float is_undo = (float)std::lrintf(rr[4]);
+                float* dst = xhm + nhm * HMOVE_ROW_IN_W;
+                std::memset(dst, 0, HMOVE_ROW_IN_W * sizeof(float));
+                int kc = std::min(std::max(kind - 1, 0), 2);
+                dst[kc] = 1.0f;
+                int fr_ok = (fr >= 1 && fr <= HMOVE_SLOTS_N) ? 1 : 0;
+                int to_ok = (to >= 1 && to <= HMOVE_SLOTS_N) ? 1 : 0;
+                if (fr_ok) {
+                    const float* frow = sc + (fr - 1) * 15;
+                    std::memcpy(dst + 3, frow, 15 * sizeof(float));
+                    dst[18 + (fr - 1)] = 1.0f;
+                }
+                if (to_ok) {
+                    const float* trow = sc + (to - 1) * 15;
+                    std::memcpy(dst + 50, trow, 15 * sizeof(float));
+                    dst[65 + (to - 1)] = 1.0f;
+                }
+                dst[97] = is_undo;
+                dst[98] = (kind == 3 && fr_ok && to_ok) ? ((float)(to - fr) / (float)HMOVE_SLOTS_N) : 0.0f;
+                act_hm[nhm] = a_idx;
+                ++nhm;
+            }
+            if (nhm == 0) continue;
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, hw, tw, 1.0f,
+                        W->hmove_ctx_w, tw, out_latent_pi + (size_t)b * (size_t)tw, 1, 0.0f, ctx_hm, 1);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nhm, hw, HMOVE_ROW_IN_W, 1.0f,
+                        xhm, HMOVE_ROW_IN_W, W->hmove_row_w, HMOVE_ROW_IN_W, 0.0f, h1_hm, hw);
+            for (int r = 0; r < nhm; ++r) {
+                float* hr = h1_hm + (size_t)r * (size_t)hw;
+                for (int j = 0; j < hw; j += 4) {
+                    float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->hmove_row_b + j), vld1q_f32(ctx_hm + j)));
+                    vst1q_f32(hr + j, v);
+                }
+            }
+            int nhw = nhm * hw;
+            vvtanhf(h1_hm, h1_hm, &nhw);
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, nhm, hw, hw, 1.0f,
+                        h1_hm, hw, W->hmove_mid_w, hw, 0.0f, h2_hm, hw);
+            for (int r = 0; r < nhm; ++r) {
+                float* hr = h2_hm + (size_t)r * (size_t)hw;
+                for (int j = 0; j < hw; j += 4) {
+                    vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(W->hmove_mid_b + j)));
+                }
+            }
+            vvtanhf(h2_hm, h2_hm, &nhw);
+            cblas_sgemv(CblasRowMajor, CblasNoTrans, nhm, hw, 1.0f, h2_hm, hw, W->hmove_out_w, 1, 0.0f, z_hm, 1);
+            const float hmob = W->hmove_out_b;
+            for (int r = 0; r < nhm; ++r) {
+                lg[act_hm[r]] = z_hm[r] + hmob;
             }
         }
     }
@@ -1853,6 +1949,8 @@ extern "C" int rollout_forward_amx(
     const float* __restrict__ move_jokers,
     const float* __restrict__ move_refs,
     const float* __restrict__ tarot_pending,
+    const float* __restrict__ hand_pending,
+    const float* __restrict__ hmove_refs,
     const uint8_t* __restrict__ masks,
     const float* __restrict__ u_rand,
     int use_gcd,
@@ -1892,6 +1990,8 @@ extern "C" int rollout_forward_amx(
             move_jokers ? (move_jokers + (size_t)off * MOVE_JOKERS_N * 15) : nullptr,
             move_refs ? (move_refs + (size_t)off * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
             tarot_pending ? (tarot_pending + (size_t)off * 8) : nullptr,
+            hand_pending ? (hand_pending + (size_t)off * 16) : nullptr,
+            hmove_refs ? (hmove_refs + (size_t)off * HMOVE_REFS_N * HMOVE_REFS_W) : nullptr,
             masks + (size_t)off * A_DIM,
             u_rand + off,
             use_gcd,
@@ -2142,6 +2242,8 @@ extern "C" int rollout_forward_amx_from_slabs_range(
     const float* mj = S->move_jokers_base ? reinterpret_cast<const float*>(S->move_jokers_base + (uint64_t)(p * S->move_jokers_step)) : nullptr;
     const float* mr = S->move_refs_base ? reinterpret_cast<const float*>(S->move_refs_base + (uint64_t)(p * S->move_refs_step)) : nullptr;
     const float* tp = S->tarot_pending_base ? reinterpret_cast<const float*>(S->tarot_pending_base + (uint64_t)(p * S->tarot_pending_step)) : nullptr;
+    const float* hp = S->hand_pending_base ? reinterpret_cast<const float*>(S->hand_pending_base + (uint64_t)(p * S->hand_pending_step)) : nullptr;
+    const float* hmr = S->hmove_refs_base ? reinterpret_cast<const float*>(S->hmove_refs_base + (uint64_t)(p * S->hmove_refs_step)) : nullptr;
 
     for (int off = 0; off < env_count; off += MAX_CHUNK) {
         int cb = std::min(MAX_CHUNK, env_count - off);
@@ -2172,6 +2274,8 @@ extern "C" int rollout_forward_amx_from_slabs_range(
             mj ? (mj + (size_t)goff * MOVE_JOKERS_N * 15) : nullptr,
             mr ? (mr + (size_t)goff * MOVE_REFS_N * MOVE_REFS_W) : nullptr,
             tp ? (tp + (size_t)goff * 8) : nullptr,
+            hp ? (hp + (size_t)goff * 16) : nullptr,
+            hmr ? (hmr + (size_t)goff * HMOVE_REFS_N * HMOVE_REFS_W) : nullptr,
             mk + (size_t)goff * A_DIM,
             u_rand + off,
             use_gcd,

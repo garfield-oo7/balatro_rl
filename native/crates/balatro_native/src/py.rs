@@ -146,6 +146,12 @@ pub(crate) fn obs_dict<'py>(py: Python<'py>, o: &Obs) -> PyResult<Bound<'py, PyD
     if let Some(v) = &o.tarot_pending {
         d.set_item("tarot_pending", f32_bytes(py, v))?;
     }
+    if let Some(v) = &o.hand_pending {
+        d.set_item("hand_pending", f32_bytes(py, v))?;
+    }
+    if let Some(v) = &o.hmove_refs {
+        d.set_item("hmove_refs", f32_bytes(py, v))?;
+    }
     Ok(d)
 }
 
@@ -314,7 +320,7 @@ pub struct PyNativeEnv {
 #[pymethods]
 impl PyNativeEnv {
     #[new]
-    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false))]
+    #[pyo3(signature = (seed_prefix="EVAL", actions=500, max_steps=600, honest_menu=true, discard_menu=false, discard_draws=6, rng_seed=None, shop_actions=false, shop_cap=None, shop_swaps=false, obs_version="v1", reward_mode="legacy", shop_visit_cap=None, hand_cap=8, joker_moves=false, tarot_steps=false, hand_moves=false))]
     #[allow(clippy::too_many_arguments)]
     fn new(
         seed_prefix: &str,
@@ -333,6 +339,7 @@ impl PyNativeEnv {
         hand_cap: usize,
         joker_moves: bool,
         tarot_steps: bool,
+        hand_moves: bool,
     ) -> PyResult<Self> {
         if !honest_menu {
             return Err(PyValueError::new_err("only honest_menu=True (run07/run10) is ported"));
@@ -355,6 +362,7 @@ impl PyNativeEnv {
             hand_cap,
             joker_moves,
             tarot_steps,
+            hand_moves,
         };
         cfg.check().map_err(PyValueError::new_err)?;
         let base = make_base(seed_prefix, max_steps, rng_seed);
@@ -416,6 +424,11 @@ impl PyNativeEnv {
     #[getter]
     fn tarot_steps(&self) -> bool {
         self.inner.cfg.tarot_steps
+    }
+
+    #[getter]
+    fn hand_moves(&self) -> bool {
+        self.inner.cfg.hand_moves
     }
 
     /// Resolve action `a` before stepping into `Some((t, e, cards))` for committing actions or `None` for non-committing substeps.
@@ -704,11 +717,17 @@ fn v3_tarot_shapes() -> usize {
     crate::types::TAROT_PENDING_DIM
 }
 
+/// `--hand-moves` shapes (`types.rs`): `(hand_pending_dim, hmove_refs_shape)`.
+#[pyfunction]
+fn v3_hand_move_shapes() -> (usize, (usize, usize)) {
+    (crate::types::HAND_PENDING_DIM, (crate::types::HMOVE_REF_ROWS, crate::types::HMOVE_REF_WIDTH))
+}
+
 /// The base layer's Rust extension.
 #[pymodule]
 mod _native {
     #[pymodule_export]
-    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_move_shapes, v3_shapes, v3_tarot_shapes, v31_hand_shapes};
+    use super::{FaceDownOutsideGate, IllegalActionError, NotPortedError, PyNativeBase, PyNativeEnv, UnsupportedError, _np_choices, v3_hand_move_shapes, v3_move_shapes, v3_shapes, v3_tarot_shapes, v31_hand_shapes};
     // shop09: piece-level obs v2 probes (tests/test_shop09_native.py)
     #[pymodule_export]
     use super::_v2_pieces;
