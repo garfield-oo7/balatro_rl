@@ -25,15 +25,12 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-import balatro_native._native as ext
-import v3_buffer
-import v3_train
+if __name__ != "__main__":
+    import v3_buffer
 
 
 def fingerprint(buf: v3_buffer.V3RolloutBuffer) -> dict[str, str]:
@@ -42,6 +39,10 @@ def fingerprint(buf: v3_buffer.V3RolloutBuffer) -> dict[str, str]:
 
 
 def replay_workload(bench_dir: Path, kind: str, threads: int) -> tuple[int, float]:
+    import numpy as np
+    import v3_buffer
+    import v3_train
+
     inp_path = bench_dir / f"inputs_{kind}.json"
     raw_path = bench_dir / f"raw_{kind}.sha256"
     exp = json.loads(inp_path.read_bytes())
@@ -108,6 +109,8 @@ def main() -> None:
     ap.add_argument("--kinds", default="0,100m,stress", help="Comma-separated workloads (default: 0,100m,stress)")
     ap.add_argument("--threads", type=int, default=4, help="Rust worker threads (default: 4)")
     args = ap.parse_args()
+
+    import balatro_native._native as ext
 
     print(f"balatro_native._native: {ext.__file__}", flush=True)
     total_steps = 0
