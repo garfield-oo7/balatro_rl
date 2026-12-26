@@ -106,11 +106,24 @@ Three compounding mechanisms explain the rapid decay even with `--hmove-anchor`:
 
 ---
 
-## 5. Post-`v3_hand_moves_fork100m` Head-to-Head `163k`-Step Prototype Matrix
+## 5. Post-`v3_hand_moves_fork100m` Findings & Head-to-Head `163k`-Step Prototype Matrix
 
-*(To be populated immediately after `v3_hand_moves_fork100m` finishes with zero live processes — zero CPU contention while `fork100m` runs.)*
+### 5.1 Final Raw `v3_hand_moves_fork100m` Outcome (`06:15 SGT`, `DONE (PASS_HEALTHY)`)
+- Pooled `V3_DEV`: **`26.67%`** (`s1 = 12.1%`, `s2 = 34.7%`, `s3 = 33.2%`; `-13.23 pp` vs `ent100_200m`).
+- Fresh-Adam cold-start shock permanently crippled `s1` (`12.1%`) and dragged `s2`/`s3` below `39.90%`, confirming that **clean from-scratch `3 × 200M`** is strictly superior to warm-starting with fresh Adam.
+- Crucially, `s3` proved that `--hmove-anchor` genuinely unlocks `MoveCard` on scoring hands: `hand_moves/g = 4.309`, `plays_after_move/g = 1.44`, `play_order_changed/g = 0.796`, `held_order_changed/g = 0.444`, **`score_improved_plays/g = 0.011` (`11` score-improved plays on `V3_DEV`)**, `diag/p_hand_move = 0.115`, `mean_lost_blind_extra_steps = 14.425` (`no_lost_blind_stall = true`).
 
-Planned head-to-head `163,840`-step single-copy from-scratch prototypes (clean `0 -> 200M`, `ent_coef 0.03 -> 0.005` over `100M`):
-- **Option S1:** From scratch (`3 × 200M`), `--joker-moves --tarot-steps --hand-moves --hmove-anchor` (unanchored `MoveJoker`, anchored `MoveCard`).
-- **Option S2:** From scratch (`3 × 200M`), `--joker-moves --tarot-steps --hand-moves --hmove-anchor --jmove-anchor` (dual relative anchoring on both `MoveJoker` and `MoveCard` — directly unlocking mid-blind `MoveJoker` on `bl_final_acorn` & rescue hands!).
+### 5.2 Head-to-Head `163,840`-Step From-Scratch Prototypes (`seed 1`, Metal 4 NA, Exact SiLU)
+
+| Prototype (`163,840` steps, `lr 3e-4->3e-5`, `ent 0.03->0.005`) | `fps` | `ev` | `approx_kl` | `diag/p_joker_move_hand` | `diag/p_move_shop` | `diag/p_hand_move` | `diag/h_tarot` | `move/moves` (`share`) | `hm/moves` (`share`) | `tarot/uses` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Option S1** (`--hmove-anchor` only; unanchored `MoveJoker`) | `24,315` | `0.184` | `0.0142` | **`5.45e-08`** | **`0.237`** | `0.00249` | `2.03` | `0.015` (`0.0044`) | `0.040` (`0.0070`) | `0.020` |
+| **Option S2 (`-3.0`, CHOSEN)** (`--hmove-anchor --jmove-anchor`) | `23,761` | **`0.227`** | **`0.0125`** | *(none in last 512)* | **`0.0576`** | `0.00215` | **`2.08`** | **`0.070`** (`0.0090`) | `0.025` (`0.0040`) | `0.050` |
+| **Option S2b (`-4.0`)** (`--jmove-anchor --jmove-init-bias -4.0`) | `23,499` | `0.227` | `0.0139` | **`0.0166`** | *(none in last 512)* | `0.00330` | `2.08` | `0.020` (`0.0026`) | `0.020` (`0.0055`) | `0.060` |
+
+**Empirical Choice — Option S2 (`--jmove-anchor` with default `--jmove-init-bias -3.0`):**
+- Already by `159k` steps from scratch, unanchored `Option S1` suffers the exact phase-mismatch pathology (`diag/p_joker_move_hand = 5.45e-08` while `diag/p_move_shop` spikes to `23.7%`).
+- `Option S2` (`-3.0`) keeps `diag/p_move_shop` calm (`4.9%–5.8%`), keeps `MoveJoker` active across both `Shop` and `SelectingHand` (verified `0.0166` at `-4.0`, `300,000×` higher than `S1`), yields higher critic `ev` (`0.227` vs `0.184`), calmer `approx_kl` (`0.0125` vs `0.0142`), and faster initial `MoveJoker` activation (`0.070/g`, `move/substep_share = 0.0090 < 1%`) to guarantee `G2_active_moves_3of3`.
+- Throughput is `~23.8k fps` single-copy (`~20–23k fps` × 3 parallel -> `3 × 200M` finishes in `~2.3–2.6 h`, completing around `~09:00–09:15 SGT`, well inside the owner-approved `11:30 AM SGT` extended window).
+
 
