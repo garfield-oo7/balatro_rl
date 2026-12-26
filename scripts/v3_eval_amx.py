@@ -143,7 +143,7 @@ def _load_eval_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p,
-            ctypes.c_int, ctypes.c_float,
+            ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.eval_nonshop_exact_amx.restype = None
@@ -249,6 +249,16 @@ def can_use_eval_amx(model: Any) -> bool:
     if getattr(pol, "tarot_steps", False):
         if "tarot_pending" not in sp or tuple(sp["tarot_pending"].shape) != (8,):
             return False
+    if getattr(pol, "hand_moves", False):
+        if (
+            "hand_pending" not in sp or tuple(sp["hand_pending"].shape) != (16,)
+            or "hmove_refs" not in sp or tuple(sp["hmove_refs"].shape) != (32, 5)
+            or not (isinstance(pol.hmove_row, nn.Linear) and pol.hmove_row.in_features == 99 and pol.hmove_row.out_features == hw)
+            or not (isinstance(pol.hmove_ctx, nn.Linear) and pol.hmove_ctx.in_features == tw and pol.hmove_ctx.out_features == hw and pol.hmove_ctx.bias is None)
+            or not (isinstance(pol.hmove_mid, nn.Linear) and pol.hmove_mid.in_features == hw and pol.hmove_mid.out_features == hw)
+            or not (isinstance(pol.hmove_out, nn.Linear) and pol.hmove_out.in_features == hw and pol.hmove_out.out_features == 1)
+        ):
+            return False
     return True
 
 
@@ -265,6 +275,7 @@ class AMXEvalActor:
         self.pol.set_training_mode(False)
         self.joker_moves = bool(getattr(self.pol, "joker_moves", False))
         self.tarot_steps = bool(getattr(self.pol, "tarot_steps", False))
+        self.hand_moves = bool(getattr(self.pol, "hand_moves", False))
         self.lib = lib
         self.tie_margin = float(tie_margin)
         self.fast_amx = bool(fast_amx)
@@ -495,15 +506,41 @@ class AMXEvalActor:
         return am, zm
 
     @th.no_grad()
+    def _score_hmove_exact(self, obs: dict[str, np.ndarray], latent_pi: th.Tensor) -> tuple[th.Tensor, th.Tensor]:
+        """Exact B=1 PyTorch hand_move_head logits for populated `hmove_refs` rows: returns `(a_idx, z)`."""
+        pol = self.pol
+        sub_obs = {
+            "hmove_refs": th.from_numpy(obs["hmove_refs"]).unsqueeze(0),
+            "shop_cards": th.from_numpy(obs["shop_cards"]).unsqueeze(0),
+        }
+        bhm, ahm, xhm = v3_policy.hmove_rows(sub_obs)
+        if len(bhm) == 0:
+            return ahm, latent_pi.new_empty(0)
+        hhm = th.tanh(pol.hmove_row(xhm) + pol.hmove_ctx(latent_pi)[bhm])
+        zhm = pol.hmove_out(th.tanh(pol.hmove_mid(hhm))).squeeze(-1)
+        return ahm, zhm
+
+    @th.no_grad()
     def _predict_substep_exact(self, obs: dict[str, np.ndarray], mask: np.ndarray, latent_pi: th.Tensor,
                                extra_margin: float = 0.0) -> int:
-        am, zm = self._score_move_exact(obs, latent_pi)
-        if len(am) == 0:
+        logits = latent_pi.new_full((2304,), v3_policy.NEG)
+        max_all_z = -1e30
+        n_pop = 0
+        if self.joker_moves:
+            am, zm = self._score_move_exact(obs, latent_pi)
+            if len(am) > 0:
+                logits[am] = zm
+                max_all_z = max(max_all_z, float(zm.max().item()))
+                n_pop += len(am)
+        if self.hand_moves:
+            ahm, zhm = self._score_hmove_exact(obs, latent_pi)
+            if len(ahm) > 0:
+                logits[ahm] = zhm
+                max_all_z = max(max_all_z, float(zhm.max().item()))
+                n_pop += len(ahm)
+        if n_pop == 0:
             self.fallback_count += 1
             return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
-        logits = latent_pi.new_full((2304,), v3_policy.NEG)
-        logits[am] = zm
-        max_all_z = float(zm.max().item())
         masked = th.where(th.from_numpy(mask), logits, -1e8)
         top2_vals, top2_idx = th.topk(masked, 2)
         t1, t2 = float(top2_vals[0].item()), float(top2_vals[1].item())
@@ -569,6 +606,11 @@ class AMXEvalActor:
             if len(am) > 0:
                 logits[am] = zm
                 max_all_z = max(max_all_z, float(zm.max().item()))
+        if self.hand_moves:
+            ahm, zhm = self._score_hmove_exact(obs, latent_pi)
+            if len(ahm) > 0:
+                logits[ahm] = zhm
+                max_all_z = max(max_all_z, float(zhm.max().item()))
         # Exact SB3 pre-mask logsumexp guard: unpopulated slots are -1e8, so max_all_z bounds logsumexp(logits).
         masked = th.where(th.from_numpy(mask), logits, -1e8)
         top2_vals, top2_idx = th.topk(masked, 2)
@@ -617,7 +659,11 @@ class AMXEvalActor:
 
         g = obs["global"]
         is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
-        if (not is_tarot_sub) and self.joker_moves and float(obs["pending"][0]) <= 0.5:
+        is_mv_sub = (not is_tarot_sub) and (
+            (self.joker_moves and float(obs["pending"][0]) <= 0.5)
+            or (self.hand_moves and float(obs["hand_pending"][0]) <= 0.5)
+        )
+        if is_mv_sub:
             self.out_margins[0] = 1e9
             return self._predict_substep_exact(obs, mask, latent_pi)
         if is_tarot_sub or g[3] > 0.5 or g[4] > 0.5:
@@ -629,12 +675,22 @@ class AMXEvalActor:
 
         override_a = -1
         override_z = 0.0
+        override_a2 = -1
+        override_z2 = 0.0
         if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
             am, zm = self._score_move_exact(obs, latent_pi)
             if len(am) == 1:
                 override_a = int(am[0].item())
                 override_z = float(zm[0].item())
             elif len(am) > 1:
+                self.fallback_count += 1
+                return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+        if self.hand_moves and bool((obs["hmove_refs"][:, 0] > 0.5).any()):
+            ahm, zhm = self._score_hmove_exact(obs, latent_pi)
+            if len(ahm) == 1:
+                override_a2 = int(ahm[0].item())
+                override_z2 = float(zhm[0].item())
+            elif len(ahm) > 1:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
@@ -657,7 +713,7 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
-            override_a, override_z,
+            override_a, override_z, override_a2, override_z2,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])
@@ -692,12 +748,20 @@ class AMXEvalActor:
         gb = self._f32_c(g)
         ec = self._f32_c(obs["entity_counts"])
         is_tarot_sub = self.tarot_steps and float(obs["tarot_pending"][0]) > 0.5
-        if (not is_tarot_sub) and self.joker_moves and float(obs["pending"][0]) <= 0.5:
+        is_mv_sub = (not is_tarot_sub) and (
+            (self.joker_moves and float(obs["pending"][0]) <= 0.5)
+            or (self.hand_moves and float(obs["hand_pending"][0]) <= 0.5)
+        )
+        if is_mv_sub:
             lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
             self.out_margins[0] = 1e9
             return self._predict_substep_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
         if is_tarot_sub or g[3] > 0.5 or g[4] > 0.5:
-            if (not is_tarot_sub) and self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
+            has_shop_mv = (
+                (self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()))
+                or (self.hand_moves and bool((obs["hmove_refs"][:, 0] > 0.5).any()))
+            )
+            if (not is_tarot_sub) and has_shop_mv:
                 lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
                 self.out_margins[0] = 1e9
                 return self._predict_shop_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)
@@ -727,6 +791,8 @@ class AMXEvalActor:
 
         override_a = -1
         override_z = 0.0
+        override_a2 = -1
+        override_z2 = 0.0
         if self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()):
             lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
             am, zm = self._score_move_exact(obs, lat_t)
@@ -734,6 +800,15 @@ class AMXEvalActor:
                 override_a = int(am[0].item())
                 override_z = float(zm[0].item())
             elif len(am) > 1:
+                self.fallback_count += 1
+                return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
+        if self.hand_moves and bool((obs["hmove_refs"][:, 0] > 0.5).any()):
+            lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
+            ahm, zhm = self._score_hmove_exact(obs, lat_t)
+            if len(ahm) == 1:
+                override_a2 = int(ahm[0].item())
+                override_z2 = float(zhm[0].item())
+            elif len(ahm) > 1:
                 self.fallback_count += 1
                 return int(self.model.predict(obs, action_masks=mask, deterministic=True)[0])
 
@@ -745,7 +820,7 @@ class AMXEvalActor:
             m_cont[0].ctypes.data, m_cont[1].ctypes.data, m_cont[2].ctypes.data,
             m_cont[3].ctypes.data, m_cont[4].ctypes.data,
             self.mk_u8.ctypes.data,
-            override_a, override_z,
+            override_a, override_z, override_a2, override_z2,
             self.out_action.ctypes.data, self.out_margin.ctypes.data, self.out_err_bound.ctypes.data,
         )
         margin = float(self.out_margin[0])

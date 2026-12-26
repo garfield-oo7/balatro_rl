@@ -351,6 +351,35 @@ impl BaseEnv {
         Ok(())
     }
 
+    /// Execute `|to - from|` adjacent `SwapHandLeft/Right` swaps through `Game::step` without incrementing
+    /// `step_count`. Recomputes `mask` (updating Cerulean Bell `forced_card`) and `state`.
+    pub fn swap_hand(&mut self, from: usize, to: usize, in_place: bool) -> Result<(), ObsError> {
+        use jackdaw_core::action::Action;
+        let game = self.game.as_mut().ok_or_else(|| ObsError::State("BalatroEnvironment: call reset() first".into()))?;
+        if to > from {
+            for i in from..to {
+                let act = Action::SwapHandRight(i);
+                if in_place {
+                    engine::step_live_in_place(game, &act)?;
+                } else {
+                    engine::step_live(game, &act)?;
+                }
+            }
+        } else if to < from {
+            for i in (to + 1..=from).rev() {
+                let act = Action::SwapHandLeft(i);
+                if in_place {
+                    engine::step_live_in_place(game, &act)?;
+                } else {
+                    engine::step_live(game, &act)?;
+                }
+            }
+        }
+        self.mask.compute(game, Legality::Vanilla);
+        self.state = Some(StateSummary::of(game));
+        Ok(())
+    }
+
     /// Execute Death (`UseConsumable` / `PickPackCard`) so `dst_pos` is converted into a copy of `src_pos`.
     /// When `src_pos < dst_pos`, temporarily moves `dst_pos` left to `src_pos` via `SwapHandLeft` (which
     /// puts `src` right of `dst` while preserving Cerulean Bell's first-forced-card invariant even when
