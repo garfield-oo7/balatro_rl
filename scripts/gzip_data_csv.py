@@ -49,6 +49,21 @@ def blob_id(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+def blob_id_gz(gz_path: Path, expected_bytes: int | str | None) -> str | None:
+    """Hash the decompressed Git blob, returning None for a wrong inventory length."""
+    try:
+        size = int(expected_bytes)
+    except (TypeError, ValueError):  # No usable length for the Git header.
+        return blob_id(gzip.decompress(gz_path.read_bytes()))
+    digest = hashlib.sha1(b"blob %d\0" % size)
+    total = 0
+    with gzip.open(gz_path, "rb") as stream:
+        while chunk := stream.read(raw_files.CHUNK):
+            digest.update(chunk)
+            total += len(chunk)
+    return digest.hexdigest() if total == size else None
+
+
 def in_cell(rel: str) -> bool:
     """data/**/shop_baseline/<cell>/<file>: the folder rule."""
     parts = rel.split("/")
@@ -168,7 +183,9 @@ def cmd_verify(root: Path, inv: Path) -> int:
             bad.append(f"{r['path']}: plain file still present")
         elif not gz.exists():
             bad.append(f"{r['path']}.gz: missing")
-        elif blob_id(gzip.decompress(gz.read_bytes())) != r["blob"]:
+        elif (actual := blob_id_gz(gz, r.get("bytes"))) is None:
+            bad.append(f"{r['path']}.gz: decompressed size differs from inventory")
+        elif actual != r["blob"]:
             bad.append(f"{r['path']}.gz: decompressed blob id != inventory {r['blob']}")
     print("\n".join(bad[:50]) if bad else f"verify: {len(rows)} files decompress to their inventoried git blob ids")
     return 1 if bad or cmd_check(root) else 0
@@ -182,8 +199,12 @@ def cmd_rollback(root: Path, inv: Path) -> int:
         gz = p.with_name(p.name + ".gz")
         if p.exists() and blob_id(p.read_bytes()) != r["blob"]:
             bad.append(f"{r['path']}: plain file differs from the inventory (a local edit?)")
-        if gz.exists() and blob_id(gzip.decompress(gz.read_bytes())) != r["blob"]:
-            bad.append(f"{r['path']}.gz: not this conversion's output")
+        if gz.exists():
+            actual = blob_id_gz(gz, r.get("bytes"))
+            if actual is None:
+                bad.append(f"{r['path']}.gz: decompressed size differs from inventory")
+            elif actual != r["blob"]:
+                bad.append(f"{r['path']}.gz: not this conversion's output")
         if not p.exists() and not gz.exists():
             bad.append(f"{r['path']}: neither form exists")
         plan.append((p, gz))
@@ -207,6 +228,9 @@ STREAMS = ("visits runs events hand_events hands game_end blinds af_sales af_cha
            "k_log fill aov_redemptions aov_offers c_acq c_sales c_removed c_entries c_shop c_opp c_visits c_packs").split()
 STREAM_RE = re.compile(r"(?<![\w.])(?:" + "|".join(STREAMS) + r")\.csv(?![\w.])")
 PATTERN_RE = re.compile(r"\*\.csv|^\.csv$")
+MAX_STREAM_LEN = max(len(s) for s in STREAMS)
+WORD_END = re.compile(r"[a-z0-9_]+\Z")
+SPLIT_OR_ESCAPE = re.compile(r"""\\[0-7xNuU\r\n]|\.cs?['"{]|['"{]c(?:s|['"{])""")
 EXEMPT_RE = re.compile(r"raw_files|\b(?:open_text|content_sha256|csv_files|csv_tree|write_csv_gz)\(|\brf\.(?:read_bytes|exists)\(")
 BARE_RE = re.compile(r"(?<!rf\.)(?<!raw_files\.)\b(?:exists|is_file|isfile|glob|rglob|stat)\(|(?<![\w.])open\(")
 
@@ -217,20 +241,42 @@ def exempt(line: str) -> bool:
 SCAN_SUFFIXES = (".py", ".sh", ".patch")
 
 
+def _candidate(path: Path, text: str) -> bool:
+    """Every match needs .csv, either verbatim or assembled in a Python string."""
+    if path.suffix != ".py":
+        return ".csv" in text
+    # Escapes can supply characters or join lines. A split after .c or .cs ends
+    # at a quote or debug f-string brace. A split after . starts the next
+    # fragment with c, followed by s or another split. Allow all of these.
+    if SPLIT_OR_ESCAPE.search(text):
+        return True
+    for match in re.finditer(r"\.csv", text):
+        end = match.start()
+        word = WORD_END.search(text, max(0, end - MAX_STREAM_LEN), end)
+        # An intact suffix can stand alone, follow *, or follow the last
+        # fragment of a stream name. A preceding escape can extend the word.
+        if not word or any(s.endswith(word[0]) or word[0].endswith(s) for s in STREAMS):
+            return True
+    return False
+
+
 def _literal_lines(path: Path, text: str) -> set[int]:
     """Lines holding a string literal (not a docstring) that names a stream CSV or a `*.csv`/`.csv` pattern."""
     hit = lambda s: STREAM_RE.search(s) or PATTERN_RE.search(s)  # noqa: E731
     if path.suffix != ".py":
         return {i for i, line in enumerate(text.splitlines(), 1) if not line.lstrip().startswith("#") and hit(line)}
-    tree = ast.parse(text)
-    docs = {id(n.body[0].value) for n in ast.walk(tree)
-            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body
-            and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+    stack = [ast.parse(text)]
+    docs = set()
     src, out = text.splitlines(), set()
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and hit(n.value):
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body:
+            if isinstance(n.body[0], ast.Expr):
+                docs.add(n.body[0].value)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n not in docs and hit(n.value):
             span = range(n.lineno, (n.end_lineno or n.lineno) + 1)
             out.update([i for i in span if hit(src[i - 1])] or [n.lineno])
+        stack.extend(ast.iter_child_nodes(n))
     return out
 
 
@@ -258,11 +304,14 @@ def audit(root: Path = ROOT) -> list[tuple[str, str]]:
     for rel in scan_files(root):
         p = root / rel
         data = p.read_bytes()
-        if froz.get(rel) == blob_id(data):
-            continue
-        if rel.startswith(("notes/", "logs/")) and rel not in froz and not STREAM_RE.search(data.decode(errors="replace")):
+        if rel in froz and froz[rel] == blob_id(data):
             continue
         text = data.decode(errors="replace")
+        if rel.startswith(("notes/", "logs/")) and rel not in froz:
+            if ".csv" not in text or not STREAM_RE.search(text):
+                continue
+        if not _candidate(p, text):
+            continue
         lines = text.splitlines()
         try:
             hits = _literal_lines(p, text)

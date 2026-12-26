@@ -1,4 +1,5 @@
 """data/ per-game CSVs stored gzipped (notes/decisions/data_csv_gz/). No training, no games."""
+import ast
 import csv
 import gzip
 import hashlib
@@ -136,10 +137,12 @@ def test_gz_overwrite_replaces_in_place(tmp_path):
 
 
 def test_csv_files_refuses_a_pair(tmp_path):
-    (tmp_path / "a.csv").write_text("seed\n")
-    (tmp_path / "a.csv.gz").write_bytes(gzip.compress(b"seed\n", mtime=0))
-    with pytest.raises(FileExistsError):
+    for name in ("z.csv", "a.csv"):
+        (tmp_path / name).write_text("seed\n")
+        (tmp_path / (name + ".gz")).write_bytes(gzip.compress(b"seed\n", mtime=0))
+    with pytest.raises(FileExistsError) as error:
         rf.csv_files(tmp_path)
+    assert str(error.value) == f"{tmp_path}: ['a.csv', 'z.csv'] exist both plain and gzipped; one of each is stale"
 
 
 def test_temp_names_match_no_stream_glob(tmp_path, monkeypatch):
@@ -174,6 +177,38 @@ def _repo(tmp_path) -> Path:
 
 def _run(r, *args):
     return gd.main([*args, "--root", str(r)])
+
+
+def test_blob_id_gz_checks_all_members_and_size(tmp_path):
+    gz = tmp_path / "x.csv.gz"
+    data = gzip.compress(b"x" * (1 << 20)) + gzip.compress(b"y")
+    gz.write_bytes(data)
+    plain = gzip.decompress(data)
+    assert gd.blob_id_gz(gz, len(plain)) == gd.blob_id(plain)
+    assert gd.blob_id_gz(gz, None) == gd.blob_id(plain)
+    for size in (len(plain) - 1, len(plain) + 1):
+        assert gd.blob_id_gz(gz, size) is None
+    for damaged in (data[:-1], data[:-8] + bytes(4) + data[-4:]):
+        gz.write_bytes(damaged)
+        with pytest.raises((EOFError, gzip.BadGzipFile)):
+            gd.blob_id_gz(gz, 0)  # A size mismatch must not hide a broken trailer.
+
+
+@pytest.mark.parametrize("changed,size", [(b"bad", 3), (b"abc", 4)])
+def test_verify_and_rollback_refuse_changed_gzip(tmp_path, changed, size, capsys):
+    gz = tmp_path / "x.csv.gz"
+    gz.write_bytes(gzip.compress(changed))
+    inv = tmp_path / "inventory.tsv.gz"
+    inv.write_bytes(gzip.compress(("# base test\npath\tblob\tbytes\tsha256\n"
+                                   f"x.csv\t{gd.blob_id(b'abc')}\t{size}\tunused\n").encode()))
+    assert gd.cmd_verify(tmp_path, inv) == 1
+    assert gd.cmd_rollback(tmp_path, inv) == 1
+    output = capsys.readouterr().out
+    if size != len(changed):
+        assert output.count("decompressed size differs from inventory") == 2
+    else:
+        assert "decompressed blob id" in output and "not this conversion's output" in output
+    assert gz.exists() and not (tmp_path / "x.csv").exists()
 
 
 def test_tool_converts_verifies_and_stages_exact_paths(tmp_path):
@@ -246,6 +281,67 @@ def test_check_flags_pairs_and_temp_files(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ guard
+def _reference_lines(path, text):
+    """Original unfiltered, two-pass scan, including the syntax-error fallback."""
+    def hit(s):
+        return gd.STREAM_RE.search(s) or gd.PATTERN_RE.search(s)
+
+    lines = text.splitlines()
+    if path.suffix != ".py":
+        return {i for i, s in enumerate(lines, 1) if not s.lstrip().startswith("#") and hit(s)}
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return {i for i, s in enumerate(lines, 1) if hit(s)}
+    docs = {n.body[0].value for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and n.body and isinstance(n.body[0], ast.Expr)}
+    found = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and n not in docs and hit(n.value):
+            span = range(n.lineno, n.end_lineno + 1)
+            found.update([i for i in span if hit(lines[i - 1])] or [n.lineno])
+    return found
+
+
+def test_audit_matches_unfiltered_scan(tmp_path, monkeypatch):
+    # Keep each example in its own file so an easy hit cannot mask a missed split or escape.
+    samples = [
+        r'x = "events\056csv"', r'x = "events.\x63sv"', r'x = "events.c\u0073v"',
+        r'x = "events.cs\U00000076"', r'x = "events.cs\N{LATIN SMALL LETTER V}"',
+        'x = ("events."  # comment\n r"c" "s" "v")', 'x = f"events.cs{v=}"',
+        'x = f"events.{csv=}"', 'x = f"{events.csv=}"', 'x = f"{3:.csv}"',
+        'x = "events.csv.gz"', 'x = "other.csv"', 'x = raw_files.open_text("runs.csv")',
+        'x = "events.csv" (', '# events.csv\n?', 'other\n.csv', '# events.csv', r'x = "\nevents.csv"',
+        'x = f"events.c{sv=}"', 'x = f"*.c" r"s" "v"', 'x = f"events." f"{csv=}"',
+        '"""events.csv"""\nclass C:\n "runs.csv"\n def f(self):\n  "hands.csv"\n  return "visits.csv"',
+        'async def f():\n "events.csv"\n return """a\nhands.csv\nruns.csv"""',
+        *('x = "events.c\\' + nl + 'sv"' for nl in ("\r", "\n", "\r\n")),
+    ]
+    for name in [*(s + ".csv" for s in gd.STREAMS), "*.csv", ".csv"]:
+        samples.extend(f"x = {name[:i]!r} {name[i:]!r}" for i in range(len(name) + 1))
+    files = {f"scripts/{i}.py": s for i, s in enumerate(samples)}
+    files.update({"tests/test.sh": "# events.csv\ncat *.csv", "scripts/a.patch": "+ events.csv",
+                  "notes/a.py": 'x = "*.csv"', "logs/b.sh": "cat *.csv", "logs/c.py": 'x = "events.csv"'})
+    expected = []
+    for rel, text in files.items():
+        path = tmp_path / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(text.encode())
+        hits = _reference_lines(path, text)
+        try:
+            assert gd._literal_lines(path, text) == hits, text
+        except SyntaxError:
+            with pytest.raises(SyntaxError):
+                ast.parse(text)
+        if rel.startswith(("notes/", "logs/")) and not gd.STREAM_RE.search(text):
+            continue
+        lines = text.splitlines()
+        expected.extend((rel, lines[i - 1].strip()) for i in sorted(hits) if not gd.exempt(lines[i - 1]))
+    monkeypatch.setattr(gd, "scan_files", lambda root: list(files))
+    assert gd.audit(tmp_path) == expected
+
+
 def test_audit_catches_indirect_and_two_line_readers(tmp_path):
     src = '''"""Docstring naming blinds.csv is fine."""
 import os
@@ -272,12 +368,17 @@ def f(d):
                    'bad = rf.open_text(d / "hands.csv") if (d / "hands.csv").exists() else []'}
 
 
-def test_repo_has_no_unaudited_stream_csv_lines():
+@pytest.fixture(scope="module")
+def audit_rows():
+    return tuple(gd.audit())
+
+
+def test_repo_has_no_unaudited_stream_csv_lines(audit_rows):
     """Every line in scripts/, tests/ and the non-frozen notes/ logs/ executables that names a shop_baseline stream
     CSV or a *.csv pattern goes through raw_files or is in reader_audit.tsv with its disposition. A new or edited
     line fails here: migrate it to raw_files or audit it (notes/decisions/data_csv_gz/README.md)."""
     allowed = gd.allowlist()
-    new = [f"{f}: {line}" for f, line in gd.audit() if (f, line) not in allowed]
+    new = [f"{f}: {line}" for f, line in audit_rows if (f, line) not in allowed]
     assert not new, f"{len(new)} unaudited lines, first: " + "\n".join(new[:20])
 
 
@@ -312,6 +413,6 @@ def test_guard_stream_list_covers_every_recorded_stream():
     assert written and written <= set(gd.STREAMS), written - set(gd.STREAMS)
 
 
-def test_allowlist_has_no_stale_rows():
-    stale = set(gd.allowlist()) - set(gd.audit())
+def test_allowlist_has_no_stale_rows(audit_rows):
+    stale = set(gd.allowlist()) - set(audit_rows)
     assert not stale, f"reader_audit.tsv rows whose line no longer exists: {sorted(stale)[:10]}"
