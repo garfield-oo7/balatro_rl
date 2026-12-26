@@ -1,0 +1,79 @@
+{
+  "experiment": "v3_hand_moves",
+  "batch": "hand_moves_200m",
+  "recipe": "v3-hand-moves-200m",
+  "date": "2026-12-26",
+  "git_commit": "d80b5139",
+  "jackdaw_commit": "8eb474efd23f21eb12bc4f68648512a808fdfdcd",
+  "native_sha256": "e24633d4c6fcf18b2b9000e06dd268715090af31a641f7d4b818e650bdb8ee89",
+  "verdict": "PASS_HEALTHY",
+  "gate_rc": 2,
+  "params_delta": 22977,
+  "train_wall_min": 157,
+  "train_copy_min": {"s1": 153.3, "s2": 157.0, "s3": 149.4},
+  "peak_rss_gib": 1.211,
+  "job_disk_gib": 18.96,
+  "guard_disk_gib": 16.89,
+  "v3_dev": {
+    "100m": {
+      "pooled_win_rate": 0.2237,
+      "wins": 671,
+      "games": 3000,
+      "copies": {"s1": 0.234, "s2": 0.222, "s3": 0.215},
+      "copy_sd_pp": 0.96,
+      "wilson95_pct": [20.91, 23.89],
+      "mean_blinds": 13.7843,
+      "joker_moves_per_game": 5.401,
+      "hand_moves_per_game": 0.006,
+      "lost_blind_extra_steps": 0.143
+    },
+    "150m": {
+      "pooled_win_rate": 0.3157,
+      "wins": 947,
+      "games": 3000,
+      "copies": {"s1": 0.332, "s2": 0.273, "s3": 0.342},
+      "copy_sd_pp": 3.73,
+      "wilson95_pct": [29.93, 33.25],
+      "mean_blinds": 14.3693,
+      "joker_moves_per_game": 8.539,
+      "hand_moves_per_game": 0.023,
+      "plays_after_hand_move_total": 4,
+      "score_improved_plays_total": 0,
+      "lost_blind_extra_steps": 10.016
+    },
+    "200m": {
+      "pooled_win_rate": 0.3657,
+      "wins": 1097,
+      "games": 3000,
+      "copies": {"s1": 0.344, "s2": 0.355, "s3": 0.398},
+      "copy_sd_pp": 2.85,
+      "wilson95_pct": [34.86, 38.31],
+      "mean_blinds": 14.3087,
+      "joker_moves_per_game": 5.536,
+      "best_joker_order_share": 0.7443,
+      "strict_shop_sales_per_1k": 3966,
+      "hand_moves_per_game": 0.023,
+      "hand_moves_total": 68,
+      "hand_move_games": 16,
+      "hand_move_cap_hits": 4,
+      "plays_after_hand_move_total": 0,
+      "score_improved_plays_total": 0,
+      "lost_blind_extra_steps": 2.4624,
+      "ante_boss_clear_a5_a8": [0.8313, 0.7097, 0.5640, 0.3657],
+      "ante_losses": {"1": 67, "2": 68, "3": 31, "4": 104, "5": 236, "6": 365, "7": 437, "8": 595},
+      "ante_6_8_loss_share": 0.7341
+    }
+  },
+  "paired_vs_ent100_200m": {
+    "delta_pp": -3.33,
+    "se_pp": 0.97,
+    "ci95_pp": [-5.24, -1.42]
+  },
+  "paired_vs_arm_t_200m": {
+    "delta_pp": -3.20,
+    "se_pp": 1.01,
+    "ci95_pp": [-5.17, -1.23]
+  },
+  "v3_conf_1": "untouched",
+  "v3_conf_2": "untouched"
+}
