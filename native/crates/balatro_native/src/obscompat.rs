@@ -591,6 +591,18 @@ impl RunWrapperState {
         }
     }
 
+    /// Record a completed `--hand-moves` reorder (`To` step) in `agent_steps` and `action_counts` without
+    /// consuming the shop/pack visit cap (the hand-move cap bounds moves per decision independently).
+    pub fn record_hand_move(&mut self) {
+        self.agent_steps += 1;
+        let name = "SwapHandRight";
+        if let Some(slot) = self.action_counts.iter_mut().find(|(k, _)| k == name) {
+            slot.1 += 1;
+        } else {
+            self.action_counts.push((name.to_owned(), 1));
+        }
+    }
+
     /// `_episode_end_info(info, won)` (`balatro_wrappers.py:244-250`); `run/forced_exits` only with a visit cap.
     fn episode_end_info(&self, info: &mut Info, won: bool, rules: Rules) {
         info_set(info, "run/blinds_beaten", InfoValue::int(self.blinds));
