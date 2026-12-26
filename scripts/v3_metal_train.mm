@@ -78,6 +78,14 @@ enum ParamSlice : int {
     P_MOVE_MID_B,         // (64,)
     P_MOVE_OUT_W,         // (1, 64)
     P_MOVE_OUT_B,         // (1,)
+    // Group 4: Hand move head (active iff has_hmove_rows; zero-sized when has_hmove_head == 0)
+    P_HMOVE_ROW_W,        // (64, 99)
+    P_HMOVE_ROW_B,        // (64,)
+    P_HMOVE_CTX_W,        // (64, 128)
+    P_HMOVE_MID_W,        // (64, 64)
+    P_HMOVE_MID_B,        // (64,)
+    P_HMOVE_OUT_W,        // (1, 64)
+    P_HMOVE_OUT_B,        // (1,)
     P_NUM_SLICES
 };
 
@@ -91,6 +99,10 @@ static constexpr int MOVE_REFS_N = 32;
 static constexpr int MOVE_REFS_W = 5;
 static constexpr int MOVE_BASE_W = 67;
 static constexpr int MOVE_IN_W = 83;
+static constexpr int HMOVE_SLOTS_N = 32;
+static constexpr int HMOVE_REFS_N = 32;
+static constexpr int HMOVE_REFS_W = 5;
+static constexpr int HMOVE_IN_W = 99;
 
 // Must match MSL struct ParamInfo exactly!
 struct ParamInfo {
@@ -141,6 +153,9 @@ struct RolloutObsPtrs {
     int          has_move_head;
     const float* tarot_pending; // (Total, 8) or nullptr
     int          has_tarot_steps;
+    const float* hand_pending;  // (Total, 16) or nullptr
+    const float* hmove_refs;    // (Total, 32, 5) or nullptr
+    int          has_hmove_head;
 };
 
 struct MinibatchResult {
@@ -1581,6 +1596,42 @@ kernel void move_row_w_emb_bwd(
     g_emb[(size_t)out_row * 8 + e] = acc;
 }
 
+// 22d. Hand-move row gather: out[r, c] = feat99[row_src[r], c]
+kernel void hmove_row_gather(
+    device const float* feat99  [[buffer(0)]], // (HM_tot, 99)
+    device const int*   row_src [[buffer(1)]], // (n_hm,)
+    device float*       out_x   [[buffer(2)]], // (n_hm, 99)
+    constant int&       n_hm    [[buffer(3)]],
+    uint2 gid [[thread_position_in_grid]])
+{
+    int c = (int)gid.x;
+    int r = (int)gid.y;
+    if (c >= 99 || r >= n_hm) return;
+    int s = row_src[r];
+    out_x[(size_t)r * 99 + c] = feat99[(size_t)s * 99 + c];
+}
+
+// 22e. Sparse 1D float scatter/gather to merge move_head + hand_move_head logits into one stream
+kernel void scatter_f32_idx(
+    device const float* src [[buffer(0)]],
+    device const int*   idx [[buffer(1)]],
+    device float*       dst [[buffer(2)]],
+    constant int&       n   [[buffer(3)]],
+    uint tid [[thread_position_in_grid]])
+{
+    if ((int)tid < n) dst[idx[tid]] = src[tid];
+}
+
+kernel void gather_f32_idx(
+    device const float* src [[buffer(0)]],
+    device const int*   idx [[buffer(1)]],
+    device float*       dst [[buffer(2)]],
+    constant int&       n   [[buffer(3)]],
+    uint tid [[thread_position_in_grid]])
+{
+    if ((int)tid < n) dst[tid] = src[idx[tid]];
+}
+
 // 23. Shop context backward:
 //     - adds g_ctx_in[:, 0:H_TRUNK] to g_latent_pi[sh_dec_b]
 //     - computes g_e_it_z (n_sh_dec, 10, 16) with exact amax tie-splitting
@@ -2382,7 +2433,7 @@ inline void logits_ppo(
     uchar is_sub  = sub_all[b_orig];
     uchar is_shop = shop_all[b_orig];
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
-    int mv_cnt = min(mv_e - mv_s, 32);
+    int mv_cnt = min(mv_e - mv_s, 64);
     if (mv_cnt > 0) {
         if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -2714,7 +2765,7 @@ kernel void fused_logits_cat_ppo_fwd(
     uint sid  [[simdgroup_index_in_threadgroup]])
 {
     threadgroup float tg_act_val, tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8], tg_glp, tg_mw[8][5];
-    threadgroup int tg_mva[32];
+    threadgroup int tg_mva[64];
     logits_ppo<false>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
                      shop_all, sh_offs, sh_a, z_shop,
                      sub_all, mv_offs, mv_a, z_move,
@@ -3175,7 +3226,7 @@ kernel void fused_logits_cat_ppo_fwd_bwd(
     uint sid  [[simdgroup_index_in_threadgroup]])
 {
     threadgroup float tg_act_val, tg_max[8], tg_sum[8], tg_ent[8], tg_mp[8], tg_glp, tg_mw[8][5];
-    threadgroup int tg_mva[32];
+    threadgroup int tg_mva[64];
     logits_ppo<true>(base_lg, act_b, menu_all, menu_w, slot_out, hand_row,
                      shop_all, sh_offs, sh_a, z_shop,
                      sub_all, mv_offs, mv_a, z_move,
@@ -3485,8 +3536,8 @@ kernel void fused_logits_cat_ppo_bwd(
     uchar is_sub  = sub_all[b_orig];
     uchar is_shop = shop_all[b_orig];
     int mv_s = mv_offs[b], mv_e = mv_offs[b + 1];
-    int mv_cnt = min(mv_e - mv_s, 32);
-    threadgroup int tg_mva[32];
+    int mv_cnt = min(mv_e - mv_s, 64);
+    threadgroup int tg_mva[64];
     if (mv_cnt > 0) {
         if ((int)tid < mv_cnt) tg_mva[tid] = mv_a[mv_s + (int)tid];
         threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -4893,6 +4944,9 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_row_w_emb = nil;
     id<MTLComputePipelineState> p_mv_gather = nil;
     id<MTLComputePipelineState> p_mv_row_w_emb = nil;
+    id<MTLComputePipelineState> p_hmv_gather = nil;
+    id<MTLComputePipelineState> p_scatter_f32 = nil;
+    id<MTLComputePipelineState> p_gather_f32 = nil;
     id<MTLComputePipelineState> p_sh_ctx_bwd = nil;
     id<MTLComputePipelineState> p_sh_off_gw = nil;
     id<MTLComputePipelineState> p_sh_off_gw_par = nil;
@@ -5094,6 +5148,7 @@ struct MetalTrainerEngine {
     int hc_col_off = 268;
     int has_move_head = 0;
     int has_tarot_steps = 0;
+    int has_hmove_head = 0;
     float pi_ln_eps = 1e-5f;
     float vf_ln_eps = 1e-5f;
 
@@ -5145,6 +5200,7 @@ struct MetalTrainerEngine {
     int cap_total = 0;
     int cap_p_tot = 0;
     int cap_m_tot = 0;
+    int cap_hm_tot = 0;
     id<MTLBuffer> b_vf_flat_all = nil;
     id<MTLBuffer> b_menu_all = nil;
     id<MTLBuffer> b_masks_all = nil;
@@ -5167,6 +5223,7 @@ struct MetalTrainerEngine {
     id<MTLBuffer> b_mv_feat_all = nil;
     id<MTLBuffer> b_mv_fk_all = nil;
     id<MTLBuffer> b_mv_tk_all = nil;
+    id<MTLBuffer> b_hmv_feat_all = nil;
     struct ShopHit { int bi, a, r0, r1, r2, r3; };
     static constexpr int max_chunks = 4;
     std::vector<ShopHit> shop_hits[max_chunks];
@@ -5174,9 +5231,12 @@ struct MetalTrainerEngine {
     std::vector<int32_t> h_sh_a;
     std::vector<int32_t> h_mv_off;
     std::vector<int32_t> h_mv_a;
+    std::vector<int32_t> h_hmv_off;
+    std::vector<int32_t> h_hmv_a;
     int cur_total = 0;
     int cur_p_tot = 0;
     int cur_m_tot = 0;
+    int cur_hm_tot = 0;
 
     // Per-minibatch pre-built index/CSR buffers (prepared in parallel BEFORE acquiring GPU flock!)
     static constexpr int RING = 4;
@@ -5184,12 +5244,16 @@ struct MetalTrainerEngine {
         int cap_B = 0;
         int cap_ns = 0;
         int cap_nm = 0;
+        int cap_nhm = 0;
+        int cap_ncomb = 0;
         int cap_emb = 0;
         int n_h = 0;
         int n_nonshop = 0;
         int n_sh_dec = 0;
         int n_s = 0;
         int n_m = 0;
+        int n_hm = 0;
+        int n_comb = 0;
         id<MTLBuffer> bi = nil;
         id<MTLBuffer> hand_row = nil;
         id<MTLBuffer> hand_bi = nil;
@@ -5207,6 +5271,14 @@ struct MetalTrainerEngine {
         id<MTLBuffer> mv_row_src = nil;
         id<MTLBuffer> mv_b = nil;
         id<MTLBuffer> mv_a = nil;
+        id<MTLBuffer> mv_to_comb = nil;
+        id<MTLBuffer> hmv_offs = nil;
+        id<MTLBuffer> hmv_row_src = nil;
+        id<MTLBuffer> hmv_b = nil;
+        id<MTLBuffer> hmv_a = nil;
+        id<MTLBuffer> hmv_to_comb = nil;
+        id<MTLBuffer> comb_mv_offs = nil;
+        id<MTLBuffer> comb_mv_a = nil;
         id<MTLBuffer> vf_eoffs = nil;
         id<MTLBuffer> vf_eent = nil;
         id<MTLBuffer> sh_eoffs = nil;
@@ -5221,6 +5293,8 @@ struct MetalTrainerEngine {
     int cap_B = 0;
     int cap_ns = 0;
     int cap_nm = 0;
+    int cap_nhm = 0;
+    int cap_ncomb = 0;
     id<MTLBuffer> b_mb_pinfo[RING] = {};
     id<MTLBuffer> b_mb_stats = nil; // (max_mb_stats, 6)
     int cap_stats = 0;
@@ -5286,6 +5360,12 @@ struct MetalTrainerEngine {
     id<MTLBuffer> b_mv_x = nil, b_mv_a1 = nil, b_mv_a2 = nil, b_z_move = nil;
     id<MTLBuffer> b_g_z_move = nil, b_g_mv_h2 = nil, b_g_mv_a1 = nil, b_g_mv_h1 = nil, b_g_mv_emb = nil;
 
+    // Hand move head dynamic scratch (sized by cap_nhm, cap_ncomb, and cap_B when has_hmove_head == 1)
+    id<MTLBuffer> b_hmv_ctx_out = nil, b_g_hmv_ctx_out = nil;
+    id<MTLBuffer> b_hmv_x = nil, b_hmv_a1 = nil, b_hmv_a2 = nil, b_z_hmove = nil;
+    id<MTLBuffer> b_g_z_hmove = nil, b_g_hmv_h2 = nil, b_g_hmv_a1 = nil, b_g_hmv_h1 = nil;
+    id<MTLBuffer> b_z_move_comb = nil, b_g_z_move_comb = nil;
+
     // MPSMatrixMultiplication cache
     std::unordered_map<GEMMKey, MPSMatrixMultiplication*, GEMMKeyHash> gemm_cache;
 
@@ -5328,7 +5408,7 @@ struct MetalTrainerEngine {
     }
 
     bool init(int d_pi_, int d_pi_act_, int d_vf_flat_, int d_vf_, int n_keys_,
-              int hc_col_off_, int has_move_head_, int has_tarot_steps_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
+              int hc_col_off_, int has_move_head_, int has_tarot_steps_, int has_hmove_head_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
               const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9) {
         if ((trunk_w_ != 128 && trunk_w_ != 256) || (head_w_ != 64 && head_w_ != 128)) {
             fprintf(stderr, "[v3_metal_train] Unsupported (trunk_w=%d, head_w=%d)\n", trunk_w_, head_w_);
@@ -5344,7 +5424,7 @@ struct MetalTrainerEngine {
         slot_in = 72 + trunk_w;
         shop_ctx_in = trunk_w + 423;
         vf_tail = 2 * head_w + EMB;
-        hc_col_off = hc_col_off_; has_move_head = has_move_head_; has_tarot_steps = has_tarot_steps_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
+        hc_col_off = hc_col_off_; has_move_head = has_move_head_; has_tarot_steps = has_tarot_steps_; has_hmove_head = has_hmove_head_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
 
         dev = MTLCreateSystemDefaultDevice();
         if (!dev) return false;
@@ -5433,6 +5513,9 @@ struct MetalTrainerEngine {
         p_row_w_emb    = make_pso(@"row_w_emb_bwd_fast");
         p_mv_gather    = make_pso(@"move_row_gather_emb");
         p_mv_row_w_emb = make_pso(@"move_row_w_emb_bwd");
+        p_hmv_gather   = make_pso(@"hmove_row_gather");
+        p_scatter_f32  = make_pso(@"scatter_f32_idx");
+        p_gather_f32   = make_pso(@"gather_f32_idx");
         p_sh_ctx_bwd   = make_pso(@"shop_ctx_bwd_prep");
         p_sh_off_gw    = make_pso(@"shop_offer_grad_w_fast");
         p_sh_off_gw_par= make_pso(@"shop_offer_grad_w_par");
@@ -5458,9 +5541,10 @@ struct MetalTrainerEngine {
         p_adam         = make_pso(@"flat_adam_step");
         if (!pipelines_ok) return false;
 
-        // Lay out 42 parameter slices (16-byte = 4-float aligned; move slices zero-sized when !has_move_head)
+        // Lay out 49 parameter slices (16-byte = 4-float aligned; move/hmove slices zero-sized when off)
         int V = n_keys + 1;
         uint32_t mv_on = has_move_head ? 1u : 0u;
+        uint32_t hmv_on = has_hmove_head ? 1u : 0u;
         uint32_t tw = (uint32_t)trunk_w;
         uint32_t hw = (uint32_t)head_w;
         uint32_t cnts[P_NUM_SLICES] = {
@@ -5476,7 +5560,9 @@ struct MetalTrainerEngine {
             hw * (uint32_t)slot_in, hw, hw, 1u,
             (uint32_t)(V * 8), hw * 115u, hw, hw * (uint32_t)shop_ctx_in, hw * hw, hw, hw, 1u, 16u * 16u, 16u,
             mv_on * (hw * (uint32_t)MOVE_IN_W), mv_on * hw, mv_on * (hw * tw),
-            mv_on * (hw * hw), mv_on * hw, mv_on * hw, mv_on * 1u
+            mv_on * (hw * hw), mv_on * hw, mv_on * hw, mv_on * 1u,
+            hmv_on * (hw * (uint32_t)HMOVE_IN_W), hmv_on * hw, hmv_on * (hw * tw),
+            hmv_on * (hw * hw), hmv_on * hw, hmv_on * hw, hmv_on * 1u
         };
         uint32_t off = 0;
         std::vector<uint32_t> tg_map;
@@ -5549,7 +5635,7 @@ struct MetalTrainerEngine {
         return true;
     }
 
-    void ensure_rollout_cap(int total, int p_tot, int m_tot) {
+    void ensure_rollout_cap(int total, int p_tot, int m_tot, int hm_tot = 0) {
         if (total > cap_total) {
             cap_total = total;
             b_vf_flat_all = alloc_shared((size_t)total * d_vf_flat * 4);
@@ -5585,9 +5671,16 @@ struct MetalTrainerEngine {
                 b_mv_tk_all   = alloc_shared((size_t)cap_m_tot * 4);
             }
         }
+        if (has_hmove_head) {
+            int need_hm = std::max(hm_tot, 1024);
+            if (need_hm > cap_hm_tot) {
+                cap_hm_tot = need_hm + (need_hm >> 2);
+                b_hmv_feat_all = alloc_shared((size_t)cap_hm_tot * HMOVE_IN_W * 4);
+            }
+        }
     }
 
-    void ensure_batch_cap(int B, int n_s, int n_m, int n_mb_total) {
+    void ensure_batch_cap(int B, int n_s, int n_m, int n_hm, int n_comb, int n_mb_total) {
         if (B > cap_B) {
             cap_B = B;
             b_xhat        = alloc_shared((size_t)B * d_pi_act * 4);
@@ -5657,6 +5750,10 @@ struct MetalTrainerEngine {
                 b_mv_ctx_out   = alloc_shared((size_t)B * head_w * 4);
                 b_g_mv_ctx_out = alloc_shared((size_t)B * head_w * 4);
             }
+            if (has_hmove_head) {
+                b_hmv_ctx_out   = alloc_shared((size_t)B * head_w * 4);
+                b_g_hmv_ctx_out = alloc_shared((size_t)B * head_w * 4);
+            }
         }
         int need_ns = std::max(n_s, 1024);
         if (need_ns > cap_ns) {
@@ -5690,6 +5787,24 @@ struct MetalTrainerEngine {
             b_g_mv_h1  = alloc_shared((size_t)cap_nm * head_w * 4);
             b_g_mv_emb = alloc_shared((size_t)cap_nm * 2 * 8 * 4);
         }
+        int need_nhm = has_hmove_head ? std::max(n_hm, 1024) : 0;
+        if (has_hmove_head && need_nhm > cap_nhm) {
+            cap_nhm = need_nhm + (need_nhm >> 2);
+            b_hmv_x     = alloc_shared((size_t)cap_nhm * HMOVE_IN_W * 4);
+            b_hmv_a1    = alloc_shared((size_t)cap_nhm * head_w * 4);
+            b_hmv_a2    = alloc_shared((size_t)cap_nhm * head_w * 4);
+            b_z_hmove   = alloc_shared((size_t)cap_nhm * 4);
+            b_g_z_hmove = alloc_shared((size_t)cap_nhm * 4);
+            b_g_hmv_h2  = alloc_shared((size_t)cap_nhm * head_w * 4);
+            b_g_hmv_a1  = alloc_shared((size_t)cap_nhm * head_w * 4);
+            b_g_hmv_h1  = alloc_shared((size_t)cap_nhm * head_w * 4);
+        }
+        int need_ncomb = has_hmove_head ? std::max(n_comb, 1024) : 0;
+        if (has_hmove_head && need_ncomb > cap_ncomb) {
+            cap_ncomb = need_ncomb + (need_ncomb >> 2);
+            b_z_move_comb   = alloc_shared((size_t)cap_ncomb * 4);
+            b_g_z_move_comb = alloc_shared((size_t)cap_ncomb * 4);
+        }
         if (na_mode == 1 && na_ready) {
             if (B > cap_na_B) {
                 cap_na_B = B;
@@ -5721,10 +5836,12 @@ struct MetalTrainerEngine {
         }
     }
 
-    void ensure_prepped_cap(int n_mb, int B, int max_ns, int max_nm) {
+    void ensure_prepped_cap(int n_mb, int B, int max_ns, int max_nm, int max_nhm, int max_ncomb) {
         if ((int)prepped_mbs.size() < n_mb) prepped_mbs.resize(n_mb);
         int need_ns = std::max(max_ns, 256);
         int need_nm = has_move_head ? std::max(max_nm, 256) : 0;
+        int need_nhm = has_hmove_head ? std::max(max_nhm, 256) : 0;
+        int need_ncomb = has_hmove_head ? std::max(max_ncomb, 256) : 0;
         int need_emb = std::max(B * 18 + need_ns + 2 * need_nm, 1024);
         for (int m = 0; m < n_mb; m++) {
             MBPrepped& mp = prepped_mbs[m];
@@ -5746,6 +5863,12 @@ struct MetalTrainerEngine {
                 mp.sh_dec_offs = alloc_shared((size_t)(B + 1) * 4);
                 mp.mv_offs     = alloc_shared((size_t)(B + 1) * 4);
                 memset(mp.mv_offs.contents, 0, (size_t)(B + 1) * 4);
+                if (has_hmove_head) {
+                    mp.hmv_offs     = alloc_shared((size_t)(B + 1) * 4);
+                    mp.comb_mv_offs = alloc_shared((size_t)(B + 1) * 4);
+                    memset(mp.hmv_offs.contents, 0, (size_t)(B + 1) * 4);
+                    memset(mp.comb_mv_offs.contents, 0, (size_t)(B + 1) * 4);
+                }
             }
             if (need_ns > mp.cap_ns) {
                 mp.cap_ns = need_ns + (need_ns >> 2);
@@ -5758,6 +5881,18 @@ struct MetalTrainerEngine {
                 mp.mv_row_src = alloc_shared((size_t)mp.cap_nm * 4);
                 mp.mv_b       = alloc_shared((size_t)mp.cap_nm * 4);
                 mp.mv_a       = alloc_shared((size_t)mp.cap_nm * 4);
+                if (has_hmove_head) mp.mv_to_comb = alloc_shared((size_t)mp.cap_nm * 4);
+            }
+            if (has_hmove_head && need_nhm > mp.cap_nhm) {
+                mp.cap_nhm = need_nhm + (need_nhm >> 2);
+                mp.hmv_row_src = alloc_shared((size_t)mp.cap_nhm * 4);
+                mp.hmv_b       = alloc_shared((size_t)mp.cap_nhm * 4);
+                mp.hmv_a       = alloc_shared((size_t)mp.cap_nhm * 4);
+                mp.hmv_to_comb = alloc_shared((size_t)mp.cap_nhm * 4);
+            }
+            if (has_hmove_head && need_ncomb > mp.cap_ncomb) {
+                mp.cap_ncomb = need_ncomb + (need_ncomb >> 2);
+                mp.comb_mv_a = alloc_shared((size_t)mp.cap_ncomb * 4);
             }
             if (need_emb > mp.cap_emb) {
                 mp.cap_emb = need_emb + (need_emb >> 2);
@@ -5773,20 +5908,23 @@ struct MetalTrainerEngine {
         @autoreleasepool {
             prepped_valid = false;
             if (poisoned || n_mb <= 0 || B <= 0) return;
-            int max_ns = 0, max_nm = 0;
+            int max_ns = 0, max_nm = 0, max_nhm = 0, max_ncomb = 0;
             for (int m = 0; m < n_mb; m++) {
                 const int32_t* bi_m = all_bi + (size_t)m * B;
-                int ns = 0, nm = 0;
+                int ns = 0, nm = 0, nhm = 0;
                 for (int b = 0; b < B; b++) {
                     int idx = bi_m[b];
                     ns += h_sh_off[idx + 1] - h_sh_off[idx];
                     if (has_move_head) nm += h_mv_off[idx + 1] - h_mv_off[idx];
+                    if (has_hmove_head) nhm += h_hmv_off[idx + 1] - h_hmv_off[idx];
                 }
                 if (ns > max_ns) max_ns = ns;
                 if (nm > max_nm) max_nm = nm;
+                if (nhm > max_nhm) max_nhm = nhm;
+                if (nm + nhm > max_ncomb) max_ncomb = nm + nhm;
             }
-            ensure_batch_cap(B, max_ns, max_nm, n_mb);
-            ensure_prepped_cap(n_mb, B, max_ns, max_nm);
+            ensure_batch_cap(B, max_ns, max_nm, max_nhm, max_ncomb, n_mb);
+            ensure_prepped_cap(n_mb, B, max_ns, max_nm, max_nhm, max_ncomb);
 
             const uint8_t* on_hand  = (const uint8_t*)b_on_hand_all.contents;
             const uint8_t* shop_all = (const uint8_t*)b_shop_all.contents;
@@ -5801,8 +5939,11 @@ struct MetalTrainerEngine {
             const int32_t* sh_a_ptr   = h_sh_a.data();
             const int32_t* mv_off_ptr = has_move_head ? h_mv_off.data() : nullptr;
             const int32_t* mv_a_ptr   = (has_move_head && !h_mv_a.empty()) ? h_mv_a.data() : nullptr;
+            const int32_t* hmv_off_ptr = has_hmove_head ? h_hmv_off.data() : nullptr;
+            const int32_t* hmv_a_ptr   = (has_hmove_head && !h_hmv_a.empty()) ? h_hmv_a.data() : nullptr;
             const bool mv_on = (has_move_head != 0);
-            const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0);
+            const bool hmv_on = (has_hmove_head != 0);
+            const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0 || has_hmove_head != 0);
             MBPrepped* mbs = prepped_mbs.data();
 
             auto prep_one = ^(size_t m) {
@@ -5825,11 +5966,23 @@ struct MetalTrainerEngine {
                 int32_t* mb_mv_src      = mv_on ? (int32_t*)mp.mv_row_src.contents : nullptr;
                 int32_t* mb_mv_b        = mv_on ? (int32_t*)mp.mv_b.contents : nullptr;
                 int32_t* mb_mv_a        = mv_on ? (int32_t*)mp.mv_a.contents : nullptr;
+                int32_t* mb_mv_to_comb  = (mv_on && hmv_on) ? (int32_t*)mp.mv_to_comb.contents : nullptr;
+                int32_t* mb_hmv_offs    = hmv_on ? (int32_t*)mp.hmv_offs.contents : nullptr;
+                int32_t* mb_hmv_src     = hmv_on ? (int32_t*)mp.hmv_row_src.contents : nullptr;
+                int32_t* mb_hmv_b       = hmv_on ? (int32_t*)mp.hmv_b.contents : nullptr;
+                int32_t* mb_hmv_a       = hmv_on ? (int32_t*)mp.hmv_a.contents : nullptr;
+                int32_t* mb_hmv_to_comb = hmv_on ? (int32_t*)mp.hmv_to_comb.contents : nullptr;
+                int32_t* mb_comb_offs   = hmv_on ? (int32_t*)mp.comb_mv_offs.contents : nullptr;
+                int32_t* mb_comb_a      = hmv_on ? (int32_t*)mp.comb_mv_a.contents : nullptr;
 
-                int n_h = 0, n_nonshop = 0, n_sh_dec = 0, n_s = 0, n_m = 0;
+                int n_h = 0, n_nonshop = 0, n_sh_dec = 0, n_s = 0, n_m = 0, n_hm = 0, n_comb = 0;
                 mb_sh_offs[0] = 0;
                 mb_sh_dec_offs[0] = 0;
                 mb_mv_offs[0] = 0;
+                if (hmv_on) {
+                    mb_hmv_offs[0] = 0;
+                    mb_comb_offs[0] = 0;
+                }
                 for (int b = 0; b < B; b++) {
                     int idx = bi_m[b];
                     mb_bi[b] = idx;
@@ -5870,16 +6023,37 @@ struct MetalTrainerEngine {
                             mb_mv_src[n_m] = r;
                             mb_mv_b[n_m]   = b;
                             mb_mv_a[n_m]   = mv_a_ptr[r];
+                            if (hmv_on) {
+                                mb_mv_to_comb[n_m] = n_comb;
+                                mb_comb_a[n_comb] = mv_a_ptr[r];
+                                n_comb++;
+                            }
                             n_m++;
                         }
                     }
                     mb_mv_offs[b + 1] = n_m;
+                    if (hmv_on) {
+                        int h0 = hmv_off_ptr[idx], h1 = hmv_off_ptr[idx + 1];
+                        for (int r = h0; r < h1; r++) {
+                            mb_hmv_src[n_hm] = r;
+                            mb_hmv_b[n_hm]   = b;
+                            mb_hmv_a[n_hm]   = hmv_a_ptr[r];
+                            mb_hmv_to_comb[n_hm] = n_comb;
+                            mb_comb_a[n_comb] = hmv_a_ptr[r];
+                            n_comb++;
+                            n_hm++;
+                        }
+                        mb_hmv_offs[b + 1] = n_hm;
+                        mb_comb_offs[b + 1] = n_comb;
+                    }
                 }
                 mp.n_h = n_h;
                 mp.n_nonshop = unified_lg ? B : n_nonshop;
                 mp.n_sh_dec = n_sh_dec;
                 mp.n_s = n_s;
                 mp.n_m = n_m;
+                mp.n_hm = n_hm;
+                mp.n_comb = hmv_on ? n_comb : n_m;
 
                 // 1. Critic vf_key_emb inverted CSR
                 int32_t* vf_offs = (int32_t*)mp.vf_eoffs.contents;
@@ -6026,7 +6200,7 @@ struct MetalTrainerEngine {
         cur_total = total;
 
         // Pass 1: fast count of shop rows in (env, t) order!
-        ensure_rollout_cap(total, cap_p_tot > 0 ? cap_p_tot : 4096, cap_m_tot > 0 ? cap_m_tot : 4096);
+        ensure_rollout_cap(total, cap_p_tot > 0 ? cap_p_tot : 4096, cap_m_tot > 0 ? cap_m_tot : 4096, cap_hm_tot > 0 ? cap_hm_tot : 4096);
         h_sh_off.resize(total + 1);
         h_sh_off[0] = 0;
 
@@ -6055,7 +6229,9 @@ struct MetalTrainerEngine {
         const int* key_offs_ptr = key_offs;
         const bool use_move = (has_move_head != 0 && obs.has_move_head != 0 && obs.pending != nullptr);
         const bool use_tarot = (has_tarot_steps != 0 && obs.has_tarot_steps != 0 && obs.tarot_pending != nullptr);
+        const bool use_hmove = (has_hmove_head != 0 && obs.has_hmove_head != 0 && obs.hand_pending != nullptr);
         const int tarot_off = pend_off + (use_move ? 16 : 0);
+        const int hpend_off = tarot_off + (use_tarot ? 8 : 0);
 
         // Parallelize staging across up to 4 GCD chunks over t (sequential fi reads -> L1/L2 friendly!)
         int n_chunks = (bs >= 256) ? max_chunks : ((bs >= 64) ? 2 : 1);
@@ -6068,7 +6244,7 @@ struct MetalTrainerEngine {
                 int bi = env * bs + t;
                 size_t fi = (size_t)t * ne + env;
 
-                // Pack 9 vf_flat keys (+ pending(16) + tarot_pending(8) appended at offset 919..)
+                // Pack 9 vf_flat keys (+ pending(16) + tarot_pending(8) + hand_pending(16) appended at offset 919..)
                 float* vrow = vf_dst + (size_t)bi * d_vf_flat;
                 for (int k = 0; k < 9; k++) {
                     int w = obs.vf_widths[k];
@@ -6084,7 +6260,12 @@ struct MetalTrainerEngine {
                 if (use_move) {
                     const float* pend = obs.pending + fi * 16;
                     memcpy(vrow + pend_off, pend, 16 * 4);
-                    is_sub = (!is_tarot_sub) && (pend[0] <= 0.5f);
+                    is_sub = is_sub || ((!is_tarot_sub) && (pend[0] <= 0.5f));
+                }
+                if (use_hmove) {
+                    const float* hpend = obs.hand_pending + fi * 16;
+                    memcpy(vrow + hpend_off, hpend, 16 * 4);
+                    is_sub = is_sub || ((!is_tarot_sub) && (hpend[0] <= 0.5f));
                 }
                 sub_dst[bi] = is_sub ? 1 : 0;
 
@@ -6212,7 +6393,35 @@ struct MetalTrainerEngine {
         }
         int m_tot = (int)mhits.size();
         cur_m_tot = m_tot;
-        ensure_rollout_cap(total, p_tot, m_tot);
+
+        // Pass 3b: Extract hand-move rows when has_hmove_head (in bi order)
+        std::vector<MoveHit> hmhits;
+        if (use_hmove && obs.hmove_refs != nullptr && obs.shop_cards != nullptr) {
+            h_hmv_off.resize(total + 1);
+            hmhits.reserve(total * 2);
+            for (int bi = 0; bi < total; bi++) {
+                h_hmv_off[bi] = (int32_t)hmhits.size();
+                int t = bi % bs;
+                int env = bi / bs;
+                size_t fi = (size_t)t * ne + env;
+                const float* refs = obs.hmove_refs + fi * HMOVE_REFS_N * HMOVE_REFS_W;
+                for (int r = 0; r < HMOVE_REFS_N; r++) {
+                    const float* rr = refs + r * HMOVE_REFS_W;
+                    if (rr[0] > 0.5f) {
+                        hmhits.push_back({
+                            bi, (int)lrintf(rr[0]), (int)lrintf(rr[1]),
+                            (int)lrintf(rr[2]), (int)lrintf(rr[3]), (int)lrintf(rr[4])
+                        });
+                    }
+                }
+            }
+            h_hmv_off[total] = (int32_t)hmhits.size();
+        } else {
+            h_hmv_off.assign(total + 1, 0);
+        }
+        int hm_tot = (int)hmhits.size();
+        cur_hm_tot = hm_tot;
+        ensure_rollout_cap(total, p_tot, m_tot, hm_tot);
 
         h_sh_a.resize(p_tot);
         float* rn_dst = (float*)b_sh_rows_nokey.contents;
@@ -6296,6 +6505,37 @@ struct MetalTrainerEngine {
                 mtk_dst[idx] = tk;
             }
         }
+
+        h_hmv_a.resize(hm_tot);
+        if (hm_tot > 0) {
+            float* hmf_dst = (float*)b_hmv_feat_all.contents;
+            for (int idx = 0; idx < hm_tot; idx++) {
+                const MoveHit& mh = hmhits[idx];
+                h_hmv_a[idx] = mh.a;
+                int t = mh.bi % bs;
+                int env = mh.bi / bs;
+                size_t fi = (size_t)t * ne + env;
+                const float* sc = obs.shop_cards + fi * HMOVE_SLOTS_N * 15;
+                float* dst = hmf_dst + (size_t)idx * HMOVE_IN_W;
+                memset(dst, 0, HMOVE_IN_W * sizeof(float));
+                int kc = std::min(std::max(mh.kind - 1, 0), 2);
+                dst[kc] = 1.0f;
+                bool fr_ok = (mh.fr >= 1 && mh.fr <= HMOVE_SLOTS_N);
+                bool to_ok = (mh.to >= 1 && mh.to <= HMOVE_SLOTS_N);
+                if (fr_ok) {
+                    const float* frow = sc + (mh.fr - 1) * 15;
+                    memcpy(dst + 3, frow, 15 * sizeof(float));
+                    dst[18 + (mh.fr - 1)] = 1.0f;
+                }
+                if (to_ok) {
+                    const float* trow = sc + (mh.to - 1) * 15;
+                    memcpy(dst + 50, trow, 15 * sizeof(float));
+                    dst[65 + (mh.to - 1)] = 1.0f;
+                }
+                dst[97] = (float)mh.is_undo;
+                dst[98] = (mh.kind == 3 && fr_ok && to_ok) ? ((float)(mh.to - mh.fr) / (float)HMOVE_SLOTS_N) : 0.0f;
+            }
+        }
     }
 
     // Encode and run one or more minibatches. Returns number of minibatches actually executed.
@@ -6360,11 +6600,14 @@ struct MetalTrainerEngine {
                 const int n_sh_dec = mp.n_sh_dec;
                 const int n_s = mp.n_s;
                 const int n_m = mp.n_m;
+                const int n_hm = mp.n_hm;
                 bool has_hand = (n_h > 0);
                 bool has_shop_phase = (n_sh_dec > 0);
                 bool has_shop_rows = (n_s > 0);
                 bool has_move_rows = (has_move_head && n_m > 0);
-                const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0);
+                bool has_hmove_rows = (has_hmove_head && n_hm > 0);
+                bool has_any_move_rows = (has_move_rows || has_hmove_rows);
+                const bool unified_lg = (has_move_head != 0 || has_tarot_steps != 0 || has_hmove_head != 0);
                 bool shop_params_active = has_tarot_steps ? has_shop_rows : has_shop_phase;
                 // Prepare per-slice active flags & Adam bias corrections (matching PyTorch Adam double precision!)
                 ParamInfo* pinfo = (ParamInfo*)b_mb_pinfo[slot].contents;
@@ -6373,7 +6616,8 @@ struct MetalTrainerEngine {
                     if (p >= P_SLOT_W1 && p <= P_SLOT_B2) act = has_hand;
                     else if (p == P_KEY_EMB) act = (shop_params_active || has_move_rows);
                     else if (p >= P_SHOP_ROW_W && p <= P_SHOP_OFFER_B) act = shop_params_active;
-                    else if (p >= P_MOVE_ROW_W) act = has_move_rows;
+                    else if (p >= P_MOVE_ROW_W && p <= P_MOVE_OUT_B) act = has_move_rows;
+                    else if (p >= P_HMOVE_ROW_W && p <= P_HMOVE_OUT_B) act = has_hmove_rows;
                     if (param_cnt[p] == 0) act = false;
                     pinfo[p].offset = param_off[p];
                     pinfo[p].count  = param_cnt[p];
@@ -6759,6 +7003,66 @@ struct MetalTrainerEngine {
                         }
                     }
 
+                    // 4c. Hand Move Head forward (ONLY when has_hmove_rows!)
+                    if (has_hmove_rows) {
+                        {
+                            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                            [enc setComputePipelineState:p_hmv_gather];
+                            [enc setBuffer:b_hmv_feat_all offset:0 atIndex:0];
+                            [enc setBuffer:mp.hmv_row_src offset:0 atIndex:1];
+                            [enc setBuffer:b_hmv_x offset:0 atIndex:2];
+                            [enc setBytes:&n_hm length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(HMOVE_IN_W, n_hm, 1) threadsPerThreadgroup:MTLSizeMake(HMOVE_IN_W, 1, 1)];
+                            [enc endEncoding];
+                        }
+                        encode_gemm(cb, false, true, B, head_w, trunk_w, b_latent_pi, 0, b_param, (size_t)param_off[P_HMOVE_CTX_W]*4, b_hmv_ctx_out, 0);
+                        encode_gemm(cb, false, true, n_hm, head_w, HMOVE_IN_W, b_hmv_x, 0, b_param, (size_t)param_off[P_HMOVE_ROW_W]*4, b_hmv_a1, 0);
+                        {
+                            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                            [enc setComputePipelineState:p_sh_row_tanh];
+                            [enc setBuffer:b_hmv_a1 offset:0 atIndex:0];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_HMOVE_ROW_B]*4 atIndex:1];
+                            [enc setBuffer:b_hmv_ctx_out offset:0 atIndex:2];
+                            [enc setBuffer:mp.hmv_b offset:0 atIndex:3];
+                            [enc setBytes:&n_hm length:4 atIndex:4];
+                            [enc dispatchThreads:MTLSizeMake(head_w, n_hm, 1) threadsPerThreadgroup:MTLSizeMake(head_w, 1, 1)];
+                            [enc endEncoding];
+                        }
+                        encode_gemm(cb, false, true, n_hm, head_w, head_w, b_hmv_a1, 0, b_param, (size_t)param_off[P_HMOVE_MID_W]*4, b_hmv_a2, 0);
+                        {
+                            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                            [enc setComputePipelineState:p_sh_mid_out];
+                            [enc setBuffer:b_hmv_a2 offset:0 atIndex:0];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_HMOVE_MID_B]*4 atIndex:1];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_HMOVE_OUT_W]*4 atIndex:2];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_HMOVE_OUT_B]*4 atIndex:3];
+                            [enc setBuffer:b_z_hmove offset:0 atIndex:4];
+                            [enc dispatchThreadgroups:MTLSizeMake(n_hm, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+                            [enc endEncoding];
+                        }
+                    }
+
+                    // 4d. Merge move_head + hand_move_head logits into unified stream when has_hmove_head
+                    if (has_hmove_head && has_any_move_rows) {
+                        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                        [enc setComputePipelineState:p_scatter_f32];
+                        if (has_move_rows) {
+                            [enc setBuffer:b_z_move offset:0 atIndex:0];
+                            [enc setBuffer:mp.mv_to_comb offset:0 atIndex:1];
+                            [enc setBuffer:b_z_move_comb offset:0 atIndex:2];
+                            [enc setBytes:&n_m length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(n_m, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(n_m, 256), 1, 1)];
+                        }
+                        if (has_hmove_rows) {
+                            [enc setBuffer:b_z_hmove offset:0 atIndex:0];
+                            [enc setBuffer:mp.hmv_to_comb offset:0 atIndex:1];
+                            [enc setBuffer:b_z_move_comb offset:0 atIndex:2];
+                            [enc setBytes:&n_hm length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(n_hm, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(n_hm, 256), 1, 1)];
+                        }
+                        [enc endEncoding];
+                    }
+
                     // 5. Critic forward (shop row encode -> fused pool+LN -> Lin1 -> SiLU -> Lin2 -> fused SiLU+val+loss+bwd!)
                     if (has_shop_rows) {
                         {
@@ -6953,10 +7257,13 @@ struct MetalTrainerEngine {
                             [enc setBytes:&B length:4 atIndex:21];
                             [enc setBytes:&clip_range length:4 atIndex:22];
                             if (unified_lg) {
+                                id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
+                                id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
+                                id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
                                 [enc setBuffer:b_sub_all offset:0 atIndex:23];
-                                [enc setBuffer:mp.mv_offs offset:0 atIndex:24];
-                                [enc setBuffer:(has_move_rows ? mp.mv_a : b_dummy) offset:0 atIndex:25];
-                                [enc setBuffer:(has_move_rows ? b_z_move : b_dummy) offset:0 atIndex:26];
+                                [enc setBuffer:mv_offs_b offset:0 atIndex:24];
+                                [enc setBuffer:mv_a_b offset:0 atIndex:25];
+                                [enc setBuffer:z_mv_b offset:0 atIndex:26];
                                 [enc setBytes:&jm_move_scale length:4 atIndex:27];
                             } else {
                                 [enc setBuffer:mp.nonshop_row offset:0 atIndex:23];
@@ -6972,11 +7279,15 @@ struct MetalTrainerEngine {
                             [enc setBytes:&clip_range length:4 atIndex:23];
                             [enc setBytes:&g_ent_val length:4 atIndex:24];
                             if (unified_lg) {
+                                id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
+                                id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
+                                id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
+                                id<MTLBuffer> gz_mv_b   = has_any_move_rows ? (has_hmove_head ? b_g_z_move_comb : b_g_z_move) : b_dummy;
                                 [enc setBuffer:b_sub_all offset:0 atIndex:25];
-                                [enc setBuffer:mp.mv_offs offset:0 atIndex:26];
-                                [enc setBuffer:(has_move_rows ? mp.mv_a : b_dummy) offset:0 atIndex:27];
-                                [enc setBuffer:(has_move_rows ? b_z_move : b_dummy) offset:0 atIndex:28];
-                                [enc setBuffer:(has_move_rows ? b_g_z_move : b_dummy) offset:0 atIndex:29];
+                                [enc setBuffer:mv_offs_b offset:0 atIndex:26];
+                                [enc setBuffer:mv_a_b offset:0 atIndex:27];
+                                [enc setBuffer:z_mv_b offset:0 atIndex:28];
+                                [enc setBuffer:gz_mv_b offset:0 atIndex:29];
                                 [enc setBytes:&jm_move_scale length:4 atIndex:30];
                             } else {
                                 [enc setBuffer:mp.nonshop_row offset:0 atIndex:25];
@@ -7024,10 +7335,13 @@ struct MetalTrainerEngine {
                             [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:14];
                             [enc setBuffer:b_part_gmw offset:0 atIndex:15];
                             [enc setBytes:&g_ent_val length:4 atIndex:16];
+                            id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
+                            id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
+                            id<MTLBuffer> gz_mv_b   = has_any_move_rows ? (has_hmove_head ? b_g_z_move_comb : b_g_z_move) : b_dummy;
                             [enc setBuffer:b_sub_all offset:0 atIndex:17];
-                            [enc setBuffer:mp.mv_offs offset:0 atIndex:18];
-                            [enc setBuffer:(has_move_rows ? mp.mv_a : b_dummy) offset:0 atIndex:19];
-                            [enc setBuffer:(has_move_rows ? b_g_z_move : b_dummy) offset:0 atIndex:20];
+                            [enc setBuffer:mv_offs_b offset:0 atIndex:18];
+                            [enc setBuffer:mv_a_b offset:0 atIndex:19];
+                            [enc setBuffer:gz_mv_b offset:0 atIndex:20];
                             [enc setBytes:&jm_move_scale length:4 atIndex:21];
                         } else {
                             [enc setComputePipelineState:(use_na ? p_na_logits_bwd : p_logits_bwd)];
@@ -7263,6 +7577,27 @@ struct MetalTrainerEngine {
                                     b_g_e_it_z, 0, b_sh_x_it, 0, b_grad, (size_t)param_off[P_SHOP_OFFER_W]*4);
                     }
 
+                    // 10a2. Unpack unified move logit grads into move_head + hand_move_head when has_hmove_head
+                    if (has_hmove_head && has_any_move_rows) {
+                        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                        [enc setComputePipelineState:p_gather_f32];
+                        if (has_move_rows) {
+                            [enc setBuffer:b_g_z_move_comb offset:0 atIndex:0];
+                            [enc setBuffer:mp.mv_to_comb offset:0 atIndex:1];
+                            [enc setBuffer:b_g_z_move offset:0 atIndex:2];
+                            [enc setBytes:&n_m length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(n_m, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(n_m, 256), 1, 1)];
+                        }
+                        if (has_hmove_rows) {
+                            [enc setBuffer:b_g_z_move_comb offset:0 atIndex:0];
+                            [enc setBuffer:mp.hmv_to_comb offset:0 atIndex:1];
+                            [enc setBuffer:b_g_z_hmove offset:0 atIndex:2];
+                            [enc setBytes:&n_hm length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(n_hm, 1, 1) threadsPerThreadgroup:MTLSizeMake(std::min(n_hm, 256), 1, 1)];
+                        }
+                        [enc endEncoding];
+                    }
+
                     // 10b. MoveHead backward (ONLY when has_move_rows!)
                     if (has_move_rows) {
                         {
@@ -7324,6 +7659,62 @@ struct MetalTrainerEngine {
                         encode_gemm(cb, true, false, head_w, MOVE_IN_W, n_m, b_g_mv_h1, 0, b_mv_x, 0, b_grad, (size_t)param_off[P_MOVE_ROW_W]*4);
                         encode_gemm(cb, false, false, B, trunk_w, head_w, b_g_mv_ctx_out, 0, b_param, (size_t)param_off[P_MOVE_CTX_W]*4, b_g_latent_pi, 0, true);
                         encode_gemm(cb, true, false, head_w, trunk_w, B, b_g_mv_ctx_out, 0, b_latent_pi, 0, b_grad, (size_t)param_off[P_MOVE_CTX_W]*4);
+                    }
+
+                    // 10b2. HandMoveHead backward (ONLY when has_hmove_rows!)
+                    if (has_hmove_rows) {
+                        {
+                            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                            [enc setComputePipelineState:p_sh_out_bwd];
+                            [enc setBuffer:b_g_z_hmove offset:0 atIndex:0];
+                            [enc setBuffer:b_hmv_a2 offset:0 atIndex:1];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_HMOVE_OUT_W]*4 atIndex:2];
+                            [enc setBuffer:b_g_hmv_h2 offset:0 atIndex:3];
+                            [enc setBytes:&n_hm length:4 atIndex:4];
+                            [enc dispatchThreads:MTLSizeMake(head_w, n_hm, 1) threadsPerThreadgroup:MTLSizeMake(head_w, 1, 1)];
+
+                            [enc setComputePipelineState:p_sh_out_red_p1];
+                            [enc setBuffer:b_g_z_hmove offset:0 atIndex:0];
+                            [enc setBuffer:b_hmv_a2 offset:0 atIndex:1];
+                            [enc setBuffer:b_g_hmv_h2 offset:0 atIndex:2];
+                            [enc setBuffer:b_col_part_b offset:0 atIndex:3];
+                            [enc setBytes:&n_hm length:4 atIndex:4];
+                            [enc dispatchThreadgroups:MTLSizeMake(head_w / 32, 32, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
+
+                            [enc setComputePipelineState:p_sh_out_red_p2];
+                            [enc setBuffer:b_col_part_b offset:0 atIndex:0];
+                            [enc setBuffer:b_grad offset:(size_t)param_off[P_HMOVE_OUT_W]*4 atIndex:1];
+                            [enc setBuffer:b_grad offset:(size_t)param_off[P_HMOVE_OUT_B]*4 atIndex:2];
+                            [enc setBuffer:b_grad offset:(size_t)param_off[P_HMOVE_MID_B]*4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(head_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(head_w, 1, 1)];
+                            [enc endEncoding];
+                        }
+                        encode_gemm(cb, false, false, n_hm, head_w, head_w, b_g_hmv_h2, 0, b_param, (size_t)param_off[P_HMOVE_MID_W]*4, b_g_hmv_a1, 0);
+                        encode_gemm(cb, true, false, head_w, head_w, n_hm, b_g_hmv_h2, 0, b_hmv_a1, 0, b_grad, (size_t)param_off[P_HMOVE_MID_W]*4);
+                        {
+                            id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                            int N_hw = n_hm * head_w;
+                            [enc setComputePipelineState:p_tanh_bwd];
+                            [enc setBuffer:b_g_hmv_a1 offset:0 atIndex:0];
+                            [enc setBuffer:b_hmv_a1 offset:0 atIndex:1];
+                            [enc setBuffer:b_g_hmv_h1 offset:0 atIndex:2];
+                            [enc setBytes:&N_hw length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(N_hw, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+
+                            encode_col_sum(enc, b_g_hmv_h1, n_hm, head_w, P_HMOVE_ROW_B);
+
+                            int H_hw = head_w;
+                            [enc setComputePipelineState:p_csr_sum];
+                            [enc setBuffer:b_g_hmv_h1 offset:0 atIndex:0];
+                            [enc setBuffer:mp.hmv_offs offset:0 atIndex:1];
+                            [enc setBuffer:b_g_hmv_ctx_out offset:0 atIndex:2];
+                            [enc setBytes:&H_hw length:4 atIndex:3];
+                            [enc dispatchThreads:MTLSizeMake(head_w, B, 1) threadsPerThreadgroup:MTLSizeMake(head_w, 1, 1)];
+                            [enc endEncoding];
+                        }
+                        encode_gemm(cb, true, false, head_w, HMOVE_IN_W, n_hm, b_g_hmv_h1, 0, b_hmv_x, 0, b_grad, (size_t)param_off[P_HMOVE_ROW_W]*4);
+                        encode_gemm(cb, false, false, B, trunk_w, head_w, b_g_hmv_ctx_out, 0, b_param, (size_t)param_off[P_HMOVE_CTX_W]*4, b_g_latent_pi, 0, true);
+                        encode_gemm(cb, true, false, head_w, trunk_w, B, b_g_hmv_ctx_out, 0, b_latent_pi, 0, b_grad, (size_t)param_off[P_HMOVE_CTX_W]*4);
                     }
 
                     // 10c. Shared actor key_emb backward (shop rows/ctx/offers + move rows)
@@ -7632,12 +8023,12 @@ extern "C" {
 
 void* metal_trainer_create(
     int d_pi, int d_pi_act, int d_vf_flat, int d_vf, int n_keys,
-    int hc_col_off, int has_move_head, int has_tarot_steps, int trunk_w, int head_w, float pi_eps, float vf_eps,
+    int hc_col_off, int has_move_head, int has_tarot_steps, int has_hmove_head, int trunk_w, int head_w, float pi_eps, float vf_eps,
     const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9)
 {
     @autoreleasepool {
         auto* eng = new MetalTrainerEngine();
-        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, trunk_w, head_w, pi_eps, vf_eps,
+        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, has_hmove_head, trunk_w, head_w, pi_eps, vf_eps,
                        card_idx_9x218x5, card_cnt_9x218, h_ncombos_9)) {
             delete eng;
             return nullptr;

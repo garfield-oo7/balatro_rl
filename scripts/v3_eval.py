@@ -176,6 +176,15 @@ class MechanicsWrapper(gym.Wrapper):
                 self.end["tarot_death_uses"] = int(info.get("tarot/death_uses", 0))
                 self.end["tarot_death_reorders"] = int(info.get("tarot/death_reorders", 0))
                 self.end["tarot_target_steps"] = int(info.get("tarot/target_steps", 0))
+            if "hand_move/moves" in info:
+                self.end["hand_move_moves"] = int(info.get("hand_move/moves", 0))
+                self.end["hand_move_undos"] = int(info.get("hand_move/undos", 0))
+                self.end["hand_move_cap_hits"] = int(info.get("hand_move/cap_hits", 0))
+                self.end["hand_move_ref_overflow"] = int(info.get("hand_move/ref_overflow", 0))
+                self.end["hand_move_plays_after_move"] = int(info.get("hand_move/plays_after_move", 0))
+                self.end["hand_move_play_order_changed"] = int(info.get("hand_move/play_order_changed", 0))
+                self.end["hand_move_held_order_changed"] = int(info.get("hand_move/held_order_changed", 0))
+                self.end["hand_move_score_improved_plays"] = int(info.get("hand_move/score_improved_plays", 0))
         return obs, r, term, trunc, info
 
     def _dagger_watch(self, rw, a: int) -> dict:
@@ -218,6 +227,8 @@ class MechanicsWrapper(gym.Wrapper):
             return
         if "pending" in o and float(o["pending"][0]) <= 0.5:
             return
+        if "hand_pending" in o and float(o["hand_pending"][0]) <= 0.5:
+            return
         if "tarot_pending" in o and float(o["tarot_pending"][0]) > 0.5:
             return
         h = self.hand
@@ -245,7 +256,7 @@ class MechanicsWrapper(gym.Wrapper):
         if a >= len(table):
             self.actions["out_of_table"] += 1
             return
-        if self._obs is not None and "tarot_pending" in self._obs:
+        if self._obs is not None and ("tarot_pending" in self._obs or "hand_pending" in self._obs):
             fa = rw.committed_action(a)
             if fa is None:
                 return
@@ -255,6 +266,8 @@ class MechanicsWrapper(gym.Wrapper):
         # Under --joker-moves, action type 15 is the Move/PickFrom sub-step entry (not a committed game action);
         # type 16 (PickTo -> SwapJokersRight) commits one completed joker move, matching run/action_counts.
         if t == 15 and self._obs is not None and "pending" in self._obs:
+            return
+        if t == 17 and self._obs is not None and "hand_pending" in self._obs:
             return
         self.actions[action_type(t).name] += 1
         if t == SKIP_BLIND:
@@ -315,7 +328,7 @@ def copy_name(model: Path, obs_version: str) -> str:
 # ARM_ARG: chooses the arm. TRAIN_ARGS: training-only (optimiser, schedules, seeds and deal streams, compute,
 # checkpoints, run name, network shape, which the model zip carries); ignored on purpose.
 ENV_ARGS = ("obs_version", "reward", "shop_visit_cap", "max_steps", "actions", "discard_menu", "shop_actions",
-            "shop_swaps", "discard_draws", "native", "hand_cap", "joker_moves", "tarot_steps")
+            "shop_swaps", "discard_draws", "native", "hand_cap", "joker_moves", "tarot_steps", "hand_moves")
 FIXED_ARGS = {"honest_menu": True, "scored_menu": False, "hand_features": False, "legacy_encoding": False, "raw": False,
               "shop": "none", "pack_rules": False, "am_rule": False, "spectral_nudge": 0.0}
 ARM_ARG = "joker_layer"
@@ -366,6 +379,8 @@ def env_flags(args: dict) -> dict:
         flags["joker_moves"] = True
     if args.get("tarot_steps"):
         flags["tarot_steps"] = True
+    if args.get("hand_moves"):
+        flags["hand_moves"] = True
     if flags["obs_version"] == "v3" and not {"reward_mode", "shop_visit_cap"} <= set(flags):
         raise SystemExit("an obs v3 run's manifest must record --reward and --shop-visit-cap")
     return flags
@@ -657,6 +672,16 @@ def readout(games: list[dict]) -> dict:
             "death_reorders_total": sum(int(m.get("tarot_death_reorders", 0)) for m in mech),
             "target_steps_per_game": sum(int(m.get("tarot_target_steps", 0)) for m in mech) / nm,
         }} if mech and any("tarot_uses" in m for m in mech) else {}),
+        **({"hand_moves": {
+            "moves_per_game": sum(int(m.get("hand_move_moves", 0)) for m in mech) / nm,
+            "undos_per_game": sum(int(m.get("hand_move_undos", 0)) for m in mech) / nm,
+            "cap_hits_total": sum(int(m.get("hand_move_cap_hits", 0)) for m in mech),
+            "ref_overflow_total": sum(int(m.get("hand_move_ref_overflow", 0)) for m in mech),
+            "plays_after_move_per_game": sum(int(m.get("hand_move_plays_after_move", 0)) for m in mech) / nm,
+            "play_order_changed_per_game": sum(int(m.get("hand_move_play_order_changed", 0)) for m in mech) / nm,
+            "held_order_changed_per_game": sum(int(m.get("hand_move_held_order_changed", 0)) for m in mech) / nm,
+            "score_improved_plays_per_game": sum(int(m.get("hand_move_score_improved_plays", 0)) for m in mech) / nm,
+        }} if mech and any("hand_move_moves" in m for m in mech) else {}),
     }
 
 
