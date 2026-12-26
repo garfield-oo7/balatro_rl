@@ -218,6 +218,7 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
         masked_taken += int(not mask[a])
         is_substep = (
             ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+            or ("hand_pending" in obs and float(obs["hand_pending"][0]) <= 0.5)
             or ("tarot_pending" in obs and float(obs["tarot_pending"][0]) > 0.5)
         )
         if phase == "selecting_hand" and not is_substep:
@@ -230,10 +231,10 @@ def play_game(env, model, seed: int, events: list, trace: list | None = None, ac
                 else:
                     cards_over_8 += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
             table_full += int(len(table) >= len(mask))
-        fa = rw.committed_action(a) if "tarot_pending" in obs else (table[a] if a < len(table) else None)
+        fa = rw.committed_action(a) if ("tarot_pending" in obs or "hand_pending" in obs) else (table[a] if a < len(table) else None)
         if fa is not None:
             if d is not None:
-                if not ("pending" in obs and int(fa.action_type) == 15):
+                if not ("pending" in obs and int(fa.action_type) == 15) and not ("hand_pending" in obs and int(fa.action_type) == 17):
                     ev_row = _event_from_dict(d, phase, fa, seed, centers, ActionType)
                     if "tarot_pending" in obs and fa.card_target is not None:
                         ev_row["targets"] = list(fa.card_target)
@@ -300,6 +301,7 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                 s["masked_taken"] += int(not mask[a])
                 is_substep = (
                     ("pending" in obs and float(obs["pending"][0]) <= 0.5)
+                    or ("hand_pending" in obs and float(obs["hand_pending"][0]) <= 0.5)
                     or ("tarot_pending" in obs and float(obs["tarot_pending"][0]) > 0.5)
                 )
                 if phase == "selecting_hand" and not is_substep:
@@ -312,10 +314,10 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                         else:
                             s["cards_over_8"] += int(len(rs3.snapshot_of(rw.cache).d["areas"]["hand"]) > 8)
                     s["table_full"] += int(len(table) >= len(mask))
-                fa = rw.committed_action(a) if "tarot_pending" in obs else (table[a] if a < len(table) else None)
+                fa = rw.committed_action(a) if ("tarot_pending" in obs or "hand_pending" in obs) else (table[a] if a < len(table) else None)
                 if fa is not None:
                     if d is not None:
-                        if not ("pending" in obs and int(fa.action_type) == 15):
+                        if not ("pending" in obs and int(fa.action_type) == 15) and not ("hand_pending" in obs and int(fa.action_type) == 17):
                             ev_row = _event_from_dict(d, phase, fa, seed, centers, ActionType)
                             if "tarot_pending" in obs and fa.card_target is not None:
                                 ev_row["targets"] = list(fa.card_target)

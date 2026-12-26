@@ -58,10 +58,21 @@ pub const MOVE_TO_TYPE: u8 = 16;
 pub const TAROT_PENDING_DIM: usize = 8;
 pub const TAROT_TARGET_TYPE: u8 = 17;
 pub const TAROT_DONE_TYPE: u8 = 18;
-/// Rollout buffer sub-step classification (`0 = commit, 1 = joker_move substep, 2 = tarot_target substep`).
+/// `--hand-moves` (`MoveCard`) observation shapes: `hand_pending` (16 floats), `hmove_refs` (32 x 5 packed
+/// `[kind, action_idx, from_1based, to_1based, is_undo]`, reusing `shop_cards` 32 x 15 for scrubbed hand cards).
+pub const HAND_PENDING_DIM: usize = 16;
+pub const HAND_MOVE_SLOTS: usize = SHOP_CARD_ROWS_V3;
+pub const HMOVE_REF_ROWS: usize = 32;
+pub const HMOVE_REF_WIDTH: usize = 5;
+pub const HMOVE_SLOT_SENTINEL: f32 = 33.0;
+pub const HMOVE_BEGIN_TYPE: u8 = 17;
+pub const HMOVE_FROM_TYPE: u8 = 17;
+pub const HMOVE_TO_TYPE: u8 = 18;
+/// Rollout buffer sub-step classification (`0 = commit, 1 = joker_move substep, 2 = tarot_target substep, 3 = hand_move substep`).
 pub const SUBSTEP_NONE: u8 = 0;
 pub const SUBSTEP_MOVE: u8 = 1;
 pub const SUBSTEP_TAROT: u8 = 2;
+pub const SUBSTEP_HAND_MOVE: u8 = 3;
 /// Entity keys in `_ENTITY_INFO` order (hand, jokers, consumables, shop, pack).
 pub const ENTITY_KEYS: [&str; 5] = ["hand_card", "joker", "consumable", "shop_item", "pack_card"];
 /// Entity row widths (`jackdaw_env::observation::ENTITY_WIDTHS`).
