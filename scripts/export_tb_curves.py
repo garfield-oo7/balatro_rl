@@ -10,10 +10,12 @@ Usage:
 from __future__ import annotations
 
 import csv
+import os
+import re
 import sys
+import tempfile
 from pathlib import Path
-
-from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from typing import TextIO
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "training_curves.csv"
@@ -54,6 +56,8 @@ def export(run: str) -> list[dict]:
     tb_dirs = sorted((ROOT / "runs" / run / "tb").glob("ppo_*"))
     if not tb_dirs:
         raise SystemExit(f"no TensorBoard log under runs/{run}/tb")
+    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
     ea = EventAccumulator(str(tb_dirs[-1]), size_guidance={"scalars": 0})
     ea.Reload()
     rows = []
@@ -66,15 +70,77 @@ def export(run: str) -> list[dict]:
     return rows
 
 
+FIELDS = ["run", "step", "metric", "value"]
+# Leave only CSV punctuation so each simple record must reduce to three commas and CRLF.
+PUNCTUATION = {i: None for i in range(128) if chr(i) not in ',"\r\n'}
+
+
+def _copy_blocks(source: TextIO, dest: TextIO, runs: list[str]) -> int | None:
+    """Copy complete unquoted records. Return None to restart with the CSV parser."""
+    if not runs or any(c in run for run in runs for c in ',"\r\n'):
+        return None
+    limit = min(128 * 1024, csv.field_size_limit())
+    if limit <= 0 or source.readline(limit) != ",".join(FIELDS) + "\r\n":
+        return None
+    target = re.compile("\n(?:" + "|".join(map(re.escape, runs)) + "),[^\n]*")
+    kept = 0
+    tail = ""
+    while chunk := source.read(limit - len(tail)):
+        block, newline, tail = (tail + chunk).rpartition("\n")
+        if not newline:
+            return None
+        block += newline
+        # Count adjacent CRLF pairs before translation can turn "\ry\n" into "\r\n".
+        rows = block.count("\r\n")
+        if not block.isascii() or block.translate(PUNCTUATION) != ",,,\r\n" * rows:
+            return None
+        # Prefix the first row too, so matches only start at record boundaries.
+        filtered, removed = target.subn("", "\n" + block)
+        dest.write(filtered[1:])
+        kept += rows - removed
+    return None if tail else kept
+
+
+def _write_curves(source: TextIO, dest: TextIO, runs: list[str], new: list[dict]) -> int:
+    writer = csv.DictWriter(dest, fieldnames=FIELDS)
+    writer.writeheader()
+    kept = _copy_blocks(source, dest, runs)
+    if kept is None:
+        source.seek(0)
+        dest.seek(0)
+        dest.truncate()
+        writer.writeheader()
+        kept = 0
+        for row in csv.DictReader(source):
+            if row["run"] not in runs:
+                writer.writerow(row)
+                kept += 1
+    writer.writerows(new)
+    return kept
+
+
 def main(runs: list[str]) -> None:
-    with open(OUT, newline="") as f:
-        kept = [r for r in csv.DictReader(f) if r["run"] not in runs]
-    new = [row for run in runs for row in export(run)]
-    with open(OUT, "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["run", "step", "metric", "value"])
-        w.writeheader()
-        w.writerows(kept + new)
-    print(f"wrote {OUT}: {len(kept)} kept rows + {len(new)} new rows for {', '.join(runs)}")
+    # Follow symlinks like an in-place writer. Check write access without truncating.
+    target = OUT.resolve()
+    with open(target, "r+", newline="") as source:
+        new = [row for run in runs for row in export(run)]
+        tmp = tempfile.NamedTemporaryFile("w", newline="", dir=target.parent, delete=False)
+        try:
+            with tmp:
+                kept = _write_curves(source, tmp, runs, new)
+            info = target.lstat()
+            if OUT.resolve() != target or not os.path.samestat(info, os.fstat(source.fileno())):
+                raise OSError(f"output changed during export: {OUT}")
+            if info.st_nlink > 1:
+                raise PermissionError(f"atomic replacement would split hard links: {OUT}")
+            if not info.st_mode & 0o222:
+                raise PermissionError(f"read-only output: {OUT}")
+            os.chmod(tmp.name, info.st_mode & 0o777)
+            os.replace(tmp.name, target)
+        except BaseException:
+            Path(tmp.name).unlink(missing_ok=True)
+            raise
+    print(f"wrote {OUT}: {kept} kept rows + {len(new)} new rows for {', '.join(runs)}")
 
 
 if __name__ == "__main__":
