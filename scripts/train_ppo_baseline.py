@@ -565,8 +565,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="shop26 OT: the parent's lineage, whose fitting labels the teacher uses")
     # shop13 (scripts/late_starts.py): late-game training starts by deterministic replay of a bank of Ante 4+ states of
     # training-only deals; never a reward term. Absent from args unless given (plain manifests and the plain trainer unchanged).
-    p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2)")
+    p.add_argument("--late-starts", default=argparse.SUPPRESS, help="shop13: bank folder from late_starts.py record (needs --native, v2/v3)")
     p.add_argument("--late-frac", type=float, default=argparse.SUPPRESS, help="shop13: share of training games started late (default 0.5)")
+    p.add_argument("--late-cycle", action="store_true", default=argparse.SUPPRESS, help="C3: deterministically cycle late-start bank across long from-scratch runs")
     # shop19 (notes/decisions/rust_port/shop19_plan.md section 2): the training-deal stream apart from --seed. Absent from
     # args unless given, so every earlier manifest and argument list is unchanged.
     p.add_argument("--deal-seed", type=int, default=argparse.SUPPRESS, help="shop19: with --seed-in-prefix, deal prefix "
@@ -612,6 +613,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 --joker-moves/--hand-moves: add 4-float phase-indexed entry bias (Blind/Hand/Shop/Pack)")
     p.add_argument("--slot-center", action="store_true", default=argparse.SUPPRESS,
                    help="v3: zero-mean center slot_head outputs across valid Play/Discard slots (< 436)")
+    p.add_argument("--compact-actor", action="store_true", default=argparse.SUPPRESS,
+                   help="v3: strip MENU_KEYS from V3ActorExtractor and add positional held-joker key_emb (8x8) to actor & critic")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -660,14 +663,14 @@ V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
-           "move_prior_coef", "jm_prior", "hm_prior", "move_phase_bias", "slot_center",
+           "move_prior_coef", "jm_prior", "hm_prior", "move_phase_bias", "slot_center", "compact_actor",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
 V3_POLICIES = {"v3": ("v3_policy", "V3Policy", 8), "v31": ("v31_policy", "V31Policy", 32)}
 RETIRED_TEACHER = ("teacher_labels", "teacher_coef", "teacher_steps", "teacher_batch", "teacher_target")
 V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_swaps", "am_rule", "pack_rules", "freeze_trunk",
-              "late_starts", "teacher_labels", "shop_teacher")
+              "teacher_labels", "shop_teacher")
 # a --resume of a v3 run may change only these; every other flag must equal the first launch's (build plan 2.7)
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", "stop_at", "torch_threads", "native_threads",
                                "keep_ckpt", "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
@@ -723,6 +726,10 @@ def move_phase_bias_on(args) -> bool:
 
 def slot_center_on(args) -> bool:
     return bool(getattr(args, "slot_center", False))
+
+
+def compact_actor_on(args) -> bool:
+    return bool(getattr(args, "compact_actor", False))
 
 
 def move_prior_coef_val(args) -> float:
@@ -807,6 +814,8 @@ def check_v3_args(p, args) -> None:
         p.error("--move-phase-bias requires --joker-moves or --hand-moves")
     if slot_center_on(args) and args.policy != "v3":
         p.error(f"--slot-center is only supported with --policy v3 (not --policy {args.policy})")
+    if compact_actor_on(args) and args.policy != "v3":
+        p.error(f"--compact-actor is only supported with --policy v3 (not --policy {args.policy})")
     if (hasattr(args, "move_prior_coef") or hasattr(args, "jm_prior") or hasattr(args, "hm_prior")) and not (joker_moves_on(args) or hand_moves_on(args)):
         p.error("--move-prior-coef / --jm-prior / --hm-prior require --joker-moves or --hand-moves")
     import math
@@ -1093,6 +1102,9 @@ def check_effective_v3(model, args, sched) -> dict:
         if slot_center_on(args) or bool(getattr(model.policy, "slot_center", False)):
             have["slot_center"] = bool(getattr(model.policy, "slot_center", False))
             want["slot_center"] = slot_center_on(args)
+        if compact_actor_on(args) or bool(getattr(model.policy, "compact_actor", False)):
+            have["compact_actor"] = bool(getattr(model.policy, "compact_actor", False))
+            want["compact_actor"] = compact_actor_on(args)
         if hasattr(args, "head_width") or int(getattr(model.policy, "head_width", 64)) != 64:
             have["head_width"] = int(getattr(model.policy, "head_width", 64))
             want["head_width"] = int(getattr(args, "head_width", 64))
@@ -1156,8 +1168,8 @@ def check_args(p: argparse.ArgumentParser, args) -> None:
     if hasattr(args, "late_frac") and not hasattr(args, "late_starts"):
         p.error("--late-frac needs --late-starts")
     if hasattr(args, "late_starts"):
-        if not args.native or obs_version(args) != "v2":
-            p.error("--late-starts needs --native and --obs-version v2 (replay is exact only with the S9 table seed)")
+        if not args.native or obs_version(args) not in ("v2", "v3"):
+            p.error("--late-starts needs --native and --obs-version v2 or v3 (replay is exact only with the S9 table seed)")
         if args.shop_swaps:
             p.error("--late-starts is not combined with the other layers (shop13 changes one thing)")
         if not 0.0 < getattr(args, "late_frac", 0.5) <= 1.0:
@@ -1275,6 +1287,8 @@ def policy_kwargs_of(args) -> dict:
         kw["move_phase_bias"] = True
     if slot_center_on(args):
         kw["slot_center"] = True
+    if compact_actor_on(args):
+        kw["compact_actor"] = True
     return kw
 
 
@@ -1561,10 +1575,13 @@ def main() -> None:
         if args.shop_swaps:                        # per-visit counters only: a recovery restarts episodes, no sidecar
             import shop_swap_rule as ssr
             env = ssr.SwapLayer(env)
-        if hasattr(args, "late_starts"):            # shop13: late-game starts by replay (scripts/late_starts.py)
+        late_layer = None
+        if hasattr(args, "late_starts"):            # shop13/C3: late-game starts by replay (scripts/late_starts.py)
             import late_starts as ls
             env = ls.LateStartLayer(env, args.late_starts, getattr(args, "late_frac", 0.5), args.seed,
-                                    out / "late_starts.jsonl", env_flags=ls.env_flags_of(args))
+                                    out / "late_starts.jsonl", env_flags=ls.env_flags_of(args),
+                                    cycle=bool(getattr(args, "late_cycle", False)))
+            late_layer = env
         if getattr(args, "norm_reward", False):    # v3: return normalisation (build plan 2.7)
             from v3_buffer import FastVecNormalize
             env = FastVecNormalize(env, norm_obs=False, norm_reward=True, clip_reward=V3_CLIP_REWARD, gamma=args.gamma)
@@ -1580,7 +1597,7 @@ def main() -> None:
         manifest["swap_layer"] = {**ssr.CONFIG, "module_sha256": zip_sha256(Path(ssr.__file__)),
                                   "native_swap_rule_version": int(bn.SWAP_RULE_VERSION), "native_max_index": int(bn.SWAP_MAX_INDEX)}
     if hasattr(args, "late_starts"):
-        manifest["late_starts"] = env.config()
+        manifest["late_starts"] = late_layer.config()
     old_manifest = None
     if args.resume and (out / "manifest.json").exists():
         old_manifest = json.loads((out / "manifest.json").read_text())   # kept: a recovery appends, never overwrites
@@ -1646,6 +1663,8 @@ def main() -> None:
             manifest["v3"]["move_phase_bias"] = True
         if slot_center_on(args):
             manifest["v3"]["slot_center"] = True
+        if compact_actor_on(args):
+            manifest["v3"]["compact_actor"] = True
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):

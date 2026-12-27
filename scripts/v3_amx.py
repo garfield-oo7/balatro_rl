@@ -92,6 +92,8 @@ class _ActorWeightsC(ctypes.Structure):
         ("has_move_phase_bias", ctypes.c_int),
         ("move_phase_b", ctypes.c_float * 4),
         ("hmove_phase_b", ctypes.c_float * 4),
+        ("compact_actor", ctypes.c_int),
+        ("actor_jk_emb", ctypes.c_void_p),
     ]
 
 
@@ -468,7 +470,13 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
         ):
             return False
     d_vf_flat = sum(int(np.prod(sp[k].shape)) for k in vf_ext.flat_keys)
-    if vnet[0].normalized_shape != (d_vf_flat + 2 * hw + 8,):
+    compact = bool(getattr(policy, "compact_actor", False))
+    if compact:
+        pi_emb = getattr(policy.pi_features_extractor, "pi_key_emb", None)
+        if not (isinstance(pi_emb, nn.Embedding) and pi_emb.embedding_dim == 8 and pi_emb.num_embeddings == policy.n_keys + 1):
+            return False
+    jk_dim = 64 if compact else 8
+    if vnet[0].normalized_shape != (d_vf_flat + 2 * hw + jk_dim,):
         return False
     return True
 
@@ -517,6 +525,7 @@ class AMXRolloutActor:
         self.menu_set = set(self.menu_keys)
         self.flat_vf_keys = tuple(pol.vf_features_extractor.flat_keys)
         self.n_keys = pol.n_keys
+        self.compact_actor = bool(getattr(pol, "compact_actor", False))
         self.d_pi = pol.pi_features_extractor.features_dim
         self.d_pi_act = len(self.act_idx)
         self.trunk_w = int(pol.mlp_extractor.latent_dim_pi)
@@ -657,10 +666,14 @@ class AMXRolloutActor:
         c["lin_w_act_T"].copy_(lin_w_act.t())
         c["lin_w_act_T0"].copy_(c["lin_w_act_T"][:, :tw_half])
         c["lin_w_act_T1"].copy_(c["lin_w_act_T"][:, tw_half:])
-        lin_w_zero = lin1.weight[:, self.zero_idx]
-        th.mv(lin_w_zero, ln0.weight[self.zero_idx], out=c["wz_gamma"])
-        th.mv(lin_w_zero, ln0.bias[self.zero_idx], out=c["lin_b_eff"])
-        c["lin_b_eff"].add_(lin1.bias)
+        if len(self.zero_idx) > 0:
+            lin_w_zero = lin1.weight[:, self.zero_idx]
+            th.mv(lin_w_zero, ln0.weight[self.zero_idx], out=c["wz_gamma"])
+            th.mv(lin_w_zero, ln0.bias[self.zero_idx], out=c["lin_b_eff"])
+            c["lin_b_eff"].add_(lin1.bias)
+        else:
+            c["wz_gamma"].zero_()
+            c["lin_b_eff"].copy_(lin1.bias)
 
         w1, b1 = pol.slot_head[0].weight, pol.slot_head[0].bias
         c["s_w_sum"].copy_(w1[:, 0:15])
@@ -727,6 +740,9 @@ class AMXRolloutActor:
             hmove_out_w = pol.hmove_out.weight.reshape(-1).contiguous()
             hmove_tensors = [hmove_row_w, hmove_row_b, hmove_ctx_w, hmove_mid_w, hmove_mid_b, hmove_out_w]
 
+        actor_jk_emb = (
+            pol.pi_features_extractor.pi_key_emb.weight.contiguous() if self.compact_actor else None
+        )
         self._keepalive = [
             *c.values(),
             pi_lin2_b, vf_key_emb, vf_ln_w, vf_ln_b, vf_lin1_b, vf_lin2_b, val_w,
@@ -737,6 +753,7 @@ class AMXRolloutActor:
             shop_ctx_w, shop_row_w, shop_row_b, shop_mid_w, shop_mid_b, shop_out_w,
             *move_tensors,
             *hmove_tensors,
+            *([actor_jk_emb] if actor_jk_emb is not None else []),
         ]
         W = self.W
         W.d_pi = self.d_pi
@@ -852,6 +869,8 @@ class AMXRolloutActor:
         for i in range(4):
             W.move_phase_b[i] = float(mpb[i].item()) if (has_mpb and mpb is not None) else 0.0
             W.hmove_phase_b[i] = float(hmpb[i].item()) if (has_mpb and hmpb is not None) else 0.0
+        W.compact_actor = 1 if self.compact_actor else 0
+        W.actor_jk_emb = actor_jk_emb.data_ptr() if actor_jk_emb is not None else 0
 
     def _validate_critic_obs(
         self, obs_np: dict[str, np.ndarray]

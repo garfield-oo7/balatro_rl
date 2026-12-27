@@ -87,7 +87,8 @@ P_HMOVE_OUT_W = 47
 P_HMOVE_OUT_B = 48
 P_MOVE_PHASE_B = 49
 P_HMOVE_PHASE_B = 50
-P_NUM_SLICES = 51
+P_PI_KEY_EMB = 51
+P_NUM_SLICES = 52
 
 # Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
 _SLICE_PARAM_NAMES: tuple[str, ...] = (
@@ -142,6 +143,7 @@ _SLICE_PARAM_NAMES: tuple[str, ...] = (
     "hmove_out.bias",
     "move_phase_bias",
     "hmove_phase_bias",
+    "features_extractor.pi_key_emb.weight",
 )
 
 
@@ -245,7 +247,7 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
@@ -390,18 +392,23 @@ def _metal_pi_permutation(policy: v3_policy.V3Policy) -> tuple[th.Tensor, th.Ten
         off += sz
 
     active: list[int] = []
-    # 1. Exact Metal vf_flat order (919 cols, or 935 with pending appended)
+    # 1. Exact Metal vf_flat order (919 cols, or 935/943/959 with pending/tarot/hand_pending appended)
     for k in metal_vf_keys:
         active.extend(range(key_off[k], key_off[k] + key_sz[k]))
-    # 2. Interleaved menu_stack order: for s in 0..435, for ch in menu_keys (2180 cols)
-    for s in range(slot_head.N_SLOTS):
-        for mk in menu_keys:
-            active.append(key_off[mk] + s)
-    # 3. Trailing zero columns (9340 cols)
-    zero: list[int] = []
-    for k in pi_keys:
-        if k in menu_set and key_sz[k] > slot_head.N_SLOTS:
-            zero.extend(range(key_off[k] + slot_head.N_SLOTS, key_off[k] + key_sz[k]))
+    if getattr(policy, "compact_actor", False):
+        # 2. Positional held-joker key_emb (8 x 8 = 64 cols) appended directly after vf_flat; no menu or zero cols
+        active.extend(range(off, off + 64))
+        zero: list[int] = []
+    else:
+        # 2. Interleaved menu_stack order: for s in 0..435, for ch in menu_keys (2180 cols)
+        for s in range(slot_head.N_SLOTS):
+            for mk in menu_keys:
+                active.append(key_off[mk] + s)
+        # 3. Trailing zero columns (9340 cols)
+        zero = []
+        for k in pi_keys:
+            if k in menu_set and key_sz[k] > slot_head.N_SLOTS:
+                zero.extend(range(key_off[k] + slot_head.N_SLOTS, key_off[k] + key_sz[k]))
 
     perm = th.tensor(active + zero, dtype=th.long)
     if len(perm) != policy.pi_features_extractor.features_dim:
@@ -582,7 +589,17 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
         or not (isinstance(policy.shop_out, nn.Linear) and policy.shop_out.in_features == hw and policy.shop_out.out_features == 1)
     ):
         return False
-    expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0) + (16 if hand_moves else 0)) + 2 * hw + 8
+    compact = bool(getattr(policy, "compact_actor", False))
+    if compact:
+        pi_emb = getattr(policy.pi_features_extractor, "pi_key_emb", None)
+        if not (
+            isinstance(pi_emb, nn.Embedding)
+            and pi_emb.embedding_dim == 8
+            and pi_emb.padding_idx == 0
+            and pi_emb.num_embeddings == policy.n_keys + 1
+        ):
+            return False
+    expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0) + (16 if hand_moves else 0)) + 2 * hw + (64 if compact else 8)
     if vnet[0].normalized_shape != (expected_d_vf,):
         return False
     return True
@@ -631,6 +648,7 @@ class V3MetalTrainer:
         self.has_hmove_anchor = bool(self.has_hmove_head and getattr(cpu_policy, "hmove_anchor", False))
         self.has_move_phase_bias = bool(getattr(cpu_policy, "use_move_phase_bias", False))
         self.has_slot_center = bool(getattr(cpu_policy, "slot_center", False))
+        self.has_compact_actor = bool(getattr(cpu_policy, "compact_actor", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
             self.fast_tanh = bool(forced_fast)
@@ -656,7 +674,7 @@ class V3MetalTrainer:
             + (8 if self.has_tarot_steps else 0)
             + (16 if self.has_hmove_head else 0)
         )
-        self.d_vf = self.d_vf_flat + 2 * self.head_w + 8
+        self.d_vf = self.d_vf_flat + 2 * self.head_w + (64 if self.has_compact_actor else 8)
         self.n_keys = cpu_policy.n_keys
         self.vf_keys = tuple(
             k for k in cpu_policy.vf_features_extractor.flat_keys
@@ -673,7 +691,7 @@ class V3MetalTrainer:
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
             268, 1 if self.has_move_head else 0, 1 if self.has_tarot_steps else 0, 1 if self.has_hmove_head else 0,
-            1 if self.has_move_phase_bias else 0,
+            1 if self.has_move_phase_bias else 0, 1 if self.has_compact_actor else 0,
             self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
