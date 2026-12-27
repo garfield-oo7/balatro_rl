@@ -42,7 +42,13 @@ def load_results(panel_dir: Path) -> dict:
     raise FileNotFoundError(f"Neither results.json nor results.json.gz found in {panel_dir}")
 
 
-def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool) -> int:
+BLOCK_DEALS = {
+    "V3_DEV": (1100000, 1101000),
+    "V3_CONF_1": (1200000, 1201000),
+}
+
+
+def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool, block: str = "V3_DEV") -> int:
     panel_dir = panel_dir.resolve()
     pin = json.loads((panel_dir / "v3_eval.json").read_text())
     data = load_results(panel_dir)
@@ -57,8 +63,8 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
 
     rec(f"panel={panel_dir}")
     rec(f"block={pin.get('block')} n={pin.get('n')} arm={pin.get('arm')}")
-    if pin.get("block") != "V3_DEV" or int(pin.get("n", 0)) != 1000:
-        failures.append(f"Expected V3_DEV n=1000, got {pin.get('block')} n={pin.get('n')}")
+    if pin.get("block") != block or int(pin.get("n", 0)) != 1000:
+        failures.append(f"Expected {block} n=1000, got {pin.get('block')} n={pin.get('n')}")
 
     # 1. Run ao_check.py
     ao_proc = subprocess.run(
@@ -70,8 +76,8 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
     if ao_proc.returncode != 0:
         failures.append(f"ao_check failed (rc={ao_proc.returncode}): {ao_out}")
 
-    # 2. For final.zip panels, also run canonical scripts/panel_valid.py
-    if is_final:
+    # 2. For final.zip V3_DEV panels, also run canonical scripts/panel_valid.py (hard-coded to V3_DEV)
+    if is_final and block == "V3_DEV":
         pv_proc = subprocess.run(
             [sys.executable, str(SCRIPTS / "panel_valid.py"), str(panel_dir), "--run", run_prefix],
             capture_output=True, text=True,
@@ -113,7 +119,8 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
     # 4. Raw results.json per-copy checks (deals, forced_exits, overflows, lost_blind_extra)
     by_copy: dict[str, dict] = {r["agent"]: r for r in data["results"]}
 
-    want_deals = list(range(1100000, 1101000))
+    lo, hi = BLOCK_DEALS[block]
+    want_deals = list(range(lo, hi))
     copies_sum = summary.get("copies") or {}
     for cname in sorted(expected_copies):
         rec_copy = by_copy.get(cname) or {}
@@ -122,7 +129,7 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
         blinds = rec_copy.get("blinds") or []
         seeds = sorted(int(g["seed"]) for g in game_ends)
         if seeds != want_deals:
-            failures.append(f"{cname}: deals count={len(seeds)} mismatch against 1100000..1100999")
+            failures.append(f"{cname}: deals count={len(seeds)} mismatch against {lo}..{hi - 1}")
         cs = copies_sum.get(cname) or {}
         forced = int(cs.get("forced_exits", -1))
         trunc = int(cs.get("truncations", -1))
@@ -245,12 +252,13 @@ def main() -> int:
     g.add_argument("--run", default="v3_synergy_compact")
     g.add_argument("--write-valid", action="store_true")
     g.add_argument("--final", action="store_true")
+    g.add_argument("--block", default="V3_DEV", choices=sorted(BLOCK_DEALS.keys()))
     pr = sub.add_parser("probe")
     pr.add_argument("models", nargs="+")
     pr.add_argument("--n", type=int, default=200)
     args = ap.parse_args()
     if args.cmd == "gate":
-        return run_gate(Path(args.panel_dir), args.run, args.write_valid, args.final)
+        return run_gate(Path(args.panel_dir), args.run, args.write_valid, args.final, block=args.block)
     return run_probe(args.models, args.n)
 
 

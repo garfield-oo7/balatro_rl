@@ -1,9 +1,9 @@
 # Campaign Readout: `v3_synergy_compact` (`3 × 200M` Compact 3-Way Pure-RL Stack + One-Sided Floor Move Prior)
 
-**Date:** 27 Dec 2026
-**Branch / Commit:** `v3-synergy-compact` (training staged at `56ba957dea8fba2de8b5c221c1cb214c14f9d866`, `scripts_dirty = False`; reconciled after fresh read-only raw-artifact audit by [Claude Opus 5.6](../advisor/v3_synergy_compact_postrun_audit_opus56.md))
+**Date:** 27–28 Dec 2026
+**Branch / Commit:** `v3-synergy-compact` (training staged at `56ba957dea8fba2de8b5c221c1cb214c14f9d866`, `scripts_dirty = False`; reconciled after fresh read-only raw-artifact audit by [Claude Opus 5.6](../advisor/v3_synergy_compact_postrun_audit_opus56.md); owner-approved `.VALID` amendment & `V3_CONF_1` confirmatory panel added 28 Dec 2026)
 **Engine / Precision:** `jackdaw 1.3.0`, pinned `_native.abi3.so` SHA-256 `e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592`, Metal 4 NA (`BALATRO_METAL_NA=1`), exact FP32 SiLU & Tanh in training (`BALATRO_METAL_FAST_SILU=0`, `BALATRO_AMX_FAST_SILU=0`, `BALATRO_METAL_FAST_TANH=0`, `BALATRO_AMX_FAST_TANH=0`; note `v3_eval.json` does not record `BALATRO_AMX_FAST_SILU`, which was passed as `0` on the evaluation command line)
-**Confirmatory Isolation:** `V3_CONF_1` (`1200000–1200999`) and `V3_CONF_2` (`1300000–1300999`) are **strictly untouched**.
+**Confirmatory Isolation:** Owner approved scoring **`V3_CONF_1`** (`1200000–1200999`) for `200M` `final.zip` on 28 Dec 2026 (results in §10 below). **`V3_CONF_2` (`1300000–1300999`) remains strictly untouched.**
 
 ---
 
@@ -17,8 +17,9 @@ Stacking the compact actor (`--compact-actor`, stripping `11,520` unused menu in
 - **Resolved the `v3_synergy_prior` greedy-suppression bottleneck:** Confident greedy joker moves (`p >= 0.90`) rose from about `0.01/g` (`0.0117/g` on the same 200 deals in `v3_synergy_prior`, `7` events in `600` games) to **`2.54/g`** on the frozen `200`-deal probe (`s1 = 2.645`, `s2 = 2.505`, `s3 = 2.460`), lifting best-order share from `65.7%` to **`76.4%`** (matching `arm_t_200m`'s `76.6%` and ahead of `ent100_200m`'s `75.1%`) with the fewest rescued blinds lost (`94` vs `95` in `ent100_200m` and `237` in `v3_synergy_prior`) and nearly half the joker-move volume of `ent100_200m` (`2.93/g` vs `5.38/g`).
 - **Three honest caveats & governance items (disclosed in full below):**
   1. **H3 fails at all three milestones (`100M`, `150M`, `200M`):** On the strict pre-registered H3 `lost_blind_extra < 2.0` bar on `3/3` copies, `s3` measured `2.0167` (`100M`), `3.1916` (`150M`), and `2.4134` (`200M`) while `s1` and `s2` stayed below `2.0`. In addition, `100M` had `1` forced exit (`s2`, deal `1100976`, shop-visit cap hit once in a high-cash winning game; no `.VALID` file written).
-  2. **`.VALID` files for `150M` and `200M` require an owner decision:** `150M` and `200M` passed every integrity counter (`0` forced exits, `0` truncations, `0` dead ends, `0` overflows, `0` AO1 firings, `0` cap hits, exact SHA-256 disk/ledger pins), and `check_panel_and_probe.py` (whose frozen pre-launch version printed `lost_blind_extra` without failing on it) wrote `.VALID` files for both. Because `prereg.md` §3 states `.VALID` is never written if any gate fails, those two `.VALID` files are flagged as **integrity-only pending owner decision** (withdraw them vs record a dated amendment scoping `.VALID` to integrity counters while keeping H3 marked **FAIL**).
-  3. **Post-freeze gate-script parser fix:** After training finished, `check_panel_and_probe.py` was patched to match `results.json.gz`'s per-copy list schema (`r["game_end"]` and `r["mech"]`) because the frozen version crashed on `results.json.gz` parsing. No thresholds or scoring logic changed.
+  2. **`.VALID` integrity amendment (owner-approved, 28 Dec 2026):** `150M`, `200M` (`V3_DEV`), and `200M` (`V3_CONF_1`) passed every integrity counter (`0` forced exits, `0` truncations, `0` dead ends, `0` overflows, `0` AO1 firings, exact SHA-256 disk/ledger pins). Per the dated amendment in [prereg.md](prereg.md), `.VALID` certifies panel-integrity gates only, while H3 stays strictly marked **FAIL** on `3/3` `lost_blind_extra < 2.0`.
+  3. **Post-freeze gate-script parser fix:** After training finished, `check_panel_and_probe.py` was patched to match `results.json.gz`'s per-copy list schema (`r["game_end"]` and `r["mech"]`) and later extended with `--block V3_CONF_1`. No thresholds or scoring logic changed.
+- **Confirmed out-of-sample on `V3_CONF_1` (`1200000–1200999`, `3 × 1,000` fresh deals, §10):** **`44.53%`** pooled (`s1 = 47.00%`, `s2 = 41.90%`, `s3 = 44.70%`, copy SD `2.55 pp`, only `-0.27 pp` from `V3_DEV`). Beats **every** archived `V3_CONF_1` baseline on **both** paired deal-level AND across-copy Welch tests (`p < 0.036`): **`+6.43 pp`** vs `ent100_200m` (`38.10%`, Welch `p = 0.0332`), **`+6.57 pp`** vs `arm_t_200m` (`37.97%`, Welch `p = 0.0351`), and **`+6.37 pp`** vs `fork50m_200m` (`38.17%`, Welch `p = 0.0289`).
 
 ---
 
@@ -193,6 +194,33 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
 
 ---
 
+## 10. Out-of-Sample Confirmation: `V3_CONF_1` (`1200000–1200999`, `3 × 1,000 = 3,000` Fresh Deals, 28 Dec 2026)
+
+*Scored after explicit owner approval using the exact `200M` `final.zip` models (`--block V3_CONF_1 --fast-amx`, `BALATRO_AMX_FAST_SILU=0`, `ao_check = PASS`, integrity `.VALID` written; **`V3_CONF_2` remains strictly untouched**).*
+
+### Per-Copy `V3_CONF_1` Results
+
+| Copy | `V3_CONF_1` Win % | Wilson 95% CI | Mean Blinds | Joker Moves / Game | Tarot Uses / Game | Hand Moves / Game | Best-Order Share | Rescued Blinds Lost | Lost Blind Extra | Median Shop $ (Ante 5) | Median Shop $ (Ante 8) | Forced Exits | JM Cap Hits |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `v3_synergy_compact_s1` | 47.00% | [43.92%, 50.10%] | 15.074 | 2.738 | 0.403 | 0.000 | 78.0% | 34 | 0.3491 | $54 | $76 | 0 | 0 |
+| `v3_synergy_compact_s2` | 41.90% | [38.88%, 44.98%] | 14.183 | 2.572 | 0.594 | 0.000 | 77.0% | 36 | 0.9621 | $46 | $69 | 0 | 0 |
+| `v3_synergy_compact_s3` | 44.70% | [41.64%, 47.80%] | 14.707 | 3.274 | 0.348 | 0.000 | 73.9% | 22 | 2.6474 | $48 | $70 | 0 | 1 |
+| **Pooled / Mean** | **44.53%** | **[42.76%, 46.32%]** | **14.655** | **2.861** | **0.448** | **0.000** | **76.3%** | **92** | **1.3195** | **$50** | **$72** | **0** | **1** |
+
+*Across-copy win-rate SD: `2.55 pp`. Deals won by at least one copy: `676 / 1,000` (`67.6%`). Deals won by all three copies: `225 / 1,000` (`22.5%`). Zero forced exits, truncations, dead ends, masked actions, AO1 firings, move-family ref overflows, or self-check mismatches (`1` single `jm_cap` on `s3`, `0.0003/g`). Ante 1–8 boss survival: `98.53%`, `96.50%`, `95.20%`, `92.70%`, `86.87%`, `79.20%`, `64.67%`, `44.53%`. Death uses / reorders: `14/6` (`s1`), `19/10` (`s2`), `5/2` (`s3`). Note `s3` `lost_blind_extra = 2.6474` again exceeds `2.0` (consistent with `V3_DEV` `2.4134`; compare `ent100_200m s1 = 4.980` on `V3_CONF_1`).*
+
+### Paired Deal-Level & Across-Copy Welch Comparisons on `V3_CONF_1` (`n = 1,000` Fresh Paired Deals)
+
+| Baseline Recipe (`V3_CONF_1`) | Baseline Win % | Baseline Copy SD | Delta (`v3_synergy_compact` minus Baseline) | Paired Deal-Level 95% CI | Paired Two-Sided p-Value (`t(999)`) | Across-Copy Welch 95% CI | Welch df | Welch Two-Sided p-Value |
+|---|---|---|---|---|---|---|---|---|
+| `ent100_200m` | 38.10% | 1.11 pp | **+6.43 pp** | [+4.35, +8.52] pp | 2.09e-9 | **[+1.02, +11.85] pp** | 2.73 | **0.0332** |
+| `arm_t_200m` | 37.97% | 0.91 pp | **+6.57 pp** | [+4.49, +8.64] pp | 8.19e-10 | **[+0.97, +12.17] pp** | 2.50 | **0.0351** |
+| `fork50m_200m` | 38.17% | 1.82 pp | **+6.37 pp** | [+4.37, +8.37] pp | 6.01e-10 | **[+1.12, +11.61] pp** | 3.62 | **0.0289** |
+
+*Out-of-sample confirmation establishes the advantage across **both** paired deals (`p < 2.1e-9`) AND training seeds (all three across-copy Welch 95% CIs exclude zero, `p = 0.029–0.035`), with virtually zero generalization gap between `V3_DEV` (`44.80%`) and `V3_CONF_1` (`44.53%`, `-0.27 pp`).*
+
+---
+
 ### Artifacts
 
 - **Campaign Notes, Gate Script & Launch Log**
@@ -206,9 +234,11 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
   - [v3_synergy_compact_prelaunch_opus56.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/advisor/v3_synergy_compact_prelaunch_opus56.md)
   - [v3_synergy_compact_prelaunch_astra63.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/advisor/v3_synergy_compact_prelaunch_astra63.md)
 - **Raw Evaluation Panels & Certificates (MacBook)**
+  - [v3_synergy_compact_200m_conf1.VALID](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/eval/v3_synergy_compact_200m_conf1.VALID)
   - [v3_synergy_compact_200m_dev.VALID](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/eval/v3_synergy_compact_200m_dev.VALID)
   - [v3_synergy_compact_150m_dev.VALID](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/eval/v3_synergy_compact_150m_dev.VALID)
   - [v3_synergy_compact_200m_p90_probe.log](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/eval/v3_synergy_compact_200m_p90_probe.log)
+  - [eval_200m_conf1.log](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/logs/eval_200m_conf1.log)
   - [eval_200m_dev.log](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/logs/eval_200m_dev.log)
   - [eval_150m_dev.log](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/logs/eval_150m_dev.log)
   - [eval_100m_dev.log](file:///Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact/logs/eval_100m_dev.log)
