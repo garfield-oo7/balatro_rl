@@ -1477,7 +1477,13 @@ def can_use_mps_hybrid(policy: Any, buf: Any) -> bool:
         return False
     if not hasattr(buf, "_menu_prefix") or len(buf._menu_prefix) != len(policy.menu_keys):
         return False
-    if getattr(policy, "joker_moves", False) or getattr(policy, "tarot_steps", False) or getattr(policy, "hand_moves", False) or tw != 128 or hw != 64:
+    if (
+        getattr(policy, "joker_moves", False)
+        or getattr(policy, "tarot_steps", False)
+        or getattr(policy, "hand_moves", False)
+        or getattr(policy, "compact_actor", False)
+        or tw != 128 or hw != 64
+    ):
         import v3_metal_train
         return v3_metal_train.can_use_metal_train(policy, buf)
     return True
@@ -1498,6 +1504,9 @@ def active_zero_column_indices(policy: v3_policy.V3Policy) -> tuple[th.Tensor, t
         else:
             active.extend(range(offset, offset + sz))
         offset += sz
+    if getattr(policy, "compact_actor", False):
+        active.extend(range(offset, offset + 64))
+        offset += 64
     if offset != policy.pi_features_extractor.features_dim:
         raise ValueError(f"Expected pi dim {policy.pi_features_extractor.features_dim}, got {offset}")
     return th.tensor(active, dtype=th.long), th.tensor(zero, dtype=th.long)

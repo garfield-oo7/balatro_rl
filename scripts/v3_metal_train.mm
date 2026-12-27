@@ -89,6 +89,8 @@ enum ParamSlice : int {
     // Group 5: Optional phase-indexed move entry biases (zero-sized when has_move_phase_bias == 0)
     P_MOVE_PHASE_B,       // (4,)
     P_HMOVE_PHASE_B,      // (4,)
+    // Group 6: Optional compact actor held-joker embedding (zero-sized when compact_actor == 0)
+    P_PI_KEY_EMB,         // (n_keys+1, 8)
     P_NUM_SLICES
 };
 
@@ -185,6 +187,9 @@ using namespace metal;
 #ifndef HEAD_W
 #define HEAD_W 64
 #endif
+#ifndef COMPACT_ACTOR
+#define COMPACT_ACTOR 0
+#endif
 
 constant int N_SLOTS = 436;
 constant int A_DIM = 2304;
@@ -194,7 +199,11 @@ constant int HEAD_F2 = HEAD_W / 2;
 constant int F2_PER_LANE = HEAD_W / 64;
 constant int VF_ROW = HEAD_W;
 constant int EMB = 8;
+#if COMPACT_ACTOR
+constant int VF_TAIL = 2 * HEAD_W + 64;
+#else
 constant int VF_TAIL = 2 * HEAD_W + EMB;
+#endif
 constant int SLOT_IN = 72 + TRUNK_W;
 constant int SHOP_CTX_IN = TRUNK_W + 423;
 constant int OFFER = 16;
@@ -362,6 +371,117 @@ kernel void sparse_ln_gather_fwd_split(
     for (int d = (int)tid; d < D_act; d += 256) {
         float v = (d < D_vf_flat) ? x_vf[d] : x_mn[d - D_vf_flat];
         xh[d] = (v - mean) * rstd;
+    }
+}
+
+// 2b. Compact Actor Gather (vf_flat + positional 8x8 pi_key_emb) + LayerNorm forward
+kernel void compact_pi_ln_fwd(
+    device const float* vf_flat_all [[buffer(0)]], // (Total, D_vf_flat)
+    device const int*   jk_all      [[buffer(1)]], // (Total, 8)
+    device const float* held_j_all  [[buffer(2)]], // (Total, 8)
+    device const float* pi_key_emb  [[buffer(3)]], // (V, 8)
+    device const int*   bi          [[buffer(4)]], // (B,)
+    device float*       xhat_o      [[buffer(5)]], // (B, D_pi)
+    device float*       rstd_o      [[buffer(6)]], // (B,)
+    constant int&       D_vf_flat   [[buffer(7)]],
+    constant int&       D_pi        [[buffer(8)]], // D_vf_flat + 64
+    constant float&     eps         [[buffer(9)]],
+    uint b    [[threadgroup_position_in_grid]],
+    uint tid  [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint sid  [[simdgroup_index_in_threadgroup]])
+{
+    int src = bi[b];
+    const device float* x_vf = vf_flat_all + (size_t)src * D_vf_flat;
+    threadgroup float tg_jk[64];
+    threadgroup float tg_sum[8];
+    threadgroup float tg_var[8];
+
+    if (tid < 64u) {
+        int j = (int)(tid >> 3);
+        int col = (int)(tid & 7u);
+        float hj = held_j_all[(size_t)src * 8 + j];
+        int k = (hj != 0.0f) ? jk_all[(size_t)src * 8 + j] : 0;
+        tg_jk[tid] = (hj != 0.0f) ? (pi_key_emb[(size_t)k * 8 + col] * hj) : 0.0f;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+
+    float xv[5];
+    int n_loc = 0;
+    float lsum = 0.0f;
+    for (int d = (int)tid; d < D_pi; d += 256) {
+        float v = (d < D_vf_flat) ? x_vf[d] : tg_jk[d - D_vf_flat];
+        xv[n_loc++] = v;
+        lsum += v;
+    }
+    float ss = simd_sum(lsum);
+    if (lane == 0) tg_sum[sid] = ss;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
+        if (lane == 0) tg_sum[0] = v / (float)D_pi;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float mean = tg_sum[0];
+
+    float lvar = 0.0f;
+    for (int k = 0; k < n_loc; k++) {
+        float df = xv[k] - mean;
+        lvar = fma(df, df, lvar);
+    }
+    float sv = simd_sum(lvar);
+    if (lane == 0) tg_var[sid] = sv;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = simd_sum((lane < 8) ? tg_var[lane] : 0.0f);
+        if (lane == 0) {
+            float rstd = rsqrt(v / (float)D_pi + eps);
+            tg_var[0] = rstd;
+            rstd_o[b] = rstd;
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float rstd = tg_var[0];
+
+    device float* xh = xhat_o + (size_t)b * D_pi;
+    for (int k = 0; k < n_loc; k++) {
+        int d = (int)tid + k * 256;
+        xh[d] = (xv[k] - mean) * rstd;
+    }
+}
+
+// 2c. Deterministic compact-actor pi_key_emb backward reading kind==0u entries of vf_eoffs/vf_eent
+kernel void det_emb8_bwd_pi_jk_csr(
+    device const int*   offs    [[buffer(0)]], // (V + 1,)
+    device const uint*  entries [[buffer(1)]], // (nnz,)
+    device const float* g_pi_jk [[buffer(2)]], // (B, 64)
+    device float*       gw      [[buffer(3)]], // (V, 8)
+    uint v   [[threadgroup_position_in_grid]],
+    uint tid [[thread_index_in_threadgroup]])
+{
+    int row = (int)v;
+    int e = (int)(tid & 7);
+    int stripe = (int)(tid >> 3);
+    if (row == 0) {
+        if (stripe == 0) gw[e] = 0.0f;
+        return;
+    }
+    int s = offs[row], end = offs[row + 1];
+    float acc = 0.0f;
+    for (int i = s + stripe; i < end; i += 16) {
+        uint ent = entries[i];
+        if ((ent >> 30) == 0u) {
+            uint idx = ent & 0x3FFFFFFFu;
+            acc += g_pi_jk[(size_t)(idx >> 3) * 64u + (idx & 7u) * 8u + e];
+        }
+    }
+    threadgroup float tg[16][8];
+    tg[stripe][e] = acc;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (stripe == 0) {
+        float sum = 0.0f;
+        for (int r = 0; r < 16; r++) sum += tg[r][e];
+        gw[(size_t)row * 8 + e] = sum;
     }
 }
 
@@ -1931,6 +2051,16 @@ kernel void critic_pool_ln_fwd(
             tg_tail[H_HEAD + tid] = mx;
             sh_top_out[(size_t)b * H_HEAD + tid] = mx;
         }
+#if COMPACT_ACTOR
+    } else if (tid < (uint)(H_HEAD + 64)) {
+        int t = (int)tid - H_HEAD;
+        int j = t >> 3;
+        int col = t & 7;
+        float hj = held_j_all[(size_t)src * 8 + j];
+        int k = (hj != 0.0f) ? jk_all[(size_t)src * 8 + j] : 0;
+        tg_tail[2 * H_HEAD + t] = (hj != 0.0f) ? (vf_key_emb[(size_t)k * 8 + col] * hj) : 0.0f;
+    }
+#else
     } else if (tid < (uint)(H_HEAD + 8)) {
         int col = (int)tid - H_HEAD;
         float acc = 0.0f;
@@ -1943,6 +2073,7 @@ kernel void critic_pool_ln_fwd(
         }
         tg_tail[2 * H_HEAD + col] = acc;
     }
+#endif
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     float xv[5];
@@ -2231,7 +2362,11 @@ kernel void det_emb8_bwd_vf_csr(
         uint ent = entries[i];
         uint kind = ent >> 30;
         uint idx = ent & 0x3FFFFFFFu;
+#if COMPACT_ACTOR
+        if (kind == 0u) acc += g_tail[(size_t)(idx >> 3) * VF_TAIL + 2 * H_HEAD + (idx & 7u) * 8u + e];
+#else
         if (kind == 0u) acc += g_tail[(size_t)idx * VF_TAIL + 2 * H_HEAD + e];
+#endif
         else            acc += g_vf_sh_emb[(size_t)idx * 8 + e];
     }
     threadgroup float tg[16][8];
@@ -4034,12 +4169,19 @@ using namespace mpp::tensor_ops;
 #ifndef HEAD_W
 #define HEAD_W 64
 #endif
+#ifndef COMPACT_ACTOR
+#define COMPACT_ACTOR 0
+#endif
 
 constant int A_DIM = 2304;
 constant int N_SLOTS = 436;
 constant int H_TRUNK = TRUNK_W;
 constant int H_HEAD = HEAD_W;
+#if COMPACT_ACTOR
+constant int VF_TAIL = 2 * HEAD_W + 64;
+#else
 constant int VF_TAIL = 2 * HEAD_W + 8;
+#endif
 constant int SHOP_CTX_IN = TRUNK_W + 423;
 
 // Generic 1D casts (used for small weights & fused-buffer fallback)
@@ -4174,6 +4316,92 @@ kernel void na_sparse_ln_bf16(
     uint lane [[thread_index_in_simdgroup]], uint sid [[simdgroup_index_in_threadgroup]]) {
     threadgroup float tg_sum[8], tg_var[8];
     sparse_ln_16_impl<bfloat>(vf, mn, bi, xh, zs, dvf, da, D, eps, b, tid, lane, sid, tg_sum, tg_var);
+}
+
+template <typename T16>
+inline void na_compact_pi_ln_impl(
+    device const float* vf_flat_all, device const int* jk_all, device const float* held_j_all,
+    device const float* pi_key_emb, device const int* bi,
+    device float* xhat_o, device float* rstd_o,
+    int D_vf_flat, int D_pi, float eps, device T16* xhat_16,
+    uint b, uint tid, uint lane, uint sid,
+    threadgroup float* tg_jk, threadgroup float* tg_sum, threadgroup float* tg_var)
+{
+    int src = bi[b];
+    const device float* x_vf = vf_flat_all + (size_t)src * D_vf_flat;
+    if (tid < 64u) {
+        int j = (int)(tid >> 3);
+        int col = (int)(tid & 7u);
+        float hj = held_j_all[(size_t)src * 8 + j];
+        int k = (hj != 0.0f) ? jk_all[(size_t)src * 8 + j] : 0;
+        tg_jk[tid] = (hj != 0.0f) ? (pi_key_emb[(size_t)k * 8 + col] * hj) : 0.0f;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float xv[5];
+    int n_loc = 0;
+    float lsum = 0.0f;
+    for (int d = (int)tid; d < D_pi; d += 256) {
+        float v = (d < D_vf_flat) ? x_vf[d] : tg_jk[d - D_vf_flat];
+        xv[n_loc++] = v;
+        lsum += v;
+    }
+    float ss = simd_sum(lsum);
+    if (lane == 0) tg_sum[sid] = ss;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = simd_sum((lane < 8) ? tg_sum[lane] : 0.0f);
+        if (lane == 0) tg_sum[0] = v / (float)D_pi;
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float mean = tg_sum[0];
+    float lvar = 0.0f;
+    for (int k = 0; k < n_loc; k++) {
+        float df = xv[k] - mean;
+        lvar = fma(df, df, lvar);
+    }
+    float sv = simd_sum(lvar);
+    if (lane == 0) tg_var[sid] = sv;
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if (sid == 0) {
+        float v = simd_sum((lane < 8) ? tg_var[lane] : 0.0f);
+        if (lane == 0) {
+            float rstd = rsqrt(v / (float)D_pi + eps);
+            tg_var[0] = rstd;
+            rstd_o[b] = rstd;
+        }
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    float rstd = tg_var[0];
+    device float* xh = xhat_o + (size_t)b * D_pi;
+    device T16* xh16 = xhat_16 + (size_t)b * D_pi;
+    for (int k = 0; k < n_loc; k++) {
+        int d = (int)tid + k * 256;
+        float val = (xv[k] - mean) * rstd;
+        xh[d] = val;
+        xh16[d] = T16(val);
+    }
+}
+kernel void na_compact_pi_ln_fp16(
+    device const float* vf [[buffer(0)]], device const int* jk [[buffer(1)]], device const float* hj [[buffer(2)]],
+    device const float* emb [[buffer(3)]], device const int* bi [[buffer(4)]],
+    device float* xh [[buffer(5)]], device float* rs [[buffer(6)]],
+    constant int& dvf [[buffer(7)]], constant int& dpi [[buffer(8)]], constant float& eps [[buffer(9)]],
+    device half* xh16 [[buffer(10)]],
+    uint b [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]], uint sid [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float tg_jk[64], tg_sum[8], tg_var[8];
+    na_compact_pi_ln_impl<half>(vf, jk, hj, emb, bi, xh, rs, dvf, dpi, eps, xh16, b, tid, lane, sid, tg_jk, tg_sum, tg_var);
+}
+kernel void na_compact_pi_ln_bf16(
+    device const float* vf [[buffer(0)]], device const int* jk [[buffer(1)]], device const float* hj [[buffer(2)]],
+    device const float* emb [[buffer(3)]], device const int* bi [[buffer(4)]],
+    device float* xh [[buffer(5)]], device float* rs [[buffer(6)]],
+    constant int& dvf [[buffer(7)]], constant int& dpi [[buffer(8)]], constant float& eps [[buffer(9)]],
+    device bfloat* xh16 [[buffer(10)]],
+    uint b [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]], uint sid [[simdgroup_index_in_threadgroup]]) {
+    threadgroup float tg_jk[64], tg_sum[8], tg_var[8];
+    na_compact_pi_ln_impl<bfloat>(vf, jk, hj, emb, bi, xh, rs, dvf, dpi, eps, xh16, b, tid, lane, sid, tg_jk, tg_sum, tg_var);
 }
 
 // Fused bias+wz+silu writing BOTH FP32 a_out (for heads/LN) AND 2-byte a_out_16 (for NA GEMMs!)
@@ -4336,6 +4564,16 @@ inline void na_critic_pool_ln_impl(
             tg_tail[H_HEAD + tid] = mx;
             sh_top_out[(size_t)b * H_HEAD + tid] = mx;
         }
+#if COMPACT_ACTOR
+    } else if (tid < (uint)(H_HEAD + 64)) {
+        int t = (int)tid - H_HEAD;
+        int j = t >> 3;
+        int col = t & 7;
+        float hj = held_j_all[(size_t)src * 8 + j];
+        int k = (hj != 0.0f) ? jk_all[(size_t)src * 8 + j] : 0;
+        tg_tail[2 * H_HEAD + t] = (hj != 0.0f) ? (vf_key_emb[(size_t)k * 8 + col] * hj) : 0.0f;
+    }
+#else
     } else if (tid < (uint)(H_HEAD + 8)) {
         int col = (int)tid - H_HEAD;
         float acc = 0.0f;
@@ -4348,6 +4586,7 @@ inline void na_critic_pool_ln_impl(
         }
         tg_tail[2 * H_HEAD + col] = acc;
     }
+#endif
     threadgroup_barrier(mem_flags::mem_threadgroup);
 
     float xv[5];
@@ -5155,6 +5394,8 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_actor_wz = nil;
     id<MTLComputePipelineState> p_critic_pre = nil;
     id<MTLComputePipelineState> p_sparse_ln = nil;
+    id<MTLComputePipelineState> p_compact_pi_ln = nil;
+    id<MTLComputePipelineState> p_emb_pi_jk_bwd = nil;
     id<MTLComputePipelineState> p_bias_wz_silu = nil;
     id<MTLComputePipelineState> p_silu_bwd = nil;
     id<MTLComputePipelineState> p_col_part = nil;
@@ -5233,6 +5474,7 @@ struct MetalTrainerEngine {
     id<MTLComputePipelineState> p_na_cast_f16 = nil, p_na_cast_b16 = nil;
     id<MTLComputePipelineState> p_na_actor_wz_f16 = nil, p_na_actor_wz_b16 = nil;
     id<MTLComputePipelineState> p_na_sparse_ln_f16 = nil, p_na_sparse_ln_b16 = nil;
+    id<MTLComputePipelineState> p_na_compact_pi_ln_f16 = nil, p_na_compact_pi_ln_b16 = nil;
     id<MTLComputePipelineState> p_na_bias_silu_f16 = nil, p_na_bias_silu_b16 = nil;
     id<MTLComputePipelineState> p_na_silu_bwd_b16 = nil;
     id<MTLComputePipelineState> p_na_gather128_f16 = nil, p_na_gather128_b16 = nil;
@@ -5277,7 +5519,7 @@ struct MetalTrainerEngine {
             opts4.mathMode = MTLMathModeSafe;
             opts4.mathFloatingPointFunctions = MTLMathFloatingPointFunctionsPrecise;
         }
-        opts4.preprocessorMacros = @{ @"TRUNK_W": @(trunk_w), @"HEAD_W": @(head_w) };
+        opts4.preprocessorMacros = @{ @"TRUNK_W": @(trunk_w), @"HEAD_W": @(head_w), @"COMPACT_ACTOR": @(compact_actor) };
         NSError *err = nil;
         lib_na = [dev newLibraryWithSource:kMetal4NaMSL options:opts4 error:&err];
         if (!lib_na) {
@@ -5299,6 +5541,7 @@ struct MetalTrainerEngine {
         p_na_cast_f16 = mk(@"na_cast_f32_to_fp16"); p_na_cast_b16 = mk(@"na_cast_f32_to_bf16");
         p_na_actor_wz_f16 = mk(@"na_actor_wz_precomp_fp16"); p_na_actor_wz_b16 = mk(@"na_actor_wz_precomp_bf16");
         p_na_sparse_ln_f16 = mk(@"na_sparse_ln_fp16"); p_na_sparse_ln_b16 = mk(@"na_sparse_ln_bf16");
+        p_na_compact_pi_ln_f16 = mk(@"na_compact_pi_ln_fp16"); p_na_compact_pi_ln_b16 = mk(@"na_compact_pi_ln_bf16");
         p_na_bias_silu_f16 = mk(@"na_bias_wz_silu_fp16"); p_na_bias_silu_b16 = mk(@"na_bias_wz_silu_bf16");
         p_na_silu_bwd_b16 = mk(@"na_silu_bwd_bf16");
         p_na_gather128_f16 = mk(@"na_gather_rows_128_fp16"); p_na_gather128_b16 = mk(@"na_gather_rows_128_bf16");
@@ -5401,6 +5644,7 @@ struct MetalTrainerEngine {
     int has_jmove_anchor = 0;
     int has_move_phase_bias = 0;
     int has_slot_center = 0;
+    int compact_actor = 0;
     float pi_ln_eps = 1e-5f;
     float vf_ln_eps = 1e-5f;
 
@@ -5668,14 +5912,15 @@ struct MetalTrainerEngine {
     }
 
     bool init(int d_pi_, int d_pi_act_, int d_vf_flat_, int d_vf_, int n_keys_,
-              int hc_col_off_, int has_move_head_, int has_tarot_steps_, int has_hmove_head_, int has_move_phase_bias_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
+              int hc_col_off_, int has_move_head_, int has_tarot_steps_, int has_hmove_head_, int has_move_phase_bias_, int compact_actor_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
               const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9) {
         if ((trunk_w_ != 128 && trunk_w_ != 256) || (head_w_ != 64 && head_w_ != 128)) {
             fprintf(stderr, "[v3_metal_train] Unsupported (trunk_w=%d, head_w=%d)\n", trunk_w_, head_w_);
             return false;
         }
-        if (d_vf_ != d_vf_flat_ + 2 * head_w_ + EMB || d_vf_ > 1280) {
-            fprintf(stderr, "[v3_metal_train] Unexpected d_vf=%d (flat=%d, head_w=%d)\n", d_vf_, d_vf_flat_, head_w_);
+        int vf_jk_dim = compact_actor_ ? 64 : EMB;
+        if (d_vf_ != d_vf_flat_ + 2 * head_w_ + vf_jk_dim || d_vf_ > 1280) {
+            fprintf(stderr, "[v3_metal_train] Unexpected d_vf=%d (flat=%d, head_w=%d, compact=%d)\n", d_vf_, d_vf_flat_, head_w_, compact_actor_);
             return false;
         }
         d_pi = d_pi_; d_pi_act = d_pi_act_; d_pi_zero = d_pi - d_pi_act;
@@ -5683,8 +5928,8 @@ struct MetalTrainerEngine {
         trunk_w = trunk_w_; head_w = head_w_;
         slot_in = 72 + trunk_w;
         shop_ctx_in = trunk_w + 423;
-        vf_tail = 2 * head_w + EMB;
-        hc_col_off = hc_col_off_; has_move_head = has_move_head_; has_tarot_steps = has_tarot_steps_; has_hmove_head = has_hmove_head_; has_move_phase_bias = has_move_phase_bias_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
+        vf_tail = 2 * head_w + vf_jk_dim;
+        hc_col_off = hc_col_off_; has_move_head = has_move_head_; has_tarot_steps = has_tarot_steps_; has_hmove_head = has_hmove_head_; has_move_phase_bias = has_move_phase_bias_; compact_actor = compact_actor_; pi_ln_eps = pi_eps_; vf_ln_eps = vf_eps_;
 
         dev = MTLCreateSystemDefaultDevice();
         if (!dev) return false;
@@ -5705,7 +5950,7 @@ struct MetalTrainerEngine {
             opts.fastMathEnabled = NO;
 #pragma clang diagnostic pop
         }
-        opts.preprocessorMacros = @{ @"TRUNK_W": @(trunk_w), @"HEAD_W": @(head_w) };
+        opts.preprocessorMacros = @{ @"TRUNK_W": @(trunk_w), @"HEAD_W": @(head_w), @"COMPACT_ACTOR": @(compact_actor) };
         lib = [dev newLibraryWithSource:kMetalTrainMSL options:opts error:&err];
         if (!lib) {
             fprintf(stderr, "[v3_metal_train] Metal compile error: %s\n", err.localizedDescription.UTF8String);
@@ -5731,6 +5976,8 @@ struct MetalTrainerEngine {
         p_actor_wz     = make_pso(@"actor_wz_precomp");
         p_critic_pre   = make_pso(@"critic_ln_precomp");
         p_sparse_ln    = make_pso(@"sparse_ln_gather_fwd_split");
+        p_compact_pi_ln = make_pso(@"compact_pi_ln_fwd");
+        p_emb_pi_jk_bwd = make_pso(@"det_emb8_bwd_pi_jk_csr");
         p_bias_wz_silu = make_pso(@"add_bias_wz_silu_fwd");
         p_silu_bwd     = make_pso(@"silu_bwd_elem");
         p_col_part     = make_pso(@"col_sum_split_p1");
@@ -5809,6 +6056,7 @@ struct MetalTrainerEngine {
         uint32_t mv_on = has_move_head ? 1u : 0u;
         uint32_t hmv_on = has_hmove_head ? 1u : 0u;
         uint32_t mpb_on = has_move_phase_bias ? 1u : 0u;
+        uint32_t ca_on = compact_actor ? 1u : 0u;
         uint32_t tw = (uint32_t)trunk_w;
         uint32_t hw = (uint32_t)head_w;
         uint32_t cnts[P_NUM_SLICES] = {
@@ -5827,7 +6075,8 @@ struct MetalTrainerEngine {
             mv_on * (hw * hw), mv_on * hw, mv_on * hw, mv_on * 1u,
             hmv_on * (hw * (uint32_t)HMOVE_IN_W), hmv_on * hw, hmv_on * (hw * tw),
             hmv_on * (hw * hw), hmv_on * hw, hmv_on * hw, hmv_on * 1u,
-            mv_on * mpb_on * 4u, hmv_on * mpb_on * 4u
+            mv_on * mpb_on * 4u, hmv_on * mpb_on * 4u,
+            ca_on * (uint32_t)(V * 8)
         };
         uint32_t off = 0;
         std::vector<uint32_t> tg_map;
@@ -6361,7 +6610,7 @@ struct MetalTrainerEngine {
                     for (int j = 0; j < 8; j++) {
                         if (hj_all[(size_t)idx * 8 + j] != 0.0f) {
                             int k = jk_all[(size_t)idx * 8 + j];
-                            if (k > 0) vf_ent[cur[k]++] = (uint32_t)b;
+                            if (k > 0) vf_ent[cur[k]++] = compact_actor ? (uint32_t)(b * 8 + j) : (uint32_t)b;
                         }
                     }
                 }
@@ -6449,7 +6698,7 @@ struct MetalTrainerEngine {
     }
 
     void encode_col_sum(id<MTLComputeCommandEncoder> enc, id<MTLBuffer> X, int B_r, int H_c, ParamSlice bias) {
-        int do_z = bias == P_PI_LIN1_B;
+        int do_z = (bias == P_PI_LIN1_B && !compact_actor);
         int S = (H_c >= 1024) ? 8 : 32;
         [enc setComputePipelineState:p_col_part_par];
         [enc setBuffer:X offset:0 atIndex:0];
@@ -6991,30 +7240,56 @@ struct MetalTrainerEngine {
                                 encode_cast16(enc, na_fwd_f16, b_param, (size_t)param_off[P_VF_SHOP_ROW_W]*4, b_na_vf_sh_row_w, (uint32_t)(head_w * 115));
                             }
 
-                            [enc setComputePipelineState:(na_fwd_f16 ? p_na_actor_wz_f16 : p_na_actor_wz_b16)];
-                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
-                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ZERO]*4 atIndex:1];
-                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:2];
-                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:3];
-                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:4];
-                            [enc setBuffer:b_na_pi_w_eff offset:0 atIndex:5];
-                            [enc setBuffer:b_wz_gamma offset:0 atIndex:6];
-                            [enc setBuffer:b_wz_beta_b offset:0 atIndex:7];
-                            [enc setBytes:&d_pi_act length:4 atIndex:8];
-                            [enc setBytes:&d_pi_zero length:4 atIndex:9];
-                            [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            if (compact_actor) {
+                                [enc setComputePipelineState:(na_fwd_f16 ? p_na_critic_pre_f16 : p_na_critic_pre_b16)];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:1];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:2];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:3];
+                                [enc setBuffer:b_na_pi_w_eff offset:0 atIndex:4];
+                                [enc setBuffer:b_wz_beta_b offset:0 atIndex:5];
+                                [enc setBytes:&d_pi length:4 atIndex:6];
+                                [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                            [enc setComputePipelineState:(na_fwd_f16 ? p_na_sparse_ln_f16 : p_na_sparse_ln_b16)];
-                            [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
-                            [enc setBuffer:b_menu_all offset:0 atIndex:1];
-                            [enc setBuffer:mp.bi offset:0 atIndex:2];
-                            [enc setBuffer:b_na_xhat offset:0 atIndex:3];
-                            [enc setBuffer:b_zscale offset:0 atIndex:4];
-                            [enc setBytes:&d_vf_flat length:4 atIndex:5];
-                            [enc setBytes:&d_pi_act length:4 atIndex:6];
-                            [enc setBytes:&d_pi length:4 atIndex:7];
-                            [enc setBytes:&pi_ln_eps length:4 atIndex:8];
-                            [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                                [enc setComputePipelineState:(na_fwd_f16 ? p_na_compact_pi_ln_f16 : p_na_compact_pi_ln_b16)];
+                                [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
+                                [enc setBuffer:b_jk_all offset:0 atIndex:1];
+                                [enc setBuffer:b_held_j_all offset:0 atIndex:2];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_KEY_EMB]*4 atIndex:3];
+                                [enc setBuffer:mp.bi offset:0 atIndex:4];
+                                [enc setBuffer:b_xhat offset:0 atIndex:5];
+                                [enc setBuffer:b_zscale offset:0 atIndex:6];
+                                [enc setBytes:&d_vf_flat length:4 atIndex:7];
+                                [enc setBytes:&d_pi length:4 atIndex:8];
+                                [enc setBytes:&pi_ln_eps length:4 atIndex:9];
+                                [enc setBuffer:b_na_xhat offset:0 atIndex:10];
+                                [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            } else {
+                                [enc setComputePipelineState:(na_fwd_f16 ? p_na_actor_wz_f16 : p_na_actor_wz_b16)];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ZERO]*4 atIndex:1];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:2];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:3];
+                                [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:4];
+                                [enc setBuffer:b_na_pi_w_eff offset:0 atIndex:5];
+                                [enc setBuffer:b_wz_gamma offset:0 atIndex:6];
+                                [enc setBuffer:b_wz_beta_b offset:0 atIndex:7];
+                                [enc setBytes:&d_pi_act length:4 atIndex:8];
+                                [enc setBytes:&d_pi_zero length:4 atIndex:9];
+                                [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+
+                                [enc setComputePipelineState:(na_fwd_f16 ? p_na_sparse_ln_f16 : p_na_sparse_ln_b16)];
+                                [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
+                                [enc setBuffer:b_menu_all offset:0 atIndex:1];
+                                [enc setBuffer:mp.bi offset:0 atIndex:2];
+                                [enc setBuffer:b_na_xhat offset:0 atIndex:3];
+                                [enc setBuffer:b_zscale offset:0 atIndex:4];
+                                [enc setBytes:&d_vf_flat length:4 atIndex:5];
+                                [enc setBytes:&d_pi_act length:4 atIndex:6];
+                                [enc setBytes:&d_pi length:4 atIndex:7];
+                                [enc setBytes:&pi_ln_eps length:4 atIndex:8];
+                                [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            }
                             [enc endEncoding];
                         }
                         encode_na_gemm(cb, na_fwd_kind, false, true, B, trunk_w, d_pi_act, b_na_xhat, b_na_pi_w_eff, b_pi_z1, 0);
@@ -7027,7 +7302,7 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_wz_beta_b offset:0 atIndex:3];
                             [enc setBuffer:b_wz_gamma offset:0 atIndex:4];
                             [enc setBuffer:b_zscale offset:0 atIndex:5];
-                            int H_tw = trunk_w, use_wz = 1;
+                            int H_tw = trunk_w, use_wz = compact_actor ? 0 : 1;
                             [enc setBytes:&B length:4 atIndex:6];
                             [enc setBytes:&H_tw length:4 atIndex:7];
                             [enc setBytes:&use_wz length:4 atIndex:8];
@@ -7069,30 +7344,55 @@ struct MetalTrainerEngine {
                     } else {
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
-                        [enc setComputePipelineState:p_actor_wz];
-                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
-                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ZERO]*4 atIndex:1];
-                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:2];
-                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:3];
-                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:4];
-                        [enc setBuffer:b_pi_w_eff offset:0 atIndex:5];
-                        [enc setBuffer:b_wz_gamma offset:0 atIndex:6];
-                        [enc setBuffer:b_wz_beta_b offset:0 atIndex:7];
-                        [enc setBytes:&d_pi_act length:4 atIndex:8];
-                        [enc setBytes:&d_pi_zero length:4 atIndex:9];
-                        [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        if (compact_actor) {
+                            [enc setComputePipelineState:p_critic_pre];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:1];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:2];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:3];
+                            [enc setBuffer:b_pi_w_eff offset:0 atIndex:4];
+                            [enc setBuffer:b_wz_beta_b offset:0 atIndex:5];
+                            [enc setBytes:&d_pi length:4 atIndex:6];
+                            [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
 
-                        [enc setComputePipelineState:p_sparse_ln];
-                        [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
-                        [enc setBuffer:b_menu_all offset:0 atIndex:1];
-                        [enc setBuffer:mp.bi offset:0 atIndex:2];
-                        [enc setBuffer:b_xhat offset:0 atIndex:3];
-                        [enc setBuffer:b_zscale offset:0 atIndex:4];
-                        [enc setBytes:&d_vf_flat length:4 atIndex:5];
-                        [enc setBytes:&d_pi_act length:4 atIndex:6];
-                        [enc setBytes:&d_pi length:4 atIndex:7];
-                        [enc setBytes:&pi_ln_eps length:4 atIndex:8];
-                        [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                            [enc setComputePipelineState:p_compact_pi_ln];
+                            [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
+                            [enc setBuffer:b_jk_all offset:0 atIndex:1];
+                            [enc setBuffer:b_held_j_all offset:0 atIndex:2];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_KEY_EMB]*4 atIndex:3];
+                            [enc setBuffer:mp.bi offset:0 atIndex:4];
+                            [enc setBuffer:b_xhat offset:0 atIndex:5];
+                            [enc setBuffer:b_zscale offset:0 atIndex:6];
+                            [enc setBytes:&d_vf_flat length:4 atIndex:7];
+                            [enc setBytes:&d_pi length:4 atIndex:8];
+                            [enc setBytes:&pi_ln_eps length:4 atIndex:9];
+                            [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        } else {
+                            [enc setComputePipelineState:p_actor_wz];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:0];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ZERO]*4 atIndex:1];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:2];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:3];
+                            [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:4];
+                            [enc setBuffer:b_pi_w_eff offset:0 atIndex:5];
+                            [enc setBuffer:b_wz_gamma offset:0 atIndex:6];
+                            [enc setBuffer:b_wz_beta_b offset:0 atIndex:7];
+                            [enc setBytes:&d_pi_act length:4 atIndex:8];
+                            [enc setBytes:&d_pi_zero length:4 atIndex:9];
+                            [enc dispatchThreadgroups:MTLSizeMake(trunk_w, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+
+                            [enc setComputePipelineState:p_sparse_ln];
+                            [enc setBuffer:b_vf_flat_all offset:0 atIndex:0];
+                            [enc setBuffer:b_menu_all offset:0 atIndex:1];
+                            [enc setBuffer:mp.bi offset:0 atIndex:2];
+                            [enc setBuffer:b_xhat offset:0 atIndex:3];
+                            [enc setBuffer:b_zscale offset:0 atIndex:4];
+                            [enc setBytes:&d_vf_flat length:4 atIndex:5];
+                            [enc setBytes:&d_pi_act length:4 atIndex:6];
+                            [enc setBytes:&d_pi length:4 atIndex:7];
+                            [enc setBytes:&pi_ln_eps length:4 atIndex:8];
+                            [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+                        }
                         [enc endEncoding];
                     }
                     encode_gemm(cb, false, true, B, trunk_w, d_pi_act, b_xhat, 0, b_pi_w_eff, 0, b_pi_z1, 0);
@@ -7104,7 +7404,7 @@ struct MetalTrainerEngine {
                         [enc setBuffer:b_wz_beta_b offset:0 atIndex:2];
                         [enc setBuffer:b_wz_gamma offset:0 atIndex:3];
                         [enc setBuffer:b_zscale offset:0 atIndex:4];
-                        int H_tw = trunk_w, use_wz = 1;
+                        int H_tw = trunk_w, use_wz = compact_actor ? 0 : 1;
                         [enc setBytes:&B length:4 atIndex:5];
                         [enc setBytes:&H_tw length:4 atIndex:6];
                         [enc setBytes:&use_wz length:4 atIndex:7];
@@ -8172,12 +8472,50 @@ struct MetalTrainerEngine {
                         encode_col_sum(enc, b_g_pi_z1, B, trunk_w, P_PI_LIN1_B);
                         [enc endEncoding];
                     }
-                    if (use_na) {
-                        encode_na_gemm(cb, na_bwd_kind, true, false, trunk_w, d_pi_act, B, b_na_g_pi_z1, b_na_xhat, b_M_pi, 0);
+                    if (compact_actor) {
+                        if (use_na) {
+                            encode_na_gemm(cb, na_bwd_kind, false, false, B, d_pi, trunk_w, b_na_g_pi_z1, b_na_pi_w_eff, b_g_vf_dhat, 0);
+                            encode_na_gemm(cb, na_bwd_kind, true, false, trunk_w, d_pi, B, b_na_g_pi_z1, b_na_xhat, b_M_pi, 0);
+                        } else {
+                            encode_gemm(cb, false, false, B, d_pi, trunk_w, b_g_pi_z1, 0, b_pi_w_eff, 0, b_g_vf_dhat, 0);
+                            encode_gemm(cb, true, false, trunk_w, d_pi, B, b_g_pi_z1, 0, b_xhat, 0, b_M_pi, 0);
+                        }
+                        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+                        [enc setComputePipelineState:p_vf_ln_dx];
+                        [enc setBuffer:b_g_vf_dhat offset:0 atIndex:0];
+                        [enc setBuffer:b_xhat offset:0 atIndex:1];
+                        [enc setBuffer:b_zscale offset:0 atIndex:2];
+                        [enc setBuffer:b_g_vf_tail offset:0 atIndex:3];
+                        [enc setBytes:&d_vf_flat length:4 atIndex:4];
+                        [enc setBytes:&d_pi length:4 atIndex:5];
+                        [enc dispatchThreadgroups:MTLSizeMake(B, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+
+                        [enc setComputePipelineState:p_vf_ln_bwd];
+                        [enc setBuffer:b_M_pi offset:0 atIndex:0];
+                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LIN1_B]*4 atIndex:1];
+                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:2];
+                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:3];
+                        [enc setBuffer:b_param offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:4];
+                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LIN1_W_ACT]*4 atIndex:5];
+                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LN0_W]*4 atIndex:6];
+                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_LN0_B]*4 atIndex:7];
+                        [enc setBytes:&d_pi length:4 atIndex:8];
+                        [enc dispatchThreadgroups:MTLSizeMake((d_pi + 255) / 256, 1, 1) threadsPerThreadgroup:MTLSizeMake(256, 1, 1)];
+
+                        int V_cnt = n_keys + 1;
+                        [enc setComputePipelineState:p_emb_pi_jk_bwd];
+                        [enc setBuffer:mp.vf_eoffs offset:0 atIndex:0];
+                        [enc setBuffer:mp.vf_eent offset:0 atIndex:1];
+                        [enc setBuffer:b_g_vf_tail offset:0 atIndex:2];
+                        [enc setBuffer:b_grad offset:(size_t)param_off[P_PI_KEY_EMB]*4 atIndex:3];
+                        [enc dispatchThreadgroups:MTLSizeMake(V_cnt, 1, 1) threadsPerThreadgroup:MTLSizeMake(128, 1, 1)];
+                        [enc endEncoding];
                     } else {
-                        encode_gemm(cb, true, false, trunk_w, d_pi_act, B, b_g_pi_z1, 0, b_xhat, 0, b_M_pi, 0);
-                    }
-                    {
+                        if (use_na) {
+                            encode_na_gemm(cb, na_bwd_kind, true, false, trunk_w, d_pi_act, B, b_na_g_pi_z1, b_na_xhat, b_M_pi, 0);
+                        } else {
+                            encode_gemm(cb, true, false, trunk_w, d_pi_act, B, b_g_pi_z1, 0, b_xhat, 0, b_M_pi, 0);
+                        }
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
                         [enc setComputePipelineState:p_sparse_bwd];
                         [enc setBuffer:b_M_pi offset:0 atIndex:0];
@@ -8412,12 +8750,12 @@ extern "C" {
 
 void* metal_trainer_create(
     int d_pi, int d_pi_act, int d_vf_flat, int d_vf, int n_keys,
-    int hc_col_off, int has_move_head, int has_tarot_steps, int has_hmove_head, int has_move_phase_bias, int trunk_w, int head_w, float pi_eps, float vf_eps,
+    int hc_col_off, int has_move_head, int has_tarot_steps, int has_hmove_head, int has_move_phase_bias, int compact_actor, int trunk_w, int head_w, float pi_eps, float vf_eps,
     const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9)
 {
     @autoreleasepool {
         auto* eng = new MetalTrainerEngine();
-        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, has_hmove_head, has_move_phase_bias, trunk_w, head_w, pi_eps, vf_eps,
+        if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, has_hmove_head, has_move_phase_bias, compact_actor, trunk_w, head_w, pi_eps, vf_eps,
                        card_idx_9x218x5, card_cnt_9x218, h_ncombos_9)) {
             delete eng;
             return nullptr;

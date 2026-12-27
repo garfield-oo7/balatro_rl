@@ -361,6 +361,8 @@ struct ActorWeights {
     int          has_move_phase_bias;
     float        move_phase_b[4];
     float        hmove_phase_b[4];
+    int          compact_actor;
+    const float* actor_jk_emb;  // (n_keys + 1, 8) when compact_actor != 0
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -969,6 +971,8 @@ static int rollout_forward_amx_chunk(
         const int b = env_order[task];
         float* y_row = y_act + (size_t)b * D_act;
         float* dst = vf_in + (size_t)b * d_vf;
+        int n_j = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 1]), 0), 8);
+        const float* jk_b = joker + b * 120;
         if (S != nullptr) {
             const int gb = slab_env_start + b;
             double pi_sum = 0.0, pi_sq = 0.0;
@@ -995,7 +999,15 @@ static int rollout_forward_amx_chunk(
                     );
                 }
             }
-            if (D_act < D) {
+            if (W->compact_actor != 0) {
+                float* pi_jk_dst = y_row + d_vff;
+                std::memset(pi_jk_dst, 0, 64 * sizeof(float));
+                for (int c = 0; c < n_j; ++c) {
+                    int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                    std::memcpy(pi_jk_dst + c * 8, W->actor_jk_emb + kid * 8, 8 * sizeof(float));
+                }
+                neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
+            } else if (D_act < D) {
                 double mean_d = pi_sum * inv_D;
                 double var_d = pi_sq * inv_D - mean_d * mean_d;
                 if (var_d < 0.0 && std::isfinite(var_d)) var_d = 0.0;
@@ -1007,12 +1019,23 @@ static int rollout_forward_amx_chunk(
                 neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
             }
         } else {
-            neon_sparse_ln_row(
-                x_pi_act + (size_t)b * D_act,
-                W->pi_ln_w_act, W->pi_ln_b_act,
-                y_row,
-                D_act, D, W->pi_ln_eps, &z_scale[b]
-            );
+            if (W->compact_actor != 0) {
+                std::memcpy(y_row, x_pi_act + (size_t)b * D_act, (size_t)d_vff * sizeof(float));
+                float* pi_jk_dst = y_row + d_vff;
+                std::memset(pi_jk_dst, 0, 64 * sizeof(float));
+                for (int c = 0; c < n_j; ++c) {
+                    int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                    std::memcpy(pi_jk_dst + c * 8, W->actor_jk_emb + kid * 8, 8 * sizeof(float));
+                }
+                neon_sparse_ln_row(y_row, W->pi_ln_w_act, W->pi_ln_b_act, y_row, D_act, D, W->pi_ln_eps, &z_scale[b]);
+            } else {
+                neon_sparse_ln_row(
+                    x_pi_act + (size_t)b * D_act,
+                    W->pi_ln_w_act, W->pi_ln_b_act,
+                    y_row,
+                    D_act, D, W->pi_ln_eps, &z_scale[b]
+                );
+            }
             std::memcpy(dst, vf_flat + (size_t)b * d_vff, (size_t)d_vff * sizeof(float));
         }
         if (scan_shop_mask[b]) {
@@ -1026,15 +1049,22 @@ static int rollout_forward_amx_chunk(
         } else {
             std::memset(dst + d_vff, 0, (size_t)(2 * hw) * sizeof(float));
         }
-        float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        int n_j = std::min(std::max((int)std::lrintf(entity_cnt[b * 5 + 1]), 0), 8);
-        const float* jk_b = joker + b * 120;
-        for (int c = 0; c < n_j; ++c) {
-            int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
-            const float* e = W->vf_key_emb + kid * 8;
-            for (int k = 0; k < 8; ++k) jemb[k] += e[k];
+        if (W->compact_actor != 0) {
+            float* vf_jk_dst = dst + d_vff + 2 * hw;
+            std::memset(vf_jk_dst, 0, 64 * sizeof(float));
+            for (int c = 0; c < n_j; ++c) {
+                int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                std::memcpy(vf_jk_dst + c * 8, W->vf_key_emb + kid * 8, 8 * sizeof(float));
+            }
+        } else {
+            float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+            for (int c = 0; c < n_j; ++c) {
+                int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                const float* e = W->vf_key_emb + kid * 8;
+                for (int k = 0; k < 8; ++k) jemb[k] += e[k];
+            }
+            std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
         }
-        std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
         neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
     });
 
@@ -2646,15 +2676,24 @@ extern "C" int predict_values_amx(
             } else {
                 std::memset(dst + d_vff, 0, (size_t)(2 * hw) * sizeof(float));
             }
-            float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             int n_j = std::min(std::max((int)std::lrintf(entity_cnt[gb * 5 + 1]), 0), 8);
             const float* jk_b = joker + (size_t)gb * 120;
-            for (int c = 0; c < n_j; ++c) {
-                int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
-                const float* e = W->vf_key_emb + kid * 8;
-                for (int k = 0; k < 8; ++k) jemb[k] += e[k];
+            if (W->compact_actor != 0) {
+                float* vf_jk_dst = dst + d_vff + 2 * hw;
+                std::memset(vf_jk_dst, 0, 64 * sizeof(float));
+                for (int c = 0; c < n_j; ++c) {
+                    int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                    std::memcpy(vf_jk_dst + c * 8, W->vf_key_emb + kid * 8, 8 * sizeof(float));
+                }
+            } else {
+                float jemb[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+                for (int c = 0; c < n_j; ++c) {
+                    int kid = std::min(std::max((int)std::lrintf(jk_b[c * 15] * (float)W->n_keys), 0), W->n_keys);
+                    const float* e = W->vf_key_emb + kid * 8;
+                    for (int k = 0; k < 8; ++k) jemb[k] += e[k];
+                }
+                std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
             }
-            std::memcpy(dst + d_vff + 2 * hw, jemb, 8 * sizeof(float));
             neon_sparse_ln_row(dst, W->vf_ln_w, W->vf_ln_b, dst, d_vf, d_vf, W->vf_ln_eps, nullptr);
         });
 

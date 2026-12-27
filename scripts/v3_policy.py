@@ -215,17 +215,36 @@ def key_inputs(rows: th.Tensor, emb: th.nn.Embedding) -> th.Tensor:
 
 
 class V3ActorExtractor(CombinedExtractor):
-    """CombinedExtractor over every key but the shop-row keys, in the space's own (sorted) order."""
+    """CombinedExtractor over every key but the shop-row keys, in the space's own (sorted) order.
 
-    def __init__(self, observation_space: gym.spaces.Dict, **kwargs: Any) -> None:
-        super().__init__(gym.spaces.Dict({k: v for k, v in observation_space.spaces.items() if k not in ROW_KEYS}), **kwargs)
+    When `compact_actor=True`, strips `MENU_KEYS` (already read directly by `slot_head` and `menu_weights`) and
+    appends positional held-joker embeddings `(8 * EMB = 64)` via `pi_key_emb` (zero-masked by `entity_counts`).
+    """
+
+    def __init__(self, observation_space: gym.spaces.Dict, compact_actor: bool = False, **kwargs: Any) -> None:
+        self.compact_actor = bool(compact_actor)
+        exclude = (ROW_KEYS + MENU_KEYS) if self.compact_actor else ROW_KEYS
+        super().__init__(gym.spaces.Dict({k: v for k, v in observation_space.spaces.items() if k not in exclude}), **kwargs)
         self._flat_only = all(isinstance(m, th.nn.Flatten) for m in self.extractors.values())
         self._keys = tuple(self.extractors.keys())
+        if self.compact_actor:
+            from jackdaw.env.observation import NUM_CENTER_KEYS
+            self.n_keys = NUM_CENTER_KEYS
+            self.pi_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
+            self._features_dim = int(self._features_dim) + 8 * EMB
 
     def forward(self, observations: dict[str, th.Tensor]) -> th.Tensor:
         if self._flat_only:
-            return th.cat([observations[k].flatten(1) for k in self._keys], dim=1)
-        return super().forward(observations)
+            flat = th.cat([observations[k].flatten(1) for k in self._keys], dim=1)
+        else:
+            flat = super().forward(observations)
+        if not self.compact_actor:
+            return flat
+        jk = th.round(observations["joker"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
+        held = (
+            th.arange(jk.shape[1], device=jk.device) < th.round(observations["entity_counts"][:, E_JOKER]).unsqueeze(1)
+        ).unsqueeze(-1)
+        return th.cat([flat, (self.pi_key_emb(jk) * held).flatten(1)], dim=1)
 
 
 def _masked_real_entropy(logits: th.Tensor, ent_mask: th.Tensor) -> th.Tensor:
@@ -384,9 +403,9 @@ def _jm_effective_entropy(
 
 
 class V3CriticExtractor(BaseFeaturesExtractor):
-    """The critic's input (module docstring): flat keys, pooled shop rows (sum, max), pooled held-joker embeddings."""
+    """The critic's input (module docstring): flat keys, pooled shop rows (sum, max), held-joker embeddings."""
 
-    def __init__(self, observation_space: gym.spaces.Dict, vf_row: int = VF_ROW) -> None:
+    def __init__(self, observation_space: gym.spaces.Dict, vf_row: int = VF_ROW, pos_joker_emb: bool = False) -> None:
         from jackdaw.env.observation import NUM_CENTER_KEYS
         if not isinstance(vf_row, int) or isinstance(vf_row, bool) or vf_row <= 0:
             raise ValueError(f"vf_row must be a positive int, got {vf_row!r}")
@@ -394,7 +413,9 @@ class V3CriticExtractor(BaseFeaturesExtractor):
         flat_keys = [k for k in sp if k not in MENU_KEYS and k not in ROW_KEYS]
         flat = sum(int(th.tensor(sp[k].shape).prod()) for k in flat_keys)
         self.vf_row = int(vf_row)
-        super().__init__(observation_space, flat + 2 * self.vf_row + EMB)
+        self.pos_joker_emb = bool(pos_joker_emb)
+        jk_dim = 8 * EMB if self.pos_joker_emb else EMB
+        super().__init__(observation_space, flat + 2 * self.vf_row + jk_dim)
         self.flat_keys = flat_keys
         self.n_keys = NUM_CENTER_KEYS
         self.vf_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
@@ -417,8 +438,11 @@ class V3CriticExtractor(BaseFeaturesExtractor):
         flat = th.cat([obs[k].flatten(1) for k in self.flat_keys], 1)
         total, top = self.pool_rows(obs, flat.shape[0])
         jk = th.round(obs["joker"][..., 0] * self.n_keys).long().clamp(0, self.n_keys)
-        held = (th.arange(jk.shape[1]) < th.round(obs["entity_counts"][:, E_JOKER]).unsqueeze(1)).unsqueeze(-1)
-        return th.cat([flat, total, top, (self.vf_key_emb(jk) * held).sum(1)], 1)
+        held = (
+            th.arange(jk.shape[1], device=jk.device) < th.round(obs["entity_counts"][:, E_JOKER]).unsqueeze(1)
+        ).unsqueeze(-1)
+        jk_emb = (self.vf_key_emb(jk) * held).flatten(1) if self.pos_joker_emb else (self.vf_key_emb(jk) * held).sum(1)
+        return th.cat([flat, total, top, jk_emb], 1)
 
 
 def _mlp(d_in: int, widths: list[int], act: type[th.nn.Module]) -> th.nn.Sequential:
@@ -460,6 +484,7 @@ class V3Policy(ShopHeadPolicy):
         hmove_anchor: bool = False,
         hmove_init_bias: float = 0.0,
         move_phase_bias: bool = False,
+        compact_actor: bool = False,
         **kwargs: Any,
     ) -> None:
         if kwargs.get("share_features_extractor", False):
@@ -479,17 +504,24 @@ class V3Policy(ShopHeadPolicy):
             raise ValueError(f"hmove_init_bias must be a finite float, got {hmove_init_bias!r}")
         if not isinstance(move_phase_bias, bool):
             raise ValueError(f"move_phase_bias must be bool, got {move_phase_bias!r}")
+        if not isinstance(compact_actor, bool):
+            raise ValueError(f"compact_actor must be bool, got {compact_actor!r}")
         self._init_head_width = int(head_width)
         self.jmove_anchor = bool(jmove_anchor)
         self.jmove_init_bias = float(jmove_init_bias)
         self.hmove_anchor = bool(hmove_anchor)
         self.hmove_init_bias = float(hmove_init_bias)
         self.use_move_phase_bias = bool(move_phase_bias)
+        self.compact_actor = bool(compact_actor)
         kwargs["share_features_extractor"] = False
         kwargs.setdefault("offers", True)
         kwargs.setdefault("net_arch", list(NET_ARCH))
         kwargs.setdefault("activation_fn", th.nn.SiLU)
         kwargs.setdefault("features_extractor_class", V3ActorExtractor)
+        if self.compact_actor:
+            fek = dict(kwargs.get("features_extractor_kwargs") or {})
+            fek["compact_actor"] = True
+            kwargs["features_extractor_kwargs"] = fek
         super().__init__(*args, head_width=head_width, **kwargs)
         self.reference = is_reference(self.observation_space)
         if self.swaps:
@@ -637,7 +669,10 @@ class V3Policy(ShopHeadPolicy):
 
     def _build_mlp_extractor(self) -> None:
         # runs inside ActorCriticPolicy._build, before action_net, value_net, the ortho init and the optimizer
-        self.vf_features_extractor = V3CriticExtractor(self.observation_space, vf_row=self._init_head_width)
+        self.vf_features_extractor = V3CriticExtractor(
+            self.observation_space, vf_row=self._init_head_width,
+            pos_joker_emb=bool(getattr(self, "compact_actor", False)),
+        )
         self.mlp_extractor = V3Trunk(self.features_dim, self.vf_features_extractor.features_dim, self.net_arch,
                                      self.activation_fn)
 

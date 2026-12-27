@@ -260,6 +260,10 @@ def can_use_eval_amx(model: Any) -> bool:
             or not (isinstance(pol.hmove_out, nn.Linear) and pol.hmove_out.in_features == hw and pol.hmove_out.out_features == 1)
         ):
             return False
+    if getattr(pol, "compact_actor", False):
+        pi_emb = getattr(pol.pi_features_extractor, "pi_key_emb", None)
+        if not (isinstance(pi_emb, nn.Embedding) and pi_emb.embedding_dim == 8 and pi_emb.num_embeddings == pol.n_keys + 1):
+            return False
     return True
 
 
@@ -296,7 +300,13 @@ class AMXEvalActor:
         self.arange10 = th.arange(10)
         self._zero_card = th.zeros((1, 15), dtype=th.float32)
 
-        # Pre-zeroed (1, 12439) actor input buffer; menu[436:] stays identically 0.0f when tail check passes!
+        self.compact_actor = bool(getattr(pol, "compact_actor", False))
+        self.pi_flat_off = 0
+        self.pi_act_off = 0
+        self.pi_key_emb_np = (
+            pol.pi_features_extractor.pi_key_emb.weight.detach().numpy() if self.compact_actor else None
+        )
+        # Pre-zeroed (1, d_pi) actor input buffer; menu[436:] stays identically 0.0f when tail check passes!
         self.flat_t = th.zeros((1, self.d_pi), dtype=th.float32)
         self.flat_np = self.flat_t.numpy()[0]
         self.pi_slices: list[tuple[str, int, int, int, bool]] = []
@@ -316,6 +326,12 @@ class AMXEvalActor:
                 tail_idx.extend(range(off + w, off + sz))
             off += sz
             act_off += w
+        if self.compact_actor:
+            self.pi_flat_off = off
+            self.pi_act_off = act_off
+            active_idx.extend(range(off, off + 64))
+            off += 64
+            act_off += 64
         self.d_act = act_off
         self.trunk_w = int(pol.mlp_extractor.latent_dim_pi)
         self.head_w = int(getattr(pol, "head_width", 64))
@@ -711,11 +727,13 @@ class AMXEvalActor:
         if self.fast_amx:
             return self._predict_one_fast_amx(obs, mask, m_cont, g)
 
-        # 2. Pack active columns into pre-zeroed (1, 12439) buffer -> exact 0-ULP PyTorch B=1 policy_net!
+        # 2. Pack active columns into pre-zeroed (1, d_pi) buffer -> exact 0-ULP PyTorch B=1 policy_net!
         flat_np = self.flat_np
         for k, s, e, _full_e, is_m in self.pi_slices:
             arr = obs[k]
             flat_np[s:e] = arr[:436] if is_m else arr.ravel()
+        if self.compact_actor:
+            self._fill_compact_joker_emb(flat_np, self.pi_flat_off, obs)
         latent_pi = self.pol.mlp_extractor.policy_net(self.flat_t).contiguous()
 
         g = obs["global"]
@@ -805,6 +823,17 @@ class AMXEvalActor:
     def _f32_c(arr: np.ndarray) -> np.ndarray:
         return arr if (arr.dtype == np.float32 and arr.flags.c_contiguous) else np.ascontiguousarray(arr, dtype=np.float32)
 
+    def _fill_compact_joker_emb(self, dst: np.ndarray, off: int, obs: dict[str, np.ndarray]) -> None:
+        dst[off : off + 64] = 0.0
+        n_j = max(0, min(8, int(np.rint(float(obs["entity_counts"][1])))))
+        if n_j > 0:
+            jk = obs["joker"]
+            emb = self.pi_key_emb_np
+            nk = self.n_keys
+            for c in range(n_j):
+                kid = max(0, min(nk, int(np.rint(float(jk[c, 0]) * nk))))
+                dst[off + c * 8 : off + (c + 1) * 8] = emb[kid]
+
     @th.no_grad()
     def _predict_one_fast_amx(self, obs: dict[str, np.ndarray], mask: np.ndarray,
                               m_cont: list[np.ndarray], g: np.ndarray) -> int:
@@ -813,6 +842,8 @@ class AMXEvalActor:
         for k, s, e, is_m in self.active_slices:
             arr = obs[k]
             active_np[s:e] = arr[:436] if is_m else arr.ravel()
+        if self.compact_actor:
+            self._fill_compact_joker_emb(active_np, self.pi_act_off, obs)
         ok = bool(self.lib.eval_trunk_fast_amx(
             ctypes.byref(self.T), active_np.ctypes.data, self.fast_latent_np.ctypes.data,
         ))

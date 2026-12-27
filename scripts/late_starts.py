@@ -53,14 +53,24 @@ def late_draw(train_seed: int, env_index: int, episode: int, p: float) -> bool:
 
 def env_flags_of(args) -> dict:
     """The env flags the trainer passes to NativeVecEnv (train_ppo_baseline.native_vec_env), for the bank check."""
-    return dict(honest_menu=True, discard_menu=bool(args.discard_menu), actions=int(args.actions),
-                max_steps=int(args.max_steps), discard_draws=int(args.discard_draws), shop_actions=bool(args.shop_actions),
-                shop_swaps=bool(args.shop_swaps), obs_version=str(getattr(args, "obs_version", "v1") or "v1"))
+    ov = str(getattr(args, "obs_version", "v1") or "v1")
+    d = dict(honest_menu=True, discard_menu=bool(args.discard_menu), actions=int(args.actions),
+             max_steps=int(args.max_steps), discard_draws=int(args.discard_draws), shop_actions=bool(args.shop_actions),
+             shop_swaps=bool(args.shop_swaps), obs_version=ov)
+    if ov == "v3":
+        d["reward_mode"] = str(getattr(args, "reward", "legacy"))
+        d["shop_visit_cap"] = getattr(args, "shop_visit_cap", None)
+        d["hand_cap"] = int(getattr(args, "hand_cap", 8))
+        d["joker_moves"] = bool(getattr(args, "joker_moves", False))
+        d["tarot_steps"] = bool(getattr(args, "tarot_steps", False))
+        d["hand_moves"] = bool(getattr(args, "hand_moves", False))
+    return d
 
 
-def make_vec(n: int, prefix: str = "BANK"):
+def make_vec(n: int, prefix: str = "BANK", env_flags: dict | None = None):
     from native_vec_env import NativeVecEnv
-    return NativeVecEnv([f"{prefix}{i}" for i in range(n)], threads=min(n, 4), **ENV_FLAGS)
+    flags = dict(ENV_FLAGS if env_flags is None else env_flags)
+    return NativeVecEnv([f"{prefix}{i}" for i in range(n)], threads=min(n, 4), **flags)
 
 
 def ante_of(venv, i: int) -> float:
@@ -104,18 +114,33 @@ def _stack(rows: list[dict]) -> dict:
     return {k: np.stack([r[k] for r in rows]) for k in rows[0]}
 
 
-def record(model_path: str, copy: int, games: int, out: str, n_envs: int = 16, first: int = 0) -> dict:
-    """Copy K's greedy games on bank deals; one entry per game that reaches an Ante 4+ blind select (bank.jsonl rows;
+def record(
+    model_path: str,
+    copy: int,
+    games: int,
+    out: str,
+    n_envs: int = 16,
+    first: int = 0,
+    env_flags: dict | None = None,
+    min_ante: int = MIN_ANTE,
+) -> dict:
+    """Copy K's greedy games on bank deals; one entry per game that reaches a `min_ante+` blind select (bank.jsonl rows;
     rows with `actions: null` are games without one). Resumes after the last recorded j."""
     import balatro_native as bn
     from sb3_contrib import MaskablePPO
+    flags = dict(ENV_FLAGS if env_flags is None else env_flags)
     d = Path(out)
     d.mkdir(parents=True, exist_ok=True)
     path = d / "bank.jsonl"
     done = {json.loads(line)["j"] for line in open(path)} if path.exists() else set()
     todo = [j for j in range(first, first + games) if j not in done]
     model = MaskablePPO.load(model_path, device="cpu")
-    venv = make_vec(n_envs)
+    eval_actor = None
+    if flags.get("obs_version") == "v3":
+        import v3_eval_amx
+        if v3_eval_amx.can_use_eval_amx(model):
+            eval_actor = v3_eval_amx.AMXEvalActor(model, fast_amx=True)
+    venv = make_vec(n_envs, env_flags=flags)
     slots: list[dict | None] = [None] * n_envs
     obs: list[dict | None] = [None] * n_envs
 
@@ -136,10 +161,13 @@ def record(model_path: str, copy: int, games: int, out: str, n_envs: int = 16, f
             for i in live:
                 if venv.phase_of(i) == "blind_select":
                     ante = ante_of(venv, i)
-                    if ante >= MIN_ANTE:
+                    if ante >= min_ante:
                         slots[i]["bounds"].append((len(slots[i]["actions"]), ante, venv._vec.state_hash(i)))
             masks = np.stack([venv.mask_of(i) for i in live])
-            acts, _ = model.predict(_stack([obs[i] for i in live]), action_masks=masks, deterministic=True)
+            if eval_actor is not None:
+                acts = eval_actor.predict_batch([obs[i] for i in live], [masks[k] for k in range(len(live))])
+            else:
+                acts, _ = model.predict(_stack([obs[i] for i in live]), action_masks=masks, deterministic=True)
             for i, a in zip(live, acts):
                 s = slots[i]
                 o, _r, term, trunc, info = venv.step_one_arrays(i, int(a))
@@ -159,7 +187,7 @@ def record(model_path: str, copy: int, games: int, out: str, n_envs: int = 16, f
     usable = [r for r in rows if r["actions"] is not None]
     meta = {"layer_version": LAYER_VERSION, "copy": copy, "model": model_path,
             "model_sha256": hashlib.sha256(Path(model_path).read_bytes()).hexdigest(), "games": len(rows),
-            "entries": len(usable), "env_flags": ENV_FLAGS, "min_ante": MIN_ANTE,
+            "entries": len(usable), "env_flags": flags, "min_ante": int(min_ante),
             "ante_hist": dict(sorted(Counter(str(int(r["ante"])) for r in usable).items())),
             "bank_sha256": bank_sha256(d)}
     (d / "complete.json").write_text(json.dumps(meta, indent=1))
@@ -174,12 +202,13 @@ class LateStartLayer(VecEnvWrapper):
     the fresh game is replaced by the next unused bank entry (replayed). Logs every late start and episode end."""
 
     def __init__(self, venv, bank_dir: str | Path, frac: float, train_seed: int, log_path: str | Path,
-                 env_flags: dict | None = None):
+                 env_flags: dict | None = None, cycle: bool = False):
         super().__init__(venv)
         self.meta, self.bank = load_bank(bank_dir)
         if env_flags is not None and env_flags != self.meta["env_flags"]:
             raise SystemExit(f"--late-starts: the trainer's env flags {env_flags} differ from the bank's {self.meta['env_flags']}")
         self.bank_dir, self.frac, self.train_seed = str(bank_dir), float(frac), int(train_seed)
+        self.cycle = bool(cycle)
         self.log_path = Path(log_path)
         used = []
         if self.log_path.exists():                       # a recovery: never reuse an entry
@@ -194,7 +223,8 @@ class LateStartLayer(VecEnvWrapper):
     def config(self) -> dict:
         return {"layer_version": LAYER_VERSION, "bank": self.bank_dir, "bank_sha256": self.meta["bank_sha256"],
                 "bank_entries": len(self.bank), "frac": self.frac, "train_seed": self.train_seed,
-                "start_cursor": self.cursor, "module_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+                "cycle": self.cycle, "start_cursor": self.cursor,
+                "module_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
 
     def _log(self, row: dict) -> None:
         with open(self.log_path, "a") as f:
@@ -206,11 +236,16 @@ class LateStartLayer(VecEnvWrapper):
         self._late[i], self._steps[i] = False, 0
         if not late_draw(self.train_seed, i, n, self.frac):
             return
-        if self.cursor >= len(self.bank):
+        if self.cursor >= len(self.bank) and not self.cycle:
             raise RuntimeError(f"late-start bank exhausted ({len(self.bank)} entries): stop rule (plan section 7)")
-        e = self.bank[self.cursor]
-        self._log({"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
-                   "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])})   # consumed before use (Sol r1 note 7)
+        idx = self.cursor % len(self.bank) if self.cycle else self.cursor
+        bank_pass = self.cursor // len(self.bank) if self.cycle else 0
+        e = self.bank[idx]
+        row = {"event": "late_start", "env": i, "episode": n, "bank_index": self.cursor, "j": e["j"],
+               "deal": e["deal"], "ante": e["ante"], "replay_steps": len(e["actions"])}
+        if self.cycle:
+            row["bank_pass"] = bank_pass
+        self._log(row)   # consumed before use (Sol r1 note 7)
         self.cursor += 1
         o, info = restore(self.venv, i, e)
         for k in obs:
@@ -276,21 +311,27 @@ def _digest(o: dict) -> str:
     return h.hexdigest()[:16]
 
 
-def replaytest(model_path: str, deals: list[int]) -> list[dict]:
-    """For each deal: env A plays greedily to the end; a bank entry is cut at its first Ante 4+ blind select; env B
+def replaytest(
+    model_path: str,
+    deals: list[int],
+    env_flags: dict | None = None,
+    min_ante: int = MIN_ANTE,
+) -> list[dict]:
+    """For each deal: env A plays greedily to the end; a bank entry is cut at its first `min_ante+` blind select; env B
     (env 1 of another vector, dirtied by a few steps of another deal) is restored by `restore` and continues with A's
     actions. Hash, observation, reward, terminated/truncated and mask must equal A's at every step."""
     from sb3_contrib import MaskablePPO
     import balatro_native as bn
+    flags = dict(ENV_FLAGS if env_flags is None else env_flags)
     model = MaskablePPO.load(model_path, device="cpu")
     out = []
     for deal in deals:
-        va = make_vec(1)
+        va = make_vec(1, env_flags=flags)
         raw, _ = va._vec.reset_one(0, deal)
         o = bn.as_arrays(raw, va.envs[0]._shapes)
         acts, trace, cut = [], [], None
         while True:
-            if cut is None and va.phase_of(0) == "blind_select" and ante_of(va, 0) >= MIN_ANTE:
+            if cut is None and va.phase_of(0) == "blind_select" and ante_of(va, 0) >= min_ante:
                 cut = (len(acts), va._vec.state_hash(0), _digest(o), va.mask_of(0).tobytes())
             a, _ = model.predict(_stack([o]), action_masks=va.mask_of(0)[None], deterministic=True)
             a = int(a[0])
@@ -301,9 +342,10 @@ def replaytest(model_path: str, deals: list[int]) -> list[dict]:
                 break
         if cut is None:
             out.append({"deal": deal, "reached": False})
+            va.close()
             continue
         t, h, dg, mk = cut
-        vb = make_vec(2)
+        vb = make_vec(2, env_flags=flags)
         vb._vec.reset_one(1, deal + 1)
         for _ in range(5):
             vb.step_one_arrays(1, int(np.flatnonzero(vb.mask_of(1))[0]))
@@ -320,6 +362,33 @@ def replaytest(model_path: str, deals: list[int]) -> list[dict]:
     return out
 
 
+def _add_env_flags(sp: argparse.ArgumentParser) -> None:
+    sp.add_argument("--obs-version", choices=("v2", "v3"), default="v2")
+    sp.add_argument("--min-ante", type=int, default=MIN_ANTE)
+    sp.add_argument("--actions", type=int, default=None)
+    sp.add_argument("--max-steps", type=int, default=None)
+    sp.add_argument("--reward", default="v3")
+    sp.add_argument("--shop-visit-cap", type=int, default=30)
+    sp.add_argument("--hand-cap", type=int, default=8)
+    sp.add_argument("--joker-moves", action="store_true")
+    sp.add_argument("--tarot-steps", action="store_true")
+    sp.add_argument("--hand-moves", action="store_true")
+
+
+def _flags_from_cli(a) -> dict:
+    if a.obs_version == "v2":
+        return dict(ENV_FLAGS)
+    return dict(
+        honest_menu=True, discard_menu=True,
+        actions=int(a.actions if a.actions is not None else 2304),
+        max_steps=int(a.max_steps if a.max_steps is not None else 800),
+        discard_draws=6, shop_actions=True, shop_swaps=False, obs_version="v3",
+        reward_mode=str(a.reward), shop_visit_cap=int(a.shop_visit_cap),
+        hand_cap=int(a.hand_cap), joker_moves=bool(a.joker_moves),
+        tarot_steps=bool(a.tarot_steps), hand_moves=bool(a.hand_moves),
+    )
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -330,9 +399,11 @@ def main() -> None:
     r.add_argument("--first", type=int, default=0)
     r.add_argument("--n-envs", type=int, default=16)
     r.add_argument("--out", required=True)
+    _add_env_flags(r)
     t = sub.add_parser("replaytest")
     t.add_argument("--model", required=True)
     t.add_argument("--out", required=True)
+    _add_env_flags(t)
     t.add_argument("deals", nargs="*", type=int)
     e = sub.add_parser("exposure")
     e.add_argument("logs", nargs="+")
@@ -342,9 +413,11 @@ def main() -> None:
     if a.cmd == "record":
         import torch
         torch.set_num_threads(2)
-        print(json.dumps(record(a.model, a.copy, a.games, a.out, a.n_envs, a.first)))
+        print(json.dumps(record(a.model, a.copy, a.games, a.out, a.n_envs, a.first,
+                                env_flags=_flags_from_cli(a), min_ante=a.min_ante)))
     elif a.cmd == "replaytest":
-        res = replaytest(a.model, a.deals or list(range(990101, 990111)))
+        res = replaytest(a.model, a.deals or list(range(990101, 990111)),
+                         env_flags=_flags_from_cli(a), min_ante=a.min_ante)
         Path(a.out).write_text(json.dumps(res, indent=1))
         ok = all(x["reached"] is False or not x["mismatches"] for x in res) and sum(x["reached"] for x in res) >= 5
         print(json.dumps(res))
