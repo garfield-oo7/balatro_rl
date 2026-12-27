@@ -1552,6 +1552,7 @@ class V3MaskablePPO(MaskablePPO):
                             buf.__dict__[tensor] = buf.swap_and_flatten(buf.__dict__[tensor])
                         buf.generator_ready = True
                     bs = self.batch_size or (buf.buffer_size * buf.n_envs)
+                    prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
                     res = tr.train_epochs(
                         buf,
                         batch_size=bs,
@@ -1560,6 +1561,9 @@ class V3MaskablePPO(MaskablePPO):
                         clip_range_vf=clip_range_vf,
                         ent_coef=self.ent_coef,
                         jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
+                        move_prior_coef=prior_coef,
+                        jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
+                        hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
                         vf_coef=self.vf_coef,
                         max_grad_norm=self.max_grad_norm,
                         normalize_advantage=self.normalize_advantage,
@@ -1569,6 +1573,8 @@ class V3MaskablePPO(MaskablePPO):
                     self._n_updates += res["n_epochs_ran"]
                     explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
                     self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
+                    if prior_coef > 0.0 and res.get("prior_kls"):
+                        self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
                     self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
                     self.logger.record("train/value_loss", np.mean(res["value_losses"]))
                     self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
@@ -1581,11 +1587,15 @@ class V3MaskablePPO(MaskablePPO):
                         self.logger.record("train/clip_range_vf", clip_range_vf)
                     return
 
+        prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
         if (
-            self.microbatch_size <= 0
-            or self.batch_size is None
-            or self.batch_size <= self.microbatch_size
-            or not isinstance(buf, V3RolloutBuffer)
+            prior_coef == 0.0
+            and (
+                self.microbatch_size <= 0
+                or self.batch_size is None
+                or self.batch_size <= self.microbatch_size
+                or not isinstance(buf, V3RolloutBuffer)
+            )
         ):
             return super().train()
 
@@ -1594,7 +1604,7 @@ class V3MaskablePPO(MaskablePPO):
         clip_range = self.clip_range(self._current_progress_remaining)
         clip_range_vf = self.clip_range_vf(self._current_progress_remaining) if self.clip_range_vf is not None else None
 
-        entropy_losses, pg_losses, value_losses, clip_fractions = [], [], [], []
+        entropy_losses, pg_losses, value_losses, clip_fractions, prior_kls = [], [], [], [], []
         continue_training = True
         assert buf.full
         if not buf.generator_ready:
@@ -1603,21 +1613,22 @@ class V3MaskablePPO(MaskablePPO):
             buf.generator_ready = True
 
         total = buf.buffer_size * buf.n_envs
-        mb_sz = self.microbatch_size
+        batch_size = self.batch_size or total
+        mb_sz = self.microbatch_size if self.microbatch_size > 0 else batch_size
         loss_val = 0.0
 
         for epoch in range(self.n_epochs):
             approx_kl_divs = []
             indices = np.random.permutation(total)
-            for start in range(0, total, self.batch_size):
-                batch_inds = indices[start : start + self.batch_size]
+            for start in range(0, total, batch_size):
+                batch_inds = indices[start : start + batch_size]
                 bs = len(batch_inds)
                 full_adv = buf.to_torch(buf.advantages[batch_inds].flatten())
                 if self.normalize_advantage and bs > 1:
                     full_adv = (full_adv - full_adv.mean()) / (full_adv.std() + 1e-8)
 
                 self.policy.optimizer.zero_grad()
-                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms = [], [], [], [], []
+                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms, prior_terms = [], [], [], [], [], []
 
                 for m_start in range(0, bs, mb_sz):
                     m_end = min(m_start + mb_sz, bs)
@@ -1641,8 +1652,13 @@ class V3MaskablePPO(MaskablePPO):
                         v_pred = rd.old_values + th.clamp(values - rd.old_values, -clip_range_vf, clip_range_vf)
                     vf_per = (rd.returns - v_pred) ** 2
                     ent_per = log_prob if entropy is None else -entropy
+                    prior_per = getattr(self.policy, "_last_move_prior_kl", None) if prior_coef > 0.0 else None
+                    self.policy._last_move_prior_kl = None
 
-                    mb_loss = (pg_per.sum() + self.ent_coef * ent_per.sum() + self.vf_coef * vf_per.sum()) / bs
+                    loss_num = pg_per.sum() + self.ent_coef * ent_per.sum() + self.vf_coef * vf_per.sum()
+                    if prior_per is not None:
+                        loss_num = loss_num + prior_coef * prior_per.sum()
+                    mb_loss = loss_num / bs
                     mb_loss.backward()
 
                     with th.no_grad():
@@ -1651,6 +1667,8 @@ class V3MaskablePPO(MaskablePPO):
                         pg_terms.append(pg_per.detach())
                         vf_terms.append(vf_per.detach())
                         ent_terms.append(ent_per.detach())
+                        if prior_per is not None:
+                            prior_terms.append(prior_per.detach())
 
                 with th.no_grad():
                     all_lr = th.cat(log_ratios)
@@ -1658,10 +1676,13 @@ class V3MaskablePPO(MaskablePPO):
                     pg_loss_val = th.cat(pg_terms).mean().item()
                     vf_loss_val = th.cat(vf_terms).mean().item()
                     ent_loss_val = th.cat(ent_terms).mean().item()
-                    loss_val = pg_loss_val + self.ent_coef * ent_loss_val + self.vf_coef * vf_loss_val
+                    prior_kl_val = th.cat(prior_terms).mean().item() if prior_terms else 0.0
+                    loss_val = pg_loss_val + self.ent_coef * ent_loss_val + prior_coef * prior_kl_val + self.vf_coef * vf_loss_val
                     pg_losses.append(pg_loss_val)
                     value_losses.append(vf_loss_val)
                     entropy_losses.append(ent_loss_val)
+                    if prior_terms:
+                        prior_kls.append(prior_kl_val)
                     clip_fractions.append((th.abs(all_r - 1) > clip_range).float().mean().item())
                     approx_kl_div = th.mean((th.exp(all_lr) - 1) - all_lr).cpu().numpy()
                     approx_kl_divs.append(approx_kl_div)
@@ -1682,6 +1703,8 @@ class V3MaskablePPO(MaskablePPO):
 
         explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
         self.logger.record("train/entropy_loss", np.mean(entropy_losses))
+        if prior_kls:
+            self.logger.record("train/move_prior_kl", np.mean(prior_kls))
         self.logger.record("train/policy_gradient_loss", np.mean(pg_losses))
         self.logger.record("train/value_loss", np.mean(value_losses))
         self.logger.record("train/approx_kl", np.mean(approx_kl_divs))

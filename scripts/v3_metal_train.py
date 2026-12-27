@@ -85,7 +85,9 @@ P_HMOVE_MID_W = 45
 P_HMOVE_MID_B = 46
 P_HMOVE_OUT_W = 47
 P_HMOVE_OUT_B = 48
-P_NUM_SLICES = 49
+P_MOVE_PHASE_B = 49
+P_HMOVE_PHASE_B = 50
+P_NUM_SLICES = 51
 
 # Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
 _SLICE_PARAM_NAMES: tuple[str, ...] = (
@@ -138,6 +140,8 @@ _SLICE_PARAM_NAMES: tuple[str, ...] = (
     "hmove_mid.bias",
     "hmove_out.weight",
     "hmove_out.bias",
+    "move_phase_bias",
+    "hmove_phase_bias",
 )
 
 
@@ -187,11 +191,12 @@ class _MinibatchResultC(ctypes.Structure):
         ("clip_frac", ctypes.c_float),
         ("approx_kl", ctypes.c_float),
         ("total_loss", ctypes.c_float),
+        ("prior_kl", ctypes.c_float),
         ("stopped_early", ctypes.c_int),
     ]
 
 
-_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss")
+_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss", "prior_kl")
 
 
 def _cache_dir() -> Path:
@@ -240,7 +245,8 @@ def _load_metal_train_lib():
         lib = ctypes.CDLL(str(so_path))
         lib.metal_trainer_create.argtypes = [
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
@@ -256,6 +262,8 @@ def _load_metal_train_lib():
         lib.metal_trainer_set_fast_tanh.restype = None
         lib.metal_trainer_set_slot_act.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_slot_act.restype = None
+        lib.metal_trainer_set_slot_center.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.metal_trainer_set_slot_center.restype = None
         lib.metal_trainer_set_fast_silu.argtypes = [ctypes.c_void_p, ctypes.c_int]
         lib.metal_trainer_set_fast_silu.restype = None
         lib.metal_trainer_set_hmove_anchor.argtypes = [ctypes.c_void_p, ctypes.c_int]
@@ -287,6 +295,7 @@ def _load_metal_train_lib():
         lib.metal_trainer_run_minibatches.argtypes = [
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float,
+            ctypes.c_float, ctypes.c_float, ctypes.c_float,
             ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_float,
             ctypes.POINTER(_MinibatchResultC),
         ]
@@ -620,6 +629,8 @@ class V3MetalTrainer:
         self.has_hmove_head = bool(getattr(cpu_policy, "hand_moves", False))
         self.has_jmove_anchor = bool(self.has_move_head and getattr(cpu_policy, "jmove_anchor", False))
         self.has_hmove_anchor = bool(self.has_hmove_head and getattr(cpu_policy, "hmove_anchor", False))
+        self.has_move_phase_bias = bool(getattr(cpu_policy, "use_move_phase_bias", False))
+        self.has_slot_center = bool(getattr(cpu_policy, "slot_center", False))
         forced_fast = getattr(cpu_policy, "_balatro_force_metal_fast_tanh", None)
         if forced_fast is not None:
             self.fast_tanh = bool(forced_fast)
@@ -662,6 +673,7 @@ class V3MetalTrainer:
         self._handle = lib.metal_trainer_create(
             self.d_pi, self.d_pi_act, self.d_vf_flat, self.d_vf, self.n_keys,
             268, 1 if self.has_move_head else 0, 1 if self.has_tarot_steps else 0, 1 if self.has_hmove_head else 0,
+            1 if self.has_move_phase_bias else 0,
             self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
         )
@@ -670,6 +682,7 @@ class V3MetalTrainer:
         lib.metal_trainer_set_fast_tanh(self._handle, 1 if self.fast_tanh else 0)
         self.slot_act_id = slot_head.slot_act_id(cpu_policy)
         lib.metal_trainer_set_slot_act(self._handle, self.slot_act_id)
+        lib.metal_trainer_set_slot_center(self._handle, 1 if self.has_slot_center else 0)
         forced_silu = getattr(cpu_policy, "_balatro_force_metal_fast_silu", None)
         want_silu = forced_silu if forced_silu is not None else (fast_silu if fast_silu is not None else metal_fast_silu_enabled())
         self.fast_silu = bool(want_silu) and self.slot_act_id == slot_head.SLOT_ACT_IDS["silu"]
@@ -990,6 +1003,9 @@ class V3MetalTrainer:
         target_kl: float | None,
         verbose: int = 0,
         jm_move_scale: float = 1.0,
+        move_prior_coef: float = 0.0,
+        jm_prior: float = 0.0,
+        hm_prior: float = 0.0,
     ) -> dict[str, Any]:
         """Run full PPO `n_epochs` natively on Metal 4 and return SB3-compatible logging aggregates."""
         total = self._stage_rollout(buf)
@@ -1000,6 +1016,7 @@ class V3MetalTrainer:
         norm_adv = 1 if normalize_advantage else 0
 
         entropy_losses: list[float] = []
+        prior_kls: list[float] = []
         pg_losses: list[float] = []
         value_losses: list[float] = []
         clip_fractions: list[float] = []
@@ -1022,6 +1039,7 @@ class V3MetalTrainer:
                 self.lib.metal_trainer_run_minibatches,
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
                 float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
+                float(move_prior_coef), float(jm_prior), float(hm_prior),
                 float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
             )
             if ran != n_mb_tot:
@@ -1034,6 +1052,7 @@ class V3MetalTrainer:
                 entropy_losses.append(float(r.ent_loss))
                 value_losses.append(float(r.vf_loss))
                 clip_fractions.append(float(r.clip_frac))
+                prior_kls.append(float(r.prior_kl))
                 loss_val = float(r.total_loss)
             last_start = (n_epochs - 1) * n_mb_ep
             for i in range(last_start, ran):
@@ -1052,6 +1071,7 @@ class V3MetalTrainer:
                         self.lib.metal_trainer_run_minibatches,
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
                         float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
+                        float(move_prior_coef), float(jm_prior), float(hm_prior),
                         float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
                     )
                     if ran < 0 or (not check_kl and ran != n_mb_ep):
@@ -1065,6 +1085,7 @@ class V3MetalTrainer:
                         value_losses.append(float(r.vf_loss))
                         clip_fractions.append(float(r.clip_frac))
                         approx_kl_divs.append(float(r.approx_kl))
+                        prior_kls.append(float(r.prior_kl))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1082,6 +1103,7 @@ class V3MetalTrainer:
                             self.lib.metal_trainer_run_minibatches,
                             self._handle, bi.ctypes.data, 1, B,
                             float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
+                            float(move_prior_coef), float(jm_prior), float(hm_prior),
                             float(max_grad_norm), norm_adv, check_kl, t_kl, res_one,
                         )
                         if ran_one != 1:
@@ -1095,6 +1117,7 @@ class V3MetalTrainer:
                         value_losses.append(float(r.vf_loss))
                         clip_fractions.append(float(r.clip_frac))
                         approx_kl_divs.append(float(r.approx_kl))
+                        prior_kls.append(float(r.prior_kl))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1112,6 +1135,7 @@ class V3MetalTrainer:
         self.sync_weights_to_cpu()
         return {
             "entropy_losses": entropy_losses,
+            "prior_kls": prior_kls,
             "pg_losses": pg_losses,
             "value_losses": value_losses,
             "clip_fractions": clip_fractions,

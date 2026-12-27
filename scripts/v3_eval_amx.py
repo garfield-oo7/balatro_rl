@@ -87,7 +87,7 @@ class _NonShopWeightsC(ctypes.Structure):
         ("slot_c_lat", ctypes.c_float), ("slot_c_b1", ctypes.c_float),
         ("slot_w2_l1", ctypes.c_float), ("slot_b2_abs", ctypes.c_float),
         ("card_idx", ctypes.c_void_p), ("card_cnt", ctypes.c_void_p), ("lay_nslots", ctypes.c_void_p),
-        ("slot_act", ctypes.c_int),
+        ("slot_act", ctypes.c_int), ("slot_center", ctypes.c_int),
     ]
 
 
@@ -425,6 +425,7 @@ class AMXEvalActor:
         W.card_cnt = self.card_cnt_u8.data_ptr()
         W.lay_nslots = self.lay_nslots.data_ptr()
         W.slot_act = slot_head.slot_act_id(pol)
+        W.slot_center = 1 if bool(getattr(pol, "slot_center", False)) else 0
 
         if self.fast_amx:
             pnet = pol.mlp_extractor.policy_net
@@ -506,6 +507,15 @@ class AMXEvalActor:
         xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
         hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
         zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
+        if getattr(pol, "move_phase_bias", None) is not None:
+            ph_obs = {"global": th.from_numpy(obs["global"]).unsqueeze(0)}
+            if "pending" in obs:
+                ph_obs["pending"] = th.from_numpy(obs["pending"]).unsqueeze(0)
+            if "hand_pending" in obs:
+                ph_obs["hand_pending"] = th.from_numpy(obs["hand_pending"]).unsqueeze(0)
+            if "tarot_pending" in obs:
+                ph_obs["tarot_pending"] = th.from_numpy(obs["tarot_pending"]).unsqueeze(0)
+            zm = pol._add_move_phase_bias(zm, ph_obs, bm, base67[:, 0] > 0.5, is_hand=False)
         return am, zm
 
     @th.no_grad()
@@ -521,6 +531,15 @@ class AMXEvalActor:
             return ahm, latent_pi.new_empty(0)
         hhm = th.tanh(pol.hmove_row(xhm) + pol.hmove_ctx(latent_pi)[bhm])
         zhm = pol.hmove_out(th.tanh(pol.hmove_mid(hhm))).squeeze(-1)
+        if getattr(pol, "hmove_phase_bias", None) is not None:
+            ph_obs = {"global": th.from_numpy(obs["global"]).unsqueeze(0)}
+            if "pending" in obs:
+                ph_obs["pending"] = th.from_numpy(obs["pending"]).unsqueeze(0)
+            if "hand_pending" in obs:
+                ph_obs["hand_pending"] = th.from_numpy(obs["hand_pending"]).unsqueeze(0)
+            if "tarot_pending" in obs:
+                ph_obs["tarot_pending"] = th.from_numpy(obs["tarot_pending"]).unsqueeze(0)
+            zhm = pol._add_move_phase_bias(zhm, ph_obs, bhm, xhm[:, 0] > 0.5, is_hand=True)
         return ahm, zhm
 
     @th.no_grad()

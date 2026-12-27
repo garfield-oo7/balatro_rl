@@ -40,8 +40,11 @@ from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, Combine
 
 from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, ShopHeadPolicy
 from shop_view import KEY, NCARDS, VALID
-from slot_head import SlotHeadPolicy
+from slot_head import G_PHASE_HAND, SlotHeadPolicy
 from v3_shapes import HAND_MOVE_SLOTS, HAND_PENDING_DIM, HMOVE_REFS_V3, HMOVE_ROW_IN_W, MOVE_JOKERS_V3, MOVE_ROW_IN_W
+
+G_PHASE_BLIND = 0
+MOVE_PHASE_COUNT = 4  # 0=BlindSelect, 1=SelectingHand, 2=Shop, 3=PackOpening
 
 MENU_KEYS = ("menu", "menu_high", "menu_hidden", "menu_discard", "menu_discard_ratio")
 REF_KEYS = ("shop_base", "shop_cards", "shop_refs")
@@ -264,6 +267,98 @@ def _masked_lse(logits: th.Tensor, mask: th.Tensor) -> th.Tensor:
 JM_ENT_MODE = "weighted_real"
 
 
+def _move_phase_idx(obs: dict) -> th.Tensor:
+    """(B,) long in {-1, 0, 1, 2, 3}: 0=BlindSelect, 1=SelectingHand, 2=Shop, 3=PackOpening, -1=other."""
+    g = obs["global"]
+    ph = th.full((g.shape[0],), -1, dtype=th.long, device=g.device)
+    ph = th.where(g[:, G_PHASE_BLIND] > 0.5, ph.new_full((), 0), ph)
+    ph = th.where(g[:, G_PHASE_HAND] > 0.5, ph.new_full((), 1), ph)
+    ph = th.where(g[:, G_PHASE_SHOP] > 0.5, ph.new_full((), 2), ph)
+    ph = th.where(g[:, G_PHASE_PACK] > 0.5, ph.new_full((), 3), ph)
+    return ph
+
+
+def _move_prior_kl(
+    logits: th.Tensor,
+    obs: dict,
+    legal: th.Tensor,
+    real: th.Tensor,
+    jm_prior: float,
+    hm_prior: float,
+    *,
+    repeat_zero: bool = True,
+) -> th.Tensor:
+    """Reverse-KL exploration prior `D_KL(pi_0 || g)` over legal top-level action families `g = (r, p_J, p_H)`.
+
+    Computed strictly in log-space (no `log(p)` of rounded probabilities) with zero contribution on sub-steps
+    or rows lacking either a legal real action or a legal move entry. When `repeat_zero=True` (default),
+    repeat moves on the same decision (`pending[:, 3] > 0` for `MoveJoker`, `hand_pending[:, 3] > 0` for
+    `MoveCard`) get `pi_0_i = 0` so there is zero pressure to chain fidget moves.
+    """
+    bsz = logits.shape[0]
+    dtype = logits.dtype
+    device = logits.device
+    top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
+    has_real = real.any(dim=-1)
+    row_idx = th.arange(bsz, device=device)
+
+    has_jm = th.zeros(bsz, dtype=th.bool, device=device)
+    jm_a = th.zeros(bsz, dtype=th.long, device=device)
+    if "move_refs" in obs:
+        mr = obs["move_refs"]
+        is_ent = (th.round(mr[..., 0]).long() == 1) & top.unsqueeze(1)
+        if is_ent.any():
+            be, re = is_ent.nonzero(as_tuple=True)
+            ae = th.round(mr[be, re, 1]).long()
+            leg_e = legal[be, ae]
+            if leg_e.any():
+                has_jm[be[leg_e]] = True
+                jm_a[be[leg_e]] = ae[leg_e]
+
+    has_hm = th.zeros(bsz, dtype=th.bool, device=device)
+    hm_a = th.zeros(bsz, dtype=th.long, device=device)
+    if "hmove_refs" in obs:
+        hr = obs["hmove_refs"]
+        is_ent = (th.round(hr[..., 0]).long() == 1) & top.unsqueeze(1)
+        if is_ent.any():
+            be, re = is_ent.nonzero(as_tuple=True)
+            ae = th.round(hr[be, re, 1]).long()
+            leg_e = legal[be, ae]
+            if leg_e.any():
+                has_hm[be[leg_e]] = True
+                hm_a[be[leg_e]] = ae[leg_e]
+
+    active = top & has_real & (has_jm | has_hm)
+    if not active.any():
+        return logits.new_zeros(bsz)
+
+    jm_rep = (obs["pending"][:, 3] > 0.0) if (repeat_zero and "pending" in obs) else th.zeros(bsz, dtype=th.bool, device=device)
+    hm_rep = (obs["hand_pending"][:, 3] > 0.0) if (repeat_zero and "hand_pending" in obs) else th.zeros(bsz, dtype=th.bool, device=device)
+
+    p0_j_val = float(jm_prior)
+    p0_h_val = float(hm_prior)
+    pi0_j = th.where(active & has_jm & (~jm_rep), logits.new_full((bsz,), p0_j_val), logits.new_zeros(bsz))
+    pi0_h = th.where(active & has_hm & (~hm_rep), logits.new_full((bsz,), p0_h_val), logits.new_zeros(bsz))
+    pi0_r = th.where(active, 1.0 - pi0_j - pi0_h, logits.new_ones(bsz))
+
+    lse_legal = _masked_lse(logits, legal)
+    lse_real = _masked_lse(logits, real)
+    log_r = th.where(active, lse_real - lse_legal, logits.new_zeros(bsz))
+    z_j = logits[row_idx, jm_a]
+    z_h = logits[row_idx, hm_a]
+    pos_j = pi0_j > 0.0
+    pos_h = pi0_h > 0.0
+    log_pj = th.where(pos_j, z_j - lse_legal, logits.new_zeros(bsz))
+    log_ph = th.where(pos_h, z_h - lse_legal, logits.new_zeros(bsz))
+
+    safe_r = th.where(active, pi0_r, logits.new_ones(bsz))
+    safe_j = th.where(pos_j, pi0_j, logits.new_ones(bsz))
+    safe_h = th.where(pos_h, pi0_h, logits.new_ones(bsz))
+    h_pi0 = -(pi0_r * th.log(safe_r) + pi0_j * th.log(safe_j) + pi0_h * th.log(safe_h))
+    ce = -(pi0_r * log_r + pi0_j * log_pj + pi0_h * log_ph)
+    return th.where(active, ce - h_pi0, logits.new_zeros(bsz))
+
+
 def _jm_effective_entropy(
     logits: th.Tensor,
     legal: th.Tensor,
@@ -364,6 +459,7 @@ class V3Policy(ShopHeadPolicy):
         jmove_init_bias: float = 0.0,
         hmove_anchor: bool = False,
         hmove_init_bias: float = 0.0,
+        move_phase_bias: bool = False,
         **kwargs: Any,
     ) -> None:
         if kwargs.get("share_features_extractor", False):
@@ -381,11 +477,14 @@ class V3Policy(ShopHeadPolicy):
             raise ValueError(f"hmove_anchor must be bool, got {hmove_anchor!r}")
         if not (isinstance(hmove_init_bias, (int, float)) and not isinstance(hmove_init_bias, bool) and math.isfinite(float(hmove_init_bias))):
             raise ValueError(f"hmove_init_bias must be a finite float, got {hmove_init_bias!r}")
+        if not isinstance(move_phase_bias, bool):
+            raise ValueError(f"move_phase_bias must be bool, got {move_phase_bias!r}")
         self._init_head_width = int(head_width)
         self.jmove_anchor = bool(jmove_anchor)
         self.jmove_init_bias = float(jmove_init_bias)
         self.hmove_anchor = bool(hmove_anchor)
         self.hmove_init_bias = float(hmove_init_bias)
+        self.use_move_phase_bias = bool(move_phase_bias)
         kwargs["share_features_extractor"] = False
         kwargs.setdefault("offers", True)
         kwargs.setdefault("net_arch", list(NET_ARCH))
@@ -402,6 +501,8 @@ class V3Policy(ShopHeadPolicy):
             raise ValueError("jmove_anchor / jmove_init_bias require joker_moves (move_refs in observation space)")
         if (self.hmove_anchor or self.hmove_init_bias != 0.0) and not self.hand_moves:
             raise ValueError("hmove_anchor / hmove_init_bias require hand_moves (hmove_refs in observation space)")
+        if self.use_move_phase_bias and not (self.joker_moves or self.hand_moves):
+            raise ValueError("move_phase_bias requires joker_moves or hand_moves")
         if self.joker_moves:
             latent = self.mlp_extractor.latent_dim_pi
             hw = self.head_width
@@ -411,6 +512,8 @@ class V3Policy(ShopHeadPolicy):
             self.move_out = th.nn.Linear(hw, 1)
             th.nn.init.zeros_(self.move_out.weight)
             th.nn.init.constant_(self.move_out.bias, self.jmove_init_bias)
+            if self.use_move_phase_bias:
+                self.move_phase_bias = th.nn.Parameter(th.zeros(MOVE_PHASE_COUNT))
         if self.hand_moves:
             latent = self.mlp_extractor.latent_dim_pi
             hw = self.head_width
@@ -420,6 +523,8 @@ class V3Policy(ShopHeadPolicy):
             self.hmove_out = th.nn.Linear(hw, 1)
             th.nn.init.zeros_(self.hmove_out.weight)
             th.nn.init.constant_(self.hmove_out.bias, self.hmove_init_bias)
+            if self.use_move_phase_bias:
+                self.hmove_phase_bias = th.nn.Parameter(th.zeros(MOVE_PHASE_COUNT))
         if self.joker_moves or self.hand_moves:
             self.optimizer = self.optimizer_class(
                 self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs
@@ -431,6 +536,10 @@ class V3Policy(ShopHeadPolicy):
         self._last_raw_logits: th.Tensor | None = None
         self._cur_action_masks: Any = None
         self._jm_ent_move_scale: float = 1.0
+        self._move_prior_coef: float = 0.0
+        self._jm_prior: float = 0.0
+        self._hm_prior: float = 0.0
+        self._last_move_prior_kl: th.Tensor | None = None
 
     def get_distribution(self, obs, action_masks=None):
         self._cur_action_masks = action_masks
@@ -471,6 +580,7 @@ class V3Policy(ShopHeadPolicy):
         any_move = bool(self.joker_moves or getattr(self, "hand_moves", False))
         self._capture_raw_logits = any_move
         self._last_raw_logits = None
+        self._last_move_prior_kl = None
         self._cur_action_masks = action_masks
         self.vf_features_extractor._precomputed_rows = None
         try:
@@ -506,6 +616,13 @@ class V3Policy(ShopHeadPolicy):
                     if scale == 1.0
                     else _jm_effective_entropy(raw_logits, legal, ent_mask, move_tax_scale=scale)
                 )
+                prior_coef = float(getattr(self, "_move_prior_coef", 0.0))
+                if prior_coef > 0.0:
+                    self._last_move_prior_kl = _move_prior_kl(
+                        raw_logits, obs, legal, ent_mask,
+                        float(getattr(self, "_jm_prior", 0.0)),
+                        float(getattr(self, "_hm_prior", 0.0)),
+                    )
             return values, log_prob, entropy
         finally:
             self._cache_shop_rows = False
@@ -565,12 +682,14 @@ class V3Policy(ShopHeadPolicy):
                         xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
                         hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                         zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                        zm = self._add_move_phase_bias(zm, obs, bm, base67[:, 0] > 0.5, is_hand=False)
                         logits = logits.index_put((bm, am), zm)
                 if getattr(self, "hand_moves", False):
                     bhm, ahm, xhm = hmove_rows(obs)
                     if len(bhm) > 0:
                         hhm = th.tanh(self.hmove_row(xhm) + self.hmove_ctx(latent_pi)[bhm])
                         zhm = self.hmove_out(th.tanh(self.hmove_mid(hhm))).squeeze(-1)
+                        zhm = self._add_move_phase_bias(zhm, obs, bhm, xhm[:, 0] > 0.5, is_hand=True)
                         logits = logits.index_put((bhm, ahm), zhm)
         elif getattr(self, "hand_moves", False):
             shop = shop_phase(obs)
@@ -587,11 +706,13 @@ class V3Policy(ShopHeadPolicy):
                     xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
                     hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                     zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                    zm = self._add_move_phase_bias(zm, obs, bm, base67[:, 0] > 0.5, is_hand=False)
                     logits = logits.index_put((bm, am), zm)
             bhm, ahm, xhm = hmove_rows(obs)
             if len(bhm) > 0:
                 hhm = th.tanh(self.hmove_row(xhm) + self.hmove_ctx(latent_pi)[bhm])
                 zhm = self.hmove_out(th.tanh(self.hmove_mid(hhm))).squeeze(-1)
+                zhm = self._add_move_phase_bias(zhm, obs, bhm, xhm[:, 0] > 0.5, is_hand=True)
                 logits = logits.index_put((bhm, ahm), zhm)
         else:
             shop = shop_phase(obs)
@@ -608,6 +729,7 @@ class V3Policy(ShopHeadPolicy):
                     xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
                     hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
                     zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
+                    zm = self._add_move_phase_bias(zm, obs, bm, base67[:, 0] > 0.5, is_hand=False)
                     logits = logits.index_put((bm, am), zm)
         jm_anc = bool(getattr(self, "jmove_anchor", False) and self.joker_moves)
         hm_anc = bool(getattr(self, "hmove_anchor", False) and getattr(self, "hand_moves", False))
@@ -619,6 +741,27 @@ class V3Policy(ShopHeadPolicy):
         if self._capture_raw_logits:
             self._last_raw_logits = logits
         return logits
+
+    def _add_move_phase_bias(
+        self,
+        z: th.Tensor,
+        obs: dict,
+        b_idx: th.Tensor,
+        is_entry: th.Tensor,
+        *,
+        is_hand: bool,
+    ) -> th.Tensor:
+        pb = getattr(self, "hmove_phase_bias" if is_hand else "move_phase_bias", None)
+        if pb is None:
+            return z
+        ph = _move_phase_idx(obs)[b_idx]
+        top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
+        sel = is_entry & top[b_idx] & (ph >= 0)
+        if not sel.any():
+            return z
+        out = z.clone()
+        out[sel] = out[sel] + pb[ph[sel]]
+        return out
 
 
 def _apply_move_anchors(

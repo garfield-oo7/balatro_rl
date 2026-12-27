@@ -131,6 +131,8 @@ class MechanicsWrapper(gym.Wrapper):
         self.end: dict = {}
         self.hand: dict = {"max_hand_len": None, "hand_over_8": None, "hand_over_32": None}
         self.dagger: Counter = Counter()
+        self.hm_entries_hand: int = 0
+        self.hm_entries_pack: int = 0
         self._obs: dict | None = None
 
     def action_masks(self):
@@ -185,6 +187,8 @@ class MechanicsWrapper(gym.Wrapper):
                 self.end["hand_move_play_order_changed"] = int(info.get("hand_move/play_order_changed", 0))
                 self.end["hand_move_held_order_changed"] = int(info.get("hand_move/held_order_changed", 0))
                 self.end["hand_move_score_improved_plays"] = int(info.get("hand_move/score_improved_plays", 0))
+                self.end["hand_move_entries_hand"] = int(self.hm_entries_hand)
+                self.end["hand_move_entries_pack"] = int(self.hm_entries_pack)
         return obs, r, term, trunc, info
 
     def _dagger_watch(self, rw, a: int) -> dict:
@@ -256,6 +260,18 @@ class MechanicsWrapper(gym.Wrapper):
         if a >= len(table):
             self.actions["out_of_table"] += 1
             return
+        if (
+            self._obs is not None
+            and "hand_pending" in self._obs
+            and int(table[a].action_type) == 17
+            and float(self._obs["hand_pending"][0]) > 0.5
+            and "global" in self._obs
+        ):
+            g = self._obs["global"]
+            if float(g[1]) > 0.5:
+                self.hm_entries_hand += 1
+            elif float(g[4]) > 0.5:
+                self.hm_entries_pack += 1
         if self._obs is not None and ("tarot_pending" in self._obs or "hand_pending" in self._obs):
             fa = rw.committed_action(a)
             if fa is None:
@@ -336,6 +352,7 @@ TRAIN_ARGS = frozenset({
     "timesteps", "n_envs", "n_steps", "batch_size", "n_epochs", "lr", "lr_schedule", "lr_final", "ent_coef",
     "ent_schedule", "ent_final", "schedule_steps", "ent_schedule_steps", "ent_knots", "gamma", "gae_lambda",
     "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
+    "move_prior_coef", "jm_prior", "hm_prior", "move_phase_bias", "slot_center",
     "norm_reward", "no_shaping", "seed",
     "seed_in_prefix", "deal_seed", "reseed", "resume", "fork_from", "resume_lr", "resume_ent_coef", "init_from", "freeze_trunk",
     "policy", "net_arch", "activation", "slot_act", "trunk_width", "head_width", "menu_init", "subproc", "shop_pool", "torch_threads", "native_threads", "device",
@@ -681,6 +698,9 @@ def readout(games: list[dict]) -> dict:
             "play_order_changed_per_game": sum(int(m.get("hand_move_play_order_changed", 0)) for m in mech) / nm,
             "held_order_changed_per_game": sum(int(m.get("hand_move_held_order_changed", 0)) for m in mech) / nm,
             "score_improved_plays_per_game": sum(int(m.get("hand_move_score_improved_plays", 0)) for m in mech) / nm,
+            **({"entries_hand_per_game": sum(int(m.get("hand_move_entries_hand", 0)) for m in mech) / nm,
+                "entries_pack_per_game": sum(int(m.get("hand_move_entries_pack", 0)) for m in mech) / nm}
+               if any("hand_move_entries_hand" in m for m in mech) else {}),
         }} if mech and any("hand_move_moves" in m for m in mech) else {}),
     }
 

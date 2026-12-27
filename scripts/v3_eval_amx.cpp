@@ -101,6 +101,7 @@ struct NonShopWeights {
     const uint8_t* card_cnt;    // (36, 436)
     const int32_t* lay_nslots;  // (36,)
     int            slot_act;    // 0 = tanh, 1 = softsign, 2 = leaky_relu(0.1), 3 = hardtanh, 4 = silu
+    int            slot_center; // 1 = zero-mean center slot_head across all valid slots [0..n_valid)
 };
 
 static constexpr int N_SLOTS = 436;
@@ -266,10 +267,11 @@ extern "C" void eval_nonshop_exact_amx(
         }
     }
 
-    // 2. Slot head (ONLY on legal slots s < n_valid) + exact block-wise Higham error bound
+    // 2. Slot head (ONLY on legal slots s < n_valid, or all 0..n_valid when slot_center != 0) + Higham bound
     double max_slot_err = 0.0;
     const bool slot_unbounded = (W->slot_act == 2 || W->slot_act == 4);
-    double max_slot_raw_ub = slot_on ? ((double)W->slot_w2_l1 + (double)W->slot_b2_abs) : 0.0;
+    const bool do_slot_center = (W->slot_center != 0);
+    double max_slot_raw_ub = slot_on ? ((do_slot_center ? 2.0 : 1.0) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs)) : 0.0;
     if (slot_on) {
         int lay = h_cnt * 4 + (global_obs[13] > 0.0f ? 2 : 0) + (global_obs[14] > 0.0f ? 1 : 0);
         int n_valid = std::min(W->lay_nslots[lay], N_SLOTS);
@@ -286,10 +288,9 @@ extern "C" void eval_nonshop_exact_amx(
         }
         max_menu_l2 = std::sqrt(max_menu_l2);
 
-        // For unbounded activations (leaky_relu, silu), SB3's pre-mask logsumexp sees ALL valid slots
-        // (including masked slots, e.g. Cerulean Bell forced card), so bound ||menu[s]||_2 over 0..n_valid.
+        // For unbounded activations (leaky_relu, silu) or slot_center, bound ||menu[s]||_2 over 0..n_valid.
         double max_menu_l2_all = max_menu_l2;
-        if (slot_unbounded) {
+        if (slot_unbounded || do_slot_center) {
             double ms_all = 0.0;
             for (int s = 0; s < n_valid; ++s) {
                 float v0 = m0[s], v1 = m1[s], v2 = m2[s], v3 = m3[s], v4 = m4[s];
@@ -301,8 +302,19 @@ extern "C" void eval_nonshop_exact_amx(
             }
             max_menu_l2_all = std::sqrt(ms_all);
         }
+        int eval_idx[N_SLOTS];
+        int n_eval_slots = 0;
+        if (do_slot_center) {
+            if (n_leg_slots > 0 && n_valid > 0) {
+                for (int s = 0; s < n_valid; ++s) eval_idx[s] = s;
+                n_eval_slots = n_valid;
+            }
+        } else {
+            for (int li = 0; li < n_leg_slots; ++li) eval_idx[li] = slot_idx[li];
+            n_eval_slots = n_leg_slots;
+        }
 
-        if (n_leg_slots > 0 || (slot_unbounded && n_valid > 0)) {
+        if (n_eval_slots > 0 || (slot_unbounded && n_valid > 0)) {
             alignas(64) float oh[8 * 17];
             alignas(64) float oh_sum[17];
             std::memset(oh, 0, sizeof(oh));
@@ -361,12 +373,12 @@ extern "C" void eval_nonshop_exact_amx(
                 // Both leaky_relu(0.1) and silu satisfy |h(x)| <= |x| for all real x, so Cauchy-Schwarz
                 // bounds |w2 . h(s) + b2| across EVERY valid slot (legal AND masked) in O(1)!
                 double inner_mag_all = base_inner + max_menu_l2_all * (double)W->slot_c_menu;
-                max_slot_raw_ub = inner_mag_all + (double)W->slot_b2_abs;
+                max_slot_raw_ub = (do_slot_center ? 2.0 : 1.0) * (inner_mag_all + (double)W->slot_b2_abs);
             }
-            if (n_leg_slots > 0) {
+            if (n_eval_slots > 0) {
                 // Proven Higham Theorem 3.1 upper bound on |fl_AMX(slot[s]) - fl_PyTorch(slot[s])|
                 double g_s1 = 3.0 * gamma_n(84 + tw);
-                double inner_mag = base_inner + max_menu_l2 * (double)W->slot_c_menu;
+                double inner_mag = base_inner + (do_slot_center ? max_menu_l2_all : max_menu_l2) * (double)W->slot_c_menu;
                 max_slot_err = g_s1 * inner_mag
                              + (8.0 * U32 + 2.0 * gamma_n(hw + 4)) * ((double)W->slot_w2_l1 + (double)W->slot_b2_abs);
 
@@ -384,8 +396,8 @@ extern "C" void eval_nonshop_exact_amx(
             const uint8_t* cidx_l = W->card_idx + (size_t)lay * N_SLOTS * 5;
             const uint8_t* ccnt_l = W->card_cnt + (size_t)lay * N_SLOTS;
 
-            for (int li = 0; li < n_leg_slots; ++li) {
-                int s = slot_idx[li];
+            for (int li = 0; li < n_eval_slots; ++li) {
+                int s = eval_idx[li];
                 const int cnt = ccnt_l[s];
                 const uint8_t* ci = cidx_l + s * 5;
                 const int c0 = ci[0];
@@ -425,7 +437,7 @@ extern "C" void eval_nonshop_exact_amx(
                 }
             }
 
-            int total_elems = n_leg_slots * hw;
+            int total_elems = n_eval_slots * hw;
             double max_abs_h = 1.0;
             double lip = 1.0;
             if (W->slot_act == 0) {
@@ -465,20 +477,45 @@ extern "C" void eval_nonshop_exact_amx(
                 }
             }
 
-            for (int li = 0; li < n_leg_slots; ++li) {
-                int s = slot_idx[li];
-                const float* hs = h_buf + (size_t)li * (size_t)hw;
-                // Accumulate hw-term dot product first, add s_b2 at the end (matches PyTorch F.linear!)
-                float dot = 0.0f;
-                for (int j = 0; j < hw; ++j) dot += hs[j] * W->s_w2[j];
-                lg_lt[s] += dot + W->s_b2;
+            if (do_slot_center) {
+                alignas(64) float s_vals[N_SLOTS];
+                double sum_sv = 0.0;
+                for (int li = 0; li < n_eval_slots; ++li) {
+                    const float* hs = h_buf + (size_t)li * (size_t)hw;
+                    float dot = 0.0f;
+                    for (int j = 0; j < hw; ++j) dot += hs[j] * W->s_w2[j];
+                    float sv = dot + W->s_b2;
+                    s_vals[li] = sv;
+                    sum_sv += (double)sv;
+                }
+                float mean_sv = (float)(sum_sv / (double)n_eval_slots);
+                for (int li = 0; li < n_leg_slots; ++li) {
+                    int s = slot_idx[li];
+                    lg_lt[s] += s_vals[s] - mean_sv;
+                }
+            } else {
+                for (int li = 0; li < n_leg_slots; ++li) {
+                    int s = slot_idx[li];
+                    const float* hs = h_buf + (size_t)li * (size_t)hw;
+                    // Accumulate hw-term dot product first, add s_b2 at the end (matches PyTorch F.linear!)
+                    float dot = 0.0f;
+                    for (int j = 0; j < hw; ++j) dot += hs[j] * W->s_w2[j];
+                    lg_lt[s] += dot + W->s_b2;
+                }
             }
             // Higham Theorem 3.1 upper bound scaled by activation Lipschitz constant & actual ||h||_inf
             double max_base_ub = (double)W->max_act_w_l2 * lat_l2 + (double)W->max_act_b_abs + max_menu_bias_all;
             double max_slot_ub = max_abs_h * (double)W->slot_w2_l1 + (double)W->slot_b2_abs;
-            max_slot_err = lip * g_s1 * inner_mag
-                         + (8.0 * U32 + 2.0 * gamma_n(hw + 4)) * max_slot_ub
-                         + 2.0 * U32 * (max_base_ub + max_slot_ub);
+            double per_slot_err = lip * g_s1 * inner_mag
+                                + (8.0 * U32 + 2.0 * gamma_n(hw + 4)) * max_slot_ub;
+            if (do_slot_center) {
+                max_slot_err = 2.0 * per_slot_err
+                             + (2.0 * gamma_n(n_valid + 4) + 4.0 * U32) * max_slot_ub
+                             + 2.0 * U32 * (max_base_ub + 2.0 * max_slot_ub);
+            } else {
+                max_slot_err = per_slot_err
+                             + 2.0 * U32 * (max_base_ub + max_slot_ub);
+            }
             }
         }
     }

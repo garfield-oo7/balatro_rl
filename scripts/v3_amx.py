@@ -88,6 +88,10 @@ class _ActorWeightsC(ctypes.Structure):
         ("hmove_out_w", ctypes.c_void_p), ("hmove_out_b", ctypes.c_float),
         ("hmove_anchor", ctypes.c_int),
         ("jmove_anchor", ctypes.c_int),
+        ("slot_center", ctypes.c_int),
+        ("has_move_phase_bias", ctypes.c_int),
+        ("move_phase_b", ctypes.c_float * 4),
+        ("hmove_phase_b", ctypes.c_float * 4),
     ]
 
 
@@ -839,11 +843,15 @@ class AMXRolloutActor:
             W.hmove_mid_b = hmove_mid_b.data_ptr()
             W.hmove_out_w = hmove_out_w.data_ptr()
             W.hmove_out_b = float(pol.hmove_out.bias.item())
-            W.hmove_anchor = 1 if bool(getattr(pol, "hmove_anchor", False)) else 0
-        else:
-            W.hmove_row_w = W.hmove_row_b = W.hmove_ctx_w = W.hmove_mid_w = W.hmove_mid_b = W.hmove_out_w = 0
-            W.hmove_out_b = 0.0
-            W.hmove_anchor = 0
+        W.hmove_anchor = 1 if (has_hmv and bool(getattr(pol, "hmove_anchor", False))) else 0
+        W.slot_center = 1 if bool(getattr(pol, "slot_center", False)) else 0
+        has_mpb = bool(getattr(pol, "use_move_phase_bias", False))
+        W.has_move_phase_bias = 1 if has_mpb else 0
+        mpb = getattr(pol, "move_phase_bias", None)
+        hmpb = getattr(pol, "hmove_phase_bias", None)
+        for i in range(4):
+            W.move_phase_b[i] = float(mpb[i].item()) if (has_mpb and mpb is not None) else 0.0
+            W.hmove_phase_b[i] = float(hmpb[i].item()) if (has_mpb and hmpb is not None) else 0.0
 
     def _validate_critic_obs(
         self, obs_np: dict[str, np.ndarray]
