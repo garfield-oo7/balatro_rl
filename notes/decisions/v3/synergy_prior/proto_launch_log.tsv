@@ -1,0 +1,12 @@
+timestamp_utc	phase	run_name	git_commit	ac_power	free_disk	steps_budget	notes
+2026-12-27T08:07:07Z	protoA	protoA_s1_on	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	206Gi	10M (100M->110M)	s1/s2 dead-copy revive test
+2026-12-27T08:07:07Z	protoA	protoA_s1_off	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	206Gi	10M (100M->110M)	s1/s2 dead-copy revive test
+2026-12-27T08:07:07Z	protoA	protoA_s2_on	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	206Gi	10M (100M->110M)	s1/s2 dead-copy revive test
+2026-12-27T08:14:37Z	protoA	protoA_s2_off	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 0:47 remaining present: true 	205Gi	10M (100M->110M)	s2 control OFF
+2026-12-27T08:14:37Z	protoB	protoB1_g0997	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 0:47 remaining present: true 	205Gi	5M (0->5M)	prior+phase_bias, substep_gamma=0.997
+2026-12-27T08:14:37Z	protoB	protoB2_g1000	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 0:47 remaining present: true 	205Gi	5M (0->5M)	prior+phase_bias, substep_gamma=1.0
+2026-12-27T08:21:05Z	protoB	protoB3_g1000_sc	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 1:01 remaining present: true 	205Gi	5M (0->5M)	B2 + --slot-center
+2026-12-27T08:21:05Z	protoA	protoA_s1_on_g1	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 1:01 remaining present: true 	205Gi	10M (100M->110M)	s1 ON with substep_gamma=1.0
+2026-12-27T08:21:05Z	protoA	protoA_s2_on_g1	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 1:01 remaining present: true 	205Gi	10M (100M->110M)	s2 ON with substep_gamma=1.0
+2026-12-27T08:29:25Z	protoB20M	protoB3_g1000_sc	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 1:20 remaining present: true 	203Gi	20M (5M->20M resume)	B3 20M extension (--slot-center)
+2026-12-27T08:29:25Z	protoB20M	protoB2_g1000	70f47598	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; charging; 1:20 remaining present: true 	203Gi	20M (5M->20M resume)	B2 20M extension (no slot-center)
