@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v3_synergy_stack (3 × 200M) — Interactive Visual Readout</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg: #0b1018;
+    --card: #121a26;
+    --secondary: #1a2433;
+    --border: #263449;
+    --foreground: #eef2f7;
+    --muted-foreground: #9aa8bd;
+    --primary: #60a5fa;
+    --primary-foreground: #0b1018;
+    --accent-surface: rgba(96, 165, 250, 0.14);
+    --success: #34d399;
+    --warning: #fbbf24;
+    --warning-surface: rgba(251, 191, 36, 0.14);
+    --destructive: #f87171;
+    --destructive-surface: rgba(248, 113, 113, 0.15);
+    --chart-1: #60a5fa;
+    --chart-2: #34d399;
+    --code-background: rgba(148, 163, 184, 0.14);
+    --radius: 12px;
+    --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --secondary: #eef2f7;
+    --border: #d7dfe9;
+    --foreground: #0f172a;
+    --muted-foreground: #475569;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    --accent-surface: rgba(37, 99, 235, 0.1);
+    --success: #059669;
+    --warning: #d97706;
+    --warning-surface: rgba(217, 119, 6, 0.12);
+    --destructive: #dc2626;
+    --destructive-surface: rgba(220, 38, 38, 0.1);
+    --chart-1: #2563eb;
+    --chart-2: #059669;
+    --code-background: rgba(15, 23, 42, 0.07);
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    background: var(--code-background);
+    padding: 1.5px 5px;
+    border-radius: 5px;
+  }
+  .page {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 28px 24px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Hero Header */
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .hero p {
+    margin: 4px 0 0 0;
+    font-size: 13.5px;
+    color: var(--muted-foreground);
+  }
+  .hero-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 760px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px 18px;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .kpi:hover { transform: translateY(-2px); border-color: var(--primary); }
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+  }
+  .kpi-val {
+    font-size: 28px;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    line-height: 1.15;
+  }
+  .kpi-sub { font-size: 12px; color: var(--muted-foreground); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+  }
+  .badge-pass {
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+    color: var(--success);
+    border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  }
+  .badge-fail {
+    background: var(--destructive-surface);
+    color: var(--destructive);
+    border-color: color-mix(in srgb, var(--destructive) 40%, transparent);
+  }
+  .badge-warn {
+    background: var(--warning-surface);
+    color: var(--warning);
+    border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+  }
+  .badge-info {
+    background: var(--accent-surface);
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .section-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .section-sub { font-size: 12.5px; color: var(--muted-foreground); margin: 3px 0 0 0; }
+
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    background: var(--secondary);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+  .tab-btn:hover { color: var(--foreground); }
+  .tab-btn.active { background: var(--primary); color: var(--primary-foreground); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; animation: fadeUp 0.28s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Mechanics cards */
+  .mech-card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mech-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .mech-name { font-size: 13.5px; font-weight: 700; }
+  .mech-stat { font-family: var(--font-mono); font-size: 20px; font-weight: 800; }
+  .mech-desc { font-size: 12.5px; color: var(--muted-foreground); margin: 0; }
+
+  /* Bar race */
+  .bar-list { display: flex; flex-direction: column; gap: 11px; }
+  .bar-row { display: grid; grid-template-columns: 180px 1fr 68px; align-items: center; gap: 12px; }
+  @media (max-width: 600px) { .bar-row { grid-template-columns: 120px 1fr 56px; } }
+  .bar-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-name small { display: block; font-size: 11px; font-weight: 400; color: var(--muted-foreground); }
+  .bar-track {
+    position: relative;
+    height: 24px;
+    background: var(--secondary);
+    border-radius: 6px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    transform-origin: left center;
+    animation: growX 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes growX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .bar-goal {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: 100%;
+    border-left: 1.5px dashed var(--muted-foreground);
+  }
+  .copy-dot {
+    position: absolute;
+    top: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--foreground);
+    border: 2px solid var(--card);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+  }
+  .copy-dot:hover { transform: translate(-50%, -50%) scale(1.45); }
+  .bar-val { font-family: var(--font-mono); font-size: 13px; font-weight: 700; text-align: right; }
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 12px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    align-items: center;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* SVG Curve */
+  .chart-box { width: 100%; height: 270px; position: relative; }
+  .chart-box svg { width: 100%; height: 100%; overflow: visible; }
+  .line-anim { stroke-dasharray: 1400; stroke-dashoffset: 0; animation: drawLine 0.9s ease-out both; }
+  @keyframes drawLine { from { stroke-dashoffset: 1400; } to { stroke-dashoffset: 0; } }
+
+  /* Stage box */
+  .sim-stage {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .meter-row { display: flex; align-items: center; gap: 12px; margin: 9px 0; }
+  .meter-lbl { width: 155px; font-size: 12.5px; color: var(--muted-foreground); }
+  .meter-bar { flex: 1; height: 13px; background: var(--card); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .meter-fill { height: 100%; border-radius: 999px; transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease; }
+  .meter-num { width: 76px; font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; text-align: right; }
+
+  .step-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .step-pill {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .step-pill.active {
+    border-color: var(--primary);
+    color: var(--foreground);
+    background: var(--accent-surface);
+  }
+
+  /* Ante Funnel */
+  .ante-bars {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 8px;
+    align-items: end;
+    height: 145px;
+    padding-top: 12px;
+  }
+  .ante-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+  .ante-bar {
+    width: 100%;
+    border-radius: 5px 5px 2px 2px;
+    min-height: 4px;
+    transform-origin: bottom center;
+    animation: growY 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes growY { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  .ante-pct { font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
+  .ante-lbl { font-size: 11px; color: var(--muted-foreground); }
+
+  /* Boss cards */
+  .boss-btn {
+    text-align: left;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+  .boss-btn:hover, .boss-btn.active { border-color: var(--primary); transform: translateY(-2px); }
+  .boss-name { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .boss-mini-track { height: 6px; background: var(--card); border-radius: 4px; margin: 7px 0 4px; overflow: hidden; }
+  .boss-mini-fill { height: 100%; border-radius: 4px; }
+  .boss-detail {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--accent-surface);
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    font-size: 13px;
+  }
+
+  /* Table */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted-foreground);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td.num, th.num { text-align: right; font-family: var(--font-mono); }
+
+  .btn-sm {
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .btn-sm:hover { border-color: var(--primary); }
+  .callout {
+    border-left: 3px solid var(--primary);
+    padding: 10px 14px;
+    background: var(--secondary);
+    border-radius: 0 10px 10px 0;
+    font-size: 13px;
+    margin-top: 12px;
+  }
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    padding-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HERO HEADER -->
+  <header class="hero">
+    <div>
+      <h1>v3_synergy_stack (3 × 200M) — Campaign Visual Readout</h1>
+      <p>Balatro RL · Red Deck, White Stake · Unified Pure-RL Stack (Joker Moves + Two-Step Tarot + Hand Moves) · 27 Dec 2026</p>
+    </div>
+    <div class="hero-actions">
+      <button class="btn-sm" id="btn-replay-all">↻ Replay Animations</button>
+      <button class="btn-sm" id="btn-theme">☀ Light Mode</button>
+    </div>
+  </header>
+
+  <!-- 1. KPI HERO STRIP -->
+  <div class="grid-4">
+    <div class="card kpi">
+      <div class="kpi-label">V3_DEV Win Rate</div>
+      <div class="kpi-val" style="color: var(--chart-1);" data-count="32.03" data-suffix="%">32.03%</div>
+      <div class="kpi-sub">961 / 3,000 games · −7.87 pp vs record</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Gate Verdict</div>
+      <div style="margin:3px 0;"><span class="badge badge-fail" style="font-size:13px;padding:4px 12px;">FAIL (G2)</span></div>
+      <div class="kpi-sub">G0 Valid ✓ · G1 Calm ✓ · G2 Moves 0/3 ✗</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Best Copy / Blinds</div>
+      <div class="kpi-val" style="color: var(--success);" data-count="36.8" data-suffix="%">36.8%</div>
+      <div class="kpi-sub">s1 36.8 · s2 31.5 · s3 27.8 · 14.68 bl</div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">Runtime &amp; Safety</div>
+      <div class="kpi-val" style="color: var(--chart-2);">2h 41m</div>
+      <div class="kpi-sub">Done 09:58 SGT · 0 stops · Holdouts clean</div>
+    </div>
+  </div>
+
+  <!-- 2. THREE MECHANICS STATUS -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">How All Three Pure-RL Mechanics Performed at 200M</h2>
+        <p class="section-sub">One unified neural network trained from scratch — zero scripts, zero strategy reward terms.</p>
+      </div>
+      <span class="badge badge-info">3 × 200M · Exact SiLU · Metal 4 NA</span>
+    </div>
+    <div class="grid-3">
+      <div class="mech-card">
+        <div class="mech-top">
+          <span class="mech-name">1. Two-Step Tarot</span>
+          <span class="badge badge-pass">3/3 Active</span>
+        </div>
+        <div class="mech-stat" style="color: var(--success);">0.322 / game</div>
+        <p class="mech-desc">All 3 copies targeted Tarots &amp; Spectrals and executed <strong>23 ordered Death reorders</strong> in 40 uses (<strong>57.5%</strong>).</p>
+      </div>
+      <div class="mech-card">
+        <div class="mech-top">
+          <span class="mech-name">2. Hand Moves</span>
+          <span class="badge badge-warn">1/3 Active</span>
+        </div>
+        <div class="mech-stat" style="color: var(--warning);">0.034 / g (s3)</div>
+        <p class="mech-desc"><strong>s3</strong> kept <code>MoveCard</code> alive from scratch (19 plays after move, 8 order changes) with near-zero extra steps (0.069).</p>
+      </div>
+      <div class="mech-card">
+        <div class="mech-top">
+          <span class="mech-name">3. Joker Moves</span>
+          <span class="badge badge-fail">0/3 Starved</span>
+        </div>
+        <div class="mech-stat" style="color: var(--destructive);">0.003 / game</div>
+        <p class="mech-desc">With <code>--jmove-anchor</code>, joker-move probability sank to <code>~1e-7</code> by 100M. Missed rescues doubled (4,005 vs 2,155).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. INTERACTIVE TABBED COMPARISON & LEARNING CURVES -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Results Comparison &amp; 0 → 200M Training Curves</h2>
+        <p class="section-sub">Switch tabs to compare win rates, joker-order rescues, or watch the 200M learning curves animate.</p>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="tab-wr">Win Rate</button>
+        <button class="tab-btn" data-tab="tab-order">Joker Order</button>
+        <button class="tab-btn" data-tab="tab-curve">0 → 200M Curves</button>
+      </div>
+    </div>
+
+    <div id="tab-wr" class="tab-panel active">
+      <div class="bar-list" id="wr-bars"></div>
+      <div class="legend-row">
+        <span class="legend-item"><span class="swatch" style="background:var(--chart-1)"></span>This run</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--success)"></span>Record / top baseline</span>
+        <span class="legend-item"><span class="swatch" style="background:var(--muted-foreground)"></span>Earlier runs</span>
+        <span class="legend-item">● Hover dots to see s1 / s2 / s3 copies · Right dashed line = 50% Blue Deck goal</span>
+      </div>
+      <div class="callout">
+        <strong>Statistical takeaway:</strong> On 1,000 paired <code>V3_DEV</code> deals, <code>v3_synergy_stack</code> (32.03%) trailed <code>ent100_200m</code> (39.90%) by <strong>−7.87 pp</strong> (paired 95% CI <code>[−9.90, −5.83]</code>; across-copy Welch 95% CI <code>[−17.1, +1.4]</code>, <code>p = 0.075</code>), and beat warm-started <code>v3_hm_fork100m</code> (26.67%) by <strong>+5.37 pp</strong>.
+      </div>
+    </div>
+
+    <div id="tab-order" class="tab-panel">
+      <div class="grid-2">
+        <div class="sim-stage">
+          <div class="kpi-label">Hands Played on Best Joker Order (%)</div>
+          <div style="margin-top:10px;" id="order-bars"></div>
+        </div>
+        <div class="sim-stage">
+          <div class="kpi-label">Blinds Lost After a Missed Rescue Hand (3,000 games)</div>
+          <div style="margin-top:10px;" id="rescue-bars"></div>
+        </div>
+      </div>
+      <div class="callout">
+        <strong>Plain-English reading:</strong> With joker moves starved, <code>v3_synergy_stack</code> played <strong>65.68%</strong> of multi-joker hands in best order (vs <strong>75.06%</strong> in <code>ent100_200m</code>) and lost <strong>243 blinds</strong> after a rescue hand (<strong>2.56×</strong> vs 95; Ante 8 boss direct rescue losses: 52 vs 38). Even so, <code>s1</code> won <strong>36.8%</strong> with 0 joker moves.
+      </div>
+    </div>
+
+    <div id="tab-curve" class="tab-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div class="tabs">
+          <button class="tab-btn active" data-metric="win">Train Win %</button>
+          <button class="tab-btn" data-metric="jm">Joker Moves/g</button>
+          <button class="tab-btn" data-metric="H">Entropy (H)</button>
+        </div>
+        <span style="font-size:12px;color:var(--muted-foreground);">Solid blue = synergy mean · Dashed green = ent100 mean · Faint = s1/s2/s3 · Hover points for values</span>
+      </div>
+      <div class="chart-box" id="curve-svg-box"></div>
+      <div class="callout" id="curve-note"></div>
+    </div>
+  </section>
+
+  <!-- 4. LAUNCH 1 BUG VS LAUNCH 2 FIX -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Launch 1 (06:28 SGT) Bug vs Launch 2 Permanent Fix</h2>
+        <p class="section-sub">Toggle between Launch 1 and Launch 2, click any step pill, or hit Replay to watch the exact <code>s2</code> logs play out.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="tabs">
+          <button class="tab-btn active" data-sim="bug">Launch 1 (Bug)</button>
+          <button class="tab-btn" data-sim="fix">Launch 2 (Fixed)</button>
+        </div>
+        <button class="btn-sm" id="btn-replay">↻ Replay</button>
+      </div>
+    </div>
+    <div class="sim-stage">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+        <strong id="sim-headline" style="font-size:14px;"></strong>
+        <span id="sim-step" class="badge badge-fail"></span>
+      </div>
+      <p id="sim-explain" style="font-size:12.5px;color:var(--muted-foreground);margin:0 0 10px 0;"></p>
+      <div class="meter-row">
+        <span class="meter-lbl">Hand Entropy (h_hand)</span>
+        <div class="meter-bar"><div class="meter-fill" id="m-ent"></div></div>
+        <span class="meter-num" id="v-ent"></span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">Critic Accuracy (EV)</span>
+        <div class="meter-bar"><div class="meter-fill" id="m-ev"></div></div>
+        <span class="meter-num" id="v-ev"></span>
+      </div>
+      <div class="meter-row">
+        <span class="meter-lbl">Policy KL (approx_kl)</span>
+        <div class="meter-bar"><div class="meter-fill" id="m-kl"></div></div>
+        <span class="meter-num" id="v-kl"></span>
+      </div>
+      <div class="step-pills" id="sim-pills"></div>
+    </div>
+  </section>
+
+  <!-- 5. WHY 40% -> 50% IS STUCK -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Why the Agent Plateaus Around 40% (3,000 Raw <code>ent100_200m</code> Games)</h2>
+        <p class="section-sub">61.8% of deals are already won by at least one copy — the barrier to 50% is late-ante Boss Blinds &amp; near-misses.</p>
+      </div>
+      <span class="badge badge-info">Goal: 50% → Blue Deck</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="sim-stage">
+        <div class="kpi-label">Share of All Losses by Ante (Antes 6–8 = 73.8%)</div>
+        <div class="ante-bars" id="ante-bars"></div>
+        <p style="font-size:12px;color:var(--muted-foreground);margin:8px 0 0 0;">
+          <strong>85.9%</strong> of Ante 6–8 losses are on <strong>Boss Blinds</strong>; <strong>48.6%</strong> are near-misses scoring <strong>75%–99%</strong> of target chips.
+        </p>
+      </div>
+
+      <div class="sim-stage">
+        <div class="kpi-label">Winners vs Ante 6–8 Losers (Economy &amp; Scaling)</div>
+        <div style="margin-top:8px;" id="econ-bars"></div>
+        <p style="font-size:12px;color:var(--muted-foreground);margin:6px 0 0 0;">
+          Nearly identical shops visited (15.9 vs 15.0), but winners hold <strong>+$12/shop</strong> and <strong>+27%</strong> more xMult jokers.
+        </p>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;">
+      <div class="kpi-label" style="margin-bottom:8px;">Click an Ante 6–8 Boss Killer to Inspect Why Runs Die There</div>
+      <div class="grid-3" id="boss-grid"></div>
+      <div class="boss-detail" id="boss-detail"></div>
+    </div>
+  </section>
+
+  <!-- 6. CLEAN SUMMARY TABLE -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <h2 class="section-title">Exact Milestone &amp; Copy Numbers (<code>V3_DEV</code>, All <code>.VALID</code>)</h2>
+        <p class="section-sub">Audited by Claude Opus 5.6 against raw files. <code>V3_CONF_1</code> &amp; <code>V3_CONF_2</code> strictly untouched.</p>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Run / Milestone</th>
+            <th class="num">s1</th>
+            <th class="num">s2</th>
+            <th class="num">s3</th>
+            <th class="num">Pooled</th>
+            <th class="num">Mean Blinds</th>
+            <th class="num">Joker Moves/g</th>
+            <th class="num">Tarot/g</th>
+            <th class="num">Hand Moves/g</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>v3_synergy_stack @ 100M</strong></td>
+            <td class="num">22.6%</td><td class="num">21.3%</td><td class="num">22.3%</td>
+            <td class="num"><strong>22.07%</strong></td><td class="num">13.93</td>
+            <td class="num">0.000</td><td class="num">0.336</td><td class="num">0.108</td>
+          </tr>
+          <tr>
+            <td><strong>v3_synergy_stack @ 150M</strong></td>
+            <td class="num">30.0%</td><td class="num">25.3%</td><td class="num">24.7%</td>
+            <td class="num"><strong>26.67%</strong></td><td class="num">14.18</td>
+            <td class="num">0.004</td><td class="num">0.461</td><td class="num">0.067</td>
+          </tr>
+          <tr style="background:var(--accent-surface);">
+            <td><strong>v3_synergy_stack @ 200M (Final)</strong></td>
+            <td class="num"><strong>36.8%</strong></td><td class="num">31.5%</td><td class="num">27.8%</td>
+            <td class="num"><strong>32.03%</strong></td><td class="num">14.68</td>
+            <td class="num" style="color:var(--destructive);">0.003 (0/3)</td>
+            <td class="num" style="color:var(--success);">0.322 (3/3)</td>
+            <td class="num" style="color:var(--warning);">0.011 (1/3)</td>
+          </tr>
+          <tr>
+            <td>ent100_200m (Standing Record)</td>
+            <td class="num">41.5%</td><td class="num">36.9%</td><td class="num">41.3%</td>
+            <td class="num"><strong>39.90%</strong></td><td class="num">14.57</td>
+            <td class="num">5.38 (3/3)</td><td class="num">off</td><td class="num">off</td>
+          </tr>
+          <tr>
+            <td>arm_t_200m (Two-Step Tarot)</td>
+            <td class="num">40.7%</td><td class="num">39.1%</td><td class="num">39.5%</td>
+            <td class="num"><strong>39.77%</strong></td><td class="num">14.64</td>
+            <td class="num">6.05 (3/3)</td><td class="num">0.258 (3/3)</td><td class="num">off</td>
+          </tr>
+          <tr>
+            <td>v3_hand_moves_fork100m (Warm)</td>
+            <td class="num">12.1%</td><td class="num">34.7%</td><td class="num">33.2%</td>
+            <td class="num"><strong>26.67%</strong></td><td class="num">14.23</td>
+            <td class="num">4.96 (3/3)</td><td class="num">off</td><td class="num">1.44 (1/3)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="footer">
+    balatro_rl · Commit <code>ad87e001</code> · Audited against raw <code>results.json.gz</code> &amp; <code>summary.json</code> artifacts
+  </footer>
+
+</div>
+
+<script>
+(function() {
+  // Theme toggle
+  const themeBtn = document.getElementById('btn-theme');
+  themeBtn.addEventListener('click', () => {
+    const html = document.documentElement;
+    const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    themeBtn.textContent = next === 'dark' ? '☀ Light Mode' : '☾ Dark Mode';
+  });
+
+  // KPI count-up
+  function animateKPIs() {
+    document.querySelectorAll('[data-count]').forEach(el => {
+      const target = parseFloat(el.dataset.count);
+      const suffix = el.dataset.suffix || '';
+      const dec = (el.dataset.count.split('.')[1] || '').length;
+      const t0 = performance.now();
+      const dur = 750;
+      function tick(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        el.textContent = (target * ease).toFixed(dec) + suffix;
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+  animateKPIs();
+
+  // 1. Win rate bar race
+  const recipes = [
+    { name: 'ent100_200m', sub: 'Record · Joker Moves', wr: 39.90, copies: [41.5, 36.9, 41.3], color: 'var(--success)' },
+    { name: 'arm_t_200m', sub: 'Joker Moves + Tarot', wr: 39.77, copies: [40.7, 39.1, 39.5], color: 'var(--chart-2)' },
+    { name: 'v3_hand_moves', sub: 'Entry 91 · Unanchored HM', wr: 36.57, copies: [34.4, 35.5, 39.8], color: 'var(--muted-foreground)' },
+    { name: 'v3_synergy_stack', sub: 'THIS RUN · All 3 + Anchors', wr: 32.03, copies: [36.8, 31.5, 27.8], color: 'var(--chart-1)', hi: true },
+    { name: 'v3_hm_fork100m', sub: 'Warm-start 100M + HM Anchor', wr: 26.67, copies: [12.1, 34.7, 33.2], color: 'var(--warning)' },
+    { name: 'v3_cap256', sub: 'Wider (256, 128) · FAIL', wr: 26.60, copies: [23.1, 24.4, 32.3], color: 'var(--muted-foreground)' },
+  ];
+  function renderWRBars() {
+    const wrBox = document.getElementById('wr-bars');
+    wrBox.innerHTML = '';
+    recipes.forEach((r, idx) => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      const dots = r.copies.map((c, i) =>
+        `<span class="copy-dot" style="left:${Math.min(100, c / 50 * 100).toFixed(1)}%;" title="${r.name} s${i+1}: ${c.toFixed(1)}%"></span>`
+      ).join('');
+      row.innerHTML = `
+        <div class="bar-name" style="${r.hi ? 'color:var(--primary);' : ''}">${r.name}<small>${r.sub}</small></div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${(r.wr / 50 * 100).toFixed(1)}%;background:${r.color};animation-delay:${idx * 50}ms;"></div>
+          ${dots}
+          <div class="bar-goal" title="50% Blue Deck goal"></div>
+        </div>
+        <div class="bar-val" style="${r.hi ? 'color:var(--primary);' : ''}">${r.wr.toFixed(2)}%</div>
+      `;
+      wrBox.appendChild(row);
+    });
+  }
+  renderWRBars();
+
+  // 2. Joker order & rescue bars
+  function renderMiniBars(elId, items, maxVal, unit) {
+    document.getElementById(elId).innerHTML = items.map(it => `
+      <div class="meter-row">
+        <span class="meter-lbl" style="width:128px;font-weight:${it.hi ? '700' : '400'};color:${it.hi ? 'var(--foreground)' : 'var(--muted-foreground)'}">${it.label}</span>
+        <div class="meter-bar"><div class="meter-fill" style="width:${(it.val / maxVal * 100).toFixed(1)}%;background:${it.color};"></div></div>
+        <span class="meter-num" style="width:58px;">${it.val}${unit}</span>
+      </div>
+    `).join('');
+  }
+  renderMiniBars('order-bars', [
+    { label: 'hm_fork100m', val: 77.2, color: 'var(--chart-2)' },
+    { label: 'arm_t_200m', val: 76.6, color: 'var(--success)' },
+    { label: 'ent100_200m', val: 75.1, color: 'var(--success)' },
+    { label: 'synergy_stack', val: 65.7, color: 'var(--destructive)', hi: true },
+  ], 100, '%');
+  renderMiniBars('rescue-bars', [
+    { label: 'ent100_200m', val: 95, color: 'var(--success)' },
+    { label: 'hm_fork100m', val: 101, color: 'var(--chart-2)' },
+    { label: 'arm_t_200m', val: 114, color: 'var(--warning)' },
+    { label: 'synergy_stack', val: 243, color: 'var(--destructive)', hi: true },
+  ], 260, '');
+
+  // 3. 0 -> 200M learning curves
+  const steps = [10, 25, 50, 75, 100, 125, 150, 175, 199];
+  const syn = {
+    s1: { win: [0,3,9.5,16,21,27,28,29,29.5], jm: [0,0,0,0,0,0,0,0,0], H: [1.96,1.59,1.40,0.89,0.34,0.23,0.20,0.17,0.17] },
+    s2: { win: [0,0.5,8.5,14.5,20.5,24,33,30.5,30], jm: [0,0.005,0,0,0,0,0,0,0], H: [1.95,1.74,1.39,0.88,0.37,0.29,0.20,0.19,0.17] },
+    s3: { win: [0,1,7,18.5,18,22,23.5,27.5,30], jm: [0,0,0,0,0,0,0,0,0.065], H: [2.07,1.70,1.41,0.88,0.38,0.25,0.20,0.15,0.16] },
+  };
+  const ent = {
+    s1: { win: [0,2.5,7.5,14,20.5,35.5,30.5,34.5,37], jm: [0,0,0.165,2.96,7.36,6.58,6.57,6.83,4.54], H: [2.01,1.81,1.31,0.80,0.30,0.20,0.16,0.14,0.13] },
+    s2: { win: [0,3,7,14.5,20.5,27,28.5,30.5,47], jm: [0.005,0.005,1.2,4.65,4.38,4.05,4.92,4.32,5.45], H: [2.00,1.65,1.21,0.86,0.35,0.24,0.19,0.15,0.14] },
+    s3: { win: [0,2.5,4,20,22,37.5,34,34.5,39.5], jm: [0,0,0.51,5.88,9.06,9.49,10.5,9.49,8.46], H: [2.06,1.76,1.38,0.73,0.31,0.17,0.15,0.14,0.13] },
+  };
+  const meanArr = (obj, k) => steps.map((_, i) => (obj.s1[k][i] + obj.s2[k][i] + obj.s3[k][i]) / 3);
+  const metricMeta = {
+    win: { max: 50, fmt: v => v + '%', note: 'Both recipes climb together from 0 → 100M (~20–21% train win). Past 100M, <code>ent100_200m</code> pulls ahead while <code>v3_synergy_stack</code> flattens around ~30%.' },
+    jm: { max: 11, fmt: v => v.toFixed(0) + '/g', note: 'In <code>ent100_200m</code>, joker moves wake up at 50M → 100M (reaching 6–7/game). In <code>v3_synergy_stack</code>, anchored joker moves stay near 0.00/game.' },
+    H: { max: 2.2, fmt: v => v.toFixed(1), note: 'After the Launch 2 exact-gradient fix, overall policy entropy (<code>H</code>) matches <code>ent100_200m</code> closely from 10M → 200M.' },
+  };
+
+  function drawCurve(metric) {
+    const box = document.getElementById('curve-svg-box');
+    const W = 900, H = 260, padL = 48, padR = 18, padT = 16, padB = 30;
+    const iw = W - padL - padR, ih = H - padT - padB;
+    const maxV = metricMeta[metric].max;
+    const x = m => padL + (m / 200) * iw;
+    const y = v => padT + ih - (Math.min(maxV, v) / maxV) * ih;
+    const pathOf = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(steps[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+
+    const gridYs = [0, 0.25, 0.5, 0.75, 1].map(f => {
+      const val = maxV * f, yy = y(val);
+      return `<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" stroke="var(--border)" stroke-width="1"/>
+              <text x="${padL-8}" y="${yy+4}" text-anchor="end" fill="var(--muted-foreground)" font-size="11" font-family="var(--font-mono)">${metricMeta[metric].fmt(val)}</text>`;
+    }).join('');
+    const xTicks = [0, 50, 100, 150, 200].map(m =>
+      `<text x="${x(m)}" y="${H-6}" text-anchor="middle" fill="var(--muted-foreground)" font-size="11" font-family="var(--font-mono)">${m}M</text>`
+    ).join('');
+    const kneeX = x(100);
+    const faintSyn = ['s1','s2','s3'].map(s => `<path d="${pathOf(syn[s][metric])}" fill="none" stroke="var(--chart-1)" stroke-opacity="0.28" stroke-width="1.5"/>`).join('');
+    const synMean = meanArr(syn, metric);
+    const entMean = meanArr(ent, metric);
+    const dotsSyn = synMean.map((v, i) => `<circle cx="${x(steps[i])}" cy="${y(v)}" r="4" fill="var(--chart-1)"><title>synergy @ ${steps[i]}M: ${v.toFixed(2)}</title></circle>`).join('');
+    const dotsEnt = entMean.map((v, i) => `<circle cx="${x(steps[i])}" cy="${y(v)}" r="3.4" fill="var(--success)"><title>ent100 @ ${steps[i]}M: ${v.toFixed(2)}</title></circle>`).join('');
+
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${gridYs}
+      <line x1="${kneeX}" y1="${padT}" x2="${kneeX}" y2="${H-padB}" stroke="var(--warning)" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+      <text x="${kneeX+6}" y="${padT+12}" fill="var(--warning)" font-size="11">100M ent knee</text>
+      ${xTicks}
+      ${faintSyn}
+      <path d="${pathOf(entMean)}" fill="none" stroke="var(--success)" stroke-width="2.6" stroke-dasharray="7 5"/>
+      <path class="line-anim" d="${pathOf(synMean)}" fill="none" stroke="var(--chart-1)" stroke-width="3.2"/>
+      ${dotsEnt}${dotsSyn}
+    </svg>`;
+    document.getElementById('curve-note').innerHTML = metricMeta[metric].note;
+  }
+  drawCurve('win');
+
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-tab]').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+      if (btn.dataset.tab === 'tab-curve') drawCurve(document.querySelector('[data-metric].active').dataset.metric);
+    });
+  });
+  document.querySelectorAll('[data-metric]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-metric]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      drawCurve(btn.dataset.metric);
+    });
+  });
+
+  // 4. Launch 1 vs Launch 2 interactive stepper + Replay animation
+  const simFrames = {
+    bug: {
+      headline: 'Launch 1 — Detached Anchor Ratchet (Halted by guard.sh at 4.16M)',
+      explain: 'Because the anchor used <code>stop_grad</code>, the optimizer thought pushing hand logits upward would shrink move probability. On the next step, the anchor jumped up to match — pumping actor weights to norm <strong>181.2</strong> by 4.0M (vs <strong>18.05</strong> at 1M after the fix) and collapsing hand entropy to 0.',
+      frames: [
+        { pill: '0.08M', s: 'Step 0.08M', badge: 'badge-info', ent: 5.67, ev: 0.10, kl: 0.023, klTxt: '0.023' },
+        { pill: '0.31M Spike', s: 'Step 0.31M · KL SPIKE', badge: 'badge-warn', ent: 1.97, ev: 0.37, kl: 1.820, klTxt: '1.820 !' },
+        { pill: '1.03M Collapse', s: 'Step 1.03M · COLLAPSE', badge: 'badge-fail', ent: 0.49, ev: 0.30, kl: 0.048, klTxt: '0.048' },
+        { pill: '4.16M NaN', s: 'Step 4.16M · NaN STOP', badge: 'badge-fail', ent: 0.00, ev: 0.28, kl: 1.900, klTxt: 'NaN ✗' },
+      ]
+    },
+    fix: {
+      headline: 'Launch 2 — Exact Chain-Rule Gradient (Ran Cleanly to 200M, 0 Stops)',
+      explain: 'Keeping the exact gradient through <code>lse_real</code> restores perfect shift invariance (worst error <code>6.7e-16</code> vs autograd). Critic explained variance climbs cleanly to <strong>0.79</strong> by 4M (norm <strong>18.05</strong> at 1M) and all 3 copies finish 200M cleanly.',
+      frames: [
+        { pill: '0.08M', s: 'Step 0.08M', badge: 'badge-info', ent: 5.76, ev: 0.09, kl: 0.016, klTxt: '0.016' },
+        { pill: '0.32M Calm', s: 'Step 0.32M · CALM', badge: 'badge-pass', ent: 4.11, ev: 0.46, kl: 0.014, klTxt: '0.014' },
+        { pill: '0.96M Rising', s: 'Step 0.96M · EV 0.73', badge: 'badge-pass', ent: 3.75, ev: 0.73, kl: 0.015, klTxt: '0.015' },
+        { pill: '4.04M → 200M', s: 'Step 4.04M → 200M ✓', badge: 'badge-pass', ent: 3.65, ev: 0.79, kl: 0.014, klTxt: '0.014 ✓' },
+      ]
+    }
+  };
+  let simMode = 'bug', simTimer = null;
+  function showSimFrame(mode, idx) {
+    const cfg = simFrames[mode];
+    const f = cfg.frames[idx];
+    document.getElementById('sim-headline').textContent = cfg.headline;
+    document.getElementById('sim-explain').innerHTML = cfg.explain;
+    const st = document.getElementById('sim-step');
+    st.textContent = f.s;
+    st.className = 'badge ' + f.badge;
+    const mEnt = document.getElementById('m-ent');
+    mEnt.style.width = Math.max(3, f.ent / 6.0 * 100) + '%';
+    mEnt.style.background = (mode === 'bug' && f.ent < 1.0) ? 'var(--destructive)' : 'var(--chart-1)';
+    document.getElementById('v-ent').textContent = f.ent.toFixed(2);
+    const mEv = document.getElementById('m-ev');
+    mEv.style.width = Math.max(4, f.ev * 100) + '%';
+    mEv.style.background = (mode === 'bug' && f.ev < 0.4) ? 'var(--warning)' : 'var(--success)';
+    document.getElementById('v-ev').textContent = f.ev.toFixed(2);
+    const mKl = document.getElementById('m-kl');
+    mKl.style.width = Math.min(100, Math.max(4, (f.kl / 2.0) * 100)) + '%';
+    mKl.style.background = f.kl > 0.1 ? 'var(--destructive)' : 'var(--success)';
+    document.getElementById('v-kl').textContent = f.klTxt;
+    const pills = document.getElementById('sim-pills');
+    pills.innerHTML = cfg.frames.map((fr, i) =>
+      `<button class="step-pill${i === idx ? ' active' : ''}" data-sidx="${i}">${fr.pill}</button>`
+    ).join('');
+    pills.querySelectorAll('.step-pill').forEach(p => p.addEventListener('click', () => {
+      if (simTimer) clearInterval(simTimer);
+      showSimFrame(mode, parseInt(p.dataset.sidx, 10));
+    }));
+  }
+  function playSim(mode) {
+    simMode = mode;
+    if (simTimer) clearInterval(simTimer);
+    let idx = 0;
+    showSimFrame(mode, 0);
+    simTimer = setInterval(() => {
+      idx++;
+      if (idx >= simFrames[mode].frames.length) { clearInterval(simTimer); return; }
+      showSimFrame(mode, idx);
+    }, 850);
+  }
+  playSim('bug');
+  document.querySelectorAll('[data-sim]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sim]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      playSim(btn.dataset.sim);
+    });
+  });
+  document.getElementById('btn-replay').addEventListener('click', () => playSim(simMode));
+
+  // 5. Ante 1-8 loss funnel
+  const anteData = [
+    { a: 'A1', pct: 3.7 }, { a: 'A2', pct: 3.2 }, { a: 'A3', pct: 1.5 }, { a: 'A4', pct: 4.9 },
+    { a: 'A5', pct: 13.0 }, { a: 'A6', pct: 16.9, late: true }, { a: 'A7', pct: 23.4, late: true }, { a: 'A8', pct: 33.4, late: true },
+  ];
+  function renderAnteBars() {
+    document.getElementById('ante-bars').innerHTML = anteData.map((d, i) => `
+      <div class="ante-col">
+        <span class="ante-pct" style="color:${d.late ? 'var(--destructive)' : 'var(--muted-foreground)'}">${d.pct}%</span>
+        <div class="ante-bar" style="height:${Math.max(5, Math.round(d.pct / 35 * 98))}px;background:${d.late ? 'var(--destructive)' : 'var(--chart-1)'};opacity:${d.late ? '0.92' : '0.55'};animation-delay:${i * 45}ms;"></div>
+        <span class="ante-lbl">${d.a}</span>
+      </div>
+    `).join('');
+  }
+  renderAnteBars();
+
+  // 6. Winners vs Ante 6-8 losers economy bars
+  const econData = [
+    { lbl: 'Avg Cash / Shop', w: 52.9, l: 40.9, max: 60, fmt: v => '$' + v.toFixed(1) },
+    { lbl: 'xMult Jokers', w: 1.50, l: 1.18, max: 1.8, fmt: v => v.toFixed(2) },
+    { lbl: 'Shops >= $25', w: 71.9, l: 64.8, max: 100, fmt: v => v.toFixed(0) + '%' },
+    { lbl: 'Vouchers / Run', w: 0.90, l: 0.71, max: 1.2, fmt: v => v.toFixed(2) },
+  ];
+  document.getElementById('econ-bars').innerHTML = econData.map(e => `
+    <div style="margin-bottom:9px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+        <span style="color:var(--muted-foreground);">${e.lbl}</span>
+        <span style="font-family:var(--font-mono);"><strong style="color:var(--success);">${e.fmt(e.w)}</strong> vs ${e.fmt(e.l)}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:3px;">
+        <div class="meter-bar" style="height:6px;border:none;"><div class="meter-fill" style="width:${(e.w/e.max*100).toFixed(1)}%;background:var(--success);"></div></div>
+        <div class="meter-bar" style="height:6px;border:none;"><div class="meter-fill" style="width:${(e.l/e.max*100).toFixed(1)}%;background:var(--destructive);opacity:0.75;"></div></div>
+      </div>
+    </div>
+  `).join('');
+
+  // 7. Clickable Boss Blind Killers
+  const bosses = [
+    { name: 'Violet Vessel', losses: 216, beat: 41.5, desc: '<strong>#1 Ante 6–8 killer (216 losses, 41.5% beat rate).</strong> Triple-size Ante 8 Boss (300k chips). Demands strong multiplicative scaling (xMult jokers + deck/planet upgrades) and higher shop interest.' },
+    { name: 'Amber Acorn', losses: 111, beat: 68.7, desc: '<strong>#2 Ante 6–8 killer (111 losses; 19.8% had a proven joker-order rescue hand).</strong> Flips &amp; shuffles jokers at blind start. Unbounded <code>slot_head(SiLU)</code> (+33..+350) crushes unanchored mid-blind joker moves.' },
+    { name: 'The Needle', losses: 92, beat: 82.1, desc: '<strong>#3 Ante 6–8 killer (92 losses).</strong> Forces beating the blind in a single hand. Punishes policies that rely on playing 3–4 small Pair/Two-Pair hands instead of one big scoring hand.' },
+    { name: 'Crimson Heart', losses: 91, beat: 73.5, desc: '<strong>#4 Ante 6–8 killer (91 losses).</strong> Disables one random joker every hand. Punishes fragile 1-carry boards that lack redundant xMult scaling.' },
+    { name: 'Verdant Leaf', losses: 88, beat: 72.6, desc: '<strong>#5 Ante 6–8 killer (88 losses; 0/88 sold a joker).</strong> Debuffs playing cards until a joker is sold. Note: <code>ent100</code> also beat Verdant Leaf 233 times without selling a joker, though raw <code>SellJoker</code> logits (+2.1) sit far below <code>slot_head</code> (+33..+350).' },
+    { name: 'The Wall', losses: 66, beat: 86.1, desc: '<strong>#6 Ante 6–8 killer (66 losses).</strong> Extra-large 4× blind target in Antes 6–7 that exposes boards falling behind the late-ante scaling curve.' },
+  ];
+  const bossGrid = document.getElementById('boss-grid');
+  const bossDetail = document.getElementById('boss-detail');
+  function selectBoss(i) {
+    bossGrid.querySelectorAll('.boss-btn').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    bossDetail.innerHTML = bosses[i].desc;
+  }
+  bossGrid.innerHTML = bosses.map((b, i) => `
+    <button class="boss-btn${i === 0 ? ' active' : ''}" data-boss="${i}">
+      <div class="boss-name"><span>${b.name}</span><span style="font-family:var(--font-mono);color:var(--destructive);">${b.losses} lost</span></div>
+      <div class="boss-mini-track"><div class="boss-mini-fill" style="width:${b.beat}%;background:${b.beat < 55 ? 'var(--destructive)' : (b.beat < 75 ? 'var(--warning)' : 'var(--chart-1)')};"></div></div>
+      <div style="font-size:11px;color:var(--muted-foreground);">Beat rate: ${b.beat}%</div>
+    </button>
+  `).join('');
+  bossGrid.querySelectorAll('.boss-btn').forEach(btn => btn.addEventListener('click', () => selectBoss(parseInt(btn.dataset.boss, 10))));
+  selectBoss(0);
+
+  // Replay all animations button
+  document.getElementById('btn-replay-all').addEventListener('click', () => {
+    animateKPIs();
+    renderWRBars();
+    renderAnteBars();
+    playSim(simMode);
+    if (document.getElementById('tab-curve').classList.contains('active')) {
+      drawCurve(document.querySelector('[data-metric].active').dataset.metric);
+    }
+  });
+})();
+</script>
+</body>
+</html>
