@@ -92,8 +92,17 @@ def run_gate(
     if ao_proc.returncode != 0:
         failures.append(f"ao_check failed (rc={ao_proc.returncode}): {ao_out}")
 
-    # 2. For final.zip V3_DEV panels, also run canonical scripts/panel_valid.py (hard-coded to V3_DEV final.zip)
-    if is_final and block == "V3_DEV":
+    # 2. Auto-detect final.zip panels so forgetting --final never skips panel_valid.py; also forbid mixed milestones
+    copies_pin = pin.get("copies") or {}
+    model_names = [Path(c["model"]).name for c in copies_pin.values() if "model" in c]
+    all_final = bool(model_names) and all(m == "final.zip" for m in model_names)
+    any_final = any(m == "final.zip" for m in model_names)
+    if any_final and not all_final:
+        failures.append(f"Mixed final.zip and intermediate checkpoints in pin: {model_names}")
+    if is_final and not all_final:
+        failures.append(f"--final passed, but pinned models are not all final.zip: {model_names}")
+    effective_final = is_final or all_final
+    if effective_final and block == "V3_DEV":
         pv_cmd = [
             sys.executable, str(SCRIPTS / "panel_valid.py"), str(panel_dir),
             "--run", run_prefix, "--seeds", *[str(s) for s in seeds],
@@ -106,20 +115,24 @@ def run_gate(
     else:
         rec("panel_valid=SKIPPED (intermediate checkpoint or non-V3_DEV block)")
 
-    # 3. Verify pinned native module SHA-256 and model SHA-256 against disk & artifacts.jsonl
+    # 3. Verify pinned native module SHA-256, fast_amx flag, training_module_sha256s, and model SHA-256 pins
     eng = pin.get("engine") or {}
     mod_sha = eng.get("module_sha256")
-    rec(f"module_sha256={mod_sha} pinned_match={mod_sha == PINNED_MODULE_SHA256}")
+    rec(f"module_sha256={mod_sha} pinned_match={mod_sha == PINNED_MODULE_SHA256} fast_amx={pin.get('fast_amx')}")
     if mod_sha != PINNED_MODULE_SHA256:
         failures.append(f"module_sha256={mod_sha} != pinned {PINNED_MODULE_SHA256}")
+    if pin.get("fast_amx") is not True:
+        failures.append(f"Expected fast_amx=True in v3_eval.json, got {pin.get('fast_amx')!r}")
 
-    copies_pin = pin.get("copies") or {}
     expected_copies = [f"{run_prefix}_s{s}" for s in seeds]
     if sorted(copies_pin.keys()) != sorted(expected_copies):
         failures.append(f"Copies mismatch: {sorted(copies_pin.keys())} != {sorted(expected_copies)}")
 
     for cname in sorted(copies_pin.keys()):
         cinfo = copies_pin[cname]
+        tmods = cinfo.get("training_module_sha256s") or []
+        if tmods != [PINNED_MODULE_SHA256]:
+            failures.append(f"{cname}: training_module_sha256s={tmods} != [{PINNED_MODULE_SHA256}]")
         mpath = Path(cinfo["model"])
         msha_pin = cinfo["model_sha256"]
         msha_disk = sha256_file(mpath) if mpath.exists() else "MISSING"
@@ -145,9 +158,11 @@ def run_gate(
             failures.append(f"SHA mismatch for {cname}: pin={msha_pin} disk={msha_disk} ledger={ledger_sha}")
 
     # 4. Raw results.json per-copy integrity checks (recomputed via v3_eval.summarize) + behavioral H3 telemetry
-    by_copy: dict[str, dict] = {r["agent"]: r for r in data["results"]}
-    if sorted(by_copy.keys()) != sorted(expected_copies):
-        failures.append(f"results.json agents mismatch: {sorted(by_copy.keys())} != {sorted(expected_copies)}")
+    raw_results = data.get("results") or []
+    raw_agents = [r.get("agent") for r in raw_results]
+    if len(raw_results) != len(expected_copies) or sorted(raw_agents) != sorted(expected_copies):
+        failures.append(f"results.json agents mismatch or duplicate entries: {raw_agents} != {expected_copies}")
+    by_copy: dict[str, dict] = {r["agent"]: r for r in raw_results}
     want_deals = list(range(lo, hi))
     copies_sum = summary.get("copies") or {}
     lbe_per_copy: list[float] = []
@@ -280,7 +295,7 @@ def run_probe(models: list[str], n_deals: int) -> int:
                             greedy_jm += 1
                 obs, _, term, trunc, info = env.step(act)
                 done = term or trunc
-            if info.get("won"):
+            if info.get("run/won"):
                 wins += 1
         row = {
             "model": str(p),
