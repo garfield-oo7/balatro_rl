@@ -1,21 +1,24 @@
 # Campaign Readout: `v3_synergy_compact` (`3 × 200M` Compact 3-Way Pure-RL Stack + One-Sided Floor Move Prior)
 
 **Date:** 27 Dec 2026
-**Branch / Commit:** `v3-synergy-compact` (staged at `56ba957dea8fba2de8b5c221c1cb214c14f9d866`, `scripts_dirty = False`)
-**Engine / Precision:** `jackdaw 1.3.0`, pinned `_native.abi3.so` SHA-256 `e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592`, Metal 4 NA (`BALATRO_METAL_NA=1`), exact FP32 SiLU & Tanh (`BALATRO_METAL_FAST_SILU=0`, `BALATRO_AMX_FAST_SILU=0`, `BALATRO_METAL_FAST_TANH=0`, `BALATRO_AMX_FAST_TANH=0`)
+**Branch / Commit:** `v3-synergy-compact` (training staged at `56ba957dea8fba2de8b5c221c1cb214c14f9d866`, `scripts_dirty = False`; reconciled after fresh read-only raw-artifact audit by [Claude Opus 5.6](../advisor/v3_synergy_compact_postrun_audit_opus56.md))
+**Engine / Precision:** `jackdaw 1.3.0`, pinned `_native.abi3.so` SHA-256 `e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592`, Metal 4 NA (`BALATRO_METAL_NA=1`), exact FP32 SiLU & Tanh in training (`BALATRO_METAL_FAST_SILU=0`, `BALATRO_AMX_FAST_SILU=0`, `BALATRO_METAL_FAST_TANH=0`, `BALATRO_AMX_FAST_TANH=0`; note `v3_eval.json` does not record `BALATRO_AMX_FAST_SILU`, which was passed as `0` on the evaluation command line)
 **Confirmatory Isolation:** `V3_CONF_1` (`1200000–1200999`) and `V3_CONF_2` (`1300000–1300999`) are **strictly untouched**.
 
 ---
 
 ### Plain-Language Takeaway
 
-Stacking the compact actor (`--compact-actor`, removing 11,520 unused menu parameters from the policy trunk and adding positional 8×8 held-joker embeddings) with the one-sided floor Reverse-KL move prior (`--move-prior-mode floor`, `kappa = 0.04`, `jm_prior = 0.01`, `hm_prior = 0.005`) and `--jm-substep-gamma 0.997` sets a **new all-time pure-RL record on `V3_DEV` with all three Balatro mechanics active together**:
+Stacking the compact actor (`--compact-actor`, stripping `11,520` unused menu input features from the actor trunk, cutting total model parameters from `2,204,206` to `727,006`, and adding positional `8×8` held-joker embeddings) with the one-sided floor Reverse-KL move prior (`--move-prior-mode floor`, `kappa = 0.04`, `jm_prior = 0.01`, `hm_prior = 0.005`) and `--jm-substep-gamma 0.997` achieves a **new highest pooled `V3_DEV` win rate for pure RL with all three Balatro mechanics active together**:
 
-- **`44.80%` pooled `V3_DEV` win rate at `200M`** (`1,344 / 3,000` games, Wilson 95% CI `[43.03%, 46.59%]`, copy SD `2.87 pp`), with **every single copy** (`s1 = 48.10%`, `s2 = 42.90%`, `s3 = 43.40%`) beating the best individual copy of both standing single-mechanic records (`ent100_200m` max `41.50%`, `arm_t_200m` max `40.70%`).
-- **`+4.90 pp` over `ent100_200m` (`39.90%`)** (`p = 1.03e-6` paired deal-level; Welch `p = 0.0941`), **`+5.03 pp` over `arm_t_200m` (`39.77%`)** (`p = 7.46e-7` paired; Welch `p = 0.0834`), **`+10.73 pp` over `v3_synergy_prior` (`34.07%`)** (`p = 1.86e-24` paired; Welch `p = 0.0105`), and **`+12.77 pp` over `v3_synergy_stack` (`32.03%`)** (`p = 2.26e-32` paired; Welch `p = 0.0204`).
-- **Already beat the old `200M` record at `150M` (`40.27%`)** and kept climbing steeply (`+4.53 pp` from `150M` to `200M`, zero sign of plateau — unlike `ent100_300m`, which regressed from `39.90%` to `38.10%`).
-- **Solved the `v3_synergy_prior` greedy-suppression bottleneck:** Confident greedy joker moves (`p >= 0.90`) jumped `254×` from `0.01/g` to **`2.54/g`** on the frozen `200`-deal probe (`s1 = 2.65`, `s2 = 2.51`, `s3 = 2.46`), pushing best-order share to **`76.4%`** (lowest rescued-loss count of all 5 recipes: `94` vs `95` in `ent100_200m` and `237` in `v3_synergy_prior`) while cutting joker-move volume nearly in half (`2.93/g` vs `5.38/g` in `ent100_200m`).
-- **Two honest caveats (disclosed in full below):** (1) On the strict pre-registered H3 `lost_blind_extra < 2.0` gate on 3/3 copies, `s3` measured `2.4134` at `200M` (`s1 = 0.4027`, `s2 = 1.1524`), so H3 fails its strict 3/3 `lost_blind_extra` bar — inspection confirms `94.5%` (`223/236`) of `s3`'s extra lost-blind steps are exact multiples of 3 (`max = 18` = 6 joker moves, `0` cap hits, `p50 = 0`), roughly half of `ent100_200m s1` (`4.7231`, `max = 51`), not stalling; (2) the intermediate `100M` panel had `1` forced exit (`s2`, deal `1100976`, shop-visit cap reached once in a high-cash winning game), so `100M` was marked `INVALID` with no `.VALID` file written, whereas `150M` and `200M` both passed with `0` forced exits and valid `.VALID` certificates.
+- **`44.80%` pooled `V3_DEV` win rate at `200M`** (`1,344 / 3,000` games, Wilson 95% CI `[43.03%, 46.59%]`, copy SD `2.87 pp`), with **every single copy** (`s1 = 48.10%`, `s2 = 42.90%`, `s3 = 43.40%`) above the best individual copy of both standing single-mechanic records (`ent100_200m` max `41.50%`, `arm_t_200m` max `40.70%`). Because this recipe was chosen after `V3_DEV` screening lanes, `44.80%` may carry mild selection optimism until confirmed on untouched deals (`V3_CONF_1`).
+- **Beats all four `200M` baselines on paired `V3_DEV` deals:** **`+4.90 pp`** vs `ent100_200m` (`39.90%`, paired `t(999)` `p = 1.03e-6`; Welch `p = 0.0941`), **`+5.03 pp`** vs `arm_t_200m` (`39.77%`, paired `p = 7.46e-7`; Welch `p = 0.0834`), **`+10.73 pp`** vs `v3_synergy_prior` (`34.07%`, paired `t(999)` `p = 2.47e-23`; Welch `p = 0.0105`), and **`+12.77 pp`** vs `v3_synergy_stack` (`32.03%`, paired `t(999)` `p = 2.19e-30`; Welch `p = 0.0204`). Across training seeds (`n = 3` copies per arm), the gain over `v3_synergy_prior` and `v3_synergy_stack` is statistically significant (`p <= 0.02`), whereas the gain over `ent100_200m` and `arm_t_200m` is **not yet established across training seeds** (both Welch 95% CIs cross zero).
+- **Matched the old `200M` record at `150M` (`40.27%`, `+0.37 pp`, paired `p = 0.71`)** and gained another **`+4.53 pp`** from `150M` to `200M` (smaller than `ent100_200m`'s `+6.03 pp` and `arm_t_200m`'s `+6.83 pp` over the same interval; Welch `p = 0.19` for `200M` vs `150M` within `v3_synergy_compact`).
+- **Resolved the `v3_synergy_prior` greedy-suppression bottleneck:** Confident greedy joker moves (`p >= 0.90`) rose from about `0.01/g` (`0.0117/g` on the same 200 deals in `v3_synergy_prior`, `7` events in `600` games) to **`2.54/g`** on the frozen `200`-deal probe (`s1 = 2.645`, `s2 = 2.505`, `s3 = 2.460`), lifting best-order share from `65.7%` to **`76.4%`** (matching `arm_t_200m`'s `76.6%` and ahead of `ent100_200m`'s `75.1%`) with the fewest rescued blinds lost (`94` vs `95` in `ent100_200m` and `237` in `v3_synergy_prior`) and nearly half the joker-move volume of `ent100_200m` (`2.93/g` vs `5.38/g`).
+- **Three honest caveats & governance items (disclosed in full below):**
+  1. **H3 fails at all three milestones (`100M`, `150M`, `200M`):** On the strict pre-registered H3 `lost_blind_extra < 2.0` bar on `3/3` copies, `s3` measured `2.0167` (`100M`), `3.1916` (`150M`), and `2.4134` (`200M`) while `s1` and `s2` stayed below `2.0`. In addition, `100M` had `1` forced exit (`s2`, deal `1100976`, shop-visit cap hit once in a high-cash winning game; no `.VALID` file written).
+  2. **`.VALID` files for `150M` and `200M` require an owner decision:** `150M` and `200M` passed every integrity counter (`0` forced exits, `0` truncations, `0` dead ends, `0` overflows, `0` AO1 firings, `0` cap hits, exact SHA-256 disk/ledger pins), and `check_panel_and_probe.py` (whose frozen pre-launch version printed `lost_blind_extra` without failing on it) wrote `.VALID` files for both. Because `prereg.md` §3 states `.VALID` is never written if any gate fails, those two `.VALID` files are flagged as **integrity-only pending owner decision** (withdraw them vs record a dated amendment scoping `.VALID` to integrity counters while keeping H3 marked **FAIL**).
+  3. **Post-freeze gate-script parser fix:** After training finished, `check_panel_and_probe.py` was patched to match `results.json.gz`'s per-copy list schema (`r["game_end"]` and `r["mech"]`) because the frozen version crashed on `results.json.gz` parsing. No thresholds or scoring logic changed.
 
 ---
 
@@ -26,11 +29,11 @@ Stacking the compact actor (`--compact-actor`, removing 11,520 unused menu param
 | H1a (Greedy Joker Moves & `p >= 0.90` Confidence) | `moves_per_game >= 1.0` AND frozen `200`-deal `p >= 0.90` `>= 0.50/g` on 3/3 copies | `2.948`, `2.659`, `3.195` moves/g; `2.645`, `2.505`, `2.460` `p >= 0.90`/g (mean `2.537/g`) | **PASS** |
 | H1b (Tarot Activity) | `tarot_steps.uses_per_game >= 0.30` on 3/3 copies | `0.437`, `0.529`, `0.374` uses/g (pooled `0.447/g`; `40` Death uses, `20` reorders) | **PASS** |
 | H1c (Non-Starved Exploration) | Last-10M TB `p_move_shop`, `p_move_blind`, `p_joker_move_hand`, `p_hand_move` all `>= 5e-4` on 3/3 copies | Min across all 12 copy × metric pairs is `2.10e-3` (`4.2×` above floor) | **PASS** |
-| H2a (Beat Prior 3-Way Stacks) | Pooled `V3_DEV` win rate > `v3_synergy_prior` (`34.07%`) & `v3_synergy_stack` (`32.03%`), paired `p < 0.05` | `+10.73 pp` (`p = 1.86e-24`, Welch `p = 0.0105`); `+12.77 pp` (`p = 2.26e-32`, Welch `p = 0.0204`) | **PASS** |
-| H2b (Beat Standing Single-Mechanic Records) | Pooled `V3_DEV` win rate > `ent100_200m` (`39.90%`) & `arm_t_200m` (`39.77%`), paired `p < 0.05` (Welch reported alongside) | `+4.90 pp` (`p = 1.03e-6`, Welch `p = 0.0941`); `+5.03 pp` (`p = 7.46e-7`, Welch `p = 0.0834`) | **PASS** |
-| H3-Eval (Panel Integrity & Cap Hits) | `0` forced exits, truncations, dead ends, masked taken, AO1 firings, move-family ref overflows, selfcheck mismatches; cap hits `< 0.1/g` | `200M` & `150M`: `0` on every counter (`.VALID` written). `100M`: `1` forced exit (`s2` deal `1100976`, `INVALID`, no `.VALID`) | **PASS (`150M`/`200M`); FAIL (`100M`)** |
-| H3-Eval (`lost_blind_extra < 2.0` on 3/3) | Per-copy mean extra steps on lost blinds `< 2.0` on 3/3 copies | `200M`: `s1 = 0.4027`, `s2 = 1.1524`, `s3 = 2.4134` (`2/3` pass; `150M` `s3 = 3.1916`; `100M` `s3 = 2.0167`) | **FAIL (2/3 pass)** |
-| H3-Train (Sub-step Share, Cap Hits, Overflows) | 5M rolling max sub-step share `< 25%`, cap hits `< 0.1/g`, `0` ref overflows on 3/3 copies | Max 5M sub-step share `10.42%`, `11.54%`, `15.70%`; max cap hits `0.00142/g`; `0` overflows | **PASS** |
+| H2a (Beat Prior 3-Way Stacks) | Pooled `V3_DEV` win rate > `v3_synergy_prior` (`34.07%`) & `v3_synergy_stack` (`32.03%`), paired `p < 0.05` | `+10.73 pp` (`p = 2.47e-23`, Welch `p = 0.0105`); `+12.77 pp` (`p = 2.19e-30`, Welch `p = 0.0204`) | **PASS** |
+| H2b (Beat Standing Single-Mechanic Records) | Pooled `V3_DEV` win rate > `ent100_200m` (`39.90%`) & `arm_t_200m` (`39.77%`), paired `p < 0.05` (Welch reported alongside) | `+4.90 pp` (`p = 1.03e-6`, Welch `p = 0.0941`); `+5.03 pp` (`p = 7.46e-7`, Welch `p = 0.0834`). Not established across training seeds (`n = 3`) | **PASS (primary paired test)** |
+| H3-Eval (Integrity Counters & Cap Hits) | `0` forced exits, truncations, dead ends, masked taken, AO1 firings, move-family ref overflows, selfcheck mismatches; cap hits `< 0.1/g` | `200M` & `150M`: `0` on every counter (`.VALID` integrity-only, pending owner decision). `100M`: `1` forced exit (`s2` deal `1100976`, `INVALID`, no `.VALID`) | **PASS (`150M`/`200M`); FAIL (`100M`)** |
+| H3-Eval (`lost_blind_extra < 2.0` on 3/3) | Per-copy mean extra steps on lost blinds `< 2.0` on 3/3 copies | Fails at all 3 milestones: `200M` (`0.4027`, `1.1524`, `2.4134`), `150M` (`0.3557`, `0.7145`, `3.1916`), `100M` (`0.7020`, `0.9615`, `2.0167`) | **FAIL (2/3 pass at all milestones)** |
+| H3-Train (Sub-step Share, Cap Hits, Overflows) | 5M rolling max sub-step share `< 25%`, cap hits `< 0.1/g`, `0` ref overflows on 3/3 copies | Fixed 5M-bin max `10.42%`, `11.54%`, `15.70%` (true rolling 5M max `11.02%`, `12.83%`, `15.73%`); max cap hits `0.00142/g`; `0` overflows | **PASS** |
 
 ---
 
@@ -49,15 +52,15 @@ Stacking the compact actor (`--compact-actor`, removing 11,520 unused menu param
 
 ## 3. Paired Deal-Level & Across-Copy Welch Comparisons (`200M`, `V3_DEV`, `n = 1,000` Paired Deals)
 
-| Baseline Recipe | Baseline `V3_DEV` Win % | Baseline Copy SD | Delta (`v3_synergy_compact` minus Baseline) | Paired Deal-Level 95% CI | Paired Two-Sided p-Value | Across-Copy Welch 95% CI | Welch df | Welch Two-Sided p-Value |
+| Baseline Recipe | Baseline `V3_DEV` Win % | Baseline Copy SD | Delta (`v3_synergy_compact` minus Baseline) | Paired Deal-Level 95% CI | Paired Two-Sided p-Value (`t(999)`) | Across-Copy Welch 95% CI | Welch df | Welch Two-Sided p-Value |
 |---|---|---|---|---|---|---|---|---|
 | `ent100_200m` (standing JM record) | 39.90% | 2.60 pp | **+4.90 pp** | [+2.94, +6.86] pp | 1.03e-6 | [-1.33, +11.13] pp | 3.96 | 0.0941 |
 | `arm_t_200m` (JM + Tarot) | 39.77% | 0.83 pp | **+5.03 pp** | [+3.05, +7.02] pp | 7.46e-7 | [-1.46, +11.52] pp | 2.33 | 0.0834 |
-| `v3_synergy_prior` (3-way + two-sided prior) | 34.07% | 2.91 pp | **+10.73 pp** | [+8.67, +12.80] pp | 1.86e-24 | [+4.18, +17.29] pp | 4.00 | 0.0105 |
-| `v3_synergy_stack` (3-way, starved) | 32.03% | 4.52 pp | **+12.77 pp** | [+10.65, +14.88] pp | 2.26e-32 | [+3.53, +22.01] pp | 3.38 | 0.0204 |
-| `ent100_300m` (300M JM reference) | 38.10% | 1.13 pp | **+6.70 pp** | [+4.67, +8.73] pp | 1.36e-10 | [+0.52, +12.88] pp | 2.60 | 0.0417 |
+| `v3_synergy_prior` (3-way + two-sided prior) | 34.07% | 2.91 pp | **+10.73 pp** | [+8.67, +12.80] pp | 2.47e-23 | [+4.18, +17.29] pp | 4.00 | 0.0105 |
+| `v3_synergy_stack` (3-way, starved) | 32.03% | 4.52 pp | **+12.77 pp** | [+10.65, +14.88] pp | 2.19e-30 | [+3.53, +22.01] pp | 3.38 | 0.0204 |
+| `ent100_300m` (separate 300M JM run) | 38.10% | 1.13 pp | **+6.70 pp** | [+4.67, +8.73] pp | 1.36e-10 | [+0.52, +12.88] pp | 2.60 | 0.0417 |
 
-*Interpretation note on Welch CIs: With only `n = 3` training copies per arm (`df = 2.33–3.96`), `s1` (`48.10%`) raising the within-arm SD to `2.87 pp` widens the Student-t multiplier (`t_0.975 = 3.74` at `df = 2.33`). Every individual copy of `v3_synergy_compact` (`42.90%`, `43.40%`, `48.10%`) strictly exceeds every individual copy of `ent100_200m` (`36.90%`, `41.30%`, `41.50%`) and `arm_t_200m` (`39.10%`, `39.50%`, `40.70%`), with zero range overlap.*
+*Interpretation note on across-seed certainty: With `n = 3` training copies per arm (`df = 2.33–3.96`), `s1` (`48.10%`) raising the within-arm SD to `2.87 pp` widens the Student-t multiplier (`t_0.975 = 3.76` at `df = 2.33`). Every individual copy of `v3_synergy_compact` (`42.90%`, `43.40%`, `48.10%`) sits strictly above every individual copy of `ent100_200m` (`36.90%`, `41.30%`, `41.50%`) and `arm_t_200m` (`39.10%`, `39.50%`, `40.70%`), with zero range overlap, but the advantage over those two records is not statistically significant across training seeds at `n = 3`. Cross-build deal parity was audited directly (`0` Ante 1 boss mismatches across `999` deals and `0` Ante 1 skip-tag mismatches across `580–635` deals vs older native builds).*
 
 ---
 
@@ -65,11 +68,11 @@ Stacking the compact actor (`--compact-actor`, removing 11,520 unused menu param
 
 | Recipe | 100M Pooled Win % | 100M Copy SD | 150M Pooled Win % | 150M Copy SD | 200M Pooled Win % | 200M Copy SD | Gain 150M to 200M |
 |---|---|---|---|---|---|---|---|
-| **`v3_synergy_compact`** | **36.73%** *(INVALID: 1 FE)* | 2.42 pp | **40.27%** *(VALID)* | 4.01 pp | **44.80%** *(VALID)* | 2.87 pp | **+4.53 pp** |
+| **`v3_synergy_compact`** | **36.73%** *(INVALID: 1 FE; H3 FAIL)* | 2.42 pp | **40.27%** *(integrity-only `.VALID`; H3 FAIL)* | 4.01 pp | **44.80%** *(integrity-only `.VALID`; H3 FAIL)* | 2.87 pp | **+4.53 pp** |
 | `ent100_200m` | 25.43% | 0.64 pp | 33.87% | 2.54 pp | 39.90% | 2.60 pp | +6.03 pp |
-| `arm_t_200m` | 26.57% | 2.72 pp | 32.93% | 3.10 pp | 39.77% | 0.83 pp | +6.84 pp |
-| `v3_synergy_prior` | 24.20% | 2.72 pp | 30.83% | 2.31 pp | 34.07% | 2.91 pp | +3.24 pp |
-| `v3_synergy_stack` | 22.07% | 0.68 pp | 26.67% | 2.90 pp | 32.03% | 4.52 pp | +5.36 pp |
+| `arm_t_200m` | 26.57% | 2.72 pp | 32.93% | 3.10 pp | 39.77% | 0.83 pp | +6.83 pp |
+| `v3_synergy_prior` | 24.20% *(1 FE, deal 1100887)* | 2.72 pp | 30.83% | 2.31 pp | 34.07% | 2.91 pp | +3.23 pp |
+| `v3_synergy_stack` | 22.07% *(1 FE, deal 1100583)* | 0.68 pp | 26.67% | 2.90 pp | 32.03% | 4.52 pp | +5.37 pp |
 
 Per-copy milestone progression for `v3_synergy_compact`:
 
@@ -90,7 +93,7 @@ Per-copy milestone progression for `v3_synergy_compact`:
 | `v3_synergy_compact_s3` | 200 | 0.410 | 0.270 | 0.220 | **2.460** | 2.995 | PASS |
 | **Mean** | **200** | **0.330** | **0.245** | **0.193** | **2.537** | **2.997** | **PASS (3/3)** |
 
-*Compare `v3_synergy_prior` (`200M`): `0.01` confident `p >= 0.90` joker moves per game. Switching only the upper half of the Reverse-KL prior off (`--move-prior-mode floor`) increased confident greedy joker-move decisions by `254×`.*
+*On the same 200 deals, `v3_synergy_prior` (`200M`) scored `0.0117` confident `p >= 0.90` joker moves per game (`7` events in `600` games). Under the full `v3_synergy_compact` recipe (`--move-prior-mode floor`, `--compact-actor`, `--jm-substep-gamma 0.997`, exact-FP32 tanh), confident `p >= 0.90` joker-move entries rose from about `0.01/g` to `2.54/g`.*
 
 ---
 
@@ -110,15 +113,15 @@ Per-copy milestone progression for `v3_synergy_compact`:
 
 | Recipe | Mean Blinds | Joker Moves / Game | Tarot Uses / Game | Hand Moves / Game | Best-Order Share | Rescued Blinds Lost | Skips / Game | Median Shop $ (Ante 5) | Median Shop $ (Ante 8) |
 |---|---|---|---|---|---|---|---|---|---|
-| **`v3_synergy_compact`** | **14.642** | **2.934** | **0.447** | **0.000** | **76.4%** | **94** | **6.08** | **$50** | **$77** |
+| **`v3_synergy_compact`** | 14.642 | 2.934 | **0.447** | 0.000 | 76.4% | **94** | 6.08 | **$50** | **$77** |
 | `ent100_200m` | 14.570 | 5.380 | — | — | 75.1% | 95 | 5.69 | $48 | $74 |
-| `arm_t_200m` | 14.644 | 6.049 | 0.258 | — | 76.6% | 114 | 5.66 | $48 | $74 |
+| `arm_t_200m` | 14.644 | 6.049 | 0.258 | — | **76.6%** | 114 | 5.66 | $48 | $74 |
 | `v3_synergy_prior` | 14.483 | 0.680 | 0.329 | 0.000 | 65.7% | 237 | 5.35 | $47 | $73 |
-| `v3_synergy_stack` | 14.678 | 0.003 | 0.322 | 0.011 | 65.7% | 243 | 4.94 | $48 | $71 |
+| `v3_synergy_stack` | **14.678** | 0.003 | 0.322 | 0.011 | 65.7% | 243 | 4.94 | $48 | $71 |
 
-### Mechanism Note on `s3` `lost_blind_extra = 2.4134`
+### Diagnostic Note on `s3` `lost_blind_extra = 2.4134`
 
-Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`), and `223 / 236` (`94.5%`) of the remaining non-zero lost blinds were exact multiples of `3` (`3`: 112, `6`: 55, `9`: 25, `12`: 16, `15`: 8, `18`: 7; `max = 18` = 6 joker moves). Each joker move uses 3 sub-steps (`MoveJoker` + source slot + destination slot), so `2.4134` extra steps corresponds to `0.80` joker reorders per lost blind with `0` cap hits, `0` undos, and `0` forced exits. For reference, standing record `ent100_200m s1` had `lost_blind_extra = 4.7231` (`p50 = 3`, `max = 51`), while `s1` and `s2` of `v3_synergy_compact` stayed at `0.4027` and `1.1524`. Despite being normal joker reordering rather than stalling, it exceeds the frozen `< 2.0` 3/3 threshold and is recorded as **FAIL** for that sub-gate.
+Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`), and `223 / 236` (`94.5%`) of the remaining non-zero lost blinds were exact multiples of `3` (`3`: 112, `6`: 55, `9`: 25, `12`: 16, `15`: 8, `18`: 7; `max = 18` = 6 joker moves), with `0` cap hits, `0` undos, and `0` forced exits. Each joker move consumes 3 sub-steps (`MoveJoker` + source slot + destination slot), so `2.4134` corresponds to `~0.80` joker moves per lost blind. Relative to the four `200M` baselines, `s3` is genuinely high: while `ent100_200m s1` was higher (`4.7231`, `max = 51`), all 11 other copies across the four `200M` baselines stayed at or below `0.92` (`s1` and `s2` of `v3_synergy_compact` were `0.4027` and `1.1524`). While the multiples-of-3 distribution and zero cap hits suggest bounded joker reordering rather than cap-hitting stalling, that remains an interpretation rather than a proof, and `s3` fails the pre-registered `< 2.0` bar at all three milestones (`100M`, `150M`, `200M`).
 
 ---
 
@@ -133,7 +136,8 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
 | Last-10M `diag/p_hand_move` | 0.00247 | 0.00224 | 0.00210 | `>= 5e-4` (PASS) |
 | Last-10M `diag/jm_p90_frac` | 2.23% | 2.67% | 2.88% | Diagnostic |
 | Last-10M `diag/hand_lse_real` | 54.37 | 54.56 | 57.83 | Diagnostic |
-| Last-10M `diag/p_held_tarot_hand` (mean / median) | 0.0899 / 1.0e-18 | 0.0367 / 1.1e-19 | 0.0478 / 8.7e-11 | Diagnostic |
+| Last-10M `diag/p_held_tarot_hand` mean (common 10M window) | 0.0915 | 0.0375 | 0.0478 | Diagnostic |
+| Last-10M `diag/p_held_tarot_hand` median (common 10M window) | 6.3e-19 | 3.3e-16 | 6.9e-11 | Diagnostic |
 | Last-10M `move/moves` (sampled) | 3.353 | 3.867 | 4.187 | Diagnostic |
 | Last-10M `hand_move/moves` (sampled) | 0.116 | 0.108 | 0.102 | Diagnostic |
 | Last-10M `tarot/uses` (sampled) | 0.496 | 0.451 | 0.422 | Diagnostic |
@@ -141,16 +145,17 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
 | Last-10M `train/approx_kl` | 0.00262 | 0.00273 | 0.00321 | Diagnostic |
 | Last-10M `train/entropy_loss` | -0.226 | -0.213 | -0.188 | Diagnostic |
 | Last-10M combined sub-step share | 6.97% | 7.81% | 8.56% | `< 25%` (PASS) |
-| Full-run 5M-bin max combined sub-step share | 10.42% | 11.54% | 15.70% | `< 25%` (PASS) |
-| 5M bins above `10%` (secondary telemetry, out of 40) | 2 | 8 | 19 | Secondary |
-| 5M bins above `25%` / `50%` | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 (PASS) |
-| Full-run 5M-bin max combined cap hits / game | 0.00142 | 0.00117 | 0.00063 | `< 0.1/g` (PASS) |
+| Fixed 5M-bin max combined sub-step share | 10.42% | 11.54% | 15.70% | `< 25%` (PASS) |
+| True rolling 5M max combined sub-step share | 11.02% | 12.83% | 15.73% | `< 25%` (PASS) |
+| Fixed 5M bins above `10%` (secondary telemetry, out of 40) | 2 | 8 | 19 | Secondary |
+| Fixed 5M bins above `25%` / `50%` | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 (PASS) |
+| Fixed 5M-bin max combined cap hits / game | 0.00142 | 0.00117 | 0.00063 | `< 0.1/g` (PASS) |
 | Training ref overflows (all 4 counters) | 0 | 0 | 0 | `0` (PASS) |
 | Training `balatro/truncations` | 0 | 0 | 0 | `0` (PASS) |
-| Training `balatro/dead_ends` (cumulative across ~1.63M games) | 4 | 0 | 3 | Disclosed |
+| Training `balatro/dead_ends` (cumulative across ~1.63M deals started) | 4 | 0 | 3 | Disclosed |
 | Training `run/forced_exits` non-zero windows (max rate) | 30 (0.005) | 33 (0.005) | 37 (0.010) | Disclosed |
 
-*Disclosed dead-end step timestamps: `s1` at `21.3M`, `127.3M`, `137.3M`, `192.1M` (4 across `1,626,639` training games); `s2` none (`0` across `1,634,595` games); `s3` at `83.1M`, `99.2M`, `184.7M` (3 across `1,636,315` games). Zero dead ends occurred across all `9,000` evaluation games (`100M`, `150M`, `200M`).*
+*Disclosed dead-end TensorBoard log steps (logged ~`0.03–0.06M` steps after the underlying episode): `s1` at `21.3M`, `127.3M`, `137.3M`, `192.1M` (`4` across `1,626,639` deals started); `s2` none (`0` across `1,634,595` deals started); `s3` at `83.1M`, `99.2M`, `184.7M` (`3` across `1,636,315` deals started). Zero dead ends occurred across all `9,000` evaluation games (`100M`, `150M`, `200M`).*
 
 ---
 
@@ -159,11 +164,12 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
 | Resource | Measured Value |
 |---|---|
 | Host Machine | MacBook Pro (Darwin arm64, 15 physical cores, 24.0 GB RAM) |
-| Power & Free Disk at Launch / Finish | AC Power (`90%` -> `82%` charging); `186 GiB` -> `192 GiB` free |
+| Power at Launch & Finish | AC Power throughout (`90%`, "AC attached; not charging" at launch -> `82%` charging at finish) |
+| Free Disk at Launch / Finish | `186 GiB` logged at launch (`192 GiB` observed at finish, not persisted in `launch_log.tsv`) |
 | Wall-Clock Training Time (`3 × 200M` parallel) | `143.5 min` (`s1`), `143.6 min` (`s2`), `145.5 min` (`s3`) -> **`2h 25m 31s` total** |
 | Per-Copy / Aggregate Throughput | `23,224` (`s1`), `23,207` (`s2`), `22,912` (`s3`) -> **`69,343` steps/s combined** |
-| `runs/` Disk Footprint (`--keep-ckpt 2 --keep-ckpt-every 50M --keep-ckpt-at 100M 150M`) | **`670 MB`** (`< 1.5 GB` budget; vs `17 GB` in `v3_synergy_prior`) |
-| Finalized `V3_DEV` Panels Disk Footprint (`100M`, `150M`, `200M` `.json.gz`) | **`85 MB`** total (`28 MB`, `28 MB`, `29 MB`) |
+| `runs/` Disk Footprint (`--keep-ckpt 2 --keep-ckpt-every 50M --keep-ckpt-at 100M 150M`) | **`628 MiB`** (`642,428 KiB`; `< 1.5 GB` budget, vs `17 GB` in `v3_synergy_prior`) |
+| Finalized `V3_DEV` Panels Disk Footprint (`100M`, `150M`, `200M` `.json.gz`) | **`76 MiB`** total (`25.6 MiB`, `25.1 MiB`, `25.3 MiB`) |
 | `V3_CONF_1` & `V3_CONF_2` Status | **Strictly untouched** |
 
 ### Model & Module SHA-256 Pins (`200M` `final.zip`, Verified Against `artifacts.jsonl`)
@@ -177,23 +183,26 @@ Across `s3`'s `566` lost blinds at `200M`: `330` had `0` extra steps (`p50 = 0`)
 
 ---
 
-## 9. Failure Analysis & Where the Next `+5 pp` to `50%+` Lives
+## 9. Failure Analysis & Next Paths Toward `50%+`
 
-1. **Still climbing sharply at `200M` (`+4.53 pp` from `150M` to `200M`):** Unlike `ent100_200m` (whose full actor regressed at `300M`), the compact actor's `approx_kl` (`0.0026–0.0032`), entropy (`-0.188` to `-0.226`), and `150M -> 200M` slope (`s1: 44.9% -> 48.1%`, `s2: 38.0% -> 42.9%`, `s3: 37.9% -> 43.4%`) show substantial remaining headroom. Extending `v3_synergy_compact` to `300M` (or a fresh `3 × 300M` with `--schedule-steps 300000000`) is the lowest-risk path to test crossing `50%` on Red Deck White Stake.
-2. **Late-game Ante 7–8 conversion is the main loss funnel:** `93.4%` beat Ante 4, `86.7%` beat Ante 5, `78.0%` beat Ante 6, `64.3%` beat Ante 7, and `44.8%` beat Ante 8 (`19.5 pp` drop in Ante 8 alone, despite `$77` median Ante 8 shop cash!).
-3. **Held Tarot & `MoveCard` remain under-exploited at greedy eval:** Pack Tarot use is healthy (`0.422/g`), but held-consumable Tarot use is still low (`0.024/g`; `diag/p_held_tarot_hand` median `~1e-18`), and greedy `MoveCard` stays `0.000/g` (sampled `0.109/g`, kept non-starved at `p_hand_move ~ 0.0023`).
-4. **Across-copy spread (`42.9%` vs `48.1%`):** `s1` already reached `48.10%` (`[45.02%, 51.20%]`), with `78.7%` best-order share, only `23` rescued blinds lost, and `$55/$84` Ante 5/8 shop cash. Understanding what drove `s1`'s stronger economy and lower `lost_blind_extra` (`0.40` vs `2.41`) is a clear diagnostic target.
+1. **First priority — unbiased confirmation on `V3_CONF_1` (`1200000–1200999`):** Because `v3_synergy_compact` was selected using `V3_DEV` screening lanes and its across-copy Welch CI vs `ent100_200m` and `arm_t_200m` still crosses zero at `n = 3`, scoring `v3_synergy_compact` on untouched `V3_CONF_1` (`3 × 1,000` fresh deals, ~3 min on MacBook) is the cleanest test of whether the `+4.9 pp` gain generalizes out-of-sample before spending another training budget.
+2. **Longer training (`300M`) is plausible, not guaranteed:** `v3_synergy_compact` gained `+4.53 pp` from `150M` (`40.27%`) to `200M` (`44.80%`), with low `approx_kl` (`0.0026–0.0032`) and healthy entropy (`-0.188` to `-0.226`). For comparison, the separate `ent100_300m` run rose across its own checkpoints (`32.70%` at `200M` -> `37.07%` at `250M` -> `38.10%` at `300M`), ending `1.80 pp` below the separate `ent100_200m` run (`39.90%`, paired `p = 0.058`, Welch `p = 0.36`). Because `v3_synergy_compact` starts `~5 pp` higher at `200M` with a `3×` smaller parameter count (`727k` vs `2.20M`), a `3 × 300M` run (with `--schedule-steps 300000000`) is a concrete candidate to test crossing `50%`, **after** `V3_CONF_1` confirms the `200M` baseline.
+3. **Late-game Ante 7–8 conversion is the main loss funnel:** `93.4%` beat Ante 4, `86.7%` beat Ante 5, `78.0%` beat Ante 6, `64.3%` beat Ante 7, and `44.8%` beat Ante 8 (`19.5 pp` drop in Ante 8 alone, despite `$77` median Ante 8 shop cash).
+4. **Held Tarot & `MoveCard` remain under-used at greedy eval:** Pack Tarot use is healthy (`0.422/g`), but held-consumable Tarot use is still low (`0.024/g`; common-window `diag/p_held_tarot_hand` medians `6.3e-19`, `3.3e-16`, `6.9e-11`), and greedy `MoveCard` stays `0.000/g` (sampled `0.109/g`, kept non-starved at `p_hand_move ~ 0.0023`).
+5. **Tightening `s3`'s lost-blind joker moves (`lost_blind_extra = 2.41` vs `s1 = 0.40`):** `s1` reached `48.10%` with `78.7%` best-order share, only `23` rescued blinds lost, `$55/$84` Ante 5/8 shop cash, and `lost_blind_extra = 0.4027`. Slightly stronger sub-step discounting (e.g., `--jm-substep-gamma 0.995`) or more seeds (`n = 5`) could reduce both copy spread and `s3`-style lost-blind reordering.
 
 ---
 
 ### Artifacts
 
-- **Campaign Notes & Scripts**
+- **Campaign Notes, Gate Script & Launch Log**
   - [design.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/v3/synergy_compact/design.md)
   - [prereg.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/v3/synergy_compact/prereg.md)
+  - [readout.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/v3/synergy_compact/readout.md)
   - [check_panel_and_probe.py](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/v3/synergy_compact/check_panel_and_probe.py)
   - [launch_log.tsv](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/v3/synergy_compact/launch_log.tsv)
-- **Pre-Launch Reviews**
+- **Independent Read-Only Reviews & Audits**
+  - [v3_synergy_compact_postrun_audit_opus56.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/advisor/v3_synergy_compact_postrun_audit_opus56.md)
   - [v3_synergy_compact_prelaunch_opus56.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/advisor/v3_synergy_compact_prelaunch_opus56.md)
   - [v3_synergy_compact_prelaunch_astra63.md](file:///Users/garfield007/.t3/worktrees/balatro_rl/v3-synergy-compact-d754ab68471110c3/notes/decisions/advisor/v3_synergy_compact_prelaunch_astra63.md)
 - **Raw Evaluation Panels & Certificates (MacBook)**
