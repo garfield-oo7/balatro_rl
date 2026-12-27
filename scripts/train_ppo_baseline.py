@@ -605,6 +605,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 --joker-moves: initial scalar bias for move_out (absent: -3.0 with --jmove-anchor, else 0.0)")
     p.add_argument("--move-prior-coef", type=float, default=argparse.SUPPRESS,
                    help="v3 move exploration prior: Reverse-KL weight kappa >= 0 on legal top-level move gate (absent: 0.0 = off)")
+    p.add_argument("--move-prior-mode", choices=("two_sided", "floor"), default=argparse.SUPPRESS,
+                   help="v3 move exploration prior mode: 'two_sided' (default, symmetric Reverse-KL) or 'floor' (one-sided floor, zero gradient above pi_0, repeat brake kept)")
+    p.add_argument("--move-prior-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: anneal --move-prior-coef to --move-prior-final over --move-prior-schedule-steps / --schedule-steps (absent: constant)")
+    p.add_argument("--move-prior-final", type=float, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: final weight kappa >= 0 for non-constant --move-prior-schedule")
+    p.add_argument("--move-prior-schedule-steps", type=int, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: optional separate step horizon for --move-prior-schedule (absent: uses --schedule-steps)")
     p.add_argument("--jm-prior", type=float, default=argparse.SUPPRESS,
                    help="v3 move exploration prior: target MoveJoker first-entry prob in [0, 0.5) (absent: 0.010 when prior on)")
     p.add_argument("--hm-prior", type=float, default=argparse.SUPPRESS,
@@ -663,7 +671,8 @@ V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
-           "move_prior_coef", "jm_prior", "hm_prior", "move_phase_bias", "slot_center", "compact_actor",
+           "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
+           "jm_prior", "hm_prior", "move_phase_bias", "slot_center", "compact_actor",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -676,7 +685,8 @@ V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", 
                                "keep_ckpt", "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
 # a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
 V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move",
-                             "move_prior_coef", "jm_prior", "hm_prior"})
+                             "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
+                             "jm_prior", "hm_prior"})
 
 
 def is_v3(args) -> bool:
@@ -734,6 +744,10 @@ def compact_actor_on(args) -> bool:
 
 def move_prior_coef_val(args) -> float:
     return float(getattr(args, "move_prior_coef", 0.0))
+
+
+def move_prior_mode_val(args) -> str:
+    return str(getattr(args, "move_prior_mode", "two_sided"))
 
 
 def jm_prior_val(args) -> float:
@@ -816,14 +830,44 @@ def check_v3_args(p, args) -> None:
         p.error(f"--slot-center is only supported with --policy v3 (not --policy {args.policy})")
     if compact_actor_on(args) and args.policy != "v3":
         p.error(f"--compact-actor is only supported with --policy v3 (not --policy {args.policy})")
-    if (hasattr(args, "move_prior_coef") or hasattr(args, "jm_prior") or hasattr(args, "hm_prior")) and not (joker_moves_on(args) or hand_moves_on(args)):
-        p.error("--move-prior-coef / --jm-prior / --hm-prior require --joker-moves or --hand-moves")
+    if (
+        hasattr(args, "move_prior_coef")
+        or hasattr(args, "move_prior_mode")
+        or hasattr(args, "move_prior_schedule")
+        or hasattr(args, "move_prior_final")
+        or hasattr(args, "move_prior_schedule_steps")
+        or hasattr(args, "jm_prior")
+        or hasattr(args, "hm_prior")
+    ) and not (joker_moves_on(args) or hand_moves_on(args)):
+        p.error("--move-prior-* / --jm-prior / --hm-prior require --joker-moves or --hand-moves")
     import math
     if hasattr(args, "move_prior_coef"):
         if not (math.isfinite(float(args.move_prior_coef)) and float(args.move_prior_coef) >= 0.0):
             p.error("--move-prior-coef must be finite and >= 0")
-    if (hasattr(args, "jm_prior") or hasattr(args, "hm_prior")) and move_prior_coef_val(args) <= 0.0:
-        p.error("--jm-prior and --hm-prior require --move-prior-coef > 0")
+    if (
+        hasattr(args, "move_prior_mode")
+        or hasattr(args, "move_prior_schedule")
+        or hasattr(args, "move_prior_final")
+        or hasattr(args, "move_prior_schedule_steps")
+        or hasattr(args, "jm_prior")
+        or hasattr(args, "hm_prior")
+    ) and move_prior_coef_val(args) <= 0.0:
+        p.error("--move-prior-mode / --move-prior-schedule / --move-prior-final / --move-prior-schedule-steps / --jm-prior / --hm-prior require --move-prior-coef > 0")
+    mp_kind = getattr(args, "move_prior_schedule", "constant")
+    if hasattr(args, "move_prior_final"):
+        if not (math.isfinite(float(args.move_prior_final)) and float(args.move_prior_final) >= 0.0):
+            p.error("--move-prior-final must be finite and >= 0")
+    if (mp_kind != "constant") != hasattr(args, "move_prior_final"):
+        p.error("--move-prior-final goes with a non-constant --move-prior-schedule (and only then)")
+    if hasattr(args, "move_prior_schedule_steps"):
+        if mp_kind == "constant":
+            p.error("--move-prior-schedule-steps goes with a non-constant --move-prior-schedule")
+        if args.move_prior_schedule_steps <= 0:
+            p.error("--move-prior-schedule-steps must be > 0")
+    if mp_kind != "constant":
+        mp_horizon = getattr(args, "move_prior_schedule_steps", getattr(args, "schedule_steps", 0))
+        if mp_horizon <= 0:
+            p.error(f"--move-prior-schedule {mp_kind} needs --move-prior-schedule-steps > 0 or --schedule-steps > 0")
     if move_prior_coef_val(args) > 0.0:
         jp = jm_prior_val(args)
         hp = hm_prior_val(args)
@@ -1087,9 +1131,12 @@ def check_effective_v3(model, args, sched) -> dict:
             have["move_prior_coef"] = float(getattr(model.policy, "_move_prior_coef", 0.0))
             have["jm_prior"] = float(getattr(model.policy, "_jm_prior", 0.0))
             have["hm_prior"] = float(getattr(model.policy, "_hm_prior", 0.0))
-            want["move_prior_coef"] = move_prior_coef_val(args)
+            want["move_prior_coef"] = sched.move_prior_coef_at(t)
             want["jm_prior"] = jm_prior_val(args)
             want["hm_prior"] = hm_prior_val(args)
+            if hasattr(args, "move_prior_mode") or str(getattr(model.policy, "_move_prior_mode", "two_sided")) != "two_sided":
+                have["move_prior_mode"] = str(getattr(model.policy, "_move_prior_mode", "two_sided"))
+                want["move_prior_mode"] = move_prior_mode_val(args)
         if move_phase_bias_on(args) or bool(getattr(model.policy, "use_move_phase_bias", False)):
             have["move_phase_bias"] = bool(getattr(model.policy, "use_move_phase_bias", False))
             want["move_phase_bias"] = move_phase_bias_on(args)
@@ -1659,6 +1706,14 @@ def main() -> None:
                 jm_prior=jm_prior_val(args),
                 hm_prior=hm_prior_val(args),
             )
+            if hasattr(args, "move_prior_mode"):
+                manifest["v3"]["move_prior_mode"] = move_prior_mode_val(args)
+            if hasattr(args, "move_prior_schedule"):
+                manifest["v3"]["move_prior_schedule"] = str(args.move_prior_schedule)
+            if hasattr(args, "move_prior_final"):
+                manifest["v3"]["move_prior_final"] = float(args.move_prior_final)
+            if hasattr(args, "move_prior_schedule_steps"):
+                manifest["v3"]["move_prior_schedule_steps"] = int(args.move_prior_schedule_steps)
         if move_phase_bias_on(args):
             manifest["v3"]["move_phase_bias"] = True
         if slot_center_on(args):

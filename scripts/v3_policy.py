@@ -297,6 +297,14 @@ def _move_phase_idx(obs: dict) -> th.Tensor:
     return ph
 
 
+def _safe_softplus(x: th.Tensor) -> th.Tensor:
+    """Overflow-free exact softplus `log(1 + exp(x))` without PyTorch's `threshold=20` discontinuity."""
+    return th.where(x > 0.0, x + th.log1p(th.exp(-x.clamp(min=0.0))), th.log1p(th.exp(x.clamp(max=0.0))))
+
+
+MOVE_PRIOR_MODES = ("two_sided", "floor")
+
+
 def _move_prior_kl(
     logits: th.Tensor,
     obs: dict,
@@ -306,16 +314,23 @@ def _move_prior_kl(
     hm_prior: float,
     *,
     repeat_zero: bool = True,
+    mode: str = "two_sided",
 ) -> th.Tensor:
-    """Reverse-KL exploration prior `D_KL(pi_0 || g)` over legal top-level action families `g = (r, p_J, p_H)`.
+    """Reverse-KL exploration prior over legal top-level action families.
 
-    Computed strictly in log-space (no `log(p)` of rounded probabilities) with zero contribution on sub-steps
-    or rows lacking either a legal real action or a legal move entry. When `repeat_zero=True` (default),
-    repeat moves on the same decision (`pending[:, 3] > 0` for `MoveJoker`, `hand_pending[:, 3] > 0` for
-    `MoveCard`) get `pi_0_i = 0` so there is zero pressure to chain fidget moves.
+    `mode="two_sided"` (default): exact 3-way `D_KL(pi_0 || g)` over `g = (r, p_J, p_H)`.
+    `mode="floor"`: per-family one-sided floor Reverse-KL over conditional odds `p_tilde_m = sigmoid(z_m - lse_R)`,
+    active for first-entry moves ONLY when `p_tilde_m < pi_{0,m}` (C^1-smooth with zero gradient and zero upper brake
+    whenever `p_tilde_m >= pi_{0,m}`), while keeping the repeat brake `softplus(z_m - lse_R)` (gradient `+p_tilde_m`)
+    active on repeat moves (`pending[:, 3] > 0` / `hand_pending[:, 3] > 0`) when `repeat_zero=True`.
+
+    Computed strictly in log-space with zero contribution on sub-steps or rows lacking either a legal real action or
+    a legal move entry.
     """
+    import math
+    if mode not in MOVE_PRIOR_MODES:
+        raise ValueError(f"Unsupported move prior mode {mode!r}; expected one of {MOVE_PRIOR_MODES}")
     bsz = logits.shape[0]
-    dtype = logits.dtype
     device = logits.device
     top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
     has_real = real.any(dim=-1)
@@ -356,15 +371,42 @@ def _move_prior_kl(
 
     p0_j_val = float(jm_prior)
     p0_h_val = float(hm_prior)
+    lse_real = _masked_lse(logits, real)
+    z_j = logits[row_idx, jm_a]
+    z_h = logits[row_idx, hm_a]
+
+    if mode == "floor":
+        out = logits.new_zeros(bsz)
+        if p0_j_val > 0.0 and has_jm.any():
+            delta_j = z_j - lse_real
+            thresh_j = math.log(p0_j_val / (1.0 - p0_j_val))
+            h_j = -(p0_j_val * math.log(p0_j_val) + (1.0 - p0_j_val) * math.log(1.0 - p0_j_val))
+            act_jf = active & has_jm & (~jm_rep) & (delta_j < thresh_j)
+            act_jr = active & has_jm & jm_rep
+            dj_f = th.where(act_jf, delta_j, logits.new_zeros(bsz))
+            dj_r = th.where(act_jr, delta_j, logits.new_zeros(bsz))
+            kl_jf = p0_j_val * _safe_softplus(-dj_f) + (1.0 - p0_j_val) * _safe_softplus(dj_f) - h_j
+            kl_jr = _safe_softplus(dj_r)
+            out = out + th.where(act_jf, kl_jf, logits.new_zeros(bsz)) + th.where(act_jr, kl_jr, logits.new_zeros(bsz))
+        if p0_h_val > 0.0 and has_hm.any():
+            delta_h = z_h - lse_real
+            thresh_h = math.log(p0_h_val / (1.0 - p0_h_val))
+            h_h = -(p0_h_val * math.log(p0_h_val) + (1.0 - p0_h_val) * math.log(1.0 - p0_h_val))
+            act_hf = active & has_hm & (~hm_rep) & (delta_h < thresh_h)
+            act_hr = active & has_hm & hm_rep
+            dh_f = th.where(act_hf, delta_h, logits.new_zeros(bsz))
+            dh_r = th.where(act_hr, delta_h, logits.new_zeros(bsz))
+            kl_hf = p0_h_val * _safe_softplus(-dh_f) + (1.0 - p0_h_val) * _safe_softplus(dh_f) - h_h
+            kl_hr = _safe_softplus(dh_r)
+            out = out + th.where(act_hf, kl_hf, logits.new_zeros(bsz)) + th.where(act_hr, kl_hr, logits.new_zeros(bsz))
+        return out
+
     pi0_j = th.where(active & has_jm & (~jm_rep), logits.new_full((bsz,), p0_j_val), logits.new_zeros(bsz))
     pi0_h = th.where(active & has_hm & (~hm_rep), logits.new_full((bsz,), p0_h_val), logits.new_zeros(bsz))
     pi0_r = th.where(active, 1.0 - pi0_j - pi0_h, logits.new_ones(bsz))
 
     lse_legal = _masked_lse(logits, legal)
-    lse_real = _masked_lse(logits, real)
     log_r = th.where(active, lse_real - lse_legal, logits.new_zeros(bsz))
-    z_j = logits[row_idx, jm_a]
-    z_h = logits[row_idx, hm_a]
     pos_j = pi0_j > 0.0
     pos_h = pi0_h > 0.0
     log_pj = th.where(pos_j, z_j - lse_legal, logits.new_zeros(bsz))
@@ -569,6 +611,7 @@ class V3Policy(ShopHeadPolicy):
         self._cur_action_masks: Any = None
         self._jm_ent_move_scale: float = 1.0
         self._move_prior_coef: float = 0.0
+        self._move_prior_mode: str = "two_sided"
         self._jm_prior: float = 0.0
         self._hm_prior: float = 0.0
         self._last_move_prior_kl: th.Tensor | None = None
@@ -654,6 +697,7 @@ class V3Policy(ShopHeadPolicy):
                         raw_logits, obs, legal, ent_mask,
                         float(getattr(self, "_jm_prior", 0.0)),
                         float(getattr(self, "_hm_prior", 0.0)),
+                        mode=str(getattr(self, "_move_prior_mode", "two_sided")),
                     )
             return values, log_prob, entropy
         finally:

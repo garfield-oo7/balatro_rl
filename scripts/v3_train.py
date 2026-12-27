@@ -103,6 +103,10 @@ class Schedules:
     move_prior_coef: float | None = None
     jm_prior: float | None = None
     hm_prior: float | None = None
+    move_prior_mode: str | None = None
+    move_prior_kind: str = "constant"
+    move_prior_final: float | None = None
+    move_prior_steps: int | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
@@ -122,6 +126,14 @@ class Schedules:
             raise ValueError(f"ent_move={self.ent_move} requires positive ent_coef at step {t}, got {ec}")
         return float(self.ent_move / ec)
 
+    def move_prior_coef_at(self, t: int) -> float:
+        if self.move_prior_coef is None:
+            return 0.0
+        if self.move_prior_kind == "constant":
+            return float(self.move_prior_coef)
+        horizon = self.move_prior_steps if self.move_prior_steps is not None else self.steps
+        return _value(self.move_prior_kind, self.move_prior_coef, self.move_prior_final, t, horizon)
+
     def config(self) -> dict:
         d = asdict(self)
         if self.ent_steps is None:
@@ -136,6 +148,14 @@ class Schedules:
             d.pop("move_prior_coef", None)
             d.pop("jm_prior", None)
             d.pop("hm_prior", None)
+        if self.move_prior_mode is None:
+            d.pop("move_prior_mode", None)
+        if self.move_prior_kind == "constant":
+            d.pop("move_prior_kind", None)
+        if self.move_prior_final is None:
+            d.pop("move_prior_final", None)
+        if self.move_prior_steps is None:
+            d.pop("move_prior_steps", None)
         return d
 
 
@@ -147,11 +167,22 @@ def schedules_of(args) -> Schedules:
     mp_coef = None if raw_mp is None or float(raw_mp) == 0.0 else float(raw_mp)
     jm_p = None
     hm_p = None
+    mp_mode = None
+    mp_kind = "constant"
+    mp_final = None
+    mp_steps = None
     if mp_coef is not None:
         jm_on = bool(getattr(args, "joker_moves", False))
         hm_on = bool(getattr(args, "hand_moves", False))
         jm_p = float(getattr(args, "jm_prior", 0.010 if jm_on else 0.0))
         hm_p = float(getattr(args, "hm_prior", 0.005 if hm_on else 0.0))
+        if hasattr(args, "move_prior_mode"):
+            mp_mode = str(args.move_prior_mode)
+        mp_kind = str(getattr(args, "move_prior_schedule", "constant"))
+        if hasattr(args, "move_prior_final"):
+            mp_final = float(args.move_prior_final)
+        if hasattr(args, "move_prior_schedule_steps"):
+            mp_steps = int(args.move_prior_schedule_steps)
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
@@ -161,7 +192,11 @@ def schedules_of(args) -> Schedules:
                      ent_move=None if raw_em is None else float(raw_em),
                      move_prior_coef=mp_coef,
                      jm_prior=jm_p,
-                     hm_prior=hm_p)
+                     hm_prior=hm_p,
+                     move_prior_mode=mp_mode,
+                     move_prior_kind=mp_kind,
+                     move_prior_final=mp_final,
+                     move_prior_steps=mp_steps)
 
 
 def apply_schedules(model, s: Schedules) -> None:
@@ -173,7 +208,8 @@ def apply_schedules(model, s: Schedules) -> None:
     if hasattr(model.policy, "_jm_ent_move_scale") or s.ent_move is not None:
         model.policy._jm_ent_move_scale = s.jm_move_scale_at(model.num_timesteps)
     if hasattr(model.policy, "_move_prior_coef") or s.move_prior_coef is not None:
-        model.policy._move_prior_coef = 0.0 if s.move_prior_coef is None else float(s.move_prior_coef)
+        model.policy._move_prior_coef = s.move_prior_coef_at(model.num_timesteps)
+        model.policy._move_prior_mode = s.move_prior_mode or "two_sided"
         model.policy._jm_prior = 0.0 if s.jm_prior is None else float(s.jm_prior)
         model.policy._hm_prior = 0.0 if s.hm_prior is None else float(s.hm_prior)
 
@@ -674,6 +710,9 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                     v = float(p_joker_move[jr].mean().item())
                     if math.isfinite(v):
                         out["diag/p_jm_repeat"] = v
+            if has_jmv_legal.any():
+                out["diag/jm_p50_frac"] = float((p_joker_move[has_jmv_legal] >= 0.50).float().mean().item())
+                out["diag/jm_p90_frac"] = float((p_joker_move[has_jmv_legal] >= 0.90).float().mean().item())
         if getattr(policy, "hand_moves", False):
             hsel = has_hmv_legal & (g[:, G_PHASE_HAND] > 0.5)
             if hsel.any():

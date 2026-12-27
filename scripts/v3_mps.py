@@ -2748,6 +2748,7 @@ class V3MPSHybridTrainer:
         move_prior_coef: float = 0.0,
         jm_prior: float = 0.0,
         hm_prior: float = 0.0,
+        move_prior_mode: str = "two_sided",
         _pad_nh: int | None = None,
         _pad_ns: int | None = None,
     ) -> dict[str, Any]:
@@ -2764,6 +2765,7 @@ class V3MPSHybridTrainer:
                 move_prior_coef=move_prior_coef,
                 jm_prior=jm_prior,
                 hm_prior=hm_prior,
+                move_prior_mode=move_prior_mode,
                 vf_coef=vf_coef,
                 max_grad_norm=max_grad_norm,
                 normalize_advantage=normalize_advantage,

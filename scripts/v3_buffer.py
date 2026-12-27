@@ -1553,6 +1553,7 @@ class V3MaskablePPO(MaskablePPO):
                         buf.generator_ready = True
                     bs = self.batch_size or (buf.buffer_size * buf.n_envs)
                     prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
+                    prior_mode = str(getattr(self.policy, "_move_prior_mode", "two_sided"))
                     res = tr.train_epochs(
                         buf,
                         batch_size=bs,
@@ -1564,6 +1565,7 @@ class V3MaskablePPO(MaskablePPO):
                         move_prior_coef=prior_coef,
                         jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
                         hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
+                        move_prior_mode=prior_mode,
                         vf_coef=self.vf_coef,
                         max_grad_norm=self.max_grad_norm,
                         normalize_advantage=self.normalize_advantage,
@@ -1575,6 +1577,7 @@ class V3MaskablePPO(MaskablePPO):
                     self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
                     if prior_coef > 0.0 and res.get("prior_kls"):
                         self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
+                        self.logger.record("train/move_prior_coef", prior_coef)
                     self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
                     self.logger.record("train/value_loss", np.mean(res["value_losses"]))
                     self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
@@ -1705,6 +1708,7 @@ class V3MaskablePPO(MaskablePPO):
         self.logger.record("train/entropy_loss", np.mean(entropy_losses))
         if prior_kls:
             self.logger.record("train/move_prior_kl", np.mean(prior_kls))
+            self.logger.record("train/move_prior_coef", prior_coef)
         self.logger.record("train/policy_gradient_loss", np.mean(pg_losses))
         self.logger.record("train/value_loss", np.mean(value_losses))
         self.logger.record("train/approx_kl", np.mean(approx_kl_divs))

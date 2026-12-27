@@ -2429,6 +2429,20 @@ kernel void adv_norm_stats(
 // joker_moves entropy bonus: H_eff = (1 - p_M) * H_real(q) = H_full - H_2(p_M), where p_M is the probability of the
 // legal move actions and q the policy renormalised over legal real (committing) actions. Move sub-steps get 0.
 // The (1 - p_M) weight makes the bonus shrink as the policy moves more, so fidgeting cannot farm it.
+inline float safe_softplus_f(float x) {
+    return (x > 0.0f) ? (x + log(1.0f + exp(-x))) : log(1.0f + exp(x));
+}
+
+inline float safe_sigmoid_f(float x) {
+    if (x >= 0.0f) {
+        float e = exp(-x);
+        return 1.0f / (1.0f + e);
+    } else {
+        float e = exp(x);
+        return e / (1.0f + e);
+    }
+}
+
 inline void write_logits_grad(
     thread const float* p_v, thread const float* lsm_v, thread const uchar* mks, thread const uchar* mke,
     device const float* mn, device const float* elg, device const uchar* mk,
@@ -2441,7 +2455,7 @@ inline void write_logits_grad(
     float H_real, float max_r, float log_sum_r, float jm_move_scale,
     float g_lp, float g_ent_eff, bool jm_w,
     int hm_ent_a, int jm_ent_a, int hm_anc_a, int jm_anc_a,
-    float g_prior, float pi0_j, float pi0_h,
+    float g_prior, float pi0_j, float pi0_h, int move_prior_mode, float d_prior_j, float d_prior_h,
     int act, int hrow, uchar is_sub, uchar is_shop, uint b, uint tid, uint lane, uint sid)
 {
     // Entropy gradients, with p and lsm = log p over the legal actions and H_out = H_eff (when jm_w) or H_full.
@@ -2478,12 +2492,10 @@ inline void write_logits_grad(
     if (g_prior != 0.0f && !is_sub) {
         float unanc_delta = 0.0f;
         if (jm_ent_a >= 0 && jm_anc_a < 0 && mk[jm_ent_a]) {
-            float p_j = exp((elg[jm_ent_a] - max_v) - log_sum);
-            unanc_delta += (p_j - pi0_j);
+            unanc_delta += (move_prior_mode == 1) ? d_prior_j : (exp((elg[jm_ent_a] - max_v) - log_sum) - pi0_j);
         }
         if (hm_ent_a >= 0 && hm_anc_a < 0 && hm_ent_a != jm_ent_a && mk[hm_ent_a]) {
-            float p_h = exp((elg[hm_ent_a] - max_v) - log_sum);
-            unanc_delta += (p_h - pi0_h);
+            unanc_delta += (move_prior_mode == 1) ? d_prior_h : (exp((elg[hm_ent_a] - max_v) - log_sum) - pi0_h);
         }
         g_prior_unanc_q = -g_prior * unanc_delta;
     }
@@ -2599,8 +2611,8 @@ inline void write_logits_grad(
                 gl = g_lp * d_lp;
                 if (jm_w && g_mv != 0.0f) gl += g_mv * (-p * H_out);
                 if (g_prior != 0.0f) {
-                    if (a == jm_ent_a) gl += g_prior * (p - pi0_j);
-                    else if (a == hm_ent_a) gl += g_prior * (p - pi0_h);
+                    if (a == jm_ent_a) gl += g_prior * ((move_prior_mode == 1) ? d_prior_j : (p - pi0_j));
+                    else if (a == hm_ent_a) gl += g_prior * ((move_prior_mode == 1) ? d_prior_h : (p - pi0_h));
                 }
             }
             g_z_move[r] = gl;
@@ -2662,8 +2674,8 @@ inline void write_logits_grad(
                 gl = g_lp * d_lp;
                 if (jm_w && g_mv != 0.0f) gl += g_mv * (-p * H_out);
                 if (g_prior != 0.0f) {
-                    if (a == jm_ent_a) gl += g_prior * (p - pi0_j);
-                    else if (a == hm_ent_a) gl += g_prior * (p - pi0_h);
+                    if (a == jm_ent_a) gl += g_prior * ((move_prior_mode == 1) ? d_prior_j : (p - pi0_j));
+                    else if (a == hm_ent_a) gl += g_prior * ((move_prior_mode == 1) ? d_prior_h : (p - pi0_h));
                 }
             }
             g_z_move[r] = gl;
@@ -2683,6 +2695,7 @@ struct LogitsPpoParams {
     float move_prior_coef;
     float jm_prior;
     float hm_prior;
+    int   move_prior_mode;
 };
 
 template <bool fused>
@@ -2700,7 +2713,7 @@ inline void logits_ppo(
     device float* g_base_lg, device float* g_slot_out, device float* g_z_shop,
     device float* g_z_move, device float* part_gmw,
     int B, float clip_rng, float g_ent_val, float jm_move_scale, int has_hmove_anchor, int has_jmove_anchor,
-    float move_prior_coef, float jm_prior, float hm_prior,
+    float move_prior_coef, float jm_prior, float hm_prior, int move_prior_mode,
     uint b, uint tid, uint lane, uint sid,
     threadgroup float& tg_act_val, threadgroup float* tg_max, threadgroup float* tg_sum,
     threadgroup float* tg_ent, threadgroup float* tg_mp, threadgroup float& tg_glp,
@@ -3032,20 +3045,62 @@ inline void logits_ppo(
     float pi0_j = (jm_w && leg_jm && !(mv_rep_f & 1)) ? jm_prior : 0.0f;
     float pi0_h = (jm_w && leg_hm && !(mv_rep_f & 2)) ? hm_prior : 0.0f;
     float g_prior = (jm_w && move_prior_coef > 0.0f && (leg_jm || leg_hm)) ? (move_prior_coef / (float)B) : 0.0f;
+    float d_prior_j = 0.0f, d_prior_h = 0.0f;
+    if (jm_w && move_prior_coef > 0.0f && move_prior_mode == 1) {
+        float lse_r = max_r + log_sum_r;
+        if (leg_jm && jm_prior > 0.0f) {
+            float dj = elg[jm_ent_a] - lse_r;
+            if (mv_rep_f & 1) {
+                d_prior_j = safe_sigmoid_f(dj);
+            } else if (dj < log(jm_prior / (1.0f - jm_prior))) {
+                d_prior_j = safe_sigmoid_f(dj) - jm_prior;
+            }
+        }
+        if (leg_hm && hm_prior > 0.0f) {
+            float dh = elg[hm_ent_a] - lse_r;
+            if (mv_rep_f & 2) {
+                d_prior_h = safe_sigmoid_f(dh);
+            } else if (dh < log(hm_prior / (1.0f - hm_prior))) {
+                d_prior_h = safe_sigmoid_f(dh) - hm_prior;
+            }
+        }
+    }
 
     if (tid == 0) {
         float kl_prior = 0.0f;
         if (jm_w && move_prior_coef > 0.0f && (leg_jm || leg_hm)) {
-            float pi0_r = 1.0f - pi0_j - pi0_h;
-            float lse_leg = max_v + log_sum;
-            float log_r = (max_r + log_sum_r) - lse_leg;
-            float log_pj = (pi0_j > 0.0f) ? ((elg[jm_ent_a] - max_v) - log_sum) : 0.0f;
-            float log_ph = (pi0_h > 0.0f) ? ((elg[hm_ent_a] - max_v) - log_sum) : 0.0f;
-            float h_pi0 = -(pi0_r * log(pi0_r)
-                          + ((pi0_j > 0.0f) ? pi0_j * log(pi0_j) : 0.0f)
-                          + ((pi0_h > 0.0f) ? pi0_h * log(pi0_h) : 0.0f));
-            float ce = -(pi0_r * log_r + pi0_j * log_pj + pi0_h * log_ph);
-            kl_prior = ce - h_pi0;
+            if (move_prior_mode == 1) {
+                float lse_r = max_r + log_sum_r;
+                if (leg_jm && jm_prior > 0.0f) {
+                    float dj = elg[jm_ent_a] - lse_r;
+                    if (mv_rep_f & 1) {
+                        kl_prior += safe_softplus_f(dj);
+                    } else if (dj < log(jm_prior / (1.0f - jm_prior))) {
+                        float h_j = -(jm_prior * log(jm_prior) + (1.0f - jm_prior) * log(1.0f - jm_prior));
+                        kl_prior += jm_prior * safe_softplus_f(-dj) + (1.0f - jm_prior) * safe_softplus_f(dj) - h_j;
+                    }
+                }
+                if (leg_hm && hm_prior > 0.0f) {
+                    float dh = elg[hm_ent_a] - lse_r;
+                    if (mv_rep_f & 2) {
+                        kl_prior += safe_softplus_f(dh);
+                    } else if (dh < log(hm_prior / (1.0f - hm_prior))) {
+                        float h_h = -(hm_prior * log(hm_prior) + (1.0f - hm_prior) * log(1.0f - hm_prior));
+                        kl_prior += hm_prior * safe_softplus_f(-dh) + (1.0f - hm_prior) * safe_softplus_f(dh) - h_h;
+                    }
+                }
+            } else {
+                float pi0_r = 1.0f - pi0_j - pi0_h;
+                float lse_leg = max_v + log_sum;
+                float log_r = (max_r + log_sum_r) - lse_leg;
+                float log_pj = (pi0_j > 0.0f) ? ((elg[jm_ent_a] - max_v) - log_sum) : 0.0f;
+                float log_ph = (pi0_h > 0.0f) ? ((elg[hm_ent_a] - max_v) - log_sum) : 0.0f;
+                float h_pi0 = -(pi0_r * log(pi0_r)
+                              + ((pi0_j > 0.0f) ? pi0_j * log(pi0_j) : 0.0f)
+                              + ((pi0_h > 0.0f) ? pi0_h * log(pi0_h) : 0.0f));
+                float ce = -(pi0_r * log_r + pi0_j * log_pj + pi0_h * log_ph);
+                kl_prior = ce - h_pi0;
+            }
         }
         if (move_prior_coef > 0.0f) prior_kl_rows[b] = kl_prior;
         float lp = (tg_act_val - max_v) - log_sum;
@@ -3087,6 +3142,7 @@ inline void logits_ppo(
                       gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
                       max_v, log_sum, H_out, sum_p, log_s, s_r, H_real, max_r, log_sum_r, jm_move_scale,
                       g_lp, g_ent_eff, jm_w, hm_ent_a, jm_ent_a, hm_anc_a, jm_anc_a, g_prior, pi0_j, pi0_h,
+                      move_prior_mode, d_prior_j, d_prior_h,
                       act, hrow, is_sub, is_shop, b, tid, lane, sid);
 }
 
@@ -3133,7 +3189,7 @@ kernel void fused_logits_cat_ppo_fwd(
                      olp_all, adv_all, adv_stat, eff_lg, mb_rows,
                      out_lse, out_ent, out_glp, nullptr, nullptr, nullptr, nullptr, nullptr,
                      prm.B, prm.clip_rng, 0.0f, prm.jm_move_scale, prm.has_hmove_anchor, prm.has_jmove_anchor,
-                     prm.move_prior_coef, prm.jm_prior, prm.hm_prior, b, tid, lane, sid,
+                     prm.move_prior_coef, prm.jm_prior, prm.hm_prior, prm.move_prior_mode, b, tid, lane, sid,
                      tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
 }
 
@@ -3594,7 +3650,7 @@ kernel void fused_logits_cat_ppo_fwd_bwd(
                      olp_all, adv_all, adv_stat, eff_lg, mb_rows,
                      nullptr, nullptr, nullptr, g_base_lg, g_slot_out, g_z_shop, g_z_move, part_gmw,
                      prm.B, prm.clip_rng, prm.g_ent_val, prm.jm_move_scale, prm.has_hmove_anchor, prm.has_jmove_anchor,
-                     prm.move_prior_coef, prm.jm_prior, prm.hm_prior, b, tid, lane, sid,
+                     prm.move_prior_coef, prm.jm_prior, prm.hm_prior, prm.move_prior_mode, b, tid, lane, sid,
                      tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_mva);
 }
 
@@ -4037,10 +4093,31 @@ kernel void fused_logits_cat_ppo_bwd(
     float pi0_j = (jm_w && leg_jm && !(mv_rep_f & 1)) ? prm.jm_prior : 0.0f;
     float pi0_h = (jm_w && leg_hm && !(mv_rep_f & 2)) ? prm.hm_prior : 0.0f;
     float g_prior = (jm_w && prm.move_prior_coef > 0.0f && (leg_jm || leg_hm)) ? (prm.move_prior_coef / (float)prm.B) : 0.0f;
+    float d_prior_j = 0.0f, d_prior_h = 0.0f;
+    if (jm_w && prm.move_prior_coef > 0.0f && prm.move_prior_mode == 1) {
+        float lse_r = max_r + log_sum_r;
+        if (leg_jm && prm.jm_prior > 0.0f) {
+            float dj = elg[jm_ent_a] - lse_r;
+            if (mv_rep_f & 1) {
+                d_prior_j = safe_sigmoid_f(dj);
+            } else if (dj < log(prm.jm_prior / (1.0f - prm.jm_prior))) {
+                d_prior_j = safe_sigmoid_f(dj) - prm.jm_prior;
+            }
+        }
+        if (leg_hm && prm.hm_prior > 0.0f) {
+            float dh = elg[hm_ent_a] - lse_r;
+            if (mv_rep_f & 2) {
+                d_prior_h = safe_sigmoid_f(dh);
+            } else if (dh < log(prm.hm_prior / (1.0f - prm.hm_prior))) {
+                d_prior_h = safe_sigmoid_f(dh) - prm.hm_prior;
+            }
+        }
+    }
     write_logits_grad(p_v, lsm_v, mks, mke, mn, elg, mk, sh_offs, sh_a, mv_offs, mv_a,
                       gblg, gso, g_z_shop, g_z_move, part_gmw, tg_mw, tg_mva, mv_cnt,
                       max_v, log_sum, H, sum_mp, log_s, s_r, H_real, max_r, log_sum_r, prm.jm_move_scale,
                       g_lp, g_ent_eff, jm_w, hm_ent_a, jm_ent_a, hm_anc_a, jm_anc_a, g_prior, pi0_j, pi0_h,
+                      prm.move_prior_mode, d_prior_j, d_prior_h,
                       act, hrow, is_sub, is_shop, b, tid, lane, sid);
 }
 
@@ -7116,7 +7193,7 @@ struct MetalTrainerEngine {
     int run_minibatches(
         const int32_t* all_bi, int n_mb, int B,
         float clip_range, int use_clip_vf, float clip_range_vf, float ent_coef, float jm_move_scale, float vf_coef,
-        float move_prior_coef, float jm_prior, float hm_prior,
+        float move_prior_coef, float jm_prior, float hm_prior, int move_prior_mode,
         float max_grad_norm, int normalize_advantage, int check_kl_flag, float target_kl,
         MinibatchResult* out_results)
     {
@@ -7908,8 +7985,8 @@ struct MetalTrainerEngine {
                             [enc setBuffer:b_glp offset:0 atIndex:19];
                             [enc setBuffer:b_mb_rows offset:0 atIndex:20];
                             if (unified_lg) {
-                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; };
-                                HostLogitsPpoParams lprm = {B, clip_range, 0.0f, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior};
+                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; int move_prior_mode; };
+                                HostLogitsPpoParams lprm = {B, clip_range, 0.0f, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior, move_prior_mode};
                                 id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
                                 id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
                                 id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
@@ -7933,8 +8010,8 @@ struct MetalTrainerEngine {
                             [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:20];
                             [enc setBuffer:b_part_gmw offset:0 atIndex:21];
                             if (unified_lg) {
-                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; };
-                                HostLogitsPpoParams lprm = {B, clip_range, g_ent_val, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior};
+                                struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; int move_prior_mode; };
+                                HostLogitsPpoParams lprm = {B, clip_range, g_ent_val, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior, move_prior_mode};
                                 id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
                                 id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
                                 id<MTLBuffer> z_mv_b    = has_any_move_rows ? (has_hmove_head ? b_z_move_comb : b_z_move) : b_dummy;
@@ -7997,8 +8074,8 @@ struct MetalTrainerEngine {
                             [enc setBuffer:(has_hand ? b_g_slot_out : b_dummy) offset:0 atIndex:13];
                             [enc setBuffer:(has_shop_rows ? b_g_z_shop : b_dummy) offset:0 atIndex:14];
                             [enc setBuffer:b_part_gmw offset:0 atIndex:15];
-                            struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; };
-                            HostLogitsPpoParams lprm = {B, clip_range, g_ent_val, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior};
+                            struct HostLogitsPpoParams { int B; float clip_rng; float g_ent_val; float jm_move_scale; int has_hmove_anchor; int has_jmove_anchor; float move_prior_coef; float jm_prior; float hm_prior; int move_prior_mode; };
+                            HostLogitsPpoParams lprm = {B, clip_range, g_ent_val, jm_move_scale, has_hmove_anchor, has_jmove_anchor, move_prior_coef, jm_prior, hm_prior, move_prior_mode};
                             [enc setBytes:&lprm length:sizeof(lprm) atIndex:16];
                             id<MTLBuffer> mv_offs_b = has_hmove_head ? mp.comb_mv_offs : mp.mv_offs;
                             id<MTLBuffer> mv_a_b    = has_any_move_rows ? (has_hmove_head ? mp.comb_mv_a : mp.mv_a) : b_dummy;
@@ -8867,13 +8944,13 @@ void metal_trainer_prep_minibatches(void* handle, const int32_t* all_bi, int n_m
 int metal_trainer_run_minibatches(
     void* handle, const int32_t* all_bi, int n_mb, int B,
     float clip_range, int use_clip_vf, float clip_range_vf, float ent_coef, float jm_move_scale, float vf_coef,
-    float move_prior_coef, float jm_prior, float hm_prior,
+    float move_prior_coef, float jm_prior, float hm_prior, int move_prior_mode,
     float max_grad_norm, int normalize_advantage, int check_kl_flag, float target_kl,
     MinibatchResult* out_results)
 {
     return ((MetalTrainerEngine*)handle)->run_minibatches(
         all_bi, n_mb, B, clip_range, use_clip_vf, clip_range_vf, ent_coef, jm_move_scale, vf_coef,
-        move_prior_coef, jm_prior, hm_prior,
+        move_prior_coef, jm_prior, hm_prior, move_prior_mode,
         max_grad_norm, normalize_advantage, check_kl_flag, target_kl, out_results);
 }
 
