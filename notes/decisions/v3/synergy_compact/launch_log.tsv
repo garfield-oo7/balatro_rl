@@ -1,0 +1,4 @@
+timestamp_utc	run_name	seed	git_commit	module_sha256	ac_power	free_disk	steps_budget
+2026-12-27T15:31:43Z	v3_synergy_compact_s1	1	56ba957dea8fba2de8b5c221c1cb214c14f9d866	e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	186Gi	200000000
+2026-12-27T15:31:43Z	v3_synergy_compact_s2	2	56ba957dea8fba2de8b5c221c1cb214c14f9d866	e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	186Gi	200000000
+2026-12-27T15:31:43Z	v3_synergy_compact_s3	3	56ba957dea8fba2de8b5c221c1cb214c14f9d866	e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592	Now drawing from 'AC Power'  -InternalBattery-0 (id=23461987)	90%; AC attached; not charging present: true 	186Gi	200000000

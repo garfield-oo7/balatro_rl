@@ -111,15 +111,16 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
             failures.append(f"SHA mismatch for {cname}: pin={msha_pin} disk={msha_disk} ledger={ledger_sha}")
 
     # 4. Raw results.json per-copy checks (deals, forced_exits, overflows, lost_blind_extra)
-    by_copy: dict[str, list[dict]] = {}
-    for g in data["results"]:
-        by_copy.setdefault(g["agent"], []).append(g)
+    by_copy: dict[str, dict] = {r["agent"]: r for r in data["results"]}
 
     want_deals = list(range(1100000, 1101000))
     copies_sum = summary.get("copies") or {}
     for cname in sorted(expected_copies):
-        games = by_copy.get(cname, [])
-        seeds = sorted(int(g["game_end"]["seed"]) for g in games if g.get("game_end"))
+        rec_copy = by_copy.get(cname) or {}
+        game_ends = rec_copy.get("game_end") or []
+        rows = rec_copy.get("rows") or []
+        blinds = rec_copy.get("blinds") or []
+        seeds = sorted(int(g["seed"]) for g in game_ends)
         if seeds != want_deals:
             failures.append(f"{cname}: deals count={len(seeds)} mismatch against 1100000..1100999")
         cs = copies_sum.get(cname) or {}
@@ -135,17 +136,21 @@ def run_gate(panel_dir: Path, run_prefix: str, write_valid: bool, is_final: bool
         sc_mis = int((cs.get("joker_order") or {}).get("selfcheck_mismatch", -1))
         lbe_vals = [
             b["end_step"] - b["entry_step"] - b["hands_played"] - b["discards_used"]
-            for g in games for b in g.get("blinds", []) if b.get("outcome") == "lost"
+            for b in blinds if b.get("outcome") == "lost"
         ]
         lbe = (sum(lbe_vals) / len(lbe_vals)) if lbe_vals else 0.0
         rec(
-            f"copy[{cname}] games={len(games)} win={cs.get('win_rate', 0)*100:.2f}% "
+            f"copy[{cname}] games={len(game_ends)} win={cs.get('win_rate', 0)*100:.2f}% "
             f"forced_exits={forced} trunc={trunc} dead={dead} masked={masked} ao1={ao1} "
             f"jm_ref_overflow={jm_ov} hm_ref_overflow={hm_ov} selfcheck_mismatch={sc_mis} "
             f"jm_cap={jm_cap} hm_cap={hm_cap} lost_blind_extra={lbe:.4f}"
         )
         if forced != 0:
-            bad_deals = [g["game_end"]["seed"] for g in games if g.get("game_end", {}).get("forced_exit")]
+            mech_list = rec_copy.get("mech") or []
+            bad_deals = [
+                rows[i].get("seed") if i < len(rows) else m.get("seed")
+                for i, m in enumerate(mech_list) if m.get("forced_exits")
+            ]
             failures.append(f"{cname}: forced_exits={forced} > 0 (deals={bad_deals[:10]})")
         for k, v in (("trunc", trunc), ("dead", dead), ("masked", masked), ("ao1", ao1),
                      ("jm_ref_overflow", jm_ov), ("hm_ref_overflow", hm_ov), ("selfcheck_mismatch", sc_mis)):
