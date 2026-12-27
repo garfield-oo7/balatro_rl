@@ -357,6 +357,10 @@ struct ActorWeights {
     float        hmove_out_b;
     int          hmove_anchor;
     int          jmove_anchor;
+    int          slot_center;
+    int          has_move_phase_bias;
+    float        move_phase_b[4];
+    float        hmove_phase_b[4];
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -1345,6 +1349,7 @@ static int rollout_forward_amx_chunk(
             alignas(64) float cp_b[8 * MAX_HEAD_W];
             alignas(64) float dp_lp[10 * MAX_HEAD_W];
             alignas(64) float pm_half[218 * 16]; // padded to 16 floats for fast aligned NEON load/store
+            alignas(64) float slot_buf[N_SLOTS]; // used only when W->slot_center != 0
         };
         static thread_local std::unique_ptr<HandPrep[]> prep_cache(new HandPrep[MAX_CHUNK]);
         HandPrep* preps = prep_cache.get();
@@ -1496,7 +1501,9 @@ static int rollout_forward_amx_chunk(
             const float* w_menu = W->s_w_pm_menu_T + 15 * hw; // (5, hw)
             const float* w2 = W->s_w2;
             const float sb2 = W->s_b2;
+            const bool sc_on = (W->slot_center != 0);
             float* lg = out_logits + (size_t)b * A_DIM;
+            float* dst_slot = sc_on ? preps[hi].slot_buf : lg;
             const bool w_menu_nf = (W->w_menu_nonfinite != 0);
 
             if (W->slot_act == 1 || W->slot_act == 2 || W->slot_act == 3 || (W->slot_act == 0 && W->fast_tanh) ||
@@ -1572,10 +1579,12 @@ static int rollout_forward_amx_chunk(
                     for (int k = 0; k < len; ++k) {
                         const int s = s0 + k;
                         const float* br = base_buf + (size_t)k * (size_t)hw;
-                        lg[s] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * (size_t)hw, s);
+                        float sv = eval_fused(br, hp.dp_lp + (size_t)bidx_l[s] * (size_t)hw, s);
+                        if (sc_on) dst_slot[s] = sv; else lg[s] += sv;
                         if (both) {
                             const int sd = s + half;
-                            lg[sd] += eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * (size_t)hw, sd);
+                            float svd = eval_fused(br, hp.dp_lp + (size_t)bidx_l[sd] * (size_t)hw, sd);
+                            if (sc_on) dst_slot[sd] = svd; else lg[sd] += svd;
                         }
                     }
                 };
@@ -1669,7 +1678,8 @@ static int rollout_forward_amx_chunk(
                     else vvtanhf(h_strip, h_strip, &n_el);
                     for (int i = 0; i < sl; ++i) {
                         const int slot_idx = s0 + st + i + slot_offset;
-                        lg[slot_idx] += neon_dot_w(h_strip + (size_t)i * (size_t)hw, w2, hw) + sb2;
+                        float sv = neon_dot_w(h_strip + (size_t)i * (size_t)hw, w2, hw) + sb2;
+                        if (sc_on) dst_slot[slot_idx] = sv; else lg[slot_idx] += sv;
                     }
                 }
             };
@@ -1678,6 +1688,17 @@ static int rollout_forward_amx_chunk(
         };
 
         // A-AMX5: Zero pool3 barrier! Only split a solo hand (n_hand==1 && n_shop==0) when parallel.
+        auto apply_centered_slot = [&](int hi) {
+            if (W->slot_center == 0) return;
+            const HandPrep& hp = preps[hi];
+            const int nv = hp.n_valid;
+            if (nv <= 0) return;
+            double acc = 0.0;
+            for (int s = 0; s < nv; ++s) acc += (double)hp.slot_buf[s];
+            const float mean = (float)(acc / (double)nv);
+            float* lg = out_logits + (size_t)hp.b * A_DIM;
+            for (int s = 0; s < nv; ++s) lg[s] += hp.slot_buf[s] - mean;
+        };
         if (n_hand == 1 && n_shop == 0 && use_gcd && global_amx_pool().threads() > 1) {
             prep_hand(0);
             int half = preps[0].half;
@@ -1690,12 +1711,14 @@ static int rollout_forward_amx_chunk(
             } else {
                 run_slot_chunk(0, 0, half);
             }
+            apply_centered_slot(0);
         } else {
             // Merged single pool_for across all hands (prep + slot) and all shops!
             pool_for(n_hand + n_shop, use_gcd, [&](int ti) {
                 if (ti < n_hand) {
                     prep_hand(ti);
                     run_slot_chunk(ti, 0, preps[ti].half);
+                    apply_centered_slot(ti);
                 } else {
                     shop_head_env(env_order[ti - n_hand], true);
                 }
@@ -1799,8 +1822,20 @@ static int rollout_forward_amx_chunk(
             vvtanhf(h2_m, h2_m, &nhw);
             cblas_sgemv(CblasRowMajor, CblasNoTrans, nm, hw, 1.0f, h2_m, hw, W->move_out_w, 1, 0.0f, z_m, 1);
             const float mob = W->move_out_b;
+            float pb_add = 0.0f;
+            if (W->has_move_phase_bias && !substep_mask[b] && !tarot_sub_mask[b]) {
+                const float* gb = global_obs + (size_t)b * 235;
+                int ph = -1;
+                if (gb[0] > 0.5f) ph = 0;
+                if (gb[1] > 0.5f) ph = 1;
+                if (gb[3] > 0.5f) ph = 2;
+                if (gb[4] > 0.5f) ph = 3;
+                if (ph >= 0) pb_add = W->move_phase_b[ph];
+            }
             for (int r = 0; r < nm; ++r) {
-                lg[act_m[r]] = z_m[r] + mob;
+                float zv = z_m[r] + mob;
+                if (pb_add != 0.0f && act_m[r] == jm_entry_a[b]) zv += pb_add;
+                lg[act_m[r]] = zv;
             }
         }
     }
@@ -1871,8 +1906,20 @@ static int rollout_forward_amx_chunk(
             vvtanhf(h2_hm, h2_hm, &nhw);
             cblas_sgemv(CblasRowMajor, CblasNoTrans, nhm, hw, 1.0f, h2_hm, hw, W->hmove_out_w, 1, 0.0f, z_hm, 1);
             const float hmob = W->hmove_out_b;
+            float hpb_add = 0.0f;
+            if (W->has_move_phase_bias && !substep_mask[b] && !tarot_sub_mask[b]) {
+                const float* gb = global_obs + (size_t)b * 235;
+                int ph = -1;
+                if (gb[0] > 0.5f) ph = 0;
+                if (gb[1] > 0.5f) ph = 1;
+                if (gb[3] > 0.5f) ph = 2;
+                if (gb[4] > 0.5f) ph = 3;
+                if (ph >= 0) hpb_add = W->hmove_phase_b[ph];
+            }
             for (int r = 0; r < nhm; ++r) {
-                lg[act_hm[r]] = z_hm[r] + hmob;
+                float zv = z_hm[r] + hmob;
+                if (hpb_add != 0.0f && act_hm[r] == hm_entry_a[b]) zv += hpb_add;
+                lg[act_hm[r]] = zv;
             }
         }
     }

@@ -1375,10 +1375,21 @@ def test_native_metal_delayed_reader_barrier_race_and_poisoned_padding():
         out_ent = th.empty((B,), dtype=th.float32, device="mps")
         out_glp = th.empty((B,), dtype=th.float32, device="mps")
         mb_rows = th.empty((B, 4), dtype=th.float32, device="mps")
+        import struct as _st
+        prm_bytes = _st.pack("<ifffiifff", B, 0.2, 0.0, 1.0, 0, 0, 0.0, 0.0, 0.0)
+        prm_buf = th.frombuffer(bytearray(prm_bytes), dtype=th.uint8).to("mps")
+        sub_all = th.zeros((B,), dtype=th.uint8, device="mps")
+        mv_offs = th.zeros((B + 1,), dtype=th.int32, device="mps")
+        mv_a = th.zeros((1,), dtype=th.int32, device="mps")
+        z_move = th.zeros((1,), dtype=th.float32, device="mps")
+        mv_meta_all = th.full((B, 3), -1, dtype=th.int32, device="mps")
+        mv_meta_all[:, 2] = 0
+        prior_kl_rows = th.zeros((B,), dtype=th.float32, device="mps")
         dlib.fused_logits_cat_ppo_fwd(
             base_lg, act_b, menu_all, menu_w, slot_out, hand_row, shop_all, sh_offs, sh_a, z_shop,
             masks_all, bi, act_all, olp_all, adv_all, adv_stat, eff_lg, out_lse, out_ent, out_glp, mb_rows,
-            B, 0.2, threads=(B * 256, 1, 1), group_size=(256, 1, 1),
+            prm_buf, sub_all, mv_offs, mv_a, z_move, mv_meta_all, prior_kl_rows,
+            threads=(B * 256, 1, 1), group_size=(256, 1, 1),
         )
         th.mps.synchronize()
         # With old_lp == lp -> ratio == 1.0, approx_kl == 0.0, pg_loss == -1.0

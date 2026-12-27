@@ -2218,7 +2218,11 @@ class FastCPURolloutActor:
                 self.vvtanhf(h.data_ptr(), h.data_ptr(), ctypes.byref(cnt))
             else:
                 h.tanh_()
-            term = F.linear(h, self.w2, self.b2).squeeze(-1) * self.valid_mask_t[lay_i]
+            m_valid = self.valid_mask_t[lay_i]
+            term = F.linear(h, self.w2, self.b2).squeeze(-1) * m_valid
+            if getattr(pol, "slot_center", False):
+                cnt = m_valid.sum(dim=-1, keepdim=True).clamp(min=1.0)
+                term = (term - term.sum(dim=-1, keepdim=True) / cnt) * m_valid
             if head_only:
                 logits[idx] += term
             else:
@@ -2243,17 +2247,20 @@ class FastCPURolloutActor:
                 xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
                 hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
                 zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
+                zm = pol._add_move_phase_bias(zm, obs, bm, base67[:, 0] > 0.5, is_hand=False)
                 logits = logits.index_put((bm, am), zm)
         if getattr(pol, "hand_moves", False):
             bh, ah, xh = v3_policy.hmove_rows(obs)
             if len(bh) > 0:
                 hh = th.tanh(pol.hmove_row(xh) + pol.hmove_ctx(latent_pi)[bh])
                 zh = pol.hmove_out(th.tanh(pol.hmove_mid(hh))).squeeze(-1)
+                zh = pol._add_move_phase_bias(zh, obs, bh, xh[:, 0] > 0.5, is_hand=True)
                 logits = logits.index_put((bh, ah), zh)
         jm_anc = bool(getattr(pol, "jmove_anchor", False) and getattr(pol, "joker_moves", False))
         hm_anc = bool(getattr(pol, "hmove_anchor", False) and getattr(pol, "hand_moves", False))
         if jm_anc or hm_anc:
-            logits = v3_policy._apply_move_anchors(logits, obs, masks_np, jmove_anchor=jm_anc, hmove_anchor=hm_anc)
+            anc_masks = masks_np[:, : slot_head.N_SLOTS] if head_only else masks_np
+            logits = v3_policy._apply_move_anchors(logits, obs, anc_masks, jmove_anchor=jm_anc, hmove_anchor=hm_anc)
 
         # 6. Single-pass masked log_softmax + PyTorch multinomial sample (preserves exact PyTorch RNG!).
         #    Use finfo(float32).min (matching SB3 MaskableCategorical) so even empty-shop -1e8 legal logits
@@ -2729,6 +2736,9 @@ class V3MPSHybridTrainer:
         target_kl: float | None,
         verbose: int = 0,
         jm_move_scale: float = 1.0,
+        move_prior_coef: float = 0.0,
+        jm_prior: float = 0.0,
+        hm_prior: float = 0.0,
         _pad_nh: int | None = None,
         _pad_ns: int | None = None,
     ) -> dict[str, Any]:
@@ -2742,6 +2752,9 @@ class V3MPSHybridTrainer:
                 clip_range_vf=clip_range_vf,
                 ent_coef=ent_coef,
                 jm_move_scale=jm_move_scale,
+                move_prior_coef=move_prior_coef,
+                jm_prior=jm_prior,
+                hm_prior=hm_prior,
                 vf_coef=vf_coef,
                 max_grad_norm=max_grad_norm,
                 normalize_advantage=normalize_advantage,
@@ -2754,8 +2767,8 @@ class V3MPSHybridTrainer:
                     p_m.grad = th.zeros_like(p_m) if presence.get(name, False) else None
             return res
 
-        if jm_move_scale != 1.0:
-            raise NotImplementedError("jm_move_scale != 1.0 requires native Metal trainer without PyTorch module hooks")
+        if jm_move_scale != 1.0 or move_prior_coef != 0.0:
+            raise NotImplementedError("jm_move_scale != 1.0 or move_prior_coef != 0.0 requires native Metal trainer without PyTorch module hooks")
 
         if self._metal_trainer is not None:
             # Caller attached PyTorch hooks to mps_policy: run PyTorch MPS fallback and keep native mirror synced!

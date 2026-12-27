@@ -100,6 +100,9 @@ class Schedules:
     ent_steps: int | None = None
     ent_knots: tuple[tuple[int, float], ...] | None = None
     ent_move: float | None = None
+    move_prior_coef: float | None = None
+    jm_prior: float | None = None
+    hm_prior: float | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
@@ -129,6 +132,10 @@ class Schedules:
             d["ent_knots"] = [[int(s), float(v)] for s, v in self.ent_knots]
         if self.ent_move is None:
             d.pop("ent_move", None)
+        if self.move_prior_coef is None:
+            d.pop("move_prior_coef", None)
+            d.pop("jm_prior", None)
+            d.pop("hm_prior", None)
         return d
 
 
@@ -136,13 +143,25 @@ def schedules_of(args) -> Schedules:
     raw_knots = getattr(args, "ent_knots", None)
     knots = parse_ent_knots(raw_knots) if raw_knots is not None else None
     raw_em = getattr(args, "jm_ent_move", None)
+    raw_mp = getattr(args, "move_prior_coef", None)
+    mp_coef = None if raw_mp is None or float(raw_mp) == 0.0 else float(raw_mp)
+    jm_p = None
+    hm_p = None
+    if mp_coef is not None:
+        jm_on = bool(getattr(args, "joker_moves", False))
+        hm_on = bool(getattr(args, "hand_moves", False))
+        jm_p = float(getattr(args, "jm_prior", 0.010 if jm_on else 0.0))
+        hm_p = float(getattr(args, "hm_prior", 0.005 if hm_on else 0.0))
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
                      steps=getattr(args, "schedule_steps", None),
                      ent_steps=getattr(args, "ent_schedule_steps", None),
                      ent_knots=knots,
-                     ent_move=None if raw_em is None else float(raw_em))
+                     ent_move=None if raw_em is None else float(raw_em),
+                     move_prior_coef=mp_coef,
+                     jm_prior=jm_p,
+                     hm_prior=hm_p)
 
 
 def apply_schedules(model, s: Schedules) -> None:
@@ -153,6 +172,10 @@ def apply_schedules(model, s: Schedules) -> None:
     model.ent_coef = s.ent_at(model.num_timesteps)
     if hasattr(model.policy, "_jm_ent_move_scale") or s.ent_move is not None:
         model.policy._jm_ent_move_scale = s.jm_move_scale_at(model.num_timesteps)
+    if hasattr(model.policy, "_move_prior_coef") or s.move_prior_coef is not None:
+        model.policy._move_prior_coef = 0.0 if s.move_prior_coef is None else float(s.move_prior_coef)
+        model.policy._jm_prior = 0.0 if s.jm_prior is None else float(s.jm_prior)
+        model.policy._hm_prior = 0.0 if s.hm_prior is None else float(s.hm_prior)
 
 
 # --------------------------------------------------------------------------- the --stop-at deadline
@@ -592,7 +615,7 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                 ahm = obs["hmove_refs"][bhm, rhm, 1].round().long()
                 real_mask[bhm, ahm] = False
                 hmv_mask[bhm, ahm] = True
-        h_real, _lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
+        h_real, lse_real = vp._masked_entropy_lse(logits, real_mask)  # noqa: SLF001
         lse_legal = vp._masked_lse(logits, masks)  # noqa: SLF001
         move_mask = masks & ~real_mask
         has_mv_legal = move_mask.any(dim=-1) & real_mask.any(dim=-1) & top
@@ -602,10 +625,12 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
         has_jmv_legal = jmv_legal_mask.any(dim=-1) & real_mask.any(dim=-1) & top
         lse_jmv = vp._masked_lse(logits, jmv_legal_mask)  # noqa: SLF001
         p_joker_move = th.where(has_jmv_legal, th.exp((lse_jmv - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+        jm_logodds = lse_jmv - lse_real
         hmv_legal_mask = masks & hmv_mask
         has_hmv_legal = hmv_legal_mask.any(dim=-1) & real_mask.any(dim=-1) & top
         lse_hmv = vp._masked_lse(logits, hmv_legal_mask)  # noqa: SLF001
         p_hand_move = th.where(has_hmv_legal, th.exp((lse_hmv - lse_legal).clamp(max=0.0)), th.zeros_like(h_real))
+        hm_logodds = lse_hmv - lse_real
 
         g = obs["global"]
         out: dict[str, float] = {}
@@ -621,30 +646,129 @@ def phase_diagnostics(policy, rollout_buffer, max_rows: int = 512) -> dict[str, 
                 val = float(h_real[sel].mean().item())
                 if math.isfinite(val):
                     out[f"diag/h_{name}"] = val
-            if name in ("shop", "hand"):
-                msel = has_mv_legal & pm
-                if msel.any():
-                    mval = float(p_move[msel].mean().item())
-                    if math.isfinite(mval):
-                        out[f"diag/p_move_{name}"] = mval
+            msel = has_mv_legal & pm
+            if msel.any():
+                mval = float(p_move[msel].mean().item())
+                if math.isfinite(mval):
+                    out[f"diag/p_move_{name}"] = mval
         if getattr(policy, "joker_moves", False):
-            jsel = has_jmv_legal & (g[:, G_PHASE_HAND] > 0.5)
-            if jsel.any():
-                jval = float(p_joker_move[jsel].mean().item())
-                if math.isfinite(jval):
-                    out["diag/p_joker_move_hand"] = jval
+            for name, pm in (("shop", g[:, G_PHASE_SHOP] > 0.5), ("blind", g[:, G_PHASE_BLIND] > 0.5), ("hand", g[:, G_PHASE_HAND] > 0.5)):
+                jsel = has_jmv_legal & pm
+                if jsel.any():
+                    jval = float(p_joker_move[jsel].mean().item())
+                    if math.isfinite(jval):
+                        out[f"diag/p_joker_move_{name}"] = jval
+                    if int(jsel.sum().item()) >= 2:
+                        sd_val = float(jm_logodds[jsel].std(unbiased=True).item())
+                        if math.isfinite(sd_val):
+                            out[f"diag/jm_logodds_sd_{name}"] = sd_val
+            if "pending" in obs:
+                jm_rep = obs["pending"][:, 3] > 0.0
+                jf = has_jmv_legal & (~jm_rep)
+                jr = has_jmv_legal & jm_rep
+                if jf.any():
+                    v = float(p_joker_move[jf].mean().item())
+                    if math.isfinite(v):
+                        out["diag/p_jm_first"] = v
+                if jr.any():
+                    v = float(p_joker_move[jr].mean().item())
+                    if math.isfinite(v):
+                        out["diag/p_jm_repeat"] = v
         if getattr(policy, "hand_moves", False):
             hsel = has_hmv_legal & (g[:, G_PHASE_HAND] > 0.5)
             if hsel.any():
                 hval = float(p_hand_move[hsel].mean().item())
                 if math.isfinite(hval):
                     out["diag/p_hand_move"] = hval
+                if int(hsel.sum().item()) >= 2:
+                    sd_val = float(hm_logodds[hsel].std(unbiased=True).item())
+                    if math.isfinite(sd_val):
+                        out["diag/hm_logodds_sd_hand"] = sd_val
+            hpsel = has_hmv_legal & (g[:, G_PHASE_PACK] > 0.5)
+            if hpsel.any():
+                hpval = float(p_hand_move[hpsel].mean().item())
+                if math.isfinite(hpval):
+                    out["diag/p_hand_move_pack"] = hpval
+                if int(hpsel.sum().item()) >= 2:
+                    sd_val = float(hm_logodds[hpsel].std(unbiased=True).item())
+                    if math.isfinite(sd_val):
+                        out["diag/hm_logodds_sd_pack"] = sd_val
+            if "hand_pending" in obs:
+                hm_rep = obs["hand_pending"][:, 3] > 0.0
+                hf = has_hmv_legal & (~hm_rep)
+                hr = has_hmv_legal & hm_rep
+                if hf.any():
+                    v = float(p_hand_move[hf].mean().item())
+                    if math.isfinite(v):
+                        out["diag/p_hm_first"] = v
+                if hr.any():
+                    v = float(p_hand_move[hr].mean().item())
+                    if math.isfinite(v):
+                        out["diag/p_hm_repeat"] = v
         if tarot_sub.any():
             tsel = tarot_sub & masks.any(dim=-1)
             if tsel.any():
                 tval = float(h_real[tsel].mean().item())
                 if math.isfinite(tval):
                     out["diag/h_tarot"] = tval
+
+        # SelectingHand scale & non-slot real action visibility (held Tarot + SellJoker/SellConsumable)
+        is_hand = top & (g[:, G_PHASE_HAND] > 0.5) & real_mask.any(dim=-1)
+        if is_hand.any():
+            hlse = float(lse_real[is_hand].mean().item())
+            if math.isfinite(hlse):
+                out["diag/hand_lse_real"] = hlse
+            if getattr(policy, "tarot_steps", False) and "shop_refs" in obs:
+                held_tarot_mask = (obs["shop_refs"][..., 0] > 0.5) & real_mask & is_hand.unsqueeze(1)
+                ht_scope = is_hand & held_tarot_mask.any(dim=-1)
+                if ht_scope.any():
+                    lse_ht = vp._masked_lse(logits[ht_scope], held_tarot_mask[ht_scope])  # noqa: SLF001
+                    p_ht = th.exp((lse_ht - lse_legal[ht_scope]).clamp(max=0.0))
+                    v = float(p_ht.mean().item())
+                    if math.isfinite(v):
+                        out["diag/p_held_tarot_hand"] = v
+            non_slot_mask = real_mask.clone()
+            non_slot_mask[:, :436] = False
+            if getattr(policy, "tarot_steps", False) and "shop_refs" in obs:
+                non_slot_mask = non_slot_mask & ~(obs["shop_refs"][..., 0] > 0.5)
+            ns_scope = is_hand & non_slot_mask.any(dim=-1)
+            if ns_scope.any():
+                lse_ns = vp._masked_lse(logits[ns_scope], non_slot_mask[ns_scope])  # noqa: SLF001
+                p_ns = th.exp((lse_ns - lse_legal[ns_scope]).clamp(max=0.0))
+                v = float(p_ns.mean().item())
+                if math.isfinite(v):
+                    out["diag/p_sell_hand"] = v
+
+        # Full-rollout completed/taken top-level move entries (exact numpy scan over all rollout rows, ~0.2 ms)
+        buf_obs = rollout_buffer.observations
+        acts_arr = rollout_buffer.actions
+        if acts_arr is not None:
+            acts_flat = acts_arr.reshape(total)
+            g_all = buf_obs["global"].reshape(total, buf_obs["global"].shape[-1])
+            top_all = np.ones(total, dtype=bool)
+            if "tarot_pending" in buf_obs:
+                tp_all = buf_obs["tarot_pending"].reshape(total, buf_obs["tarot_pending"].shape[-1])
+                top_all &= tp_all[:, 0] <= 0.5
+            if "pending" in buf_obs:
+                p_all = buf_obs["pending"].reshape(total, buf_obs["pending"].shape[-1])
+                top_all &= p_all[:, 0] > 0.5
+            if "hand_pending" in buf_obs:
+                hp_all = buf_obs["hand_pending"].reshape(total, buf_obs["hand_pending"].shape[-1])
+                top_all &= hp_all[:, 0] > 0.5
+            if getattr(policy, "joker_moves", False) and "move_refs" in buf_obs:
+                mr_all = buf_obs["move_refs"].reshape(total, *buf_obs["move_refs"].shape[2:])
+                is_jm_e = top_all & (np.rint(mr_all[:, 0, 0]).astype(np.int64) == 1)
+                jm_a_all = np.rint(mr_all[:, 0, 1]).astype(np.int64)
+                jm_taken = is_jm_e & (acts_flat.astype(np.int64) == jm_a_all)
+                out["diag/jm_entries_rollout"] = float(int(jm_taken.sum()))
+            if getattr(policy, "hand_moves", False) and "hmove_refs" in buf_obs:
+                hr_all = buf_obs["hmove_refs"].reshape(total, *buf_obs["hmove_refs"].shape[2:])
+                is_hm_e = top_all & (np.rint(hr_all[:, 0, 0]).astype(np.int64) == 1)
+                hm_a_all = np.rint(hr_all[:, 0, 1]).astype(np.int64)
+                hm_taken = is_hm_e & (acts_flat.astype(np.int64) == hm_a_all)
+                out["diag/hm_entries_rollout"] = float(int(hm_taken.sum()))
+                out["diag/hm_entries_hand_rollout"] = float(int((hm_taken & (g_all[:, G_PHASE_HAND] > 0.5)).sum()))
+                out["diag/hm_entries_pack_rollout"] = float(int((hm_taken & (g_all[:, G_PHASE_PACK] > 0.5)).sum()))
 
         # Full-board shop SellJoker probability (on top-level shop decisions with >=5 jokers and legal SellJoker)
         is_shop = top & (g[:, G_PHASE_SHOP] > 0.5)

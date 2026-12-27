@@ -145,7 +145,7 @@ class _DensePreProjSlotHead(th.autograd.Function):
     """
 
     @staticmethod
-    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2, act_id: int = 0):
+    def forward(ctx, hc, lay_i, in_hand, menu, latent, w1, b1, w2, b2, act_id: int = 0, slot_center: bool = False):
         dtype, device = w1.dtype, w1.device
         n = hc.shape[0]
         sel_t, _ = layout_tables()
@@ -202,8 +202,12 @@ class _DensePreProjSlotHead(th.autograd.Function):
         else:
             raise ValueError(f"Unsupported act_id {act_id}")
         out = F.linear(h, w2, b2).squeeze(-1) * m_valid
+        if slot_center:
+            cnt = m_valid.sum(dim=-1, keepdim=True).clamp(min=1.0)
+            out = (out - out.sum(dim=-1, keepdim=True) / cnt) * m_valid
         ctx.save_for_backward(hc, oh, oh_sum, pm, menu, lay_i, latent, saved_h, w1, w2)
         ctx.act_id = int(act_id)
+        ctx.slot_center = bool(slot_center)
         return out
 
     @staticmethod
@@ -217,7 +221,11 @@ class _DensePreProjSlotHead(th.autograd.Function):
 
         s_c = sel_t[lay_i].to(device=device, dtype=dtype)
         m_valid = valid_mask_t[lay_i].to(device=device, dtype=dtype)
-        go = (grad_out * m_valid).reshape(-1, 1)
+        go_2d = grad_out * m_valid
+        if ctx.slot_center:
+            cnt = m_valid.sum(dim=-1, keepdim=True).clamp(min=1.0)
+            go_2d = (go_2d - go_2d.sum(dim=-1, keepdim=True) / cnt) * m_valid
+        go = go_2d.reshape(-1, 1)
         sh_flat = saved_h.reshape(-1, hidden)
         act_id = ctx.act_id
         if act_id == 4:
@@ -258,7 +266,7 @@ class _DensePreProjSlotHead(th.autograd.Function):
         gw_lay = dh.t() @ lay_static_t[lay_i].to(device=device, dtype=dtype).reshape(-1, 3)
         gb1 = dh.sum(0)
         gw1 = th.cat([gw_sum, gw_max, gw_sel, gw_kept, gw_lay, gw_menu, gw_lat], dim=1)
-        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None
+        return None, None, None, None, g_lat, gw1, gb1, gw2, gb2, None, None
 
 
 def _slot_layout_idx(obs: dict) -> tuple[th.Tensor, th.Tensor]:
@@ -319,16 +327,19 @@ def slot_features(hc: th.Tensor, sel: th.Tensor, in_hand: th.Tensor) -> th.Tenso
 
 
 class SlotHeadPolicy(ScoredMenuPolicy):
-    def __init__(self, *args: Any, slot_act: str = "tanh", head_width: int = HIDDEN, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, slot_act: str = "tanh", head_width: int = HIDDEN, slot_center: bool = False, **kwargs: Any) -> None:
         if slot_act not in SLOT_ACTS:
             raise ValueError(f"slot_act {slot_act!r} not in {SLOT_ACTS}")
         if not isinstance(head_width, int) or isinstance(head_width, bool) or head_width <= 0:
             raise ValueError(f"head_width must be a positive int, got {head_width!r}")
+        if not isinstance(slot_center, bool):
+            raise ValueError(f"slot_center must be bool, got {slot_center!r}")
         super().__init__(*args, **kwargs)
         if not self.discard:
             raise ValueError("SlotHeadPolicy needs the run10 encoding (honest and discard menus: five menu channels)")
         self.slot_act = slot_act
         self.head_width = int(head_width)
+        self.slot_center = bool(slot_center)
         latent = self.mlp_extractor.latent_dim_pi
         self.slot_head = th.nn.Sequential(
             th.nn.Linear(N_CARD_FEATURES + 2 + len(self.menu_keys) + latent, self.head_width),
@@ -366,6 +377,7 @@ class SlotHeadPolicy(ScoredMenuPolicy):
         if len(idx) == 0:
             return out
         lay_i = lay[idx]
+        sc = bool(getattr(self, "slot_center", False))
         if getattr(self, "_fast_slot_head", True) and self.training and th.is_grad_enabled():
             lin1, lin2 = self.slot_head[0], self.slot_head[2]
             dtype = lin1.weight.dtype
@@ -381,6 +393,7 @@ class SlotHeadPolicy(ScoredMenuPolicy):
                 lin2.weight,
                 lin2.bias,
                 slot_act_id(self),
+                sc,
             )
             return out.index_copy(0, idx, F.pad(term, (0, out.shape[1] - N_SLOTS)))
         sel_t, kind_t = layout_tables()
@@ -389,5 +402,9 @@ class SlotHeadPolicy(ScoredMenuPolicy):
         in_hand = (th.arange(N_CARDS, device=latent_pi.device) < th.round(obs["entity_counts"][idx, 0]).unsqueeze(1)).float()
         sf = _slot_features_fast(obs["hand_card"][idx].float(), sel, in_hand, lay_i)
         x = th.cat([sf, kind_oh_t[lay_i], menu[idx, :N_SLOTS], latent_pi[idx].unsqueeze(1).expand(-1, N_SLOTS, -1)], -1)
-        term = self.slot_head(x).squeeze(-1) * (kind > 0).float()
+        m_valid = (kind > 0).float()
+        term = self.slot_head(x).squeeze(-1) * m_valid
+        if sc:
+            cnt = m_valid.sum(dim=-1, keepdim=True).clamp(min=1.0)
+            term = (term - term.sum(dim=-1, keepdim=True) / cnt) * m_valid
         return out.index_copy(0, idx, F.pad(term, (0, out.shape[1] - N_SLOTS)))

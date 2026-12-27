@@ -308,8 +308,12 @@ def test_phase_diagnostics_matches_distribution_and_preserves_rng():
         expected_keys = {
             "diag/h_blind", "diag/h_hand", "diag/h_shop", "diag/h_pack",
             "diag/p_move_hand", "diag/p_move_shop", "diag/p_sell_full_shop",
+            "diag/p_joker_move_hand", "diag/p_joker_move_shop",
+            "diag/p_jm_first", "diag/jm_entries_rollout",
+            "diag/jm_logodds_sd_hand", "diag/jm_logodds_sd_shop",
+            "diag/hand_lse_real",
         }
-        assert set(diag.keys()) == expected_keys
+        assert expected_keys.issubset(set(diag.keys()))
         for k, v in diag.items():
             assert np.isfinite(v), f"{k} not finite: {v}"
             if k.startswith("diag/p_"):

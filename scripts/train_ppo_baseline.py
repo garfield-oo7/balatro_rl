@@ -602,6 +602,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 --joker-moves: anchor top-level MoveJoker entry logit to lse_real across legal real actions")
     p.add_argument("--jmove-init-bias", type=float, default=argparse.SUPPRESS,
                    help="v3 --joker-moves: initial scalar bias for move_out (absent: -3.0 with --jmove-anchor, else 0.0)")
+    p.add_argument("--move-prior-coef", type=float, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: Reverse-KL weight kappa >= 0 on legal top-level move gate (absent: 0.0 = off)")
+    p.add_argument("--jm-prior", type=float, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: target MoveJoker first-entry prob in [0, 0.5) (absent: 0.010 when prior on)")
+    p.add_argument("--hm-prior", type=float, default=argparse.SUPPRESS,
+                   help="v3 move exploration prior: target MoveCard first-entry prob in [0, 0.5) (absent: 0.005 when prior on)")
+    p.add_argument("--move-phase-bias", action="store_true", default=argparse.SUPPRESS,
+                   help="v3 --joker-moves/--hand-moves: add 4-float phase-indexed entry bias (Blind/Hand/Shop/Pack)")
+    p.add_argument("--slot-center", action="store_true", default=argparse.SUPPRESS,
+                   help="v3: zero-mean center slot_head outputs across valid Play/Discard slots (< 436)")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -650,6 +660,7 @@ V3_CLIP_REWARD = 10.0
 V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", "schedule_steps", "ent_schedule_steps",
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
+           "move_prior_coef", "jm_prior", "hm_prior", "move_phase_bias", "slot_center",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -661,7 +672,8 @@ V3_REFUSED = ("raw", "legacy_encoding", "hand_features", "scored_menu", "shop_sw
 V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", "stop_at", "torch_threads", "native_threads",
                                "keep_ckpt", "keep_ckpt_every", "keep_ckpt_at", "ckpt_updates", "log_interval"})
 # a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
-V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move"})
+V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move",
+                             "move_prior_coef", "jm_prior", "hm_prior"})
 
 
 def is_v3(args) -> bool:
@@ -703,6 +715,34 @@ def hmove_init_bias_val(args) -> float:
     if hasattr(args, "hmove_init_bias"):
         return float(args.hmove_init_bias)
     return -4.0 if hmove_anchor_on(args) else 0.0
+
+
+def move_phase_bias_on(args) -> bool:
+    return bool(getattr(args, "move_phase_bias", False))
+
+
+def slot_center_on(args) -> bool:
+    return bool(getattr(args, "slot_center", False))
+
+
+def move_prior_coef_val(args) -> float:
+    return float(getattr(args, "move_prior_coef", 0.0))
+
+
+def jm_prior_val(args) -> float:
+    if move_prior_coef_val(args) <= 0.0:
+        return 0.0
+    if hasattr(args, "jm_prior"):
+        return float(args.jm_prior)
+    return 0.010 if joker_moves_on(args) else 0.0
+
+
+def hm_prior_val(args) -> float:
+    if move_prior_coef_val(args) <= 0.0:
+        return 0.0
+    if hasattr(args, "hm_prior"):
+        return float(args.hm_prior)
+    return 0.005 if hand_moves_on(args) else 0.0
 
 
 def jm_substep_gamma(args) -> float:
@@ -763,7 +803,31 @@ def check_v3_args(p, args) -> None:
         p.error("--jm-substep-gamma and --jm-substep-lambda require --joker-moves or --hand-moves")
     if hasattr(args, "jm_ent_move") and not (joker_moves_on(args) or hand_moves_on(args)):
         p.error("--jm-ent-move requires --joker-moves or --hand-moves")
+    if move_phase_bias_on(args) and not (joker_moves_on(args) or hand_moves_on(args)):
+        p.error("--move-phase-bias requires --joker-moves or --hand-moves")
+    if slot_center_on(args) and args.policy != "v3":
+        p.error(f"--slot-center is only supported with --policy v3 (not --policy {args.policy})")
+    if (hasattr(args, "move_prior_coef") or hasattr(args, "jm_prior") or hasattr(args, "hm_prior")) and not (joker_moves_on(args) or hand_moves_on(args)):
+        p.error("--move-prior-coef / --jm-prior / --hm-prior require --joker-moves or --hand-moves")
     import math
+    if hasattr(args, "move_prior_coef"):
+        if not (math.isfinite(float(args.move_prior_coef)) and float(args.move_prior_coef) >= 0.0):
+            p.error("--move-prior-coef must be finite and >= 0")
+    if (hasattr(args, "jm_prior") or hasattr(args, "hm_prior")) and move_prior_coef_val(args) <= 0.0:
+        p.error("--jm-prior and --hm-prior require --move-prior-coef > 0")
+    if move_prior_coef_val(args) > 0.0:
+        jp = jm_prior_val(args)
+        hp = hm_prior_val(args)
+        if not (math.isfinite(jp) and 0.0 <= jp < 0.5):
+            p.error(f"--jm-prior must be finite in [0, 0.5), got {jp}")
+        if not (math.isfinite(hp) and 0.0 <= hp < 0.5):
+            p.error(f"--hm-prior must be finite in [0, 0.5), got {hp}")
+        if jp + hp >= 0.5:
+            p.error(f"--jm-prior ({jp}) + --hm-prior ({hp}) must be < 0.5")
+        if hasattr(args, "jm_prior") and not joker_moves_on(args):
+            p.error("--jm-prior requires --joker-moves")
+        if hasattr(args, "hm_prior") and not hand_moves_on(args):
+            p.error("--hm-prior requires --hand-moves")
     if not (math.isfinite(float(args.ent_coef)) and float(args.ent_coef) >= 0.0):
         p.error("--ent-coef must be finite and >= 0")
     if hasattr(args, "ent_final") and not (math.isfinite(float(args.ent_final)) and float(args.ent_final) >= 0.0):
@@ -1010,12 +1074,25 @@ def check_effective_v3(model, args, sched) -> dict:
         if hasattr(args, "jm_ent_move"):
             have["joker_moves_ent_move_scale"] = float(getattr(model.policy, "_jm_ent_move_scale", 1.0))
             want["joker_moves_ent_move_scale"] = sched.jm_move_scale_at(t)
+        if move_prior_coef_val(args) > 0.0 or float(getattr(model.policy, "_move_prior_coef", 0.0)) > 0.0:
+            have["move_prior_coef"] = float(getattr(model.policy, "_move_prior_coef", 0.0))
+            have["jm_prior"] = float(getattr(model.policy, "_jm_prior", 0.0))
+            have["hm_prior"] = float(getattr(model.policy, "_hm_prior", 0.0))
+            want["move_prior_coef"] = move_prior_coef_val(args)
+            want["jm_prior"] = jm_prior_val(args)
+            want["hm_prior"] = hm_prior_val(args)
+        if move_phase_bias_on(args) or bool(getattr(model.policy, "use_move_phase_bias", False)):
+            have["move_phase_bias"] = bool(getattr(model.policy, "use_move_phase_bias", False))
+            want["move_phase_bias"] = move_phase_bias_on(args)
     if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
         want["tarot_steps"] = [tarot_steps_on(args)] * n
     if args.policy == "v3":
         import slot_head
         have["slot_act"] = slot_head.slot_act_name(model.policy)
         want["slot_act"] = getattr(args, "slot_act", "tanh")
+        if slot_center_on(args) or bool(getattr(model.policy, "slot_center", False)):
+            have["slot_center"] = bool(getattr(model.policy, "slot_center", False))
+            want["slot_center"] = slot_center_on(args)
         if hasattr(args, "head_width") or int(getattr(model.policy, "head_width", 64)) != 64:
             have["head_width"] = int(getattr(model.policy, "head_width", 64))
             want["head_width"] = int(getattr(args, "head_width", 64))
@@ -1194,6 +1271,10 @@ def policy_kwargs_of(args) -> dict:
         kw["hmove_init_bias"] = hmove_init_bias_val(args)
     elif hasattr(args, "hmove_init_bias"):
         kw["hmove_init_bias"] = float(args.hmove_init_bias)
+    if move_phase_bias_on(args):
+        kw["move_phase_bias"] = True
+    if slot_center_on(args):
+        kw["slot_center"] = True
     return kw
 
 
@@ -1555,6 +1636,16 @@ def main() -> None:
                 manifest["v3"].update(hmove_anchor=True, hmove_init_bias=hmove_init_bias_val(args))
             elif hasattr(args, "hmove_init_bias"):
                 manifest["v3"]["hmove_init_bias"] = float(args.hmove_init_bias)
+        if move_prior_coef_val(args) > 0.0:
+            manifest["v3"].update(
+                move_prior_coef=move_prior_coef_val(args),
+                jm_prior=jm_prior_val(args),
+                hm_prior=hm_prior_val(args),
+            )
+        if move_phase_bias_on(args):
+            manifest["v3"]["move_phase_bias"] = True
+        if slot_center_on(args):
+            manifest["v3"]["slot_center"] = True
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):
