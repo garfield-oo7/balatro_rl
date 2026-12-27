@@ -82,12 +82,7 @@ docstring, and `README.md` has the table. Training runs take minutes to a day: l
 them in the background with output to a log file and check the log. Models, checkpoints and
 TensorBoard logs under `runs/` are git-ignored and never committed.
 
-**Compute: the MacBook at night only (owner, 12 Dec 2026; replaces the 18 and 21 Nov machine rules).** Training and
-evaluation run only on the MacBook (15 cores, 24 GB), only between 23:00 and 08:00 SGT, and only after the owner
-approves that night's launches (one approval per night covers the jobs listed in the request). Before each
-launch, run `pmset -g batt` and put the line in the launch log row; if the Mac is on battery, say so in the
-approval request. Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no
-approval.
+**Compute: the MacBook anytime once approved (owner, 27 Dec 2026; removes the 12 Dec `23:00–08:00 SGT` night-only window).** Prototypes, training, and evaluation run on the MacBook (15 cores, 24 GB) at any time of day once the owner approves the launches. Before each launch, check and log `pmset -g batt` (AC Power) and free disk in the launch log row; if the Mac is on battery, say so in the approval request. Small checks that are not training or evaluation (`git pull`, `pmset`, `ls`, sha256 lists) need no approval.
 
 Before a run or a panel, print `scripts/machine.py` and size `--workers` and concurrency from it. **When one panel is split into processes that run side by side, give each
 process games in proportion to its workers, so all of them finish together** (owner, 25 Nov 2026). Example: 60,000
@@ -207,7 +202,7 @@ following `notes/campaign_protocol.md`: pick-up, pre-registration, launchd launc
 an advisor round after every finished run and evaluation, and the hand-off to the next thread. Read it before
 starting or continuing any training campaign; the current state is in `notes/decisions/handoff.md`.
 
-**Gemini 4 Neon is the main driver; Claude and Astra are reviewers only (owner, 21 Dec 2026; replaces the 19 Nov Opus-5.5-threads rule).** Every build, fix, coding pass, and campaign thread in this project is driven by **Gemini 4 Neon** (`gemini-4-neon-high`). Do NOT use Claude (`claude-opus-5-5`) for building or writing code; Claude (`claudeAgent`) and **GPT-6.3-Astra** (`codex`, `gpt-6.3-astra`, `reasoningEffort: "high"`) are for **read-only reviews** only (always routed to their native providers `claudeAgent` / `codex`, never Antigravity quota).
+**Gemini 4 Neon and Claude Opus may build and review; Astra is reviewer only (owner, 27 Dec 2026; updates the 21 Dec rule).** Builds, fixes, coding passes, and campaign threads may be driven by **Gemini 4 Neon** (`gemini-4-neon-high`) or **Claude Opus** (`claudeAgent`). **GPT-6.3-Astra** (`codex`, `gpt-6.3-astra`, `reasoningEffort: "high"`) and Claude (`claudeAgent`) also run **read-only reviews** (always routed to their native providers `claudeAgent` / `codex`, never Antigravity quota).
 
 **No Sol reviews (owner, 12 Dec 2026; replaces the 19 Nov Sol + Opus council).** Do not use GPT-6.2-Sol as a
 reviewer or council member: its reviews fixated on edge cases and pushed the project the wrong way. Reviews now follow
