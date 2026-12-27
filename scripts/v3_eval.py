@@ -260,6 +260,18 @@ class MechanicsWrapper(gym.Wrapper):
         if a >= len(table):
             self.actions["out_of_table"] += 1
             return
+        if (
+            self._obs is not None
+            and "hand_pending" in self._obs
+            and int(table[a].action_type) == 17
+            and float(self._obs["hand_pending"][0]) > 0.5
+            and "global" in self._obs
+        ):
+            g = self._obs["global"]
+            if float(g[1]) > 0.5:
+                self.hm_entries_hand += 1
+            elif float(g[4]) > 0.5:
+                self.hm_entries_pack += 1
         if self._obs is not None and ("tarot_pending" in self._obs or "hand_pending" in self._obs):
             fa = rw.committed_action(a)
             if fa is None:
@@ -272,13 +284,6 @@ class MechanicsWrapper(gym.Wrapper):
         if t == 15 and self._obs is not None and "pending" in self._obs:
             return
         if t == 17 and self._obs is not None and "hand_pending" in self._obs:
-            # Track top-level MoveCard entry separately in SelectingHand vs PackOpening
-            if float(self._obs["hand_pending"][0]) > 0.5 and "global" in self._obs:
-                g = self._obs["global"]
-                if float(g[1]) > 0.5:
-                    self.hm_entries_hand += 1
-                elif float(g[4]) > 0.5:
-                    self.hm_entries_pack += 1
             return
         self.actions[action_type(t).name] += 1
         if t == SKIP_BLIND:

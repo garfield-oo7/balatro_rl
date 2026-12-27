@@ -632,3 +632,23 @@ def test_cli_manifest_and_fork_varying_validation():
             "--joker-moves", "--hand-moves",
             "--move-prior-coef", "0.04", "--jm-prior", "0.6", "--hm-prior", "0.5",
         ]))
+
+
+@pytest.mark.skipif(not _has_3way_native(), reason="balatro_native built without 3-way synergy flags")
+def test_v3_eval_mechanics_counts_hand_move_entries_before_committed_action():
+    """Regression test (Astra pre-launch blocker #2): MechanicsWrapper must count top-level MoveCard
+    entries in SelectingHand vs PackOpening BEFORE rw.committed_action(a) returns None."""
+    import native_eval
+    env = v3_eval.MechanicsWrapper(native_eval.make_env(**V3_SYNERGY))
+    obs, _ = env.reset(seed=1098993)
+    m0 = env.action_masks()
+    obs, _, _, _, _ = env.step(int(np.where(m0)[0][0]))  # SelectBlind -> SelectingHand
+    hm_a = int(round(float(obs["hmove_refs"][0, 1])))
+    assert env.action_masks()[hm_a]
+    obs, _, _, _, _ = env.step(hm_a)  # Top-level MoveCard entry in SelectingHand
+    assert env.hm_entries_hand == 1
+    assert env.hm_entries_pack == 0
+    obs, _, _, _, _ = env.step(0)  # PickFrom
+    obs, _, _, _, _ = env.step(2)  # PickTo (commits move)
+    assert env.hm_entries_hand == 1
+    assert env.hm_entries_pack == 0
