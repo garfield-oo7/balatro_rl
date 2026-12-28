@@ -617,6 +617,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 move exploration prior: target MoveJoker first-entry prob in [0, 0.5) (absent: 0.010 when prior on)")
     p.add_argument("--hm-prior", type=float, default=argparse.SUPPRESS,
                    help="v3 move exploration prior: target MoveCard first-entry prob in [0, 0.5) (absent: 0.005 when prior on)")
+    p.add_argument("--sell-prior-coef", type=float, default=argparse.SUPPRESS,
+                   help="v3 shop sell exploration floor: one-sided Reverse-KL weight kappa >= 0 on full-board top-level shop SellJoker (absent: 0.0 = off)")
+    p.add_argument("--sell-prior", type=float, default=argparse.SUPPRESS,
+                   help="v3 shop sell exploration floor: target full-board shop SellJoker conditional prob pi_0 in (0, 0.5) (absent: 0.02 when --sell-prior-coef > 0)")
     p.add_argument("--move-phase-bias", action="store_true", default=argparse.SUPPRESS,
                    help="v3 --joker-moves/--hand-moves: add 4-float phase-indexed entry bias (Blind/Hand/Shop/Pack)")
     p.add_argument("--slot-center", action="store_true", default=argparse.SUPPRESS,
@@ -672,7 +676,7 @@ V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", 
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
            "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
-           "jm_prior", "hm_prior", "move_phase_bias", "slot_center", "compact_actor",
+           "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior", "move_phase_bias", "slot_center", "compact_actor",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -686,7 +690,7 @@ V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", 
 # a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
 V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move",
                              "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
-                             "jm_prior", "hm_prior"})
+                             "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior"})
 
 
 def is_v3(args) -> bool:
@@ -764,6 +768,18 @@ def hm_prior_val(args) -> float:
     if hasattr(args, "hm_prior"):
         return float(args.hm_prior)
     return 0.005 if hand_moves_on(args) else 0.0
+
+
+def sell_prior_coef_val(args) -> float:
+    return float(getattr(args, "sell_prior_coef", 0.0))
+
+
+def sell_prior_val(args) -> float:
+    if sell_prior_coef_val(args) <= 0.0:
+        return 0.0
+    if hasattr(args, "sell_prior"):
+        return float(args.sell_prior)
+    return 0.02
 
 
 def jm_substep_gamma(args) -> float:
@@ -881,6 +897,17 @@ def check_v3_args(p, args) -> None:
             p.error("--jm-prior requires --joker-moves")
         if hasattr(args, "hm_prior") and not hand_moves_on(args):
             p.error("--hm-prior requires --hand-moves")
+    if hasattr(args, "sell_prior_coef"):
+        if not (math.isfinite(float(args.sell_prior_coef)) and float(args.sell_prior_coef) >= 0.0):
+            p.error("--sell-prior-coef must be finite and >= 0")
+    if hasattr(args, "sell_prior") and sell_prior_coef_val(args) <= 0.0:
+        p.error("--sell-prior requires --sell-prior-coef > 0")
+    if sell_prior_coef_val(args) > 0.0:
+        if args.policy != "v3":
+            p.error(f"--sell-prior-coef is only supported with --policy v3 (not --policy {args.policy})")
+        sp = sell_prior_val(args)
+        if not (math.isfinite(sp) and 0.0 < sp < 0.5):
+            p.error(f"--sell-prior must be finite in (0, 0.5), got {sp}")
     if not (math.isfinite(float(args.ent_coef)) and float(args.ent_coef) >= 0.0):
         p.error("--ent-coef must be finite and >= 0")
     if hasattr(args, "ent_final") and not (math.isfinite(float(args.ent_final)) and float(args.ent_final) >= 0.0):
@@ -1140,6 +1167,11 @@ def check_effective_v3(model, args, sched) -> dict:
         if move_phase_bias_on(args) or bool(getattr(model.policy, "use_move_phase_bias", False)):
             have["move_phase_bias"] = bool(getattr(model.policy, "use_move_phase_bias", False))
             want["move_phase_bias"] = move_phase_bias_on(args)
+    if sell_prior_coef_val(args) > 0.0 or float(getattr(model.policy, "_sell_prior_coef", 0.0)) > 0.0:
+        have["sell_prior_coef"] = float(getattr(model.policy, "_sell_prior_coef", 0.0))
+        have["sell_prior"] = float(getattr(model.policy, "_sell_prior", 0.0))
+        want["sell_prior_coef"] = sched.sell_prior_coef_at(t)
+        want["sell_prior"] = sell_prior_val(args)
     if tarot_steps_on(args) or getattr(model.policy, "tarot_steps", False):
         want["tarot_steps"] = [tarot_steps_on(args)] * n
     if args.policy == "v3":
@@ -1714,6 +1746,11 @@ def main() -> None:
                 manifest["v3"]["move_prior_final"] = float(args.move_prior_final)
             if hasattr(args, "move_prior_schedule_steps"):
                 manifest["v3"]["move_prior_schedule_steps"] = int(args.move_prior_schedule_steps)
+        if sell_prior_coef_val(args) > 0.0:
+            manifest["v3"].update(
+                sell_prior_coef=sell_prior_coef_val(args),
+                sell_prior=sell_prior_val(args),
+            )
         if move_phase_bias_on(args):
             manifest["v3"]["move_phase_bias"] = True
         if slot_center_on(args):

@@ -107,6 +107,8 @@ class Schedules:
     move_prior_kind: str = "constant"
     move_prior_final: float | None = None
     move_prior_steps: int | None = None
+    sell_prior_coef: float | None = None
+    sell_prior: float | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
@@ -134,6 +136,10 @@ class Schedules:
         horizon = self.move_prior_steps if self.move_prior_steps is not None else self.steps
         return _value(self.move_prior_kind, self.move_prior_coef, self.move_prior_final, t, horizon)
 
+    def sell_prior_coef_at(self, t: int) -> float:
+        del t
+        return 0.0 if self.sell_prior_coef is None else float(self.sell_prior_coef)
+
     def config(self) -> dict:
         d = asdict(self)
         if self.ent_steps is None:
@@ -156,6 +162,9 @@ class Schedules:
             d.pop("move_prior_final", None)
         if self.move_prior_steps is None:
             d.pop("move_prior_steps", None)
+        if self.sell_prior_coef is None:
+            d.pop("sell_prior_coef", None)
+            d.pop("sell_prior", None)
         return d
 
 
@@ -183,6 +192,9 @@ def schedules_of(args) -> Schedules:
             mp_final = float(args.move_prior_final)
         if hasattr(args, "move_prior_schedule_steps"):
             mp_steps = int(args.move_prior_schedule_steps)
+    raw_sp = getattr(args, "sell_prior_coef", None)
+    sp_coef = None if raw_sp is None or float(raw_sp) == 0.0 else float(raw_sp)
+    sp_p = float(getattr(args, "sell_prior", 0.02)) if sp_coef is not None else None
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
@@ -196,7 +208,9 @@ def schedules_of(args) -> Schedules:
                      move_prior_mode=mp_mode,
                      move_prior_kind=mp_kind,
                      move_prior_final=mp_final,
-                     move_prior_steps=mp_steps)
+                     move_prior_steps=mp_steps,
+                     sell_prior_coef=sp_coef,
+                     sell_prior=sp_p)
 
 
 def apply_schedules(model, s: Schedules) -> None:
@@ -212,6 +226,9 @@ def apply_schedules(model, s: Schedules) -> None:
         model.policy._move_prior_mode = s.move_prior_mode or "two_sided"
         model.policy._jm_prior = 0.0 if s.jm_prior is None else float(s.jm_prior)
         model.policy._hm_prior = 0.0 if s.hm_prior is None else float(s.hm_prior)
+    if hasattr(model.policy, "_sell_prior_coef") or s.sell_prior_coef is not None:
+        model.policy._sell_prior_coef = s.sell_prior_coef_at(model.num_timesteps)
+        model.policy._sell_prior = 0.0 if s.sell_prior is None else float(s.sell_prior)
 
 
 # --------------------------------------------------------------------------- the --stop-at deadline

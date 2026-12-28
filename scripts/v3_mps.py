@@ -2749,6 +2749,8 @@ class V3MPSHybridTrainer:
         jm_prior: float = 0.0,
         hm_prior: float = 0.0,
         move_prior_mode: str = "two_sided",
+        sell_prior_coef: float = 0.0,
+        sell_prior: float = 0.0,
         _pad_nh: int | None = None,
         _pad_ns: int | None = None,
     ) -> dict[str, Any]:
@@ -2766,6 +2768,8 @@ class V3MPSHybridTrainer:
                 jm_prior=jm_prior,
                 hm_prior=hm_prior,
                 move_prior_mode=move_prior_mode,
+                sell_prior_coef=sell_prior_coef,
+                sell_prior=sell_prior,
                 vf_coef=vf_coef,
                 max_grad_norm=max_grad_norm,
                 normalize_advantage=normalize_advantage,
@@ -2778,8 +2782,8 @@ class V3MPSHybridTrainer:
                     p_m.grad = th.zeros_like(p_m) if presence.get(name, False) else None
             return res
 
-        if jm_move_scale != 1.0 or move_prior_coef != 0.0:
-            raise NotImplementedError("jm_move_scale != 1.0 or move_prior_coef != 0.0 requires native Metal trainer without PyTorch module hooks")
+        if jm_move_scale != 1.0 or move_prior_coef != 0.0 or sell_prior_coef != 0.0:
+            raise NotImplementedError("jm_move_scale != 1.0, move_prior_coef != 0.0, or sell_prior_coef != 0.0 requires native Metal trainer without PyTorch module hooks")
 
         if self._metal_trainer is not None:
             # Caller attached PyTorch hooks to mps_policy: run PyTorch MPS fallback and keep native mirror synced!
