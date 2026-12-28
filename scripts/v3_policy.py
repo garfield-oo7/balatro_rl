@@ -38,7 +38,7 @@ from stable_baselines3.common.policies import BaseModel
 from stable_baselines3.common.preprocessing import preprocess_obs
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, CombinedExtractor
 
-from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, ShopHeadPolicy
+from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, SELL_COL, ShopHeadPolicy
 from shop_view import KEY, NCARDS, VALID
 from slot_head import G_PHASE_HAND, SlotHeadPolicy
 from v3_shapes import HAND_MOVE_SLOTS, HAND_PENDING_DIM, HMOVE_REFS_V3, HMOVE_ROW_IN_W, MOVE_JOKERS_V3, MOVE_ROW_IN_W
@@ -420,6 +420,58 @@ def _move_prior_kl(
     return th.where(active, ce - h_pi0, logits.new_zeros(bsz))
 
 
+def _sell_prior_kl(
+    logits: th.Tensor,
+    obs: dict,
+    real: th.Tensor,
+    sell_prior: float,
+    shop_rows_tuple: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None,
+) -> th.Tensor:
+    """One-sided floor Reverse-KL on full-board top-level shop SellJoker probability:
+
+        D_KL(Bern(pi_0) || Bern(p_tilde_S)) * 1[delta_S < logit(pi_0)]
+
+    where S = legal SellJoker real actions, O = legal non-sell real shop actions,
+    delta_S = logsumexp(z_S) - logsumexp(z_O), and p_tilde_S = sigmoid(delta_S).
+    Active only on top-level shop rows (not move/tarot sub-steps, G_PHASE_SHOP > 0.5) with
+    round(entity_counts[:, E_JOKER]) >= 5 and at least one legal action in both S and O.
+    Zero loss and zero gradient once delta_S >= logit(pi_0); zero gradient on move-entry logits.
+    """
+    import math
+    bsz = logits.shape[0]
+    p0 = float(sell_prior)
+    if p0 <= 0.0:
+        return logits.new_zeros(bsz)
+    top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
+    in_shop = obs["global"][:, G_PHASE_SHOP] > 0.5
+    full_jokers = th.round(obs["entity_counts"][:, E_JOKER]) >= 5.0
+    eligible = top & in_shop & full_jokers
+    if not eligible.any():
+        return logits.new_zeros(bsz)
+
+    b, a, rows = shop_rows(obs) if shop_rows_tuple is None else shop_rows_tuple
+    sell_mask = th.zeros_like(real)
+    if b.numel() > 0:
+        is_sell = rows[:, SELL_COL] > 0.5
+        if is_sell.any():
+            sell_mask[b[is_sell], a[is_sell]] = True
+    sell_legal = real & sell_mask
+    other_legal = real & (~sell_mask)
+    active = eligible & sell_legal.any(dim=-1) & other_legal.any(dim=-1)
+    if not active.any():
+        return logits.new_zeros(bsz)
+
+    lse_sell = _masked_lse(logits, sell_legal)
+    lse_other = _masked_lse(logits, other_legal)
+    delta_s = lse_sell - lse_other
+    thresh_s = math.log(p0 / (1.0 - p0))
+    h_s = -(p0 * math.log(p0) + (1.0 - p0) * math.log(1.0 - p0))
+    below = active & (delta_s < thresh_s)
+    ds = th.where(below, delta_s, logits.new_zeros(bsz))
+    kl = p0 * _safe_softplus(-ds) + (1.0 - p0) * _safe_softplus(ds) - h_s
+    return th.where(below, kl, logits.new_zeros(bsz))
+
+
 def _jm_effective_entropy(
     logits: th.Tensor,
     legal: th.Tensor,
@@ -615,6 +667,9 @@ class V3Policy(ShopHeadPolicy):
         self._jm_prior: float = 0.0
         self._hm_prior: float = 0.0
         self._last_move_prior_kl: th.Tensor | None = None
+        self._sell_prior_coef: float = 0.0
+        self._sell_prior: float = 0.0
+        self._last_sell_prior_kl: th.Tensor | None = None
 
     def get_distribution(self, obs, action_masks=None):
         self._cur_action_masks = action_masks
@@ -653,14 +708,17 @@ class V3Policy(ShopHeadPolicy):
         self._cache_shop_rows = True
         self._cached_shop_rows = None
         any_move = bool(self.joker_moves or getattr(self, "hand_moves", False))
-        self._capture_raw_logits = any_move
+        sell_prior_coef = float(getattr(self, "_sell_prior_coef", 0.0))
+        need_raw = any_move or (sell_prior_coef > 0.0)
+        self._capture_raw_logits = need_raw
         self._last_raw_logits = None
         self._last_move_prior_kl = None
+        self._last_sell_prior_kl = None
         self._cur_action_masks = action_masks
         self.vf_features_extractor._precomputed_rows = None
         try:
             values, log_prob, entropy = super().evaluate_actions(obs, actions, action_masks=action_masks)
-            if any_move and self._last_raw_logits is not None:
+            if need_raw and self._last_raw_logits is not None:
                 raw_logits = self._last_raw_logits
                 if action_masks is not None:
                     ent_mask = th.as_tensor(action_masks, device=raw_logits.device, dtype=th.bool).clone()
@@ -685,19 +743,26 @@ class V3Policy(ShopHeadPolicy):
                         bhm_e, rhm_e = has_hmv.nonzero(as_tuple=True)
                         ahm_e = obs["hmove_refs"][bhm_e, rhm_e, 1].round().long()
                         ent_mask[bhm_e, ahm_e] = False
-                scale = float(getattr(self, "_jm_ent_move_scale", 1.0))
-                entropy = (
-                    _jm_effective_entropy(raw_logits, legal, ent_mask)
-                    if scale == 1.0
-                    else _jm_effective_entropy(raw_logits, legal, ent_mask, move_tax_scale=scale)
-                )
-                prior_coef = float(getattr(self, "_move_prior_coef", 0.0))
-                if prior_coef > 0.0:
-                    self._last_move_prior_kl = _move_prior_kl(
-                        raw_logits, obs, legal, ent_mask,
-                        float(getattr(self, "_jm_prior", 0.0)),
-                        float(getattr(self, "_hm_prior", 0.0)),
-                        mode=str(getattr(self, "_move_prior_mode", "two_sided")),
+                if any_move:
+                    scale = float(getattr(self, "_jm_ent_move_scale", 1.0))
+                    entropy = (
+                        _jm_effective_entropy(raw_logits, legal, ent_mask)
+                        if scale == 1.0
+                        else _jm_effective_entropy(raw_logits, legal, ent_mask, move_tax_scale=scale)
+                    )
+                    prior_coef = float(getattr(self, "_move_prior_coef", 0.0))
+                    if prior_coef > 0.0:
+                        self._last_move_prior_kl = _move_prior_kl(
+                            raw_logits, obs, legal, ent_mask,
+                            float(getattr(self, "_jm_prior", 0.0)),
+                            float(getattr(self, "_hm_prior", 0.0)),
+                            mode=str(getattr(self, "_move_prior_mode", "two_sided")),
+                        )
+                if sell_prior_coef > 0.0:
+                    self._last_sell_prior_kl = _sell_prior_kl(
+                        raw_logits, obs, ent_mask,
+                        float(getattr(self, "_sell_prior", 0.0)),
+                        shop_rows_tuple=self._cached_shop_rows,
                     )
             return values, log_prob, entropy
         finally:

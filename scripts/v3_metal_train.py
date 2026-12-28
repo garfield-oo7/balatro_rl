@@ -194,11 +194,12 @@ class _MinibatchResultC(ctypes.Structure):
         ("approx_kl", ctypes.c_float),
         ("total_loss", ctypes.c_float),
         ("prior_kl", ctypes.c_float),
+        ("sell_prior_kl", ctypes.c_float),
         ("stopped_early", ctypes.c_int),
     ]
 
 
-_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss", "prior_kl")
+_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss", "prior_kl", "sell_prior_kl")
 
 
 def _cache_dir() -> Path:
@@ -298,6 +299,7 @@ def _load_metal_train_lib():
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float,
             ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_int,
+            ctypes.c_float, ctypes.c_float,
             ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_float,
             ctypes.POINTER(_MinibatchResultC),
         ]
@@ -1025,6 +1027,8 @@ class V3MetalTrainer:
         jm_prior: float = 0.0,
         hm_prior: float = 0.0,
         move_prior_mode: str = "two_sided",
+        sell_prior_coef: float = 0.0,
+        sell_prior: float = 0.0,
     ) -> dict[str, Any]:
         """Run full PPO `n_epochs` natively on Metal 4 and return SB3-compatible logging aggregates."""
         if move_prior_mode == "two_sided":
@@ -1033,6 +1037,12 @@ class V3MetalTrainer:
             prior_mode_id = 1
         else:
             raise ValueError(f"Unsupported move_prior_mode {move_prior_mode!r}; expected 'two_sided' or 'floor'")
+        if sell_prior_coef > 0.0:
+            import shop_head
+            if int(shop_head.SELL_COL) != 4:
+                raise ValueError(f"V3MetalTrainer assumes shop_head.SELL_COL == 4, got {shop_head.SELL_COL}")
+            if not (self.has_move_head or self.has_tarot_steps or self.has_hmove_head):
+                raise ValueError("V3MetalTrainer sell_prior_coef > 0 requires unified logits path (move/tarot head)")
         total = self._stage_rollout(buf)
         use_clip_vf = 0 if clip_range_vf is None else 1
         clip_vf = 0.0 if clip_range_vf is None else float(clip_range_vf)
@@ -1042,6 +1052,7 @@ class V3MetalTrainer:
 
         entropy_losses: list[float] = []
         prior_kls: list[float] = []
+        sell_prior_kls: list[float] = []
         pg_losses: list[float] = []
         value_losses: list[float] = []
         clip_fractions: list[float] = []
@@ -1065,6 +1076,7 @@ class V3MetalTrainer:
                 self._handle, all_bi.ctypes.data, n_mb_tot, batch_size,
                 float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                 float(move_prior_coef), float(jm_prior), float(hm_prior), int(prior_mode_id),
+                float(sell_prior_coef), float(sell_prior),
                 float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
             )
             if ran != n_mb_tot:
@@ -1078,6 +1090,7 @@ class V3MetalTrainer:
                 value_losses.append(float(r.vf_loss))
                 clip_fractions.append(float(r.clip_frac))
                 prior_kls.append(float(r.prior_kl))
+                sell_prior_kls.append(float(r.sell_prior_kl))
                 loss_val = float(r.total_loss)
             last_start = (n_epochs - 1) * n_mb_ep
             for i in range(last_start, ran):
@@ -1097,6 +1110,7 @@ class V3MetalTrainer:
                         self._handle, ep_bi.ctypes.data, n_mb_ep, batch_size,
                         float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                         float(move_prior_coef), float(jm_prior), float(hm_prior), int(prior_mode_id),
+                        float(sell_prior_coef), float(sell_prior),
                         float(max_grad_norm), norm_adv, check_kl, t_kl, res_arr,
                     )
                     if ran < 0 or (not check_kl and ran != n_mb_ep):
@@ -1111,6 +1125,7 @@ class V3MetalTrainer:
                         clip_fractions.append(float(r.clip_frac))
                         approx_kl_divs.append(float(r.approx_kl))
                         prior_kls.append(float(r.prior_kl))
+                        sell_prior_kls.append(float(r.sell_prior_kl))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1129,6 +1144,7 @@ class V3MetalTrainer:
                             self._handle, bi.ctypes.data, 1, B,
                             float(clip_range), use_clip_vf, clip_vf, float(ent_coef), float(jm_move_scale), float(vf_coef),
                             float(move_prior_coef), float(jm_prior), float(hm_prior), int(prior_mode_id),
+                            float(sell_prior_coef), float(sell_prior),
                             float(max_grad_norm), norm_adv, check_kl, t_kl, res_one,
                         )
                         if ran_one != 1:
@@ -1143,6 +1159,7 @@ class V3MetalTrainer:
                         clip_fractions.append(float(r.clip_frac))
                         approx_kl_divs.append(float(r.approx_kl))
                         prior_kls.append(float(r.prior_kl))
+                        sell_prior_kls.append(float(r.sell_prior_kl))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1161,6 +1178,7 @@ class V3MetalTrainer:
         return {
             "entropy_losses": entropy_losses,
             "prior_kls": prior_kls,
+            "sell_prior_kls": sell_prior_kls,
             "pg_losses": pg_losses,
             "value_losses": value_losses,
             "clip_fractions": clip_fractions,

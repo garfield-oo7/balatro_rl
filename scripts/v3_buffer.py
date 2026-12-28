@@ -1554,45 +1554,61 @@ class V3MaskablePPO(MaskablePPO):
                     bs = self.batch_size or (buf.buffer_size * buf.n_envs)
                     prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
                     prior_mode = str(getattr(self.policy, "_move_prior_mode", "two_sided"))
-                    res = tr.train_epochs(
-                        buf,
-                        batch_size=bs,
-                        n_epochs=self.n_epochs,
-                        clip_range=clip_range,
-                        clip_range_vf=clip_range_vf,
-                        ent_coef=self.ent_coef,
-                        jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
-                        move_prior_coef=prior_coef,
-                        jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
-                        hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
-                        move_prior_mode=prior_mode,
-                        vf_coef=self.vf_coef,
-                        max_grad_norm=self.max_grad_norm,
-                        normalize_advantage=self.normalize_advantage,
-                        target_kl=self.target_kl,
-                        verbose=self.verbose,
-                    )
-                    self._n_updates += res["n_epochs_ran"]
-                    explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
-                    self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
-                    if prior_coef > 0.0 and res.get("prior_kls"):
-                        self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
-                        self.logger.record("train/move_prior_coef", prior_coef)
-                    self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
-                    self.logger.record("train/value_loss", np.mean(res["value_losses"]))
-                    self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
-                    self.logger.record("train/clip_fraction", np.mean(res["clip_fractions"]))
-                    self.logger.record("train/loss", res["loss_val"])
-                    self.logger.record("train/explained_variance", explained_var)
-                    self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
-                    self.logger.record("train/clip_range", clip_range)
-                    if clip_range_vf is not None:
-                        self.logger.record("train/clip_range_vf", clip_range_vf)
-                    return
+                    sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))
+                    sell_prior = float(getattr(self.policy, "_sell_prior", 0.0))
+                    if sell_prior_coef > 0.0 and not (
+                        getattr(self.policy, "joker_moves", False)
+                        or getattr(self.policy, "tarot_steps", False)
+                        or getattr(self.policy, "hand_moves", False)
+                    ):
+                        tr = None
+                    if tr is not None:
+                        res = tr.train_epochs(
+                            buf,
+                            batch_size=bs,
+                            n_epochs=self.n_epochs,
+                            clip_range=clip_range,
+                            clip_range_vf=clip_range_vf,
+                            ent_coef=self.ent_coef,
+                            jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
+                            move_prior_coef=prior_coef,
+                            jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
+                            hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
+                            move_prior_mode=prior_mode,
+                            sell_prior_coef=sell_prior_coef,
+                            sell_prior=sell_prior,
+                            vf_coef=self.vf_coef,
+                            max_grad_norm=self.max_grad_norm,
+                            normalize_advantage=self.normalize_advantage,
+                            target_kl=self.target_kl,
+                            verbose=self.verbose,
+                        )
+                        self._n_updates += res["n_epochs_ran"]
+                        explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
+                        self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
+                        if prior_coef > 0.0 and res.get("prior_kls"):
+                            self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
+                            self.logger.record("train/move_prior_coef", prior_coef)
+                        if sell_prior_coef > 0.0 and res.get("sell_prior_kls"):
+                            self.logger.record("train/sell_prior_kl", np.mean(res["sell_prior_kls"]))
+                            self.logger.record("train/sell_prior_coef", sell_prior_coef)
+                        self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
+                        self.logger.record("train/value_loss", np.mean(res["value_losses"]))
+                        self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
+                        self.logger.record("train/clip_fraction", np.mean(res["clip_fractions"]))
+                        self.logger.record("train/loss", res["loss_val"])
+                        self.logger.record("train/explained_variance", explained_var)
+                        self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
+                        self.logger.record("train/clip_range", clip_range)
+                        if clip_range_vf is not None:
+                            self.logger.record("train/clip_range_vf", clip_range_vf)
+                        return
 
         prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
+        sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))
         if (
             prior_coef == 0.0
+            and sell_prior_coef == 0.0
             and (
                 self.microbatch_size <= 0
                 or self.batch_size is None
@@ -1607,7 +1623,7 @@ class V3MaskablePPO(MaskablePPO):
         clip_range = self.clip_range(self._current_progress_remaining)
         clip_range_vf = self.clip_range_vf(self._current_progress_remaining) if self.clip_range_vf is not None else None
 
-        entropy_losses, pg_losses, value_losses, clip_fractions, prior_kls = [], [], [], [], []
+        entropy_losses, pg_losses, value_losses, clip_fractions, prior_kls, sell_prior_kls = [], [], [], [], [], []
         continue_training = True
         assert buf.full
         if not buf.generator_ready:
@@ -1631,7 +1647,7 @@ class V3MaskablePPO(MaskablePPO):
                     full_adv = (full_adv - full_adv.mean()) / (full_adv.std() + 1e-8)
 
                 self.policy.optimizer.zero_grad()
-                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms, prior_terms = [], [], [], [], [], []
+                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms, prior_terms, sell_prior_terms = [], [], [], [], [], [], []
 
                 for m_start in range(0, bs, mb_sz):
                     m_end = min(m_start + mb_sz, bs)
@@ -1657,10 +1673,14 @@ class V3MaskablePPO(MaskablePPO):
                     ent_per = log_prob if entropy is None else -entropy
                     prior_per = getattr(self.policy, "_last_move_prior_kl", None) if prior_coef > 0.0 else None
                     self.policy._last_move_prior_kl = None
+                    sell_prior_per = getattr(self.policy, "_last_sell_prior_kl", None) if sell_prior_coef > 0.0 else None
+                    self.policy._last_sell_prior_kl = None
 
                     loss_num = pg_per.sum() + self.ent_coef * ent_per.sum() + self.vf_coef * vf_per.sum()
                     if prior_per is not None:
                         loss_num = loss_num + prior_coef * prior_per.sum()
+                    if sell_prior_per is not None:
+                        loss_num = loss_num + sell_prior_coef * sell_prior_per.sum()
                     mb_loss = loss_num / bs
                     mb_loss.backward()
 
@@ -1672,6 +1692,8 @@ class V3MaskablePPO(MaskablePPO):
                         ent_terms.append(ent_per.detach())
                         if prior_per is not None:
                             prior_terms.append(prior_per.detach())
+                        if sell_prior_per is not None:
+                            sell_prior_terms.append(sell_prior_per.detach())
 
                 with th.no_grad():
                     all_lr = th.cat(log_ratios)
@@ -1680,12 +1702,19 @@ class V3MaskablePPO(MaskablePPO):
                     vf_loss_val = th.cat(vf_terms).mean().item()
                     ent_loss_val = th.cat(ent_terms).mean().item()
                     prior_kl_val = th.cat(prior_terms).mean().item() if prior_terms else 0.0
-                    loss_val = pg_loss_val + self.ent_coef * ent_loss_val + prior_coef * prior_kl_val + self.vf_coef * vf_loss_val
+                    sell_prior_kl_val = th.cat(sell_prior_terms).mean().item() if sell_prior_terms else 0.0
+                    loss_val = (
+                        pg_loss_val + self.ent_coef * ent_loss_val
+                        + prior_coef * prior_kl_val + sell_prior_coef * sell_prior_kl_val
+                        + self.vf_coef * vf_loss_val
+                    )
                     pg_losses.append(pg_loss_val)
                     value_losses.append(vf_loss_val)
                     entropy_losses.append(ent_loss_val)
                     if prior_terms:
                         prior_kls.append(prior_kl_val)
+                    if sell_prior_terms:
+                        sell_prior_kls.append(sell_prior_kl_val)
                     clip_fractions.append((th.abs(all_r - 1) > clip_range).float().mean().item())
                     approx_kl_div = th.mean((th.exp(all_lr) - 1) - all_lr).cpu().numpy()
                     approx_kl_divs.append(approx_kl_div)
@@ -1709,6 +1738,9 @@ class V3MaskablePPO(MaskablePPO):
         if prior_kls:
             self.logger.record("train/move_prior_kl", np.mean(prior_kls))
             self.logger.record("train/move_prior_coef", prior_coef)
+        if sell_prior_kls:
+            self.logger.record("train/sell_prior_kl", np.mean(sell_prior_kls))
+            self.logger.record("train/sell_prior_coef", sell_prior_coef)
         self.logger.record("train/policy_gradient_loss", np.mean(pg_losses))
         self.logger.record("train/value_loss", np.mean(value_losses))
         self.logger.record("train/approx_kl", np.mean(approx_kl_divs))
