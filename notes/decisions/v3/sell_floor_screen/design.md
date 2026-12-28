@@ -40,7 +40,7 @@ On top-level shop rows (`!is_move_substep`, `!is_tarot_substep`, `global[:, G_PH
   - If `delta_S >= log(pi_0 / (1 - pi_0))`:
     `L_sell = 0` and gradient `= 0` identically (`C^1`-smooth at the threshold).
 - **Properties:**
-  1. **Zero upper drag:** Healthy copies naturally sit at `diag/p_sell_full_shop = 0.14–0.21` (`7–10×` above `0.02`), so the floor prior turns itself completely off once selling emerges.
+  1. **Zero upper drag once above the floor:** While healthy copies may briefly trigger the floor during their `0.5–5M` dip, once `p_tilde_S >= 0.02` on a decision (healthy copies naturally sit at `diag/p_sell_full_shop = 0.14–0.21` after `10M`), that decision's loss and gradient are identically zero. Note: `diag/p_sell_full_shop` logs unconditional sell probability across all full-board shop steps whereas the floor acts on conditional `p_tilde_S = P(S | S ∪ O)` per decision, so a batch mean `diag/p_sell_full_shop > 0.02` does not guarantee zero `train/sell_prior_kl` on every individual decision; we expect `train/sell_prior_kl` to decay toward a small residual, not necessarily exact zero. Also, `entity_counts[:, E_JOKER] >= 5` matches `diag/p_sell_full_shop` and may include rare boards with `> 5` capacity (e.g. Negative jokers or Antimatter).
   2. **Non-vanishing recovery gradient:** Under starvation (`p_tilde_S ~ 1e-12`), the restoring gradient stays `-kappa * pi_0 * q_S` instead of collapsing.
   3. **Zero move-head coupling:** `L_sell` depends only on real shop actions `S` and `O`, so move-entry logits (`MoveJoker`, `MoveCard`) receive exact zero gradient (both anchored and unanchored).
   4. **Zero-ULP off switch:** When `--sell-prior-coef` is absent (`0.0`), both PyTorch and Metal 4 execute bit-identically to the standing `origin/main` trainer.
@@ -49,7 +49,7 @@ On top-level shop rows (`!is_move_substep`, `!is_tarot_substep`, `global[:, G_PH
 
 ## 3. Paired `3 × 50M` Screen Design (Zero Wasted Control Compute)
 
-Every screen lane uses `--schedule-steps 300000000 --ent-schedule-steps 100000000 --timesteps 50000000`, so the LR schedule (`3e-4 -> 2.55e-4` at `50M`), entropy schedule (`0.03 -> 0.0175` at `50M`), and training deal streams (`TRAIN4x*`, `TRAIN5x*`) match the exact archived `50M` checkpoints from `v3_synergy_compact_300m` already on disk:
+Every screen lane matches the exact rollout geometry, optimizer updates, episode cap, thread counts, and schedules of the archived `v3_synergy_compact_300m` controls (`--n-envs 8 --n-steps 1024 --batch-size 2048 --n-epochs 5 --max-steps 1000 --jm-substep-lambda 0.95 --torch-threads 2 --native-threads 3 --schedule-steps 300000000 --ent-schedule-steps 100000000 --timesteps 50000000`), so the LR schedule (`3e-4 -> 2.55e-4` at `50M`), entropy schedule (`0.03 -> 0.0175` at `50M`), and training deal streams (`TRAIN4x*`, `TRAIN5x*`) match the archived `50M` checkpoints already on disk:
 
 | Role | Run Name | Training Seed | `--sell-prior-coef` | `--sell-prior` | `--jm-substep-gamma` | Checkpoint Source |
 |---|---|---:|---:|---:|---:|---|
@@ -61,10 +61,10 @@ Every screen lane uses `--schedule-steps 300000000 --ent-schedule-steps 10000000
 
 **Exact isolation of the two factors:**
 - **Lane 1 vs Control `s4 @ 50M`:** Isolates `--sell-prior-coef 0.04 --sell-prior 0.02` alone on the known failing seed (`seed 4`), identical deal stream `TRAIN4x*` and initial weights.
-- **Lane 2 vs Lane 1:** Isolates `--jm-substep-gamma 0.995` vs `0.997` on `seed 4` with sell-floor active.
-- **Lane 3 vs Control `s5 @ 50M`:** Non-regression + reordering check on a known healthy seed (`seed 5`, which had the worst `300M` `lost_blind_extra = 4.41` and `200M` `lost_blind_extra = 3.89`).
+- **Lane 2 vs Lane 1:** Strictly isolates `--jm-substep-gamma 0.995` vs `0.997` on `seed 4` with sell-floor active (note `--jm-substep-gamma` discounts both `MoveJoker` and `MoveCard` sub-steps).
+- **Lane 3 vs Control `s5 @ 50M`:** Combined non-regression + reordering check on a known healthy seed (`seed 5`, which had the worst `300M` `lost_blind_extra = 4.41` and `200M` `lost_blind_extra = 3.89`); note this changes both factors together, so gamma isolation rests on Lane 2 vs Lane 1.
 
-### Exact CLI Command Template (Lanes 1–3)
+### Exact CLI Command Template (Run from Staged APFS Job Copy `jobs/v3_sell_floor_screen/run` with Pinned `_native.abi3.so`)
 
 ```bash
 BALATRO_METAL_NA=1 \
@@ -83,13 +83,14 @@ PYTHONPATH=native/python \
   --move-prior-coef 0.04 --move-prior-mode floor \
   --jm-prior 0.01 --hm-prior 0.005 \
   --sell-prior-coef 0.04 --sell-prior 0.02 \
-  --jm-substep-gamma <0.997|0.995> \
-  --n-envs 16 --n-steps 512 --batch-size 1024 --n-epochs 4 \
+  --jm-substep-gamma <0.997|0.995> --jm-substep-lambda 0.95 \
+  --n-envs 8 --n-steps 1024 --batch-size 2048 --n-epochs 5 \
   --gamma 0.99 --gae-lambda 0.95 --norm-reward \
   --lr 3e-4 --lr-schedule linear --lr-final 3e-5 \
   --ent-coef 0.03 --ent-schedule linear --ent-final 0.005 \
   --schedule-steps 300000000 --ent-schedule-steps 100000000 \
-  --timesteps 50000000 --max-steps 500 --log-interval 10 \
+  --timesteps 50000000 --max-steps 1000 --log-interval 10 \
+  --torch-threads 2 --native-threads 3 \
   --keep-ckpt 2 --keep-ckpt-every 50000000 \
   --seed <4|5> --seed-in-prefix --run-name <LANE_NAME>
 ```
@@ -98,16 +99,16 @@ PYTHONPATH=native/python \
 
 ## 4. Screen Success / Falsification Criteria (`V3_DEV`, `1,000` Paired Deals)
 
-This is a **falsification screen**, not a headline campaign. It decides whether either or both changes deserve a full `3 × 200M` pre-registered campaign.
+This is a **falsification screen**, not a headline campaign. Because 5 of 6 prior copies learned shop selling without the floor, rescuing a single seed (`s4`) means the hypothesis is **not falsified** (supporting a multi-seed follow-up), not proof of universal prevention across training seeds.
 
 1. **S1 — `s4` Shop Selling Rescue (Lane 1 vs Control `s4 @ 50M`):**
-   - `diag/p_sell_full_shop` stays `>= 0.015` across `1–5M` steps and rebounds to `>= 0.10` by `20–50M` (vs `0.0023` / `0.0006` in control `s4`).
+   - `diag/p_sell_full_shop` avoids collapsing to control `s4`'s `~0.002` floor and rebounds to `>= 0.10` by `20–50M` (vs `0.0006–0.0025` in control `s4`).
    - `V3_DEV` `50M` shop `SellJoker/g >= 1.5` (vs `~0` in control `s4`) and paired `V3_DEV` win rate rises materially above control `s4 @ 50M` (`p < 0.05` paired `t(999)`).
-   - `train/sell_prior_kl` decays near `0` once `diag/p_sell_full_shop` exceeds `0.02`.
+   - `train/sell_prior_kl` decays to a small residual after `diag/p_sell_full_shop` rebounds well above `0.02`.
 2. **S2 — Healthy-Seed Non-Regression (Lane 3 vs Control `s5 @ 50M`):**
-   - Lane 3 preserves `s5`'s healthy shop selling (`diag/p_sell_full_shop >= 0.10`, `train/sell_prior_kl ~ 0` after `10M`), does not meaningfully regress `V3_DEV` `50M` win rate vs control `s5 @ 50M`, and keeps `MoveJoker` / `MoveCard` / `Tarot` usage healthy (`p >= 0.90` confident joker moves preserved).
+   - Lane 3 preserves `s5`'s healthy shop selling (`diag/p_sell_full_shop >= 0.10`, small residual `train/sell_prior_kl` after `10M`), does not meaningfully regress `V3_DEV` `50M` win rate vs control `s5 @ 50M`, and keeps `MoveJoker` / `MoveCard` / `Tarot` usage healthy (`p >= 0.90` confident joker moves preserved).
 3. **S3 — Lost-Blind Reordering Reduction (`--jm-substep-gamma 0.995`):**
-   - Check `lost_blind_extra` and `substep_share` on Lane 2 vs Lane 1 (`seed 4`) and Lane 3 vs Control `s5 @ 50M` (`seed 5`) to see whether `0.995` reduces idle reordering without harming confident joker moves (`p >= 0.90` probe on `200` `V3_DEV` deals) or win rate.
+   - Isolate `--jm-substep-gamma 0.995` vs `0.997` via **Lane 2 vs Lane 1 (`seed 4`)** (and inspect combined Lane 3 vs Control `s5 @ 50M`) on `lost_blind_extra`, `substep_share`, confident joker moves (`p >= 0.90` probe on `200` `V3_DEV` deals), and `V3_DEV` win rate.
 4. **S4 — Integrity:**
    - `0` forced exits, `0` truncations, `0` dead ends, `0` masked actions, `0` AO1 firings (`ao_check = PASS`), `0` move-family ref overflows, `0` NaN/Inf grads, `scripts_dirty = False`, `native_dirty = False`.
 

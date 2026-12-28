@@ -612,3 +612,49 @@ def test_sell_floor_cli_schedules_and_eval_args():
     assert "sell_prior_coef" in tpb.V3_ONLY and "sell_prior" in tpb.V3_ONLY
     assert "sell_prior_coef" in tpb.V3_FORK_VARYING and "sell_prior" in tpb.V3_FORK_VARYING
     assert "sell_prior_coef" in v3_eval.TRAIN_ARGS and "sell_prior" in v3_eval.TRAIN_ARGS
+
+
+@pytest.mark.skipif(not _has_3way_native(), reason="balatro_native built without 3-way synergy flags")
+@pytest.mark.parametrize("sp_coef", [0.0, 0.04])
+def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float):
+    """End-to-end V3MaskablePPO.learn() through V3MPSHybridTrainer (catches wrapper signature mismatches)."""
+    from native_vec_env import NativeVecEnv
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("Metal trainer unavailable on this host")
+
+    env = NativeVecEnv(["SELLHYB0", "SELLHYB1"], **{**V3_SYNERGY, "threads": 2})
+    try:
+        pkw = {
+            "slot_act": "silu",
+            "slot_center": True,
+            "hmove_anchor": True,
+            "hmove_init_bias": -4.0,
+            "jmove_anchor": True,
+            "jmove_init_bias": -3.0,
+            "move_phase_bias": True,
+            "compact_actor": True,
+        }
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy,
+            env,
+            n_steps=32,
+            batch_size=32,
+            n_epochs=1,
+            seed=7,
+            device="cpu",
+            policy_kwargs=pkw,
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            substep_gamma=0.995,
+            substep_lambda=0.95,
+        )
+        model.policy._move_prior_coef = 0.04
+        model.policy._move_prior_mode = "floor"
+        model.policy._jm_prior = 0.01
+        model.policy._hm_prior = 0.005
+        model.policy._sell_prior_coef = sp_coef
+        model.policy._sell_prior = 0.02 if sp_coef > 0.0 else 0.0
+        model.learn(total_timesteps=64, progress_bar=False)
+        for name, p in model.policy.named_parameters():
+            assert th.isfinite(p).all(), f"Non-finite parameter {name}"
+    finally:
+        env.close()
