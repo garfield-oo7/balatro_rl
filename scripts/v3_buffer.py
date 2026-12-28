@@ -1539,6 +1539,13 @@ class V3MaskablePPO(MaskablePPO):
                 # Menu widened past 436: transfer MPS weights + Adam moments and retire mirror before CPU update.
                 self._retire_mps_hybrid()
             else:
+                sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))
+                if sell_prior_coef > 0.0 and not (
+                    getattr(self.policy, "joker_moves", False)
+                    or getattr(self.policy, "tarot_steps", False)
+                    or getattr(self.policy, "hand_moves", False)
+                ):
+                    self._retire_mps_hybrid()
                 tr = self._ensure_mps_hybrid()
                 if tr is not None:
                     self.policy.set_training_mode(True)
@@ -1554,65 +1561,57 @@ class V3MaskablePPO(MaskablePPO):
                     bs = self.batch_size or (buf.buffer_size * buf.n_envs)
                     prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
                     prior_mode = str(getattr(self.policy, "_move_prior_mode", "two_sided"))
-                    sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))
                     sell_prior = float(getattr(self.policy, "_sell_prior", 0.0))
-                    if sell_prior_coef > 0.0 and not (
-                        getattr(self.policy, "joker_moves", False)
-                        or getattr(self.policy, "tarot_steps", False)
-                        or getattr(self.policy, "hand_moves", False)
-                    ):
-                        tr = None
-                    if tr is not None:
-                        res = tr.train_epochs(
-                            buf,
-                            batch_size=bs,
-                            n_epochs=self.n_epochs,
-                            clip_range=clip_range,
-                            clip_range_vf=clip_range_vf,
-                            ent_coef=self.ent_coef,
-                            jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
-                            move_prior_coef=prior_coef,
-                            jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
-                            hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
-                            move_prior_mode=prior_mode,
-                            sell_prior_coef=sell_prior_coef,
-                            sell_prior=sell_prior,
-                            vf_coef=self.vf_coef,
-                            max_grad_norm=self.max_grad_norm,
-                            normalize_advantage=self.normalize_advantage,
-                            target_kl=self.target_kl,
-                            verbose=self.verbose,
-                        )
-                        self._n_updates += res["n_epochs_ran"]
-                        explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
-                        self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
-                        if prior_coef > 0.0 and res.get("prior_kls"):
-                            self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
-                            self.logger.record("train/move_prior_coef", prior_coef)
-                        if sell_prior_coef > 0.0 and res.get("sell_prior_kls"):
-                            self.logger.record("train/sell_prior_kl", float(np.mean(res["sell_prior_kls"])))
-                            elig_fracs = res.get("sell_prior_elig_fracs") or []
-                            if elig_fracs:
-                                bs_list = res.get("sell_prior_batch_sizes") or [1] * len(elig_fracs)
-                                tot_rows = float(sum(bs_list))
-                                tot_elig = float(sum(ef * b for ef, b in zip(elig_fracs, bs_list)))
-                                tot_kl = float(sum(kl * b for kl, b in zip(res["sell_prior_kls"], bs_list)))
-                                self.logger.record("train/sell_prior_eligible_frac", tot_elig / tot_rows if tot_rows > 0.0 else 0.0)
-                                self.logger.record("train/sell_prior_kl_eligible", tot_kl / tot_elig if tot_elig > 0.0 else 0.0)
-                            self.logger.record("train/sell_prior_coef", sell_prior_coef)
-                        elif sell_prior > 0.0:
-                            self.logger.record("train/sell_prior_coef", 0.0)
-                        self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
-                        self.logger.record("train/value_loss", np.mean(res["value_losses"]))
-                        self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
-                        self.logger.record("train/clip_fraction", np.mean(res["clip_fractions"]))
-                        self.logger.record("train/loss", res["loss_val"])
-                        self.logger.record("train/explained_variance", explained_var)
-                        self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
-                        self.logger.record("train/clip_range", clip_range)
-                        if clip_range_vf is not None:
-                            self.logger.record("train/clip_range_vf", clip_range_vf)
-                        return
+                    res = tr.train_epochs(
+                        buf,
+                        batch_size=bs,
+                        n_epochs=self.n_epochs,
+                        clip_range=clip_range,
+                        clip_range_vf=clip_range_vf,
+                        ent_coef=self.ent_coef,
+                        jm_move_scale=float(getattr(self.policy, "_jm_ent_move_scale", 1.0)),
+                        move_prior_coef=prior_coef,
+                        jm_prior=float(getattr(self.policy, "_jm_prior", 0.0)),
+                        hm_prior=float(getattr(self.policy, "_hm_prior", 0.0)),
+                        move_prior_mode=prior_mode,
+                        sell_prior_coef=sell_prior_coef,
+                        sell_prior=sell_prior,
+                        vf_coef=self.vf_coef,
+                        max_grad_norm=self.max_grad_norm,
+                        normalize_advantage=self.normalize_advantage,
+                        target_kl=self.target_kl,
+                        verbose=self.verbose,
+                    )
+                    self._n_updates += res["n_epochs_ran"]
+                    explained_var = explained_variance(buf.values.flatten(), buf.returns.flatten())
+                    self.logger.record("train/entropy_loss", np.mean(res["entropy_losses"]))
+                    if prior_coef > 0.0 and res.get("prior_kls"):
+                        self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
+                        self.logger.record("train/move_prior_coef", prior_coef)
+                    if sell_prior_coef > 0.0 and res.get("sell_prior_kls"):
+                        self.logger.record("train/sell_prior_kl", float(np.mean(res["sell_prior_kls"])))
+                        elig_fracs = res.get("sell_prior_elig_fracs") or []
+                        if elig_fracs:
+                            bs_list = res.get("sell_prior_batch_sizes") or [1] * len(elig_fracs)
+                            tot_rows = float(sum(bs_list))
+                            tot_elig = float(sum(ef * b for ef, b in zip(elig_fracs, bs_list)))
+                            tot_kl = float(sum(kl * b for kl, b in zip(res["sell_prior_kls"], bs_list)))
+                            self.logger.record("train/sell_prior_eligible_frac", tot_elig / tot_rows if tot_rows > 0.0 else 0.0)
+                            self.logger.record("train/sell_prior_kl_eligible", tot_kl / tot_elig if tot_elig > 0.0 else 0.0)
+                        self.logger.record("train/sell_prior_coef", sell_prior_coef)
+                    elif sell_prior > 0.0:
+                        self.logger.record("train/sell_prior_coef", 0.0)
+                    self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
+                    self.logger.record("train/value_loss", np.mean(res["value_losses"]))
+                    self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
+                    self.logger.record("train/clip_fraction", np.mean(res["clip_fractions"]))
+                    self.logger.record("train/loss", res["loss_val"])
+                    self.logger.record("train/explained_variance", explained_var)
+                    self.logger.record("train/n_updates", self._n_updates, exclude="tensorboard")
+                    self.logger.record("train/clip_range", clip_range)
+                    if clip_range_vf is not None:
+                        self.logger.record("train/clip_range_vf", clip_range_vf)
+                    return
 
         prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
         sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))

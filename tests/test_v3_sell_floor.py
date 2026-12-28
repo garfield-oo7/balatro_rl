@@ -977,3 +977,54 @@ def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float, tw: int, hw: int
             assert th.isfinite(p).all(), f"Non-finite parameter {name}"
     finally:
         env.close()
+
+
+@pytest.mark.skipif(not _has_3way_native(), reason="balatro_native built without 3-way synergy flags")
+def test_sell_floor_without_move_heads_retires_hybrid_cleanly(tmp_path: Path):
+    """Regression (Astra pre-launch blocker): sell_prior_coef > 0 without move/tarot heads must
+    retire the MPS hybrid trainer before CPU fallback so save() and annealing to 0.0 never
+    overwrite CPU progress with stale GPU weights."""
+    from native_vec_env import NativeVecEnv
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("Metal trainer unavailable on this host")
+
+    base_env_cfg = dict(V3_SYNERGY, joker_moves=False, tarot_steps=False, hand_moves=False, threads=2)
+    env = NativeVecEnv(["NOMV0", "NOMV1"], **base_env_cfg)
+    try:
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy,
+            env,
+            n_steps=32,
+            batch_size=32,
+            n_epochs=1,
+            seed=11,
+            device="cpu",
+            policy_kwargs={"slot_act": "silu", "compact_actor": True},
+            rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            mps_hybrid=True,
+            amx_actor=True,
+        )
+        init_sd = {k: v.detach().clone() for k, v in model.policy.state_dict().items()}
+        model.policy._sell_prior_coef = 0.04
+        model.policy._sell_prior = 0.02
+        model.learn(total_timesteps=64, progress_bar=False)
+        assert model._mps_trainer is None
+        assert model._mps_retired is True
+        assert model.mps_hybrid is False
+        after_cpu_sd = {k: v.detach().clone() for k, v in model.policy.state_dict().items()}
+        assert any(not th.equal(init_sd[k], after_cpu_sd[k]) for k in init_sd)
+
+        # save() must keep CPU weights intact (not overwrite from stale GPU buffer)
+        zp = tmp_path / "nomv_check.zip"
+        model.save(zp)
+        for k in init_sd:
+            assert th.equal(after_cpu_sd[k], model.policy.state_dict()[k])
+
+        # Annealing sell_prior_coef -> 0.0 must continue on CPU without resurrecting stale GPU weights
+        model.policy._sell_prior_coef = 0.0
+        model.learn(total_timesteps=64, reset_num_timesteps=False, progress_bar=False)
+        assert model._mps_trainer is None
+        assert model._mps_retired is True
+        assert model.logger.name_to_value["train/sell_prior_coef"] == pytest.approx(0.0)
+    finally:
+        env.close()
