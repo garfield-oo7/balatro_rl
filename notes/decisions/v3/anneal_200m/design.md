@@ -11,7 +11,7 @@
 
 ## 1. Motivation & Promotion Basis
 
-Phase 1 (`v3_capacity_lr_screen`, `readout.md`) falsified `256/128` even at width-scaled `LR = 1.5e-4 -> 1.5e-5` (`12.05%` two-seed mean vs `17.90%` for `128/64` annealed, `-5.85 pp`) while confirming healthy-seed non-regression of `128/64` + linearly annealed sell floor (`s5_sellanneal = 17.30%`, `+0.80 pp` vs `s5` ctrl `16.50%`, `13.82` mean blinds, no sustained post-`30M` collapse). Launch of Phase 2 awaits explicit owner waiver of Phase 1's 69-second L3 AC-power disconnect (`00:32:45–00:33:54 IST`).
+Phase 1 (`v3_capacity_lr_screen`, `readout.md`) falsified `256/128` even at width-scaled `LR = 1.5e-4 -> 1.5e-5` (`12.05%` two-seed mean vs `17.90%` for `128/64` annealed, `-5.85 pp`) while confirming healthy-seed non-regression of `128/64` + linearly annealed sell floor (`s5_sellanneal = 17.30%`, `+0.80 pp` vs `s5` ctrl `16.50%`, `13.82` mean blinds, no sustained post-`30M` collapse). The owner explicitly waived Phase 1's 69-second L3 AC-power disconnect (`00:32:45–00:33:54 IST`) and approved launching Phase 2 at `29 Dec 2026 02:10 IST`.
 
 Across both `50M` training seeds (`seed 4`, `seed 5`), `128/64` `--compact-actor` + linearly annealed sell floor (`0.04 -> 0.0` over `30M`, `--jm-substep-gamma 0.997`) averaged **`17.90%`** (`18.50%` / `17.30%`), rescuing `seed 4` by `+13.30 pp` with no sustained post-`30M` selling relapse.
 
