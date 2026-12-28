@@ -621,6 +621,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3 shop sell exploration floor: one-sided Reverse-KL weight kappa >= 0 on full-board top-level shop SellJoker (absent: 0.0 = off)")
     p.add_argument("--sell-prior", type=float, default=argparse.SUPPRESS,
                    help="v3 shop sell exploration floor: target full-board shop SellJoker conditional prob pi_0 in (0, 0.5) (absent: 0.02 when --sell-prior-coef > 0)")
+    p.add_argument("--sell-prior-schedule", choices=V3_LR_KINDS, default=argparse.SUPPRESS,
+                   help="v3 shop sell exploration floor: anneal --sell-prior-coef to --sell-prior-final over --sell-prior-schedule-steps / --schedule-steps (absent: constant)")
+    p.add_argument("--sell-prior-final", type=float, default=argparse.SUPPRESS,
+                   help="v3 shop sell exploration floor: final weight kappa >= 0 for non-constant --sell-prior-schedule")
+    p.add_argument("--sell-prior-schedule-steps", type=int, default=argparse.SUPPRESS,
+                   help="v3 shop sell exploration floor: optional separate step horizon for --sell-prior-schedule (absent: uses --schedule-steps)")
     p.add_argument("--move-phase-bias", action="store_true", default=argparse.SUPPRESS,
                    help="v3 --joker-moves/--hand-moves: add 4-float phase-indexed entry bias (Blind/Hand/Shop/Pack)")
     p.add_argument("--slot-center", action="store_true", default=argparse.SUPPRESS,
@@ -676,7 +682,8 @@ V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", 
            "fork_from", "norm_reward", "stop_at", "ckpt_updates",
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
            "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
-           "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior", "move_phase_bias", "slot_center", "compact_actor",
+           "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior", "sell_prior_schedule", "sell_prior_final", "sell_prior_schedule_steps",
+           "move_phase_bias", "slot_center", "compact_actor",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -690,7 +697,8 @@ V3_RESUME_VARYING = frozenset({"timesteps", "resume", "init_from", "fork_from", 
 # a --fork-from of a v3 run may additionally change ONLY the run name and entropy schedule flags
 V3_FORK_VARYING = frozenset({"run_name", "ent_schedule", "ent_final", "ent_schedule_steps", "ent_knots", "ent_coef", "jm_ent_move",
                              "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
-                             "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior"})
+                             "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior",
+                             "sell_prior_schedule", "sell_prior_final", "sell_prior_schedule_steps"})
 
 
 def is_v3(args) -> bool:
@@ -900,8 +908,28 @@ def check_v3_args(p, args) -> None:
     if hasattr(args, "sell_prior_coef"):
         if not (math.isfinite(float(args.sell_prior_coef)) and float(args.sell_prior_coef) >= 0.0):
             p.error("--sell-prior-coef must be finite and >= 0")
-    if hasattr(args, "sell_prior") and sell_prior_coef_val(args) <= 0.0:
-        p.error("--sell-prior requires --sell-prior-coef > 0")
+    if (
+        hasattr(args, "sell_prior")
+        or hasattr(args, "sell_prior_schedule")
+        or hasattr(args, "sell_prior_final")
+        or hasattr(args, "sell_prior_schedule_steps")
+    ) and sell_prior_coef_val(args) <= 0.0:
+        p.error("--sell-prior / --sell-prior-schedule / --sell-prior-final / --sell-prior-schedule-steps require --sell-prior-coef > 0")
+    sp_kind = getattr(args, "sell_prior_schedule", "constant")
+    if hasattr(args, "sell_prior_final"):
+        if not (math.isfinite(float(args.sell_prior_final)) and float(args.sell_prior_final) >= 0.0):
+            p.error("--sell-prior-final must be finite and >= 0")
+    if (sp_kind != "constant") != hasattr(args, "sell_prior_final"):
+        p.error("--sell-prior-final goes with a non-constant --sell-prior-schedule (and only then)")
+    if hasattr(args, "sell_prior_schedule_steps"):
+        if sp_kind == "constant":
+            p.error("--sell-prior-schedule-steps goes with a non-constant --sell-prior-schedule")
+        if args.sell_prior_schedule_steps <= 0:
+            p.error("--sell-prior-schedule-steps must be > 0")
+    if sp_kind != "constant":
+        sp_horizon = getattr(args, "sell_prior_schedule_steps", getattr(args, "schedule_steps", 0))
+        if sp_horizon <= 0:
+            p.error(f"--sell-prior-schedule {sp_kind} needs --sell-prior-schedule-steps > 0 or --schedule-steps > 0")
     if sell_prior_coef_val(args) > 0.0:
         if args.policy != "v3":
             p.error(f"--sell-prior-coef is only supported with --policy v3 (not --policy {args.policy})")
@@ -1751,6 +1779,12 @@ def main() -> None:
                 sell_prior_coef=sell_prior_coef_val(args),
                 sell_prior=sell_prior_val(args),
             )
+            if hasattr(args, "sell_prior_schedule"):
+                manifest["v3"]["sell_prior_schedule"] = str(args.sell_prior_schedule)
+            if hasattr(args, "sell_prior_final"):
+                manifest["v3"]["sell_prior_final"] = float(args.sell_prior_final)
+            if hasattr(args, "sell_prior_schedule_steps"):
+                manifest["v3"]["sell_prior_schedule_steps"] = int(args.sell_prior_schedule_steps)
         if move_phase_bias_on(args):
             manifest["v3"]["move_phase_bias"] = True
         if slot_center_on(args):

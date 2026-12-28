@@ -1590,8 +1590,18 @@ class V3MaskablePPO(MaskablePPO):
                             self.logger.record("train/move_prior_kl", np.mean(res["prior_kls"]))
                             self.logger.record("train/move_prior_coef", prior_coef)
                         if sell_prior_coef > 0.0 and res.get("sell_prior_kls"):
-                            self.logger.record("train/sell_prior_kl", np.mean(res["sell_prior_kls"]))
+                            self.logger.record("train/sell_prior_kl", float(np.mean(res["sell_prior_kls"])))
+                            elig_fracs = res.get("sell_prior_elig_fracs") or []
+                            if elig_fracs:
+                                bs_list = res.get("sell_prior_batch_sizes") or [1] * len(elig_fracs)
+                                tot_rows = float(sum(bs_list))
+                                tot_elig = float(sum(ef * b for ef, b in zip(elig_fracs, bs_list)))
+                                tot_kl = float(sum(kl * b for kl, b in zip(res["sell_prior_kls"], bs_list)))
+                                self.logger.record("train/sell_prior_eligible_frac", tot_elig / tot_rows if tot_rows > 0.0 else 0.0)
+                                self.logger.record("train/sell_prior_kl_eligible", tot_kl / tot_elig if tot_elig > 0.0 else 0.0)
                             self.logger.record("train/sell_prior_coef", sell_prior_coef)
+                        elif sell_prior > 0.0:
+                            self.logger.record("train/sell_prior_coef", 0.0)
                         self.logger.record("train/policy_gradient_loss", np.mean(res["pg_losses"]))
                         self.logger.record("train/value_loss", np.mean(res["value_losses"]))
                         self.logger.record("train/approx_kl", np.mean(res["approx_kl_divs"]))
@@ -1606,6 +1616,7 @@ class V3MaskablePPO(MaskablePPO):
 
         prior_coef = float(getattr(self.policy, "_move_prior_coef", 0.0))
         sell_prior_coef = float(getattr(self.policy, "_sell_prior_coef", 0.0))
+        sell_prior = float(getattr(self.policy, "_sell_prior", 0.0))
         if (
             prior_coef == 0.0
             and sell_prior_coef == 0.0
@@ -1616,6 +1627,8 @@ class V3MaskablePPO(MaskablePPO):
                 or not isinstance(buf, V3RolloutBuffer)
             )
         ):
+            if sell_prior > 0.0:
+                self.logger.record("train/sell_prior_coef", 0.0)
             return super().train()
 
         self.policy.set_training_mode(True)
@@ -1624,6 +1637,9 @@ class V3MaskablePPO(MaskablePPO):
         clip_range_vf = self.clip_range_vf(self._current_progress_remaining) if self.clip_range_vf is not None else None
 
         entropy_losses, pg_losses, value_losses, clip_fractions, prior_kls, sell_prior_kls = [], [], [], [], [], []
+        sell_prior_kl_sum = 0.0
+        sell_prior_elig_count = 0.0
+        sell_prior_row_count = 0.0
         continue_training = True
         assert buf.full
         if not buf.generator_ready:
@@ -1647,7 +1663,7 @@ class V3MaskablePPO(MaskablePPO):
                     full_adv = (full_adv - full_adv.mean()) / (full_adv.std() + 1e-8)
 
                 self.policy.optimizer.zero_grad()
-                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms, prior_terms, sell_prior_terms = [], [], [], [], [], [], []
+                log_ratios, ratios_det, pg_terms, vf_terms, ent_terms, prior_terms, sell_prior_terms, sell_prior_act_terms = [], [], [], [], [], [], [], []
 
                 for m_start in range(0, bs, mb_sz):
                     m_end = min(m_start + mb_sz, bs)
@@ -1674,7 +1690,9 @@ class V3MaskablePPO(MaskablePPO):
                     prior_per = getattr(self.policy, "_last_move_prior_kl", None) if prior_coef > 0.0 else None
                     self.policy._last_move_prior_kl = None
                     sell_prior_per = getattr(self.policy, "_last_sell_prior_kl", None) if sell_prior_coef > 0.0 else None
+                    sell_prior_act = getattr(self.policy, "_last_sell_prior_active", None) if sell_prior_coef > 0.0 else None
                     self.policy._last_sell_prior_kl = None
+                    self.policy._last_sell_prior_active = None
 
                     loss_num = pg_per.sum() + self.ent_coef * ent_per.sum() + self.vf_coef * vf_per.sum()
                     if prior_per is not None:
@@ -1694,6 +1712,8 @@ class V3MaskablePPO(MaskablePPO):
                             prior_terms.append(prior_per.detach())
                         if sell_prior_per is not None:
                             sell_prior_terms.append(sell_prior_per.detach())
+                        if sell_prior_act is not None:
+                            sell_prior_act_terms.append(sell_prior_act.detach())
 
                 with th.no_grad():
                     all_lr = th.cat(log_ratios)
@@ -1715,6 +1735,10 @@ class V3MaskablePPO(MaskablePPO):
                         prior_kls.append(prior_kl_val)
                     if sell_prior_terms:
                         sell_prior_kls.append(sell_prior_kl_val)
+                        sell_prior_kl_sum += float(th.cat(sell_prior_terms).sum().item())
+                        sell_prior_row_count += float(bs)
+                        if sell_prior_act_terms:
+                            sell_prior_elig_count += float(th.cat(sell_prior_act_terms).float().sum().item())
                     clip_fractions.append((th.abs(all_r - 1) > clip_range).float().mean().item())
                     approx_kl_div = th.mean((th.exp(all_lr) - 1) - all_lr).cpu().numpy()
                     approx_kl_divs.append(approx_kl_div)
@@ -1739,8 +1763,18 @@ class V3MaskablePPO(MaskablePPO):
             self.logger.record("train/move_prior_kl", np.mean(prior_kls))
             self.logger.record("train/move_prior_coef", prior_coef)
         if sell_prior_kls:
-            self.logger.record("train/sell_prior_kl", np.mean(sell_prior_kls))
+            self.logger.record("train/sell_prior_kl", float(np.mean(sell_prior_kls)))
+            self.logger.record(
+                "train/sell_prior_eligible_frac",
+                sell_prior_elig_count / sell_prior_row_count if sell_prior_row_count > 0.0 else 0.0,
+            )
+            self.logger.record(
+                "train/sell_prior_kl_eligible",
+                sell_prior_kl_sum / sell_prior_elig_count if sell_prior_elig_count > 0.0 else 0.0,
+            )
             self.logger.record("train/sell_prior_coef", sell_prior_coef)
+        elif sell_prior > 0.0:
+            self.logger.record("train/sell_prior_coef", 0.0)
         self.logger.record("train/policy_gradient_loss", np.mean(pg_losses))
         self.logger.record("train/value_loss", np.mean(value_losses))
         self.logger.record("train/approx_kl", np.mean(approx_kl_divs))

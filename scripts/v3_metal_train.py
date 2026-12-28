@@ -195,11 +195,16 @@ class _MinibatchResultC(ctypes.Structure):
         ("total_loss", ctypes.c_float),
         ("prior_kl", ctypes.c_float),
         ("sell_prior_kl", ctypes.c_float),
+        ("sell_prior_elig_frac", ctypes.c_float),
+        ("sell_prior_kl_elig", ctypes.c_float),
         ("stopped_early", ctypes.c_int),
     ]
 
 
-_RESULT_FLOATS = ("pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss", "prior_kl", "sell_prior_kl")
+_RESULT_FLOATS = (
+    "pg_loss", "ent_loss", "vf_loss", "clip_frac", "approx_kl", "total_loss",
+    "prior_kl", "sell_prior_kl", "sell_prior_elig_frac", "sell_prior_kl_elig",
+)
 
 
 def _cache_dir() -> Path:
@@ -1053,6 +1058,9 @@ class V3MetalTrainer:
         entropy_losses: list[float] = []
         prior_kls: list[float] = []
         sell_prior_kls: list[float] = []
+        sell_prior_elig_fracs: list[float] = []
+        sell_prior_kl_eligs: list[float] = []
+        sell_prior_batch_sizes: list[int] = []
         pg_losses: list[float] = []
         value_losses: list[float] = []
         clip_fractions: list[float] = []
@@ -1091,6 +1099,9 @@ class V3MetalTrainer:
                 clip_fractions.append(float(r.clip_frac))
                 prior_kls.append(float(r.prior_kl))
                 sell_prior_kls.append(float(r.sell_prior_kl))
+                sell_prior_elig_fracs.append(float(r.sell_prior_elig_frac))
+                sell_prior_kl_eligs.append(float(r.sell_prior_kl_elig))
+                sell_prior_batch_sizes.append(int(batch_size))
                 loss_val = float(r.total_loss)
             last_start = (n_epochs - 1) * n_mb_ep
             for i in range(last_start, ran):
@@ -1126,6 +1137,9 @@ class V3MetalTrainer:
                         approx_kl_divs.append(float(r.approx_kl))
                         prior_kls.append(float(r.prior_kl))
                         sell_prior_kls.append(float(r.sell_prior_kl))
+                        sell_prior_elig_fracs.append(float(r.sell_prior_elig_frac))
+                        sell_prior_kl_eligs.append(float(r.sell_prior_kl_elig))
+                        sell_prior_batch_sizes.append(int(batch_size))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1160,6 +1174,9 @@ class V3MetalTrainer:
                         approx_kl_divs.append(float(r.approx_kl))
                         prior_kls.append(float(r.prior_kl))
                         sell_prior_kls.append(float(r.sell_prior_kl))
+                        sell_prior_elig_fracs.append(float(r.sell_prior_elig_frac))
+                        sell_prior_kl_eligs.append(float(r.sell_prior_kl_elig))
+                        sell_prior_batch_sizes.append(int(B))
                         loss_val = float(r.total_loss)
                         if r.stopped_early:
                             self.cpu_policy.optimizer.zero_grad(set_to_none=True)
@@ -1179,6 +1196,9 @@ class V3MetalTrainer:
             "entropy_losses": entropy_losses,
             "prior_kls": prior_kls,
             "sell_prior_kls": sell_prior_kls,
+            "sell_prior_elig_fracs": sell_prior_elig_fracs,
+            "sell_prior_kl_eligs": sell_prior_kl_eligs,
+            "sell_prior_batch_sizes": sell_prior_batch_sizes,
             "pg_losses": pg_losses,
             "value_losses": value_losses,
             "clip_fractions": clip_fractions,

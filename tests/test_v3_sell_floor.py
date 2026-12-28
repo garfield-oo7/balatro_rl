@@ -234,6 +234,13 @@ def test_sell_floor_float64_finite_diff_256_cases_and_boundary():
         assert grad_ana[hm_a] == 0.0
 
         eligible = in_shop and (n_jokers >= 5) and (not is_mv_sub) and (not is_tarot_sub) and (n_sell > 0) and (n_other > 0)
+        with th.no_grad():
+            z_eff_chk = v3_policy._apply_move_anchors(
+                th.tensor(z_np, dtype=th.float64), obs, legal, jmove_anchor=jmove_anc, hmove_anchor=hmove_anc
+            )
+            kl_chk, act_chk = v3_policy._sell_prior_kl(z_eff_chk, obs, real, pi0, return_active=True)
+            assert bool(act_chk[0].item()) is eligible
+            assert abs(float(kl_chk.sum().item()) - float(loss.item()) / kappa) < 1e-13
         if not eligible:
             assert float(loss.item()) == 0.0
             assert float(np.max(np.abs(grad_ana))) == 0.0
@@ -453,6 +460,8 @@ def test_sell_floor_metal_fp32_parity_and_na(cfg: dict):
             np.random.seed(777)
             pt_prior_kl = 0.0
             pt_sell_kl = 0.0
+            pt_sell_elig_frac = 0.0
+            pt_sell_kl_elig = 0.0
             pt_total_loss = 0.0
             for batch in buf.get(128):
                 obs_b = {k: v for k, v in batch.observations.items()}
@@ -472,9 +481,15 @@ def test_sell_floor_metal_fp32_parity_and_na(cfg: dict):
                 if cfg["sp_coef"] > 0.0 and pol_pt._last_sell_prior_kl is not None:
                     sk = pol_pt._last_sell_prior_kl.mean()
                     pt_sell_kl = float(sk.item())
+                    act_t = pol_pt._last_sell_prior_active
+                    assert act_t is not None
+                    n_elig = int(act_t.sum().item())
+                    pt_sell_elig_frac = float(n_elig) / float(len(act_t))
+                    pt_sell_kl_elig = float(pol_pt._last_sell_prior_kl.sum().item()) / float(n_elig) if n_elig > 0 else 0.0
                     # Verify BOTH below-floor (kl > 0) and above-floor (kl == 0) rows existed!
                     assert int((pol_pt._last_sell_prior_kl > 0.0).sum().item()) >= 8
                     assert int((pol_pt._last_sell_prior_kl == 0.0).sum().item()) >= 8
+                    assert n_elig >= 16 and pt_sell_kl_elig > pt_sell_kl
                     loss = loss + cfg["sp_coef"] * sk
                 pt_total_loss = float(loss.item())
                 pol_pt.optimizer.zero_grad()
@@ -513,9 +528,13 @@ def test_sell_floor_metal_fp32_parity_and_na(cfg: dict):
             )
             mt_prior_kl = float(res_mt["prior_kls"][0]) if res_mt["prior_kls"] else 0.0
             mt_sell_kl = float(res_mt["sell_prior_kls"][0]) if res_mt["sell_prior_kls"] else 0.0
+            mt_sell_elig_frac = float(res_mt["sell_prior_elig_fracs"][0]) if res_mt["sell_prior_elig_fracs"] else 0.0
+            mt_sell_kl_elig = float(res_mt["sell_prior_kl_eligs"][0]) if res_mt["sell_prior_kl_eligs"] else 0.0
             mt_total_loss = float(res_mt["loss_val"])
             assert abs(mt_prior_kl - pt_prior_kl) < 1e-5, f"prior_kl mismatch: {mt_prior_kl} vs {pt_prior_kl}"
             assert abs(mt_sell_kl - pt_sell_kl) < 1e-5, f"sell_prior_kl mismatch: {mt_sell_kl} vs {pt_sell_kl}"
+            assert abs(mt_sell_elig_frac - pt_sell_elig_frac) < 1e-6, f"sell_elig_frac mismatch: {mt_sell_elig_frac} vs {pt_sell_elig_frac}"
+            assert abs(mt_sell_kl_elig - pt_sell_kl_elig) < 1e-5, f"sell_kl_elig mismatch: {mt_sell_kl_elig} vs {pt_sell_kl_elig}"
             assert abs(mt_total_loss - pt_total_loss) < 1e-4, f"total_loss mismatch: {mt_total_loss} vs {pt_total_loss}"
 
         # Bit-identical 0.0 ULP check when sell_prior_coef == 0
@@ -534,6 +553,8 @@ def test_sell_floor_metal_fp32_parity_and_na(cfg: dict):
                     move_prior_mode="floor", sell_prior_coef=0.0, sell_prior=sp_val,
                 )
                 assert resx["sell_prior_kls"] == [0.0]
+                assert resx["sell_prior_elig_fracs"] == [0.0]
+                assert resx["sell_prior_kl_eligs"] == [0.0]
             for (n, pa), (_, pb) in zip(pol_a.named_parameters(), pol_b.named_parameters()):
                 assert th.equal(pa, pb), f"Non-zero ULP diff on {n} when sell_prior_coef=0"
 
@@ -612,12 +633,296 @@ def test_sell_floor_cli_schedules_and_eval_args():
     assert "sell_prior_coef" in tpb.V3_ONLY and "sell_prior" in tpb.V3_ONLY
     assert "sell_prior_coef" in tpb.V3_FORK_VARYING and "sell_prior" in tpb.V3_FORK_VARYING
     assert "sell_prior_coef" in v3_eval.TRAIN_ARGS and "sell_prior" in v3_eval.TRAIN_ARGS
+    for k in ("sell_prior_schedule", "sell_prior_final", "sell_prior_schedule_steps"):
+        assert k in tpb.V3_ONLY and k in tpb.V3_FORK_VARYING and k in v3_eval.TRAIN_ARGS
+
+    # Linear annealing schedule (separate horizon + fallback to --schedule-steps)
+    ann_linear = base + [
+        "--sell-prior-schedule", "linear", "--sell-prior-final", "0.0", "--sell-prior-schedule-steps", "30000000",
+    ]
+    args_lin = p.parse_args(ann_linear)
+    tpb.check_args(p, args_lin)
+    tpb.check_v3_args(p, args_lin)
+    sched_lin = v3_train.schedules_of(args_lin)
+    assert sched_lin.sell_prior_coef_at(0) == pytest.approx(0.04)
+    assert sched_lin.sell_prior_coef_at(15_000_000) == pytest.approx(0.02)
+    assert sched_lin.sell_prior_coef_at(30_000_000) == pytest.approx(0.0)
+    assert sched_lin.sell_prior_coef_at(50_000_000) == pytest.approx(0.0)
+    cfg_lin = sched_lin.config()
+    assert cfg_lin["sell_prior_kind"] == "linear"
+    assert cfg_lin["sell_prior_final"] == pytest.approx(0.0)
+    assert cfg_lin["sell_prior_steps"] == 30_000_000
+
+    # Cosine annealing falling back to --schedule-steps (300M)
+    ann_cos = base + ["--sell-prior-schedule", "cosine", "--sell-prior-final", "0.0"]
+    args_cos = p.parse_args(ann_cos)
+    tpb.check_v3_args(p, args_cos)
+    sched_cos = v3_train.schedules_of(args_cos)
+    assert sched_cos.sell_prior_coef_at(0) == pytest.approx(0.04)
+    assert sched_cos.sell_prior_coef_at(150_000_000) == pytest.approx(0.02)
+    assert sched_cos.sell_prior_coef_at(300_000_000) == pytest.approx(0.0)
+    assert "sell_prior_steps" not in sched_cos.config()
+
+    # Invalid schedule combinations rejected loudly
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base + ["--sell-prior-schedule", "linear"]))
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base + ["--sell-prior-final", "0.0"]))
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base + ["--sell-prior-schedule-steps", "30000000"]))
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base + ["--sell-prior-schedule", "linear", "--sell-prior-final", "-0.01", "--sell-prior-schedule-steps", "30000000"]))
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base + ["--sell-prior-schedule", "linear", "--sell-prior-final", "0.0", "--sell-prior-schedule-steps", "0"]))
+    with pytest.raises(SystemExit):
+        tpb.check_v3_args(p, p.parse_args(base[:idx_sc] + ["--sell-prior-schedule", "linear", "--sell-prior-final", "0.0"] + base[idx_sc + 4 :]))
 
 
 @pytest.mark.skipif(not _has_3way_native(), reason="balatro_native built without 3-way synergy flags")
-@pytest.mark.parametrize("sp_coef", [0.0, 0.04])
-def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float):
-    """End-to-end V3MaskablePPO.learn() through V3MPSHybridTrainer (catches wrapper signature mismatches)."""
+@pytest.mark.parametrize("tw,hw", [(128, 64), (256, 128)])
+def test_capacity_compact_3way_sell_floor_metal_amx_and_eval_parity(tw: int, hw: int):
+    """Verify (256, 128) + compact_actor + 3-way stack + sell_prior across Metal FP32 (< 5e-6, fused & unfused,
+    zero-eligible and active-eligible batches), Metal 4 NA, AMX rollout, and AMX eval (exact & --fast-amx)."""
+    import v3_amx
+    import v3_eval_amx
+    from native_vec_env import NativeVecEnv
+    if not v3_metal_train.metal_train_available(check_env=False):
+        pytest.skip("Metal trainer unavailable on this host")
+
+    env = NativeVecEnv(["CAP0", "CAP1", "CAP2", "CAP3"], **{**V3_SYNERGY, "threads": 2})
+    try:
+        pkw = {
+            "net_arch": {"pi": [tw, tw], "vf": [tw, tw]},
+            "head_width": hw,
+            "slot_act": "silu",
+            "slot_center": True,
+            "hmove_anchor": True,
+            "hmove_init_bias": -4.0,
+            "jmove_anchor": True,
+            "jmove_init_bias": -3.0,
+            "move_phase_bias": True,
+            "compact_actor": True,
+        }
+        model = v3_buffer.V3MaskablePPO(
+            v3_policy.V3Policy, env,
+            n_steps=32, batch_size=64, n_epochs=1, seed=42, device="cpu",
+            policy_kwargs=pkw, rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+            substep_gamma=0.997, substep_lambda=0.95,
+        )
+        with th.no_grad():
+            model.policy.action_net.bias.copy_(th.linspace(0.0, 20.0, 2304))
+            model.policy.shop_row.weight[:, 20].fill_(1.2)
+            model.policy.shop_row.weight[:, 21].fill_(0.8)
+            model.policy.shop_mid.weight.copy_(th.eye(hw) * 0.5)
+            model.policy.shop_out.weight.fill_(0.35)
+            model.policy.shop_out.bias.fill_(0.0)
+            model.policy.move_out.bias.fill_(-3.5)
+            model.policy.hmove_out.bias.fill_(-4.5)
+            th.nn.init.normal_(model.policy.move_out.weight, std=0.2)
+            th.nn.init.normal_(model.policy.hmove_out.weight, std=0.2)
+        model.policy.set_training_mode(False)
+
+        obs = env.reset()
+        buf = model.rollout_buffer
+        buf.reset()
+        ep_starts = np.ones(4, dtype=bool)
+        for _ in range(32):
+            masks = env.action_masks()
+            ot = {k: th.as_tensor(v) for k, v in obs.items()}
+            with th.no_grad():
+                actions, vals, lps = model.policy(ot, action_masks=masks)
+            nobs, rew, done, _ = env.step(actions.numpy())
+            buf.add(obs, actions.numpy(), rew, ep_starts, vals, lps, action_masks=masks)
+            obs, ep_starts = nobs, done
+
+        # Snapshot real rollout rows (distinct logits -> 0 ties) before injecting synthetic rows
+        obs_real = {}
+        for k, v in buf.observations.items():
+            arr = v[0:16, 0].copy()
+            if k in model.policy.menu_keys and arr.shape[-1] < 2304:
+                padded = np.zeros((*arr.shape[:-1], 2304), dtype=arr.dtype)
+                padded[..., : arr.shape[-1]] = arr
+                arr = padded
+            obs_real[k] = arr
+        masks_real = buf.action_masks[0:16, 0].copy()
+
+        # 1. Zero-eligible-row safety check (initial deal has 0 jokers -> 0 eligible rows -> finite 0.0!)
+        with th.no_grad():
+            lv = model.policy.predict_values({k: th.as_tensor(v) for k, v in obs.items()})
+        buf.infer_substeps_from_pending(
+            obs["pending"], ep_starts,
+            next_tarot_pending=obs["tarot_pending"], next_hand_pending=obs["hand_pending"],
+        )
+        buf.compute_returns_and_advantage(lv, ep_starts)
+        pol_zero = copy.deepcopy(model.policy)
+        mt_z = v3_metal_train.V3MetalTrainer(pol_zero, fast_tanh=False, fast_silu=False, metal_na=False)
+        mt_z.set_lr(3e-4)
+        res_z = mt_z.train_epochs(
+            buf, batch_size=128, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+            ent_coef=0.005, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True,
+            target_kl=None, jm_move_scale=1.0,
+            move_prior_coef=0.04, jm_prior=0.01, hm_prior=0.005, move_prior_mode="floor",
+            sell_prior_coef=0.04, sell_prior=0.02,
+        )
+        assert res_z["sell_prior_elig_fracs"] == [0.0]
+        assert res_z["sell_prior_kl_eligs"] == [0.0]
+        assert res_z["sell_prior_kls"] == [0.0]
+
+        # 2. Inject full-board shop rows and check Metal FP32 vs PyTorch CPU (< 5e-6, fused & unfused)
+        _inject_full_board_shop_rows(buf)
+        buf.infer_substeps_from_pending(
+            obs["pending"], ep_starts,
+            next_tarot_pending=obs["tarot_pending"], next_hand_pending=obs["hand_pending"],
+        )
+        buf.compute_returns_and_advantage(lv, ep_starts)
+        for tkl in (None, 100.0):
+            pol_pt = copy.deepcopy(model.policy)
+            pol_mt = copy.deepcopy(model.policy)
+            pol_pt.set_training_mode(True)
+            pol_pt._move_prior_coef = 0.04
+            pol_pt._move_prior_mode = "floor"
+            pol_pt._jm_prior = 0.01
+            pol_pt._hm_prior = 0.005
+            pol_pt._sell_prior_coef = 0.04
+            pol_pt._sell_prior = 0.02
+            np.random.seed(515)
+            for batch in buf.get(128):
+                obs_b = {k: v for k, v in batch.observations.items()}
+                vals, lp, ent = pol_pt.evaluate_actions(obs_b, batch.actions.long().flatten(), action_masks=batch.action_masks)
+                adv = (batch.advantages - batch.advantages.mean()) / (batch.advantages.std() + 1e-8)
+                ratio = th.exp(lp - batch.old_log_prob)
+                pg = -th.min(adv * ratio, adv * th.clamp(ratio, 0.8, 1.2)).mean()
+                vf = th.nn.functional.mse_loss(batch.returns, vals.flatten())
+                pk = pol_pt._last_move_prior_kl.mean()
+                sk = pol_pt._last_sell_prior_kl.mean()
+                act_t = pol_pt._last_sell_prior_active
+                pt_ef = float(act_t.float().mean().item())
+                pt_ke = float(pol_pt._last_sell_prior_kl.sum().item()) / float(act_t.sum().item())
+                loss = pg - 0.005 * ent.mean() + 0.5 * vf + 0.04 * pk + 0.04 * sk
+                pol_pt.optimizer.zero_grad()
+                loss.backward()
+                th.nn.utils.clip_grad_norm_(pol_pt.parameters(), 0.5)
+                pol_pt.optimizer.step()
+                break
+            np.random.seed(515)
+            mt = v3_metal_train.V3MetalTrainer(pol_mt, fast_tanh=False, fast_silu=False, metal_na=False)
+            mt.set_lr(float(pol_pt.optimizer.param_groups[0]["lr"]))
+            res_mt = mt.train_epochs(
+                buf, batch_size=128, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+                ent_coef=0.005, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True,
+                target_kl=tkl, jm_move_scale=1.0,
+                move_prior_coef=0.04, jm_prior=0.01, hm_prior=0.005, move_prior_mode="floor",
+                sell_prior_coef=0.04, sell_prior=0.02,
+            )
+            mt.sync_weights_to_cpu()
+            worst = max(float((pa - pb).abs().max().item()) for pa, pb in zip(pol_pt.parameters(), pol_mt.parameters()))
+            assert worst < 5e-6, f"Metal FP32 mismatch ({tw}/{hw}, tkl={tkl}): {worst:.3e}"
+            assert abs(float(res_mt["sell_prior_elig_fracs"][0]) - pt_ef) < 1e-6
+            assert abs(float(res_mt["sell_prior_kl_eligs"][0]) - pt_ke) < 1e-5
+
+        # 3. Metal 4 NA finite check
+        pol_na = copy.deepcopy(model.policy)
+        mt_na = v3_metal_train.V3MetalTrainer(pol_na, fast_tanh=False, fast_silu=False, metal_na=True)
+        mt_na.set_lr(3e-4)
+        res_na = mt_na.train_epochs(
+            buf, batch_size=128, n_epochs=1, clip_range=0.2, clip_range_vf=None,
+            ent_coef=0.005, vf_coef=0.5, max_grad_norm=0.5, normalize_advantage=True,
+            target_kl=None, jm_move_scale=1.0,
+            move_prior_coef=0.04, jm_prior=0.01, hm_prior=0.005, move_prior_mode="floor",
+            sell_prior_coef=0.04, sell_prior=0.02,
+        )
+        mt_na.sync_weights_to_cpu()
+        assert all(np.isfinite(x) for x in res_na["sell_prior_kls"] + res_na["sell_prior_elig_fracs"] + res_na["sell_prior_kl_eligs"])
+        for n, p in pol_na.named_parameters():
+            assert th.isfinite(p).all(), f"Non-finite NA param {n}"
+
+        # 4. AMX rollout & AMX eval (exact + --fast-amx) parity on real + injected rows: 0 mismatches, 0 fallbacks on real rows
+        pol = model.policy
+        pol.eval()
+        obs_b = {}
+        for k, v in buf.observations.items():
+            arr = v[0:16, 0].copy()
+            if k in pol.menu_keys and arr.shape[-1] < 2304:
+                padded = np.zeros((*arr.shape[:-1], 2304), dtype=arr.dtype)
+                padded[..., : arr.shape[-1]] = arr
+                arr = padded
+            obs_b[k] = arr
+        masks_b = buf.action_masks[0:16, 0].copy()
+        obs_t = {k: th.as_tensor(v) for k, v in obs_b.items()}
+        masks_t = th.as_tensor(masks_b)
+        with th.no_grad():
+            greedy_real_pt = pol.get_distribution(
+                {k: th.as_tensor(v) for k, v in obs_real.items()},
+                action_masks=th.as_tensor(masks_real),
+            ).mode().numpy()
+            dist_pt = pol.get_distribution(obs_t, action_masks=masks_t)
+            vals_pt = pol.predict_values(obs_t).squeeze(-1).numpy()
+            greedy_pt = dist_pt.mode().numpy()
+        assert v3_amx.can_use_amx_actor(pol, buf)
+        actor = v3_amx.AMXRolloutActor(pol, fast_tanh=False, fast_silu=False)
+        vals_amx = actor.predict_values(obs_b).squeeze(-1).numpy()
+        assert float(np.max(np.abs(vals_amx - vals_pt))) < 1e-4
+        acts_amx, vals_f, logp_amx = actor.forward_rollout_np(obs_b, masks_b)[:3]
+        vals_f_np = vals_f.squeeze(-1).numpy() if hasattr(vals_f, "numpy") else np.asarray(vals_f).reshape(-1)
+        logp_amx_np = logp_amx.numpy() if hasattr(logp_amx, "numpy") else np.asarray(logp_amx)
+        logp_pt = dist_pt.log_prob(th.as_tensor(acts_amx)).detach().numpy()
+        assert float(np.max(np.abs(vals_f_np - vals_pt))) < 1e-4
+        assert float(np.max(np.abs(logp_amx_np - logp_pt))) < 1e-4
+
+        assert v3_eval_amx.can_use_eval_amx(model)
+        for fast_amx in (False, True):
+            ev_real = v3_eval_amx.AMXEvalActor(model, fast_amx=fast_amx)
+            for i in range(len(greedy_real_pt)):
+                o_i = {k: v[i] for k, v in obs_real.items()}
+                a_ev = ev_real.predict_one(o_i, masks_real[i])
+                assert int(a_ev) == int(greedy_real_pt[i]), f"real eval mismatch ({tw}/{hw}, fast_amx={fast_amx}, i={i})"
+            assert ev_real.fallback_count == 0, f"unexpected real eval fallbacks ({tw}/{hw}, fast_amx={fast_amx}): {ev_real.fallback_count}"
+            ev_inj = v3_eval_amx.AMXEvalActor(model, fast_amx=fast_amx)
+            for i in range(len(greedy_pt)):
+                o_i = {k: v[i] for k, v in obs_b.items()}
+                a_ev = ev_inj.predict_one(o_i, masks_b[i])
+                a_ref = int(model.predict(o_i, action_masks=masks_b[i], deterministic=True)[0])
+                assert int(a_ev) == a_ref, f"injected eval mismatch ({tw}/{hw}, fast_amx={fast_amx}, i={i})"
+
+        # 5. V3MaskablePPO.train() CPU vs Metal logging parity for eligible-row diagnostics
+        from stable_baselines3.common.logger import configure as sb3_configure
+        logged = {}
+        for use_mps in (False, True):
+            m_cmp = v3_buffer.V3MaskablePPO(
+                v3_policy.V3Policy, env,
+                n_steps=32, batch_size=128, n_epochs=1, seed=42, device="cpu",
+                policy_kwargs=pkw, rollout_buffer_class=v3_buffer.V3RolloutBuffer,
+                mps_hybrid=use_mps, amx_actor=use_mps,
+                substep_gamma=0.997, substep_lambda=0.95,
+            )
+            m_cmp.policy.load_state_dict(copy.deepcopy(model.policy.state_dict()))
+            m_cmp.policy._balatro_force_metal_na = False
+            m_cmp.policy._balatro_force_metal_fast_silu = False
+            m_cmp.policy._balatro_force_metal_fast_tanh = False
+            m_cmp.policy._move_prior_coef = 0.04
+            m_cmp.policy._move_prior_mode = "floor"
+            m_cmp.policy._jm_prior = 0.01
+            m_cmp.policy._hm_prior = 0.005
+            m_cmp.policy._sell_prior_coef = 0.04
+            m_cmp.policy._sell_prior = 0.02
+            m_cmp.rollout_buffer = copy.deepcopy(buf)
+            m_cmp.set_logger(sb3_configure(None, []))
+            np.random.seed(616)
+            m_cmp.train()
+            logged[use_mps] = dict(m_cmp.logger.name_to_value)
+        for key in ("train/sell_prior_kl", "train/sell_prior_eligible_frac", "train/sell_prior_kl_eligible", "train/sell_prior_coef"):
+            assert key in logged[False] and key in logged[True]
+            assert abs(float(logged[False][key]) - float(logged[True][key])) < 1e-5, f"log mismatch on {key}: CPU={logged[False][key]} vs Metal={logged[True][key]}"
+        assert float(logged[True]["train/sell_prior_eligible_frac"]) > 0.2
+        assert float(logged[True]["train/sell_prior_kl_eligible"]) > float(logged[True]["train/sell_prior_kl"])
+    finally:
+        env.close()
+
+
+@pytest.mark.skipif(not _has_3way_native(), reason="balatro_native built without 3-way synergy flags")
+@pytest.mark.parametrize("sp_coef,tw,hw", [(0.0, 128, 64), (0.04, 128, 64), (0.04, 256, 128)])
+def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float, tw: int, hw: int):
+    """End-to-end V3MaskablePPO.learn() through V3MPSHybridTrainer (catches wrapper signature & logging mismatches)."""
     from native_vec_env import NativeVecEnv
     if not v3_metal_train.metal_train_available(check_env=False):
         pytest.skip("Metal trainer unavailable on this host")
@@ -625,6 +930,8 @@ def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float):
     env = NativeVecEnv(["SELLHYB0", "SELLHYB1"], **{**V3_SYNERGY, "threads": 2})
     try:
         pkw = {
+            "net_arch": {"pi": [tw, tw], "vf": [tw, tw]},
+            "head_width": hw,
             "slot_act": "silu",
             "slot_center": True,
             "hmove_anchor": True,
@@ -644,7 +951,9 @@ def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float):
             device="cpu",
             policy_kwargs=pkw,
             rollout_buffer_class=v3_buffer.V3RolloutBuffer,
-            substep_gamma=0.995,
+            mps_hybrid=True,
+            amx_actor=True,
+            substep_gamma=0.997,
             substep_lambda=0.95,
         )
         model.policy._move_prior_coef = 0.04
@@ -654,6 +963,16 @@ def test_sell_floor_hybrid_ppo_train_end_to_end(sp_coef: float):
         model.policy._sell_prior_coef = sp_coef
         model.policy._sell_prior = 0.02 if sp_coef > 0.0 else 0.0
         model.learn(total_timesteps=64, progress_bar=False)
+        vals = model.logger.name_to_value
+        if sp_coef > 0.0:
+            assert "train/sell_prior_kl" in vals
+            assert "train/sell_prior_eligible_frac" in vals
+            assert "train/sell_prior_kl_eligible" in vals
+            assert vals["train/sell_prior_coef"] == pytest.approx(sp_coef)
+            # Anneal to 0.0 and verify train/sell_prior_coef logs 0.0 cleanly
+            model.policy._sell_prior_coef = 0.0
+            model.learn(total_timesteps=64, reset_num_timesteps=False, progress_bar=False)
+            assert model.logger.name_to_value["train/sell_prior_coef"] == pytest.approx(0.0)
         for name, p in model.policy.named_parameters():
             assert th.isfinite(p).all(), f"Non-finite parameter {name}"
     finally:

@@ -426,7 +426,9 @@ def _sell_prior_kl(
     real: th.Tensor,
     sell_prior: float,
     shop_rows_tuple: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None,
-) -> th.Tensor:
+    *,
+    return_active: bool = False,
+) -> th.Tensor | tuple[th.Tensor, th.Tensor]:
     """One-sided floor Reverse-KL on full-board top-level shop SellJoker probability:
 
         D_KL(Bern(pi_0) || Bern(p_tilde_S)) * 1[delta_S < logit(pi_0)]
@@ -436,18 +438,23 @@ def _sell_prior_kl(
     Active only on top-level shop rows (not move/tarot sub-steps, G_PHASE_SHOP > 0.5) with
     round(entity_counts[:, E_JOKER]) >= 5 and at least one legal action in both S and O.
     Zero loss and zero gradient once delta_S >= logit(pi_0); zero gradient on move-entry logits.
+    When `return_active=True`, returns `(kl, active)` where `active` is the `(B,)` bool mask of
+    eligible rows (both below-floor and above-floor).
     """
     import math
     bsz = logits.shape[0]
     p0 = float(sell_prior)
+    no_active = th.zeros(bsz, dtype=th.bool, device=logits.device)
     if p0 <= 0.0:
-        return logits.new_zeros(bsz)
+        z = logits.new_zeros(bsz)
+        return (z, no_active) if return_active else z
     top = (~is_move_substep(obs)) & (~is_tarot_substep(obs))
     in_shop = obs["global"][:, G_PHASE_SHOP] > 0.5
     full_jokers = th.round(obs["entity_counts"][:, E_JOKER]) >= 5.0
     eligible = top & in_shop & full_jokers
     if not eligible.any():
-        return logits.new_zeros(bsz)
+        z = logits.new_zeros(bsz)
+        return (z, no_active) if return_active else z
 
     b, a, rows = shop_rows(obs) if shop_rows_tuple is None else shop_rows_tuple
     sell_mask = th.zeros_like(real)
@@ -459,7 +466,8 @@ def _sell_prior_kl(
     other_legal = real & (~sell_mask)
     active = eligible & sell_legal.any(dim=-1) & other_legal.any(dim=-1)
     if not active.any():
-        return logits.new_zeros(bsz)
+        z = logits.new_zeros(bsz)
+        return (z, active) if return_active else z
 
     lse_sell = _masked_lse(logits, sell_legal)
     lse_other = _masked_lse(logits, other_legal)
@@ -469,7 +477,8 @@ def _sell_prior_kl(
     below = active & (delta_s < thresh_s)
     ds = th.where(below, delta_s, logits.new_zeros(bsz))
     kl = p0 * _safe_softplus(-ds) + (1.0 - p0) * _safe_softplus(ds) - h_s
-    return th.where(below, kl, logits.new_zeros(bsz))
+    out = th.where(below, kl, logits.new_zeros(bsz))
+    return (out, active) if return_active else out
 
 
 def _jm_effective_entropy(
@@ -670,6 +679,7 @@ class V3Policy(ShopHeadPolicy):
         self._sell_prior_coef: float = 0.0
         self._sell_prior: float = 0.0
         self._last_sell_prior_kl: th.Tensor | None = None
+        self._last_sell_prior_active: th.Tensor | None = None
 
     def get_distribution(self, obs, action_masks=None):
         self._cur_action_masks = action_masks
@@ -714,6 +724,7 @@ class V3Policy(ShopHeadPolicy):
         self._last_raw_logits = None
         self._last_move_prior_kl = None
         self._last_sell_prior_kl = None
+        self._last_sell_prior_active = None
         self._cur_action_masks = action_masks
         self.vf_features_extractor._precomputed_rows = None
         try:
@@ -759,10 +770,11 @@ class V3Policy(ShopHeadPolicy):
                             mode=str(getattr(self, "_move_prior_mode", "two_sided")),
                         )
                 if sell_prior_coef > 0.0:
-                    self._last_sell_prior_kl = _sell_prior_kl(
+                    self._last_sell_prior_kl, self._last_sell_prior_active = _sell_prior_kl(
                         raw_logits, obs, ent_mask,
                         float(getattr(self, "_sell_prior", 0.0)),
                         shop_rows_tuple=self._cached_shop_rows,
+                        return_active=True,
                     )
             return values, log_prob, entropy
         finally:
