@@ -172,6 +172,8 @@ struct MinibatchResult {
     float total_loss;
     float prior_kl;
     float sell_prior_kl;
+    float sell_prior_elig_frac;
+    float sell_prior_kl_elig;
     int   stopped_early;
 };
 
@@ -3080,6 +3082,7 @@ inline void logits_ppo(
 
     float g_sell = 0.0f, d_sell = 0.0f, max_s = 0.0f, log_sum_s = 0.0f, max_o = 0.0f, log_sum_o = 0.0f;
     float kl_sell = 0.0f;
+    float sell_active = 0.0f;
     bool sell_elig = (!is_sub) && is_shop && (sell_prior_coef > 0.0f) && (sell_prior > 0.0f) && ((mv_rep_f & 4) != 0);
     if (sell_elig) {
         if (tid < 72) atomic_store_explicit(&tg_sell_bits[tid], 0u, memory_order_relaxed);
@@ -3114,6 +3117,7 @@ inline void logits_ppo(
         max_s = tg_max[0];
         max_o = tg_sum[0];
         if (isfinite(max_s) && isfinite(max_o)) {
+            sell_active = 1.0f;
             float lses = 0.0f, lseo = 0.0f;
             #pragma unroll
             for (int i = 0; i < 9; i++) {
@@ -3184,7 +3188,10 @@ inline void logits_ppo(
             }
         }
         if (move_prior_coef > 0.0f) prior_kl_rows[b] = kl_prior;
-        if (sell_prior_coef > 0.0f) prior_kl_rows[(uint)B + b] = kl_sell;
+        if (sell_prior_coef > 0.0f) {
+            prior_kl_rows[(uint)B + b] = kl_sell;
+            prior_kl_rows[(uint)(2 * B) + b] = sell_active;
+        }
         float lp = (tg_act_val - max_v) - log_sum;
         if (!fused) {
             out_ent[b] = H_out;
@@ -3962,21 +3969,21 @@ kernel void fused_logits_cat_ppo_fwd_bwd_compact(
         tg_act_val, tg_max, tg_sum, tg_ent, tg_mp, tg_glp, tg_mw, tg_nleg, tg_nsh_leg);
 }
 
-// 35. Reduce mb_rows (B, 4) [+ prior_kl_rows (2*B,)] -> stats [pg_loss, ent_loss, (vf_loss), clip_frac, approx_kl, total_loss, prior_kl, sell_prior_kl]
+// 35. Reduce mb_rows (B, 4) [+ prior_kl_rows (3*B,)] -> stats [pg_loss, ent_loss, (vf_loss), clip_frac, approx_kl, total_loss, prior_kl, sell_prior_kl, sell_prior_elig_frac, sell_prior_kl_elig]
 kernel void reduce_ppo_stats(
     device const float* mb_rows         [[buffer(0)]], // (B, 4)
-    device float*       stats           [[buffer(1)]], // (8,)
+    device float*       stats           [[buffer(1)]], // (10,)
     constant int&       B               [[buffer(2)]],
     constant float&     ent_coef        [[buffer(3)]],
     constant float&     vf_coef         [[buffer(4)]],
-    device const float* prior_kl_rows   [[buffer(5)]], // (2*B,) or dummy
+    device const float* prior_kl_rows   [[buffer(5)]], // (3*B,) or dummy
     constant float&     prior_coef      [[buffer(6)]],
     constant float&     sell_prior_coef [[buffer(7)]],
     uint tid  [[thread_index_in_threadgroup]],
     uint lane [[thread_index_in_simdgroup]],
     uint sid  [[simdgroup_index_in_threadgroup]])
 {
-    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, a4 = 0.0f, a5 = 0.0f;
+    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, a4 = 0.0f, a5 = 0.0f, a6 = 0.0f;
     bool has_pr = (prior_coef > 0.0f);
     bool has_sp = (sell_prior_coef > 0.0f);
     for (int b = (int)tid; b < B; b += 256) {
@@ -3985,13 +3992,17 @@ kernel void reduce_ppo_stats(
         a2 += mb_rows[4 * b + 2];
         a3 += mb_rows[4 * b + 3];
         if (has_pr) a4 += prior_kl_rows[b];
-        if (has_sp) a5 += prior_kl_rows[B + b];
+        if (has_sp) {
+            a5 += prior_kl_rows[B + b];
+            a6 += prior_kl_rows[2 * B + b];
+        }
     }
-    threadgroup float t0[8], t1[8], t2[8], t3[8], t4[8], t5[8];
+    threadgroup float t0[8], t1[8], t2[8], t3[8], t4[8], t5[8], t6[8];
     float s0 = simd_sum(a0), s1 = simd_sum(a1), s2 = simd_sum(a2), s3 = simd_sum(a3);
     float s4 = has_pr ? simd_sum(a4) : 0.0f;
     float s5 = has_sp ? simd_sum(a5) : 0.0f;
-    if (lane == 0) { t0[sid] = s0; t1[sid] = s1; t2[sid] = s2; t3[sid] = s3; t4[sid] = s4; t5[sid] = s5; }
+    float s6 = has_sp ? simd_sum(a6) : 0.0f;
+    if (lane == 0) { t0[sid] = s0; t1[sid] = s1; t2[sid] = s2; t3[sid] = s3; t4[sid] = s4; t5[sid] = s5; t6[sid] = s6; }
     threadgroup_barrier(mem_flags::mem_threadgroup);
     if (sid == 0) {
         float v0 = simd_sum((lane < 8) ? t0[lane] : 0.0f) / (float)B;
@@ -3999,7 +4010,11 @@ kernel void reduce_ppo_stats(
         float v2 = simd_sum((lane < 8) ? t2[lane] : 0.0f) / (float)B;
         float v3 = simd_sum((lane < 8) ? t3[lane] : 0.0f) / (float)B;
         float v4 = has_pr ? (simd_sum((lane < 8) ? t4[lane] : 0.0f) / (float)B) : 0.0f;
-        float v5 = has_sp ? (simd_sum((lane < 8) ? t5[lane] : 0.0f) / (float)B) : 0.0f;
+        float sum_sp_kl = has_sp ? simd_sum((lane < 8) ? t5[lane] : 0.0f) : 0.0f;
+        float sum_sp_el = has_sp ? simd_sum((lane < 8) ? t6[lane] : 0.0f) : 0.0f;
+        float v5 = has_sp ? (sum_sp_kl / (float)B) : 0.0f;
+        float v6 = has_sp ? (sum_sp_el / (float)B) : 0.0f;
+        float v7 = (has_sp && sum_sp_el > 0.0f) ? (sum_sp_kl / sum_sp_el) : 0.0f;
         if (lane == 0) {
             stats[0] = v0;
             stats[1] = v1;
@@ -4010,6 +4025,8 @@ kernel void reduce_ppo_stats(
                      + (has_sp ? (sell_prior_coef * v5) : 0.0f);
             stats[6] = v4;
             stats[7] = v5;
+            stats[8] = v6;
+            stats[9] = v7;
         }
     }
 }
@@ -6455,7 +6472,7 @@ struct MetalTrainerEngine {
             b_ent         = alloc_shared((size_t)B * 4);
             b_glp         = alloc_shared((size_t)B * 4);
             b_mb_rows     = alloc_shared((size_t)B * 4 * 4);
-            b_prior_kl_rows = alloc_shared((size_t)B * 2 * 4);
+            b_prior_kl_rows = alloc_shared((size_t)B * 3 * 4);
             b_g_base_lg   = alloc_shared((size_t)B * A_DIM * 4);
             b_part_gmw    = alloc_shared((size_t)B * 5 * 4);
             b_g_latent_pi = alloc_shared((size_t)B * trunk_w * 4);
@@ -6591,7 +6608,7 @@ struct MetalTrainerEngine {
         }
         if (n_mb_total > cap_stats) {
             cap_stats = std::max(n_mb_total, 32);
-            b_mb_stats = alloc_shared((size_t)cap_stats * 8 * 4);
+            b_mb_stats = alloc_shared((size_t)cap_stats * 10 * 4);
         }
     }
 
@@ -8087,7 +8104,7 @@ struct MetalTrainerEngine {
                     }
 
                     // 6. Critic value+loss + Adv norm + Fused Logits+MaskedCat+PPO loss
-                    size_t st_off = (size_t)m * 8 * 4;
+                    size_t st_off = (size_t)m * 10 * 4;
                     float eff_prior_coef = unified_lg ? move_prior_coef : 0.0f;
                     float eff_sell_prior_coef = unified_lg ? sell_prior_coef : 0.0f;
                     {
@@ -8936,8 +8953,8 @@ struct MetalTrainerEngine {
                     if (!wait_and_check(cb1, "check_kl_fwd")) {
                         return -10;
                     }
-                    const float* st = (const float*)b_mb_stats.contents + (size_t)m * 8;
-                    out_results[m] = {st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], 0};
+                    const float* st = (const float*)b_mb_stats.contents + (size_t)m * 10;
+                    out_results[m] = {st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8], st[9], 0};
                     if (st[4] > 1.5f * target_kl) {
                         out_results[m].stopped_early = 1;
                         for (int p = 0; p < P_NUM_SLICES; p++) last_has_grad[p] = false;
@@ -8993,8 +9010,8 @@ struct MetalTrainerEngine {
             if (!check_kl) {
                 const float* st_all = (const float*)b_mb_stats.contents;
                 for (int m = 0; m < ran; m++) {
-                    const float* st = st_all + (size_t)m * 8;
-                    out_results[m] = {st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], 0};
+                    const float* st = st_all + (size_t)m * 10;
+                    out_results[m] = {st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8], st[9], 0};
                 }
             }
             return ran;

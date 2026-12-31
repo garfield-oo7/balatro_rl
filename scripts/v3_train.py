@@ -109,6 +109,9 @@ class Schedules:
     move_prior_steps: int | None = None
     sell_prior_coef: float | None = None
     sell_prior: float | None = None
+    sell_prior_kind: str = "constant"
+    sell_prior_final: float | None = None
+    sell_prior_steps: int | None = None
 
     def lr_at(self, t: int) -> float:
         return _value(self.lr_kind, self.lr, self.lr_final, t, self.steps)
@@ -137,8 +140,12 @@ class Schedules:
         return _value(self.move_prior_kind, self.move_prior_coef, self.move_prior_final, t, horizon)
 
     def sell_prior_coef_at(self, t: int) -> float:
-        del t
-        return 0.0 if self.sell_prior_coef is None else float(self.sell_prior_coef)
+        if self.sell_prior_coef is None:
+            return 0.0
+        if self.sell_prior_kind == "constant":
+            return float(self.sell_prior_coef)
+        horizon = self.sell_prior_steps if self.sell_prior_steps is not None else self.steps
+        return _value(self.sell_prior_kind, self.sell_prior_coef, self.sell_prior_final, t, horizon)
 
     def config(self) -> dict:
         d = asdict(self)
@@ -165,6 +172,12 @@ class Schedules:
         if self.sell_prior_coef is None:
             d.pop("sell_prior_coef", None)
             d.pop("sell_prior", None)
+        if self.sell_prior_kind == "constant":
+            d.pop("sell_prior_kind", None)
+        if self.sell_prior_final is None:
+            d.pop("sell_prior_final", None)
+        if self.sell_prior_steps is None:
+            d.pop("sell_prior_steps", None)
         return d
 
 
@@ -194,7 +207,17 @@ def schedules_of(args) -> Schedules:
             mp_steps = int(args.move_prior_schedule_steps)
     raw_sp = getattr(args, "sell_prior_coef", None)
     sp_coef = None if raw_sp is None or float(raw_sp) == 0.0 else float(raw_sp)
-    sp_p = float(getattr(args, "sell_prior", 0.02)) if sp_coef is not None else None
+    sp_p = None
+    sp_kind = "constant"
+    sp_final = None
+    sp_steps = None
+    if sp_coef is not None:
+        sp_p = float(getattr(args, "sell_prior", 0.02))
+        sp_kind = str(getattr(args, "sell_prior_schedule", "constant"))
+        if hasattr(args, "sell_prior_final"):
+            sp_final = float(args.sell_prior_final)
+        if hasattr(args, "sell_prior_schedule_steps"):
+            sp_steps = int(args.sell_prior_schedule_steps)
     return Schedules(lr=float(args.lr), lr_kind=getattr(args, "lr_schedule", "constant"),
                      lr_final=getattr(args, "lr_final", None), ent=float(args.ent_coef),
                      ent_kind=getattr(args, "ent_schedule", "constant"), ent_final=getattr(args, "ent_final", None),
@@ -210,7 +233,10 @@ def schedules_of(args) -> Schedules:
                      move_prior_final=mp_final,
                      move_prior_steps=mp_steps,
                      sell_prior_coef=sp_coef,
-                     sell_prior=sp_p)
+                     sell_prior=sp_p,
+                     sell_prior_kind=sp_kind,
+                     sell_prior_final=sp_final,
+                     sell_prior_steps=sp_steps)
 
 
 def apply_schedules(model, s: Schedules) -> None:
