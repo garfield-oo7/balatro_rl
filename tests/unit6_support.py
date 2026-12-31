@@ -26,7 +26,7 @@ for p in (ROOT / "scripts", ROOT / "tests"):
         sys.path.insert(0, str(p))
 
 LAB_JOBS = Path.home() / "personal_projects/balatro_rl/jobs"             # exists on the project's own machines only
-DRIVER = Path(os.environ.get("BALATRO_DRIVER_MODEL") or LAB_JOBS / "v3a2/run/runs/jackdaw_0.2.3/v3_0_short_s1/final.zip")
+DRIVER = Path(os.environ.get("BALATRO_DRIVER_MODEL") or LAB_JOBS.parent / "archive/v3a2/models/jackdaw_0.2.3/v3_0_short_s1/final.zip")
 PLAY_HAND, SELECT_BLIND = 0, 2
 
 

@@ -99,3 +99,32 @@ def test_chunks_cover_the_range_larger_first_and_merge_back_in_deal_order():
     assert list(m)[-1] == "ld_log" and m["ld_log"] == []
     with pytest.raises(SystemExit, match="different models"):
         v3_play.merge_chunks([part([100]), {**part([101]), "identity": {"x": 2}}])
+
+
+CHAMPION = Path.home() / "personal_projects/balatro_rl/archive/v3_synergy_compact/models/v3_synergy_compact_s1/final.zip"
+
+
+@pytest.mark.skipif(not CHAMPION.parents[3].exists(), reason="the trained copy lives on the project's own machine only")
+def test_the_offer_log_changes_no_game_and_holds_what_the_agent_took():
+    """With --offer-log on, the same deals give the same rows, events and recorder streams, one env at a time and
+    batched; and the cards marked taken are the bought and picked cards of the event log, in order per game."""
+    import v3_eval as ve
+    spec = ve.copy_specs([CHAMPION])[0]
+    src = {"model": spec["model"], "flags": spec["flags"], "trained_obs_version": spec["trained_obs_version"]}
+    job = ("champion_s1", 6, DEAL)
+    off = v3_play.run_job(job, None, "", src)
+    for batch in (1, 4):
+        on = v3_play.run_job(job, None, "", {**src, "offer_log": True, "batch_size": batch})
+        assert off["offers"] == [] and off["offer_log"] is False and on["offer_log"] is True
+        for k in ("rows", "events", "hand_events", *v3_play.GAME_STREAMS):
+            assert json.dumps(on[k]) == json.dumps(off[k]), k
+        assert "offer_log" not in off["identity"] and on["identity"]["offer_log"] is True
+        for s in range(DEAL, DEAL + 6):
+            took = sorted((e["key"], e["ante"]) for e in on["events"]
+                          if e["seed"] == s and e["action"] in ("BuyCard", "PickPackCard"))
+            used = sum(e["seed"] == s and e["action"] == "BuyAndUse" for e in on["events"])
+            marked = [(c["key"], o["ante"]) for o in on["offers"] if o["seed"] == s for c in o["cards"] if c["taken"]]
+            assert len(marked) == len(took) + used and not set(took) - set(marked)
+            shelves = [o for o in on["offers"] if o["seed"] == s and o["phase"] == "shop"]
+            visits = next(r for r in on["rows"] if r["seed"] == s)["visits"]
+            assert len(shelves) >= len(visits) + sum(v["rerolls"] for v in visits)

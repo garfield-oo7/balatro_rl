@@ -353,7 +353,7 @@ def test_the_arm_follows_the_manifest_joker_layer(tmp_path):
 @pytest.mark.parametrize("change, match", [
     ({"joker_layer": "record"}, "joker_layer 'record' has no evaluation arm"),
     ({"joker_layer": "ao2"}, "joker_layer 'ao2' has no evaluation arm"),
-    ({"late_starts": "bank"}, r"manifest args \['late_starts'\] are not known to v3_eval"),
+    ({"not_a_flag": "bank"}, r"manifest args \['not_a_flag'\] are not known to v3_eval"),
     ({"teacher_coef": 1.0, "v31_shop_direct": True}, r"manifest args \['teacher_coef', 'v31_shop_direct'\] are not known"),
     ({"scored_menu": True}, r"\{'scored_menu': True\} change play"),
     ({"spectral_nudge": 0.2}, r"\{'spectral_nudge': 0.2\} change play"),
