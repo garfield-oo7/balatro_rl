@@ -1,6 +1,6 @@
 # Balatro RL
 
-A reinforcement learning agent that learns to play the card game [Balatro](https://www.playbalatro.com/) from scratch: which cards to play, what to buy, when to skip, and how to order its jokers. **It wins 39.9% of games** (1,197 of 3,000) in a simulator, with no scripted moves. My best agent before the redesign won 3.5%, with heavy scripted help and on different deals.
+A reinforcement learning agent that learns to play the card game [Balatro](https://www.playbalatro.com/) from scratch: which cards to play, what to buy, when to skip, and how to order its jokers. **It wins 44.5% of games** (1,336 of 3,000) on held-out deals in a simulator, with no scripted moves. My best agent before the redesign won 3.5%, with heavy scripted help and on different deals.
 
 Balatro is a hard target for RL. A run takes hundreds of decisions, the only thing that finally counts is a win at the end, a purchase may pay off many rounds later, and there are thousands of possible card and shop actions.
 
@@ -29,14 +29,17 @@ Red Deck, White Stake (the lowest difficulty). Every row pools three independent
 | New design, 100M steps | none | development set | 663 / 3,000 | 22.1% (20.7 to 23.6) |
 | Same, 200M steps | none | development set | 813 / 3,000 | 27.1% (25.5 to 28.7) |
 | + SiLU and learned joker order, 200M | none | development set | 1,078 / 3,000 | 35.9% (34.2 to 37.7) |
-| **+ faster entropy decay, 200M** | none | development set | **1,197 / 3,000** | **39.9% (38.2 to 41.7)** |
+| + faster entropy decay, 200M | none | development set | 1,197 / 3,000 | 39.9% (38.2 to 41.7) |
+| **+ smaller network, Tarot targeting, hand-card moves, 200M** | none | development set | **1,344 / 3,000** | **44.8% (43.0 to 46.6)** |
+| **Same three copies** | none | **held-out deals** | **1,336 / 3,000** | **44.5% (42.8 to 46.3)** |
 
 **How far to trust the headline number**
 
-- It comes from *development* deals, which I also used to choose between recipes, so it is probably a little high. The held-out confirmation run is still to do.
-- The intervals above treat every game as independent. Judged across only three trained copies, the range for this recipe is 33% to 46%.
-- The step from 35.9% to 39.9% is not statistically settled between recipes (p = 0.53 across copies). The step from 27.1% is (p = 0.007), though I haven't corrected for the number of recipes I tried.
-- All games are in the simulator. I have not tested the agent in the real game. It skips three or more blinds in 89% of games, and I have not checked the simulator's skip rule against the real game.
+- The held-out deals were not used to choose this recipe. They replay the same three trained copies, so they test new deals, not new training runs.
+- The intervals above treat every game as independent. Judged across only three trained copies, the range for this recipe is 38% to 52%.
+- Three new copies of nearly the same recipe won 43.2%. In a longer run, one of three copies never learned to sell jokers and won 24.1%. A fair summary is about 44% when training goes well.
+- The step from 39.9% to 44.8% is not statistically settled between recipes (p = 0.09 across copies). I haven't corrected for the number of recipes I tried.
+- All games are in the simulator. I have not tested the agent in the real game. It skips three or more blinds in 87% of games, and I have not checked the simulator's skip rule against the real game.
 - The network is given computed score ranges for possible hands. It does not learn poker scoring from raw cards.
 
 [docs/experiments.md](docs/experiments.md) has the full history, including the recipes that failed. The December rows are in [data/](data).
@@ -54,7 +57,7 @@ flowchart LR
 ```
 
 - **Algorithm:** PPO with invalid-action masking, starting from sb3-contrib's MaskablePPO.
-- **Network:** separate actor and critic, about 2.2 million parameters. Small shared heads score each playable hand, each shop item and each joker move.
+- **Network:** separate actor and critic, about 0.7 million parameters. Small shared heads score each playable hand, each shop item and each joker move.
 - **Reward:** +1 for each new blind reached, +1 for each new ante, +25 for a win, -1 for a loss. No strategy hints.
 - **Compute:** one Apple M5 Pro laptop. Three 200M-step copies train together in a little over two hours (about 76,000 steps per second, after later speed work).
 

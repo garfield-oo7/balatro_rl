@@ -1,6 +1,6 @@
 # Experiment history
 
-How the agent went from never winning to winning about 40% of simulated games, and what went wrong on the way. All games are Red Deck, White Stake, in the [jackdaw](https://github.com/TylerFlar/jackdaw-balatro) simulator.
+How the agent went from never winning to winning about 44% of simulated games, and what went wrong on the way. All games are Red Deck, White Stake, in the [jackdaw](https://github.com/TylerFlar/jackdaw-balatro) simulator.
 
 **Terms.** A *blind* is one score target; an *ante* is a set of three. A *win* is beating the Ante 8 boss blind. A *copy* is one network trained from its own random seed. A *recipe* is everything except that seed. A *deal* is one game seed.
 
@@ -25,15 +25,22 @@ How the agent went from never winning to winning about 40% of simulated games, a
 | 22 Dec | **Same, 200M, faster entropy decay** | none | development | 3 x 1,000 | **1,197** | **39.9% (38.2 to 41.7)** |
 | 22 Dec | Same, 300M | none | development | 3 x 1,000 | 1,143 | 38.1% (36.4 to 39.9) |
 | 23 Dec | Lower starting entropy (0.020 -> 0.005, 200M, STOP) | none | development | 3 x 1,000 | 853 | 28.4% (26.9 to 30.1) |
+| 27 Dec | Hand-card moves, started from 100M copies, 200M | none | development | 3 x 1,000 | 800 | 26.7% (25.1 to 28.3) |
+| 27 Dec | Joker, Tarot and hand-card moves together, 200M | none | development | 3 x 1,000 | 961 | 32.0% (30.4 to 33.7) |
+| 27 Dec | Same, with a two-sided push towards moving, 200M | none | development | 3 x 1,000 | 1,022 | 34.1% (32.4 to 35.8) |
+| 28 Dec | **Same three moves, smaller network, one-sided push, 200M** | none | development | 3 x 1,000 | **1,344** | **44.8% (43.0 to 46.6)** |
+| 28 Dec | **Same three copies** | none | held-out | 3 x 1,000 | **1,336** | **44.5% (42.8 to 46.3)** |
+| 28 Dec | Same recipe, new copies, 300M | none | development | 3 x 1,000 | 1,146 | 38.2% (36.5 to 40.0) |
+| 29 Dec | Same recipe plus a fading push towards selling, new copies, 200M | none | development | 3 x 1,000 | 1,297 | 43.2% (41.5 to 45.0) |
 
 The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
 
 **What you can and can't compare**
 
-- The deals changed between November and December, so "about 1% to about 40%" is fair but "40 times better" is not.
+- The deals changed between November and December, so "about 1% to about 44%" is fair but "40 times better" is not.
 - The simulator changed version several times, including between the 13.6% and 5.5% rows. That drop is therefore not a clean measure of the joker script's value.
 - Training length explains much of the gain. One recipe scored 4.5%, 11.7% and 22.1% at 30M, 60M and 100M steps.
-- More than 20 recipes were scored on the same development deals. The best of many is biased upward, and the held-out deals have not been used yet.
+- More than 20 recipes were scored on the same development deals. The best of many is biased upward. The first held-out block has now scored four of them; a second block is still unused.
 - The most repeated result is the 100M-step recipe: 15 trained copies across trainer variants won 3,313 of 15,000 games (22.1%, standard deviation between copies 1.7 points). Some training seeds repeat across those variants.
 
 ## What went wrong, and what it taught me
@@ -54,6 +61,10 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 14. **Doubling network width under the unchanged LR schedule regressed sharply.** Widening `V3Policy` trunks (`[128, 128] → [256, 256]`) and all four row heads (`64 → 128`, `4,487,941` vs `2,179,141` parameters, `2.06×`) on top of `ent100_200m` with the same `3e-4 → 3e-5` learning rate dropped pooled `V3_DEV` win rate to **26.60%** (`s1` 23.1% / `s2` 24.4% / `s3` 32.3%; `−13.30 pp` vs `ent100_200m`, 1k-deal sign `p = 4.4e-32`, Welch `p = 0.026`; gate `FAIL`). Two copies stayed infrequent movers while PPO policy updates ran `2.33×` larger in mean `approx_kl` (`0.0410` vs `0.0176`) and `1.54×` higher in `clip_fraction` across 50M–150M, digging the full `−13.47 pp` deficit by 100M. Next pivot: **Two-Step Tarot / Spectral Targeting** (`arm T`) on the proven `(128, 64)` `ent100_200m` backbone.
 15. **Two-step Tarot/Spectral targeting (`--tarot-steps`, `arm T`) unlocked `9.29×` more Arcana packs and tied the `~40%` record across both `V3_DEV` and `V3_CONF_1`.** Adding two-step targeting for all 21 targeting consumables (`+2,080` params, `2,181,221` vs `2,179,141`) on top of `ent100_200m` jumped Arcana packs **`9.29×`** (`0.505` vs `0.054/g`), Spectral packs **`1.86×`** (`0.163` vs `0.087/g`), and Tarot/Spectral pack picks **`3.17×`** (`2,605` vs `822`), scoring **39.77%** `V3_DEV` (`s1` 40.7% / `s2` 39.1% / `s3` 39.5%, SD `0.83 pp`; `−0.13 pp` vs `ent100_200m`, Welch `p = 0.939`; `PASS_HEALTHY`) and **37.97%** on unseen `V3_CONF_1` (`s1` 37.0% / `s2` 38.1% / `s3` 38.8%, SD `0.91 pp`; `−0.13 pp` vs `ent100_200m`'s `38.10%`, Welch `p = 0.880`). Targeting volume stayed sparse (`0.258/g`; `6` held uses vs `344` targeting sales) and `75.26%` of losses remained in Antes 6–8. Next lever: **Hand Card Moves (`MoveCard`)** on `(128, 64)`.
 16. **From-scratch hand-card reordering (`--hand-moves`, `MoveCard`) ran cleanly (`36.57%` `V3_DEV`, `PASS_HEALTHY`), but `MoveCard` was rarely used for scoring (`0` score-improved plays).** Adding factorized `MoveCard -> From -> To` (`+22,977` params, zero-init `hmove_out`, Rule (d) loop guard + `max(4, cards+2)` cap, combined `H_eff`, `0.997/0.95` substep discount) on top of `ent100_200m` trained in `157 min` (`0` eval integrity errors across `9,000` `V3_DEV` games) and scored **36.57%** `V3_DEV` (`s1` 34.4% / `s2` 35.5% / `s3` 39.8%, SD `2.85 pp`; `−3.33 pp` vs `ent100_200m`, 1k-deal CI `[−5.24, −1.42]` pp; `V3_CONF_1`/`V3_CONF_2` untouched). Under `ent_coef 0.030 -> 0.005` + `H_eff` (`0–30M` mean hand entropy `3.66–3.78` nats vs `0.77–0.78` in shop), `diag/p_hand_move` fell from `1.3e-3–2.8e-3` to `1.4e-11–1.3e-8` by `31M`; despite transient late spikes (`s2` `0.0407` at `150M`, `s1` `0.0287` at `177M`), at `200M` `67/68` hand moves occurred in `PackOpening` (`0` plays after move). Next: warm-start `MoveCard` from `ent100_200m` (`ent_coef = 0.005`) so hand reordering is tested while active on late-game combo boards.
+17. **Three moves together only worked with a smaller network.** Joker, Tarot and hand-card moves in one agent first scored 32.0% and 34.1%, below the single-move agents. The first of these had a gradient bug, and the second pushed confident moves down. Dropping 11,520 unused inputs, giving each held joker its own small embedding and making the push one-sided gave 44.8%. Four things changed at once, so I can't say which one did it.
+18. **300M steps gave no clear gain, again.** Two copies reached 43.3% and 47.2%. The third stopped selling jokers in the first few million steps and won 24.1%. A longer run also stretches the learning-rate schedule, so this does not show that extra steps are useless.
+19. **A push towards selling rescued the stuck copy, once.** On that copy's training seed it lifted 5.2% to between 16.9% and 18.5% at 50M steps. On three new copies at 200M it scored 43.2%, no better than without it. It looks like insurance against a bad copy, on the evidence of one seed.
+20. **Doubling the width lost again.** At 50M of a 300M schedule the wide network won 7.2% and 12.0%, against 18.5% and 17.3% for the narrow one. Halving its learning rate helped one copy and not the other. No wide network has finished a tuned schedule, so its limit is still unknown.
 
 ## Training speed
 

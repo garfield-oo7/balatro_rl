@@ -4051,5 +4051,33 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md), sections 2 &amp; 4: why an action that is legal from step 0 in high-entropy states can be suppressed before late-game synergies appear, and why warm-starting from a competent checkpoint isolates whether the action itself helps once active.</li></ul>
 </div>
 
+<div class="entry" id="v3-champion-closeout">
+  <div class="head"><span class="num">92</span><h2>Catching up on 27 to 29 December: the agent now wins about 44% of games, the champion is archived, and the next test is ready.</h2></div>
+  <p class="note">Written 1 Jan 2027. No new games were played for this entry. It records six campaigns and three short screens whose results had never reached <code>data/</code>. V3_DEV is the block of 1,000 deals every recipe plays; a copy is one trained network.</p>
+  <div class="files">data/jackdaw_1.3.0/v3_dev_eval.csv (24 new rows) &middot; notes/decisions/v3/champion_closeout/ (export_missing.py, archive_copy.py, retention.md) &middot; notes/decisions/v3/low_rate_tail/prereg.md</div>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Recipe</th><th>Wins per copy (of 1,000)</th><th>Win rate</th></tr>
+  <tr><td>Hand-card moves added at 100M steps</td><td>121 / 347 / 332</td><td>26.7%</td></tr>
+  <tr><td>Joker, Tarot and hand-card moves together</td><td>368 / 315 / 278</td><td>32.0%</td></tr>
+  <tr><td>Same, two-sided push towards moving</td><td>320 / 328 / 374</td><td>34.1%</td></tr>
+  <tr><td><b>Same three moves, smaller network, one-sided push (champion)</b></td><td><b>481 / 429 / 434</b></td><td><b>44.8%</b></td></tr>
+  <tr><td>Champion copies on held-out deals (V3_CONF_1)</td><td>470 / 419 / 447</td><td>44.5%</td></tr>
+  <tr><td>Champion recipe, new copies, 300M steps</td><td>241 / 433 / 472</td><td>38.2%</td></tr>
+  <tr><td>Champion recipe plus a fading sell floor, new copies</td><td>441 / 392 / 464</td><td>43.2%</td></tr></table>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>The six healthy 200M copies average 44.0%, and the plausible range for the recipe is 41% to 47%. The held-out deals agree. They replay the same three networks, so they say nothing about luck in training.</li>
+  <li>50% is still outside that range. To pass a 50% bar twice in a row reliably, the true rate has to be about 53%.</li>
+  <li>One copy in nine never learned to sell jokers and won 24.1%. A push towards selling rescued that training seed at 50M steps, but that is evidence from one seed.</li>
+  <li>The champion missed one of its own pre-registered limits: copy s3 used 2.41 extra steps per lost blind against a limit of 2.0. The rule for marking a panel valid was changed after the result, with the owner's approval. No win rate depends on it.</li>
+  <li>300M steps gave no clear gain. Both 300M runs also stretched the learning-rate schedule, so &ldquo;more steps do not help&rdquo; is not shown.</li></ul>
+
+  <h3>Next</h3>
+  <p>The learning rate (how big each change to the network is) falls to a tenth of its starting value by the end of training. Nobody has tried training longer at that final, small rate. The next test continues six finished copies for 50M steps at it and compares each copy with itself. A mean gain under 2 points counts as &ldquo;no&rdquo;. The evaluator can now also record what each shop showed, so the next question is whether the agent passes on multiplying jokers or never sees them.</p>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate and why a small step late in training gives a steadier policy.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
