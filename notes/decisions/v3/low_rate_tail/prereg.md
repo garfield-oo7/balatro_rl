@@ -57,8 +57,9 @@ each shop shelf and pack showed and what was taken. The play is the same, so the
 any other count means the run is wrong and is not read.
 
 Question: in Antes 1 to 5, does the agent pass on multiplying jokers, or does it not see them? A multiplying joker is
-an xMult joker, Blueprint, Brainstorm, or any joker with the Polychrome edition (list: `XM` in the 1 Jan audit script
-`main_build.py`). The number is the share taken among those shown at a price the agent could pay, on that shelf.
+an xMult joker, Blueprint, Brainstorm, or any joker with the Polychrome edition. The number is the share `taken` among
+those `affordable`: the game would have let the agent pay at some decision while the card was on show, debt limit
+included, and a pick from an open pack counts as free. Each card is logged once.
 
 | Share taken | Reading |
 |---|---|
@@ -76,3 +77,10 @@ an xMult joker, Blueprint, Brainstorm, or any joker with the Polychrome edition 
 | Disk | about 0.7 GB | parent run folders and panels |
 
 Power and free disk are written to `launch_log.tsv` at every start and end.
+
+## Pre-launch review
+
+GPT-6.3-Astra, 1 Jan 2027 (`notes/decisions/advisor/v3_low_rate_tail_prelaunch_astra.md`): no blocker in the fork or the
+paired comparison. Three found and fixed the same day: the launcher could exit 0 after an invalid first panel and could
+skip a failed joker-order check on restart; the offer log repeated a card when a voucher added a shop slot; and it did
+not say what the agent could afford.

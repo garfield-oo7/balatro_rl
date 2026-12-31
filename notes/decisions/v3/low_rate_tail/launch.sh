@@ -54,10 +54,12 @@ batch() {  # last step, name prefix, seeds...
 
 evaluate() {  # block, n, out, models...
   local block=$1 n=$2 out=$3; shift 3
-  if [ -f "$out/summary.json" ]; then echo "$out: done"; return; fi
-  log start "eval:$(basename "$out")"
-  $PY scripts/v3_eval.py --models "$@" --block "$block" --n "$n" --out "$out" --workers 10 --chunks 4 --batch-size 8 \
-    --fast-amx --offer-log > "$OUT/logs/$(basename "$out").log" 2>&1 || { log end "eval:FAILED"; exit 1; }
+  if [ -f "$out/summary.json" ]; then echo "$out: played"
+  else
+    log start "eval:$(basename "$out")"
+    $PY scripts/v3_eval.py --models "$@" --block "$block" --n "$n" --out "$out" --workers 10 --chunks 4 --batch-size 8 \
+      --fast-amx --offer-log > "$OUT/logs/$(basename "$out").log" 2>&1 || { log end "eval:FAILED"; exit 1; }
+  fi
   $PY scripts/ao_check.py "$out" >> "$OUT/logs/$(basename "$out").log" 2>&1 || { log end "eval:AO_CHECK_FAILED"; exit 1; }
   log end "eval:$(basename "$out")"
 }
@@ -71,10 +73,13 @@ case $MODE in
          evaluate V3_DEV 1000 "$OUT/eval/v3_tail250_s1-3_dev" $(f v3_tail250 1 2 3)
          evaluate V3_DEV 1000 "$OUT/eval/v3_tail250_s7-9_dev" $(f v3_tail250 7 8 9)
          for k in 1 2 3 7 8 9; do tail -1 "$RUNS/v3_tail250_s$k/artifacts.jsonl"; done
-         $PY scripts/panel_valid.py "$OUT/eval/v3_tail250_s1-3_dev" --seeds 1 2 3
-         $PY scripts/panel_valid.py "$OUT/eval/v3_tail250_s7-9_dev" --seeds 7 8 9 ;;
+         $PY scripts/panel_valid.py "$OUT/eval/v3_tail250_s1-3_dev" --seeds 1 2 3 || { log end "panel:s1-3 INVALID"; exit 1; }
+         $PY scripts/panel_valid.py "$OUT/eval/v3_tail250_s7-9_dev" --seeds 7 8 9 || { log end "panel:s7-9 INVALID"; exit 1; } ;;
   champion_offers)                     # the archived champion replayed once with the offer log (prereg.md, "Offer log")
          a=$HOME_DIR/archive/v3_synergy_compact/models
-         evaluate V3_DEV 1000 "$OUT/eval/champion_offers_dev" "$a"/v3_synergy_compact_s{1,2,3}/final.zip ;;
+         evaluate V3_DEV 1000 "$OUT/eval/champion_offers_dev" "$a"/v3_synergy_compact_s{1,2,3}/final.zip
+         $PY scripts/panel_valid.py "$OUT/eval/champion_offers_dev" --seeds 1 2 3 || { log end "panel:offers INVALID"; exit 1; }
+         $PY -c "import json,sys; w=[c['wins'] for c in json.load(open(sys.argv[1]))['copies'].values()]; print(w); sys.exit(w != [481, 429, 434])" \
+           "$OUT/eval/champion_offers_dev/summary.json" || { log end "panel:offers OTHER_WINS"; exit 1; } ;;
   *) echo "smoke, run or champion_offers"; exit 2 ;;
 esac

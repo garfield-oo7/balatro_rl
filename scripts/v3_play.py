@@ -388,23 +388,28 @@ class HandEventWrapper(gym.Wrapper):
         return self.env.reset(**kw)
 
     def _offer(self, rw, phase: str, action: int) -> None:
-        """Before the step: a row for a shelf or pack that holds a card not shown before (a new visit, a reroll, an
-        opened pack, a slot added by a voucher), and `taken` on the card this action buys or picks."""
+        """Before the step: a row with the cards not shown before in this game (a new visit, a reroll, an opened pack, a
+        slot added by a voucher), so each card is logged once. A card becomes `affordable` when the game would let the
+        agent pay for it at any decision while it is on show (debt limit included; a pick from an open pack is free),
+        and `taken` when this action buys or picks it."""
         import blind_recorder as br
         import rust_shop_state as rs3
         d = rs3.snapshot_of(rw.cache).d
         cards = d["areas"][OFFER_AREA[phase]]
-        if any(c["sort_id"] not in self._shown for c in cards):
-            row = []
-            for c in cards:
+        new = []
+        for c in cards:
+            cost = (c.get("costs") or {}).get("cost")
+            if c["sort_id"] not in self._shown:
                 key, kind = item_from_dict(c, rs3._centers())  # noqa: SLF001
-                got = {"key": key, "set": kind, "edition": br._edition(c.get("edition")),  # noqa: SLF001
-                       "cost": (c.get("costs") or {}).get("cost"), "taken": False}
-                self._shown[c["sort_id"]] = got
-                row.append(got)
+                self._shown[c["sort_id"]] = {"key": key, "set": kind, "cost": cost, "affordable": False, "taken": False,
+                                             "edition": br._edition(c.get("edition"))}  # noqa: SLF001
+                new.append(self._shown[c["sort_id"]])
+            if phase == "pack_opening" or rs3.can_afford(d["game"], cost):
+                self._shown[c["sort_id"]]["affordable"] = True
+        if new:
             self.offers.append({"seed": self.seed, "ante": int(d["round_resets"]["ante"]), "phase": phase,
                                 "dollars": int(d["game"]["dollars"]), "jokers": len(d["areas"]["jokers"]),
-                                "joker_slots": int(d["game"]["joker_slots"]), "cards": row})
+                                "joker_slots": int(d["game"]["joker_slots"]), "cards": new})
         fa = rw.committed_action(action)
         if fa is not None and TAKES.get(int(fa.action_type)) == phase and fa.entity_target is not None:
             self._shown[cards[fa.entity_target]["sort_id"]]["taken"] = True

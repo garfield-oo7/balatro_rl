@@ -125,6 +125,39 @@ def test_the_offer_log_changes_no_game_and_holds_what_the_agent_took():
             used = sum(e["seed"] == s and e["action"] == "BuyAndUse" for e in on["events"])
             marked = [(c["key"], o["ante"]) for o in on["offers"] if o["seed"] == s for c in o["cards"] if c["taken"]]
             assert len(marked) == len(took) + used and not set(took) - set(marked)
+            assert all(c["affordable"] for o in on["offers"] if o["seed"] == s for c in o["cards"] if c["taken"])
             shelves = [o for o in on["offers"] if o["seed"] == s and o["phase"] == "shop"]
             visits = next(r for r in on["rows"] if r["seed"] == s)["visits"]
             assert len(shelves) >= len(visits) + sum(v["rerolls"] for v in visits)
+
+
+def test_the_offer_log_lists_each_card_once_and_prices_it_by_the_games_own_rule(monkeypatch):
+    """The review's three cases (1 Jan 2027): a voucher adds a shop slot beside a card already shown (one entry, and the
+    later purchase marks it); a debt limit makes a card affordable with no cash; a pick from an open pack is free."""
+    import rust_shop_state as rs3
+
+    def card(i, key, cost):
+        return {"sort_id": i, "center": key, "costs": {"cost": cost}, "edition": None}
+
+    def state(shop, pack, dollars, bankrupt_at=0):
+        return SimpleNamespace(d={"areas": {"shop_jokers": shop, "pack_cards": pack, "jokers": []},
+                                  "round_resets": {"ante": 5},
+                                  "game": {"dollars": dollars, "bankrupt_at": bankrupt_at, "joker_slots": 5}})
+    acts = {0: SimpleNamespace(action_type=12, entity_target=0), 1: SimpleNamespace(action_type=v3_play.BUY, entity_target=0),
+            2: SimpleNamespace(action_type=v3_play.PICK, entity_target=0)}
+    rw = SimpleNamespace(cache=None, committed_action=acts.get)
+    env = object.__new__(v3_play.HandEventWrapper)               # no game behind it: `_offer` reads only the snapshot
+    env.seed, env.offers, env._shown = 7, [], {}
+    seen = []
+    monkeypatch.setattr(rs3, "snapshot_of", lambda _cache: seen[-1])
+    a, b = card(1, "j_ancient", 8), card(2, "j_popcorn", 5)
+    for shop, pack, money, limit, phase, act in (([a], [], 6, 0, "shop", 0), ([a, b], [], -5, -20, "shop", 1),
+                                                 ([], [card(3, "j_brainstorm", 10)], 0, 0, "pack_opening", 2)):
+        seen.append(state(shop, pack, money, limit))
+        env._offer(rw, phase, act)
+    assert [[(c["key"], c["affordable"], c["taken"]) for c in o["cards"]] for o in env.offers] == [
+        [("j_ancient", True, True)], [("j_popcorn", True, False)], [("j_brainstorm", True, True)]]
+    env.offers, env._shown = [], {}
+    seen.append(state([a], [], 6))
+    env._offer(rw, "shop", 0)
+    assert env.offers[0]["cards"][0]["affordable"] is False
