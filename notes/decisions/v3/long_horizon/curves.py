@@ -18,7 +18,7 @@ def read(a):
             cur[m[1]] = float(m[2])
             if m[1] == "total_timesteps": rows.append((cur[m[1]] / 1e6, cur.get("win_rate"), cur.get("sells_per_game"))); cur = {}
     win = [100 * st.mean(w for t, w, _ in rows if w is not None and m - 5 < t <= m + .1) for m in MARKS]
-    block = {m: [s for t, _, s in rows if s is not None and m - 1 < t <= m] for m in range(3, 201)}
+    block = {m: [s for t, _, s in rows if s is not None and m - 1 < t <= m] for m in range(2, 201)}
     return name, win, next((m for m, v in block.items() if v and st.mean(v) > 1), None)
 
 

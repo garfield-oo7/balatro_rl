@@ -19,7 +19,9 @@ act SwapJokersRight                  3.381     3.010   1.939 to 3.985
 act UseConsumable                    0.782     1.419   0.894 to 1.974
 dead_end                         under 0.005 on both sides
 forced_exits                     under 0.005 on both sides
+hand_move_moves                      0.000     0.135   0.000 to 0.729
 masked_taken                     under 0.005 on both sides
+move_cap_hits                    under 0.005 on both sides
 steps                              149.775   177.102   169.974 to 184.334
 truncated                        under 0.005 on both sides
 won                                  0.440     0.529   0.516 to 0.555

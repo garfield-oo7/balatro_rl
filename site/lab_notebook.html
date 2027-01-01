@@ -4194,15 +4194,16 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <table><tr><th>Per game</th><th>0.99</th><th>0.995</th></tr>
   <tr><td>Blinds skipped</td><td>5.8</td><td>2.5</td></tr>
   <tr><td>Shops visited</td><td>14.4</td><td>18.0</td></tr>
-  <tr><td>Packs opened</td><td>6.9</td><td>12.1</td></tr>
+  <tr><td>Packs opened</td><td>6.9</td><td>12.0</td></tr>
   <tr><td>Multiplying jokers held at the Ante 5 boss</td><td>1.37</td><td>1.36</td></tr>
   <tr><td>Games past Ante 6 that win</td><td>57.2%</td><td>66.5%</td></tr></table>
 
   <h3>What it means, and what it does not</h3>
   <ul><li>Both bars were met, so the verdict is "works". The worst new copy beats the best old one (51.6% against 48.1%).</li>
-  <li>It is real play. No game was cut off or stuck, no illegal action was taken, and no script touched the joker order. The same code scored three older copies at exactly their December wins.</li>
+  <li>It is real play. No game was cut off or stuck, no illegal action was taken, and no script touched the joker order. The same code scored three older copies at exactly their December wins, and an independent recount from the raw games agrees.</li>
   <li>The agent skips less and shops more. A skipped shop costs strength several antes later, and a short horizon hardly counts that cost. This fits the result but does not prove it.</li>
   <li>It still holds no more multiplying jokers, and it still loses to Violet Vessel more than half the time. Those weaknesses remain.</li>
+  <li>Two of the six copies now move cards in their hand, which no older copy did. It hardly ever raised a score (4 plays in 2,000 games), and the four copies that never do it won just as often.</li>
   <li>It is not the 50% goal yet. That needs the 300-deal panel twice in a row, with six fresh copies each time. These copies have not played held-out deals either.</li>
   <li>The audit had its own test for this change: more than 57% of the games that get past Ante 6 should win. That passed too, at 66.5%.</li>
   <li>The old value had been kept since 15 December on the strength of one short test that changed two settings at once.</li></ul>
