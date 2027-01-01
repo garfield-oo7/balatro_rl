@@ -1,4 +1,4 @@
-# Handoff (updated 1 Jan 2027, 17:10 SGT: half-rate run in progress)
+# Handoff (updated 1 Jan 2027, 16:50 SGT: half-rate run in progress)
 
 ## Current
 - **Champion: `v3_synergy_compact` at 200M, 44.80% on V3_DEV and 44.53% on V3_CONF_1.** Six healthy 200M copies of the recipe family average 44.0% (95% range over copies 41 to 47). Networks: `archive/v3_synergy_compact/models/` and `archive/v3_anneal_200m/models/`, sha256 in each `manifest.sha256.tsv`.
