@@ -70,7 +70,7 @@ tr.best td { background: var(--felt-soft); }
 
 <div class="wrap">
 <header>
-  <div class="eyebrow">Balatro RL · Results · updated 1 Jan 2027</div>
+  <div class="eyebrow">Balatro RL · Results · updated 2 Jan 2027</div>
   <h1>What the agents have done so far</h1>
   <p class="take" id="take"></p>
   <p class="crumbs">Every number comes from <code>data/*.csv</code>, produced by <code>scripts/evaluate.py</code> and the TensorBoard logs. Rebuild with <code>scripts/build_results_page.py</code>. Companions: <a href="lab_notebook.html">lab notebook</a> · <a href="https://claude.ai/artifact/Srch9S8XhU41Qm9qrNv2CE">project map</a> · <a href="https://claude.ai/artifact/AeNegG3AcgUxvGq4E2E5iA">RL primer</a>.</p>
@@ -244,7 +244,15 @@ tr.best td { background: var(--felt-soft); }
 <tr><td>v3-cf250-anneal-250m</td><td>v3_cf250_s7</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>250M</td><td>V3_DEV</td><td class=num>448 / 1000 (44.8%, 41.7&ndash;47.9%)</td><td class=num>14.80</td><td class=num>85.2%</td></tr>
 <tr><td>v3-cf250-anneal-250m</td><td>v3_cf250_s8</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>250M</td><td>V3_DEV</td><td class=num>442 / 1000 (44.2%, 41.1&ndash;47.3%)</td><td class=num>14.81</td><td class=num>87.5%</td></tr>
 <tr><td>v3-cf250-anneal-250m</td><td>v3_cf250_s9</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>250M</td><td>V3_DEV</td><td class=num>474 / 1000 (47.4%, 44.3&ndash;50.5%)</td><td class=num>15.26</td><td class=num>86.1%</td></tr>
-<tr><td>v3-cf250-anneal-250m</td><td><b>all copies</b></td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>250M</td><td>V3_DEV</td><td class=num>1364 / 3000 (45.5%, 43.7&ndash;47.2%)</td><td class=num>14.96</td><td class=num>86.3%</td></tr></table></div><p class="read"><b>How to read it.</b> Greedy play on the V3_DEV deals, 1,000 per copy. Arm V3AO1 is the network with the scripted joker reorder AO1 at the shop exits; arm V3 is the network alone, joker order included. A row on another engine version plays a changed game, so rows on different engines are a descriptive comparison, not a paired one.</p>
+<tr><td>v3-cf250-anneal-250m</td><td><b>all copies</b></td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>250M</td><td>V3_DEV</td><td class=num>1364 / 3000 (45.5%, 43.7&ndash;47.2%)</td><td class=num>14.96</td><td class=num>86.3%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s19</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>535 / 1000 (53.5%, 50.4&ndash;56.6%)</td><td class=num>17.30</td><td class=num>87.9%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s20</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>555 / 1000 (55.5%, 52.4&ndash;58.6%)</td><td class=num>16.93</td><td class=num>89.4%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s21</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>516 / 1000 (51.6%, 48.5&ndash;54.7%)</td><td class=num>19.77</td><td class=num>85.9%</td></tr>
+<tr><td>v3-gamma995-200m</td><td><b>all copies</b></td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>1606 / 3000 (53.5%, 51.7&ndash;55.3%)</td><td class=num>18.00</td><td class=num>87.7%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s22</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>516 / 1000 (51.6%, 48.5&ndash;54.7%)</td><td class=num>19.93</td><td class=num>87.6%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s23</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>525 / 1000 (52.5%, 49.4&ndash;55.6%)</td><td class=num>17.40</td><td class=num>85.5%</td></tr>
+<tr><td>v3-gamma995-200m</td><td>v3_gamma995_s24</td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>526 / 1000 (52.6%, 49.5&ndash;55.7%)</td><td class=num>19.86</td><td class=num>87.7%</td></tr>
+<tr><td>v3-gamma995-200m</td><td><b>all copies</b></td><td>jackdaw 1.3.0</td><td>V3</td><td class=num>200M</td><td>V3_DEV</td><td class=num>1567 / 3000 (52.2%, 50.4&ndash;54.0%)</td><td class=num>19.06</td><td class=num>86.9%</td></tr></table></div><p class="read"><b>How to read it.</b> Greedy play on the V3_DEV deals, 1,000 per copy. Arm V3AO1 is the network with the scripted joker reorder AO1 at the shop exits; arm V3 is the network alone, joker order included. A row on another engine version plays a changed game, so rows on different engines are a descriptive comparison, not a paired one.</p>
   </div>
 </div>
 

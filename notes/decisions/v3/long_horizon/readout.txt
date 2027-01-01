@@ -1,0 +1,31 @@
+copy                      V3_DEV  training, last 10M   won Ante 8 of those past Ante 6   blinds played and beaten per game
+v3_synergy_compact_s1      48.1%      44.80%                60.7%                        15.06
+v3_synergy_compact_s2      42.9%      43.44%                55.1%                        14.24
+v3_synergy_compact_s3      43.4%      42.82%                56.4%                        14.62
+v3_anneal_200m_s7          44.1%      43.92%                59.0%                        15.25
+v3_anneal_200m_s8          39.2%      40.32%                52.5%                        14.33
+v3_anneal_200m_s9          46.4%      43.94%                59.5%                        15.44
+v3_gamma995_s19            53.5%      52.20%                66.8%                        17.30
+v3_gamma995_s20            55.5%      53.54%                67.7%                        16.93
+v3_gamma995_s21            51.6%      52.44%                66.7%                        19.77
+v3_gamma995_s22            51.6%      50.48%                65.3%                        19.93
+v3_gamma995_s23            52.5%      49.91%                67.5%                        17.40
+v3_gamma995_s24            52.6%      50.40%                65.3%                        19.86
+V3_DEV          new minus old +8.87 points, 95% t interval +5.66 to +12.07 (bar +4)
+training, 190M+ new minus old +8.29 points, 95% t interval +6.29 to +10.28 (bar +3)
+VERDICT WORKS: both bars met
+same recipe only (s7-s9), V3_DEV: +9.65 points, +5.76 to +13.54
+same recipe only (s7-s9), training: +8.77 points, +6.01 to +11.52
+won Ante 8 of those past Ante 6: old 57.2%, new 66.5%
+v3_synergy_compact_s1      games 1000 won 481 | Vessel lost 72/140 = 51.4% | multiplying at A5 boss 1.40 | skips 5.83 sales 3.96 moves 2.95
+v3_synergy_compact_s2      games 1000 won 429 | Vessel lost 69/126 = 54.8% | multiplying at A5 boss 1.42 | skips 6.38 sales 4.40 moves 2.66
+v3_synergy_compact_s3      games 1000 won 434 | Vessel lost 75/126 = 59.5% | multiplying at A5 boss 1.32 | skips 6.03 sales 4.08 moves 3.19
+v3_anneal_200m_s7          games 1000 won 441 | Vessel lost 86/128 = 67.2% | multiplying at A5 boss 1.31 | skips 5.33 sales 4.16 moves 3.60
+v3_anneal_200m_s8          games 1000 won 392 | Vessel lost 87/130 = 66.9% | multiplying at A5 boss 1.37 | skips 6.03 sales 4.36 moves 4.62
+v3_anneal_200m_s9          games 1000 won 464 | Vessel lost 69/126 = 54.8% | multiplying at A5 boss 1.41 | skips 5.32 sales 4.43 moves 3.26
+v3_gamma995_s19            games 1000 won 535 | Vessel lost 78/140 = 55.7% | multiplying at A5 boss 1.41 | skips 3.79 sales 4.72 moves 1.94
+v3_gamma995_s20            games 1000 won 555 | Vessel lost 83/149 = 55.7% | multiplying at A5 boss 1.49 | skips 4.42 sales 4.58 moves 2.56
+v3_gamma995_s21            games 1000 won 516 | Vessel lost 82/137 = 59.9% | multiplying at A5 boss 1.23 | skips 0.92 sales 4.38 moves 2.75
+v3_gamma995_s22            games 1000 won 516 | Vessel lost 85/140 = 60.7% | multiplying at A5 boss 1.34 | skips 1.07 sales 5.11 moves 3.04
+v3_gamma995_s23            games 1000 won 525 | Vessel lost 71/140 = 50.7% | multiplying at A5 boss 1.37 | skips 3.37 sales 5.71 moves 3.80
+v3_gamma995_s24            games 1000 won 526 | Vessel lost 87/142 = 61.3% | multiplying at A5 boss 1.32 | skips 1.26 sales 4.56 moves 3.98

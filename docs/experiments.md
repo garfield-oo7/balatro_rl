@@ -35,6 +35,7 @@ How the agent went from never winning to winning about 44% of simulated games, a
 | 1 Jan | The six 200M copies of the last two recipes, 50M steps more at the final learning rate | none | development | 6 x 1,000 | 2,711 | 45.2% (43.9 to 46.4) |
 | 1 Jan | Six new 200M copies of the same two recipes, starting learning rate halved | none | development | 6 x 1,000 | 2,287 | 38.1% (36.9 to 39.4) |
 | 1 Jan | The six earlier 200M copies, 50M steps more with facts about what Blueprint and Brainstorm would copy | none | development | 6 x 1,000 | 2,774 | 46.2% (45.0 to 47.5) |
+| 2 Jan | **Six new 200M copies with a longer planning horizon (discount 0.995 instead of 0.99)** | none | development | 6 x 1,000 | **3,173** | **52.9% (51.6 to 54.1)** |
 
 The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
 
@@ -72,6 +73,7 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 22. **The agent passes on jokers it could buy.** In Antes 1 to 5 the champion takes 42.7% of the multiplying jokers it can afford. It almost never pays for Blueprint, whose effect depends on its neighbour and is invisible in the network's inputs. Whether buying more would win more is not tested.
 23. **Halving the starting learning rate did not help.** Six new copies averaged 38.1% against 44.0%. The 95% interval across copies, -14.7 to +2.9 points, leaves out the 4-point gain I had set as the bar. It includes zero, so I can't call the lower rate worse. Over half of the gap is one copy that never learned to sell jokers, a failure I had seen once before at the old rate.
 24. **Showing the agent what Blueprint and Brainstorm would copy changed nothing I could measure.** Six trained copies got the facts and 50M more steps. They bought these jokers no more often (25% against 31% of the affordable ones) and placed them no better. An affordable one turns up by Ante 5 in only about 14% of games, so I expect about 1.4 points at most from using them well. Fresh copies might still learn it; I have not tested that.
+25. **Planning further ahead was worth about 9 points.** I raised the discount from 0.99 to 0.995, so a win 78 decisions away counts 68% instead of 46%. Six new copies averaged 52.9% against 44.0% (difference +8.9, 95% interval across copies +5.7 to +12.1), and the worst of them beat the best older copy. They skip fewer than half as many blinds and open almost twice as many packs. I had settled on 0.99 in mid-December after one short test that changed two settings at once, and left it there for more than fifteen campaigns. A default that was never tested alone deserves a proper test early. Held-out deals are still to come.
 
 ## Training speed
 

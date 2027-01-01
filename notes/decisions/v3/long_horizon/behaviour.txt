@@ -1,0 +1,33 @@
+per game                               old       new   range of new copies
+act BuyAndUse                        3.915     4.728   3.492 to 5.431
+act BuyCard                          7.592     7.560   7.111 to 8.339
+act CashOut                         14.384    18.001   16.370 to 19.412
+act Discard                          9.539     8.589   7.944 to 9.112
+act NextRound                       14.384    18.001   16.370 to 19.412
+act OpenBooster                      6.860    12.050   11.574 to 12.791
+act PickPackCard                     8.216    12.903   12.139 to 13.969
+act PlayHand                        35.418    42.898   37.815 to 46.673
+act RedeemVoucher                    0.869     1.117   0.768 to 1.383
+act Reroll                          10.880    12.281   10.145 to 13.390
+act SelectBlind                     15.384    19.001   17.370 to 20.412
+act SellConsumable                   0.174     0.444   0.168 to 0.883
+act SellJoker                        4.230     4.846   4.383 to 5.713
+act SkipBlind                        5.817     2.474   0.923 to 4.422
+act SkipPack                         0.505     0.505   0.122 to 0.771
+act SwapHandRight                    0.000     0.135   0.000 to 0.729
+act SwapJokersRight                  3.381     3.010   1.939 to 3.985
+act UseConsumable                    0.782     1.419   0.894 to 1.974
+dead_end                         under 0.005 on both sides
+forced_exits                     under 0.005 on both sides
+masked_taken                     under 0.005 on both sides
+steps                              149.775   177.102   169.974 to 184.334
+truncated                        under 0.005 on both sides
+won                                  0.440     0.529   0.516 to 0.555
+ante 1: fights per game old 2.41 new 2.51; lost old 103 new 112
+ante 2: fights per game old 1.91 new 2.48; lost old 115 new 107
+ante 3: fights per game old 1.96 new 2.63; lost old 51 new 62
+ante 4: fights per game old 2.10 new 2.65; lost old 152 new 142
+ante 5: fights per game old 2.10 new 2.54; lost old 401 new 337
+ante 6: fights per game old 1.94 new 2.34; lost old 562 new 471
+ante 7: fights per game old 1.67 new 2.09; lost old 798 new 631
+ante 8: fights per game old 1.30 new 1.77; lost old 1177 new 965
