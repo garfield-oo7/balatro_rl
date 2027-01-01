@@ -23,7 +23,11 @@ for p in (ROOT / "scripts", ROOT / "tests"):
         sys.path.insert(0, str(p))
 
 import test_v3_hand_moves as hm  # noqa: E402  (snapshot builders)
+import v3_amx  # noqa: E402
+import v3_buffer  # noqa: E402
 import v3_copier as vc  # noqa: E402
+import v3_eval_amx  # noqa: E402
+import v3_policy  # noqa: E402
 
 N_KEYS = 299
 
@@ -58,20 +62,22 @@ def move_targets(obs, kind, fr=0, to=0):
 ADDS = {"j_joker": (0, 4), "j_stuntman": (250, 0), "j_gros_michel": (0, 15), "j_golden": (0, 0)}   # chips, mult
 
 
+ABILITY = {"j_joker": {"mult": 4}, "j_stuntman": {"extra": {"chip_mod": 250, "h_size": 2}},
+           "j_gros_michel": {"extra": {"odds": 6, "mult": 15}}, "j_golden": {"extra": 4}}
+
+
+def joker(k, i, debuff=False):
+    j = hm._make_joker(k, 100 + i)  # noqa: SLF001
+    j["ability"].update(ABILITY.get(k, {}))
+    j["debuff"] = debuff
+    return j
+
+
 def test_copy_rule_matches_real_plays():
     """Every order of the board is played on the engine; the score says which effects were applied, and so what was copied."""
     env = hm._make_env(hand_moves=True, joker_moves=True)  # noqa: SLF001
     env.reset(seed=1098960)
     cards = [hm._make_card(s, r, 10 + i) for i, (s, r) in enumerate((("Spades", "Ace"), ("Hearts", "3"), ("Clubs", "5"), ("Diamonds", "7"), ("Spades", "9")))]  # noqa: SLF001
-    ability = {"j_joker": {"mult": 4}, "j_stuntman": {"extra": {"chip_mod": 250, "h_size": 2}},
-               "j_gros_michel": {"extra": {"odds": 6, "mult": 15}}}
-
-    def joker(k, i, debuff):
-        j = hm._make_joker(k, 100 + i)  # noqa: SLF001
-        j["ability"].update(ability.get(k, {}))
-        j["debuff"] = debuff
-        return j
-
     boards = [b for names in (("j_blueprint", "j_brainstorm", "j_joker", "j_stuntman"),
                               ("j_blueprint", "j_golden", "j_gros_michel", "j_brainstorm"),
                               ("j_blueprint", "j_blueprint", "j_joker", "j_stuntman"))
@@ -190,3 +196,133 @@ def test_cpp_twin_equals_pytorch(tmp_path):
         np.testing.assert_allclose(got, want, atol=1e-6, err_msg=str((pick, sick, down, kind, fr, to)))
         some += bool(want.any())
     assert some > 800
+
+
+# -------------------------------------------------------------------------- the network, and every route that plays it
+RECIPE = dict(slot_act="silu", slot_center=True, hmove_anchor=True, hmove_init_bias=-4.0, jmove_anchor=True,
+              jmove_init_bias=-3.0, move_phase_bias=True, compact_actor=True)
+T, E = 48, 8
+
+
+@pytest.fixture(scope="module")
+def decisions():
+    """T x E decisions from games started with copiers on the board, each followed for a few random steps. Some jokers for
+    sale are relabelled as copiers, because random play rarely meets one."""
+    env = hm._make_env(hand_moves=True, joker_moves=True, tarot_steps=True)  # noqa: SLF001
+    rng = np.random.default_rng(11)
+    cards = [hm._make_card(s, r, 10 + i) for i, (s, r) in enumerate((("Spades", "Ace"), ("Hearts", "3"), ("Clubs", "5"), ("Diamonds", "7"), ("Spades", "9")))]  # noqa: SLF001
+    names = ["j_blueprint", "j_brainstorm", "j_joker", "j_golden", "j_stuntman"]
+    obs_list, masks = [], []
+    env.reset(seed=1098960)
+    left = 0
+    while len(obs_list) < T * E:
+        if left == 0:
+            env.reset(seed=1098960)
+            board = [joker(str(k), i) for i, k in enumerate(rng.choice(names, int(rng.integers(2, 6))))]
+            obs, mask = hm._inject_snap(env, hm._base_hand_snap(cards, board, blind_chips=10))  # noqa: SLF001
+            left = 32
+        o = {k: np.array(v, dtype=np.float32) for k, v in obs.items()}
+        forsale = (o["shop_base"][:, vc.BUY] > 0.5) & (rng.random(64) < 0.7)
+        o["shop_base"][forsale, vc.KEY] = rng.choice(vc.table()[1:], int(forsale.sum()))
+        obs_list.append(o)
+        masks.append(np.array(mask, dtype=bool))
+        kinds = np.array([t[0] for t in env.native.table_tuples()])
+        legal = np.flatnonzero(mask[:len(kinds)])
+        legal = legal[kinds[legal] == rng.choice(np.unique(kinds[legal]))]        # every kind of action equally often
+        obs, _r, term, trunc, _i = env.step(int(rng.choice(legal)))
+        mask = env.action_masks()
+        left = 0 if term or trunc else left - 1
+    return obs_list, masks
+
+
+def make_model(copier_facts, seed=3):
+    from native_vec_env import NativeVecEnv
+    env = NativeVecEnv([f"COPIER{i}" for i in range(E)], **{**hm.V3_BASE, "hand_moves": True, "joker_moves": True, "tarot_steps": True, "threads": 2})
+    return v3_buffer.V3MaskablePPO(
+        v3_policy.V3Policy, env, n_steps=T, batch_size=64, n_epochs=1, seed=seed, device="cpu",
+        policy_kwargs={**RECIPE, **({"copier_facts": True} if copier_facts else {})},
+        rollout_buffer_class=v3_buffer.V3RolloutBuffer, substep_gamma=1.0, substep_lambda=0.95)
+
+
+def copier_weights(policy):
+    return [dict(policy.named_parameters())[n] for n in vc.PARAMS]
+
+
+def spread(policy):
+    """Weights far from the start, so a wrong number in any head shows."""
+    with th.no_grad():
+        for m in (policy.move_out, policy.hmove_out, policy.shop_out, policy.action_net):
+            th.nn.init.normal_(m.weight, std=0.2)
+        for w in copier_weights(policy):
+            th.nn.init.normal_(w, std=0.3)
+
+
+def batch(decisions, at):
+    obs_list, masks = decisions
+    return {k: np.stack([obs_list[i][k] for i in at]) for k in obs_list[0]}, np.stack([masks[i] for i in at])
+
+
+def torch_logits(policy, obs, masks):
+    with th.no_grad():
+        ot = {k: th.as_tensor(v) for k, v in obs.items()}
+        return policy.get_distribution(ot, action_masks=masks).distribution.logits, policy.predict_values(ot).flatten()
+
+
+def test_batch_has_every_kind_of_fact(decisions):
+    obs, _ = batch(decisions, range(T * E))
+    ot = {k: th.as_tensor(v) for k, v in obs.items()}
+    b, _a, rows = v3_policy.shop_rows(ot)
+    shop = vc.shop_facts(ot, b, rows, N_KEYS)[0].any(1)
+    move = vc.move_facts(ot, N_KEYS)[0].any(1)
+    kind = ot["move_refs"][..., 0][ot["move_refs"][..., 0] > 0.5]
+    got = dict(buy=(shop & (rows[:, vc.BUY] > 0.5)).sum(), sell=(shop & (rows[:, vc.SELL] > 0.5)).sum(),
+               **{f"move{k}": (move & (kind == k)).sum() for k in (1, 2, 3)})
+    assert all(n >= 20 for n in got.values()), got
+
+
+def test_new_tables_start_silent_and_then_matter(decisions):
+    """The child plays exactly as its parent at step zero, and differently once the tables are not zero."""
+    parent, child = make_model(False).policy, make_model(True).policy
+    missing = child.load_state_dict(parent.state_dict(), strict=False)
+    assert tuple(sorted(missing.missing_keys)) == tuple(sorted(vc.PARAMS)) and not missing.unexpected_keys
+    obs, masks = batch(decisions, range(T * E))
+    (l0, v0), (l1, v1) = torch_logits(parent, obs, masks), torch_logits(child, obs, masks)
+    assert th.equal(l0, l1) and th.equal(v0, v1)
+    spread(child)
+    l2, v2 = torch_logits(child, obs, masks)
+    for w in copier_weights(child):
+        with th.no_grad():
+            keep = w.clone()
+            w.zero_()
+        l3, v3 = torch_logits(child, obs, masks)
+        assert not (th.equal(l2, l3) and th.equal(v2, v3))
+        with th.no_grad():
+            w.copy_(keep)
+
+
+def test_training_actor_equals_pytorch(decisions):
+    model = make_model(True)
+    for start_silent in (True, False):
+        if not start_silent:
+            spread(model.policy)
+        actor = v3_amx.AMXRolloutActor(model.policy, fast_tanh=False, fast_silu=False)
+        for s in range(0, T * E, E):
+            obs, masks = batch(decisions, range(s, s + E))
+            a, v, lp = actor.forward_rollout(obs, masks)
+            logits, want_v = torch_logits(model.policy, obs, masks)
+            want_lp = logits.gather(1, a.reshape(-1, 1)).flatten()
+            np.testing.assert_allclose(v.flatten().numpy(), want_v.numpy(), atol=1e-4)
+            np.testing.assert_allclose(actor.predict_values(obs).flatten().numpy(), want_v.numpy(), atol=1e-4)
+            np.testing.assert_allclose(lp.flatten().numpy(), want_lp.numpy(), atol=3e-4)
+
+
+def test_evaluator_equals_predict(decisions):
+    model = make_model(True)
+    spread(model.policy)
+    model.policy.set_training_mode(False)
+    exact, fast = (v3_eval_amx.AMXEvalActor(model, fast_amx=f) for f in (False, True))
+    obs_list, masks = decisions
+    for o, m in zip(obs_list, masks):
+        want = int(model.predict(o, action_masks=m, deterministic=True)[0])
+        assert exact.predict_one(o, m) == want == fast.predict_one(o, m)
+    assert exact.fallback_count < T * E / 10 and fast.fallback_count < T * E / 10

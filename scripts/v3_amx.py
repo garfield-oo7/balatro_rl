@@ -33,6 +33,7 @@ import torch.nn.functional as F
 
 import shop_view
 import slot_head
+import v3_copier
 import v3_mps
 import v3_policy
 
@@ -94,6 +95,8 @@ class _ActorWeightsC(ctypes.Structure):
         ("hmove_phase_b", ctypes.c_float * 4),
         ("compact_actor", ctypes.c_int),
         ("actor_jk_emb", ctypes.c_void_p),
+        ("copier_compat", ctypes.c_void_p), ("copier_blueprint", ctypes.c_int), ("copier_brainstorm", ctypes.c_int),
+        ("vf_copy_w", ctypes.c_void_p), ("copy_shop_w", ctypes.c_void_p), ("copy_move_w", ctypes.c_void_p),
     ]
 
 
@@ -146,7 +149,7 @@ def _load_amx_lib():
     clang = shutil.which("clang++")
     if clang is None:
         return None
-    src_bytes = _CPP_PATH.read_bytes()
+    src_bytes = _CPP_PATH.read_bytes() + v3_copier.HEADER.read_bytes()
     py_inc = sysconfig.get_paths().get("include")
     has_py_h = bool(py_inc and (Path(py_inc) / "Python.h").is_file())
     base_flags = [
@@ -267,7 +270,7 @@ def _load_amx_lib():
             ctypes.POINTER(_ActorWeightsC), ctypes.c_int,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_int, ctypes.c_void_p,
         ]
         lib.predict_values_amx.restype = ctypes.c_int
@@ -454,6 +457,12 @@ def can_use_amx_actor(policy: Any, buf: Any) -> bool:
             )
         ):
             return False
+    if getattr(policy, "copier_facts", False):
+        if not getattr(policy, "joker_moves", False):
+            return False
+        for m in (vf_ext.vf_copy, policy.copy_shop, policy.copy_move):
+            if not (isinstance(m, nn.Linear) and m.in_features == v3_copier.IN and m.out_features == hw and m.bias is None):
+                return False
     if getattr(policy, "tarot_steps", False):
         if sp.get("tarot_pending") is None or tuple(sp["tarot_pending"].shape) != (8,):
             return False
@@ -743,8 +752,13 @@ class AMXRolloutActor:
         actor_jk_emb = (
             pol.pi_features_extractor.pi_key_emb.weight.contiguous() if self.compact_actor else None
         )
+        copier_tensors: list[th.Tensor] = []
+        if getattr(pol, "copier_facts", False):
+            compat, blueprint, brainstorm = v3_copier.table()
+            copier_tensors = [th.from_numpy(compat), *(
+                m.weight.contiguous() for m in (vf_ext.vf_copy, pol.copy_shop, pol.copy_move))]
         self._keepalive = [
-            *c.values(),
+            *c.values(), *copier_tensors,
             pi_lin2_b, vf_key_emb, vf_ln_w, vf_ln_b, vf_lin1_b, vf_lin2_b, val_w,
             act_w_row, act_b, menu_w, s_w2,
             self.card_idx_u8, self.card_cnt_u8, self.slot_bias_idx_u8, self.lay_nslots,
@@ -871,6 +885,9 @@ class AMXRolloutActor:
             W.hmove_phase_b[i] = float(hmpb[i].item()) if (has_mpb and hmpb is not None) else 0.0
         W.compact_actor = 1 if self.compact_actor else 0
         W.actor_jk_emb = actor_jk_emb.data_ptr() if actor_jk_emb is not None else 0
+        if copier_tensors:
+            W.copier_blueprint, W.copier_brainstorm = blueprint, brainstorm
+            W.copier_compat, W.vf_copy_w, W.copy_shop_w, W.copy_move_w = (t.data_ptr() for t in copier_tensors)
 
     def _validate_critic_obs(
         self, obs_np: dict[str, np.ndarray]
@@ -913,7 +930,12 @@ class AMXRolloutActor:
         vf_flat = self.vf_flat_buf[:B]
         for k, s, e in self.vf_slices:
             vf_flat[:, s:e] = obs_np[k].reshape(B, -1)
-        pe_ptr = tp_ptr = hp_ptr = 0
+        pe_ptr = tp_ptr = hp_ptr = mj_ptr = 0
+        if self.W.copier_compat:
+            mj_arr = self._ensure_f32_c(obs_np["move_jokers"])
+            if mj_arr.shape != (B, 16, 15):
+                raise ValueError(f"AMXRolloutActor expected obs['move_jokers'] shape {(B, 16, 15)}, got {mj_arr.shape}")
+            mj_ptr = mj_arr.ctypes.data
         if self.W.has_move_head:
             pe_arr = self._ensure_f32_c(obs_np["pending"])
             if pe_arr.shape != (B, 16):
@@ -933,7 +955,7 @@ class AMXRolloutActor:
             self._W_ref, B,
             self._vf_flat_ptr, jk_arr.ctypes.data, ec_arr.ctypes.data, g_arr.ctypes.data,
             sb_arr.ctypes.data, sc_arr.ctypes.data, sr_arr.ctypes.data,
-            pe_ptr, tp_ptr, hp_ptr,
+            pe_ptr, tp_ptr, hp_ptr, mj_ptr,
             self.use_gcd, self.out_values.ctypes.data,
         )
         _check_status(rc, "predict_values")

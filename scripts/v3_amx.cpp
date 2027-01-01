@@ -29,6 +29,8 @@
 #include <memory>
 #include <vector>
 
+#include "v3_copier.h"
+
 // Persistent low-latency spinning pthread pool for AMX/NEON rollout tasks (zero GCD wakeup overhead,
 // bounded thread count for multi-copy scaling, parks on condvar after ~250 us idle so 0% CPU during GPU training).
 namespace {
@@ -363,6 +365,16 @@ struct ActorWeights {
     float        hmove_phase_b[4];
     int          compact_actor;
     const float* actor_jk_emb;  // (n_keys + 1, 8) when compact_actor != 0
+
+    // Copier facts (--copier-facts; copier_compat == nullptr leaves everything as before). Tables are (hw, 25).
+    const uint8_t* copier_compat;
+    int            copier_blueprint;
+    int            copier_brainstorm;
+    const float*   vf_copy_w;
+    const float*   copy_shop_w;
+    const float*   copy_move_w;
+
+    copier::Table copier_table() const { return {copier_compat, n_keys, copier_blueprint, copier_brainstorm}; }
 };
 
 static constexpr int MAX_CHUNK = 16;
@@ -696,6 +708,10 @@ struct ShopEnvRows {
     int count;
     int act_idx[A_DIM];
     int key_ids[A_DIM];
+    // Copier facts, one per shop_base entry: every row of an entry has the same ones.
+    int8_t copier_fact[A_DIM];    // this row's entry, or -1 when it has none
+    float copier_feat[64][copier::FEAT];
+    int32_t copier_keys[64][copier::JOKERS];
     alignas(16) float x[A_DIM * ROW_IN_W];
     alignas(16) float h1[A_DIM * MAX_HEAD_W];
     alignas(16) float h2[A_DIM * MAX_HEAD_W];
@@ -704,8 +720,12 @@ struct ShopEnvRows {
 
 static void extract_shop_rows_env(
     const ActorWeights* W, const float* refs, const uint8_t* refs_u8,
-    const float* bases, const float* cards, ShopEnvRows& out
+    const float* bases, const float* cards, const float* move_jokers, float n_jokers, ShopEnvRows& out
 ) {
+    const bool facts = W->copier_compat != nullptr;
+    const copier::Table table = W->copier_table();
+    copier::Board board;
+    if (facts) board = copier::read_board(move_jokers, n_jokers, table);
     const int bw = W->shop_base_w;
     const int cw = W->shop_cards_w;
     const int key = W->shop_key_col;
@@ -719,6 +739,10 @@ static void extract_shop_rows_env(
         int kid = std::min(std::max((int)std::lrintf(base[key]), 0), W->n_keys);
         out.act_idx[r] = a;
         out.key_ids[r] = kid;
+        out.copier_fact[r] = -1;
+        if (facts && (kid == table.blueprint || kid == table.brainstorm) &&
+            copier::shop_facts(move_jokers, board, base, kid, table, out.copier_feat[bidx], out.copier_keys[bidx]))
+            out.copier_fact[r] = (int8_t)bidx;
         float* dst = out.x + (size_t)r * ROW_IN_W;
         std::memcpy(dst, base, key * sizeof(float));
         std::memcpy(dst + key, base + key + 1, (bw - key - 1) * sizeof(float));
@@ -754,6 +778,18 @@ static void extract_shop_rows_env(
     }
 }
 
+// rows.h1 += table `w` (hw, 25) on each row's copier facts, read through key embedding `emb`.
+static void add_copier_facts(const ActorWeights* W, ShopEnvRows& rows, const float* w, const float* emb) {
+    if (W->copier_compat == nullptr) return;
+    for (int r = 0; r < rows.count; ++r) {
+        const int f = rows.copier_fact[r];
+        if (f < 0) continue;
+        float in[copier::IN];
+        copier::input(rows.copier_feat[f], rows.copier_keys[f], emb, in);
+        copier::add(w, in, W->head_w, rows.h1 + (size_t)r * (size_t)W->head_w);
+    }
+}
+
 static void shop_critic(const ActorWeights* W, ShopEnvRows& rows, float* tail) {
     const int nr = rows.count;
     const int hw = W->head_w;
@@ -768,6 +804,7 @@ static void shop_critic(const ActorWeights* W, ShopEnvRows& rows, float* tail) {
         for (int j = 0; j < hw; j += 4)
             vst1q_f32(h + j, vaddq_f32(vld1q_f32(h + j), vld1q_f32(W->vf_shop_row_b + j)));
     }
+    add_copier_facts(W, rows, W->vf_copy_w, W->vf_key_emb);
     silu_inplace(rows.h1, nr * hw);
     float* tot = tail;
     float* top = tail + hw;
@@ -1044,7 +1081,9 @@ static int rollout_forward_amx_chunk(
             extract_shop_rows_env(W, shop_refs ? shop_refs + off : nullptr,
                                   shop_refs_u8 ? shop_refs_u8 + off : nullptr,
                                   shop_base + (size_t)b * W->shop_base_n * W->shop_base_w,
-                                  shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w, rows);
+                                  shop_cards + (size_t)b * W->shop_cards_n * W->shop_cards_w,
+                                  move_jokers ? move_jokers + (size_t)b * MOVE_JOKERS_N * 15 : nullptr,
+                                  entity_cnt[b * 5 + 1], rows);
             shop_critic(W, rows, dst + d_vff);
         } else {
             std::memset(dst + d_vff, 0, (size_t)(2 * hw) * sizeof(float));
@@ -1343,6 +1382,7 @@ static int rollout_forward_amx_chunk(
                 vst1q_f32(hr + j, vaddq_f32(vld1q_f32(hr + j), vld1q_f32(row_b_ctx + j)));
             }
         }
+        add_copier_facts(W, rows, W->copy_shop_w, W->pi_key_emb);
         int nhw = nr * hw;
         if (W->fast_tanh) fast_tanhf_inplace(rows.h1, nhw);
         else vvtanhf(rows.h1, rows.h1, &nhw);
@@ -1787,10 +1827,16 @@ static int rollout_forward_amx_chunk(
         alignas(64) float h2_m[MOVE_REFS_N * MAX_HEAD_W];
         alignas(64) float z_m[MOVE_REFS_N];
         int act_m[MOVE_REFS_N];
+        const bool facts = W->copier_compat != nullptr;
+        const copier::Table table = W->copier_table();
+        bool has_fact[MOVE_REFS_N];
+        float copier_in[MOVE_REFS_N][copier::IN];
         for (int b = 0; b < B; ++b) {
             float* lg = out_logits + (size_t)b * A_DIM;
             const float* refs = move_refs + (size_t)b * MOVE_REFS_N * MOVE_REFS_W;
             const float* mj = move_jokers + (size_t)b * MOVE_JOKERS_N * 15;
+            copier::Board board;
+            if (facts) board = copier::read_board(mj, entity_cnt[b * 5 + 1], table);
             int nm = 0;
             for (int r = 0; r < MOVE_REFS_N; ++r) {
                 const float* rr = refs + r * MOVE_REFS_W;
@@ -1824,6 +1870,13 @@ static int rollout_forward_amx_chunk(
                 dst[66] = (kind == 3 && fr_ok && to_ok) ? ((float)(to - fr) / (float)MOVE_JOKERS_N) : 0.0f;
                 std::memcpy(dst + 67, W->pi_key_emb + (size_t)fk * 8, 8 * sizeof(float));
                 std::memcpy(dst + 75, W->pi_key_emb + (size_t)tk * 8, 8 * sizeof(float));
+                has_fact[nm] = false;
+                if (facts) {
+                    float feat[copier::FEAT];
+                    int32_t keys[copier::JOKERS];
+                    has_fact[nm] = copier::move_facts(mj, board, kind, fr, to, table, feat, keys);
+                    if (has_fact[nm]) copier::input(feat, keys, W->pi_key_emb, copier_in[nm]);
+                }
                 act_m[nm] = a_idx;
                 ++nm;
             }
@@ -1838,6 +1891,7 @@ static int rollout_forward_amx_chunk(
                     float32x4_t v = vaddq_f32(vld1q_f32(hr + j), vaddq_f32(vld1q_f32(W->move_row_b + j), vld1q_f32(ctx_m + j)));
                     vst1q_f32(hr + j, v);
                 }
+                if (has_fact[r]) copier::add(W->copy_move_w, copier_in[r], hw, hr);
             }
             int nhw = nm * hw;
             vvtanhf(h1_m, h1_m, &nhw);
@@ -2617,13 +2671,15 @@ extern "C" int predict_values_amx(
     const float* __restrict__ pending_obs,
     const float* __restrict__ tarot_pending,
     const float* __restrict__ hand_pending,
+    const float* __restrict__ move_jokers, // (B, 16, 15), read only when copier facts are on
     int use_gcd,
     float* __restrict__ out_values
 ) {
     if (B <= 0) return 0;
     if (W == nullptr || vf_flat == nullptr || joker == nullptr || entity_cnt == nullptr ||
         global_obs == nullptr || shop_base == nullptr || shop_cards == nullptr ||
-        shop_refs == nullptr || out_values == nullptr) {
+        shop_refs == nullptr || out_values == nullptr ||
+        (W->copier_compat != nullptr && move_jokers == nullptr)) {
         return AMX_NONFINITE;
     }
     const int d_vf = W->d_vf;
@@ -2670,7 +2726,9 @@ extern "C" int predict_values_amx(
                 extract_shop_rows_env(
                     W, shop_refs + (size_t)gb * A_DIM * 4, nullptr,
                     shop_base + (size_t)gb * W->shop_base_n * W->shop_base_w,
-                    shop_cards + (size_t)gb * W->shop_cards_n * W->shop_cards_w, rows
+                    shop_cards + (size_t)gb * W->shop_cards_n * W->shop_cards_w,
+                    move_jokers ? move_jokers + (size_t)gb * MOVE_JOKERS_N * 15 : nullptr,
+                    entity_cnt[gb * 5 + 1], rows
                 );
                 shop_critic(W, rows, dst + d_vff);
             } else {
