@@ -28,6 +28,10 @@ PLAN = [
      + [(f"{RUNS}/v3_halflr_anneal_s{k}", f"models/v3_halflr_anneal_s{k}") for k in (16, 17, 18)]
      + [(f"eval/{e}", f"eval/{e}") for e in ("v3_halflr_compact_dev", "v3_halflr_anneal_dev")]
      + [("logs", "logs")]),
+    ("v3_copier_facts", "v3_copier_facts",
+     [(f"{RUNS}/v3_cf250_s{k}", f"models/v3_cf250_s{k}") for k in (1, 2, 3, 7, 8, 9)]
+     + [(f"eval/{e}", f"eval/{e}") for e in ("v3_cf250_s1-3_dev", "v3_cf250_s7-9_dev")]
+     + [("logs", "logs")]),
 ]
 
 

@@ -4150,5 +4150,32 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate; the part on exploration explains how an agent can stop trying an action before it learns what the action is worth.</li></ul>
 </div>
 
+<div class="entry" id="v3-copier-facts">
+  <div class="head"><span class="num">95</span><h2>Shown what Blueprint and Brainstorm would copy, six trained copies still did not buy or place them better.</h2></div>
+  <p class="note">2 Jan 2027. Blueprint copies the joker to its right. Brainstorm copies the first joker. The plan and its verdict rule were fixed before training (commit b56617a6).</p>
+  <div class="files">notes/decisions/v3/copier_facts/ (design.md, prereg.md, launch.sh run, readout.py, readout.md, where_taken.py) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (8 new rows) &middot; code b56617a6</div>
+
+  <h3>What was done</h3>
+  <p>To the network, both jokers used to look like cards with no effect. It now gets 25 more numbers that describe the joker each one would copy. There is no score, no "best target" mark and no reward for buying one. Six finished 200M copies trained for 50M more steps with these facts. Each was compared with its own earlier 50M-step run without them, on the same 1,000 deals.</p>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Measure</th><th>Without</th><th>With</th><th>Change (points)</th><th>95% interval</th><th>Needed</th></tr>
+  <tr><td>Copiers taken when affordable, Antes 1 to 5, slot free</td><td>31%</td><td>25%</td><td><b>&minus;6.4</b></td><td>&minus;14.4 to +1.6</td><td>+15</td></tr>
+  <tr><td>Held copiers that copied nothing at boss blinds</td><td>20%</td><td>20%</td><td><b>&minus;0.2</b></td><td>&minus;7.1 to +6.8</td><td>a clear fall</td></tr>
+  <tr><td>Win rate on V3_DEV</td><td>45.2%</td><td>46.2%</td><td><b>+1.1</b></td><td>&minus;1.4 to +3.5</td><td>no loss of 2 or more</td></tr></table>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>Neither measure passed, so the verdict is "not learned from these copies". The facts stay in the code, switched off.</li>
+  <li>The win rate did not clearly change. Its interval includes zero, and the training win rate moved slightly the other way.</li>
+  <li>The facts did reach the network: all three new weight tables moved away from zero in every copy.</li>
+  <li>The possible gain was small. Only 3 to 4% of games ever held a copier, and those games won about half the time, a little above the rest.</li>
+  <li>New copies trained from zero might still learn it. Finished copies try few new things, and they learn at the smallest rate.</li></ul>
+
+  <h3>Next</h3>
+  <p>A longer horizon: six new copies for which a win many decisions away counts for more.</p>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): section 3, on exploration, explains why a finished agent rarely tries something new; the part on observations explains what the network can and cannot see.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
