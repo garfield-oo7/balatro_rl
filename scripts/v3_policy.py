@@ -38,6 +38,7 @@ from stable_baselines3.common.policies import BaseModel
 from stable_baselines3.common.preprocessing import preprocess_obs
 from stable_baselines3.common.torch_layers import BaseFeaturesExtractor, CombinedExtractor
 
+import v3_copier
 from shop_head import E_JOKER, EMB, G_PHASE_PACK, G_PHASE_SHOP, HIDDEN, NEG, SELL_COL, ShopHeadPolicy
 from shop_view import KEY, NCARDS, VALID
 from slot_head import G_PHASE_HAND, SlotHeadPolicy
@@ -524,6 +525,7 @@ class V3CriticExtractor(BaseFeaturesExtractor):
         self.vf_key_emb = th.nn.Embedding(NUM_CENTER_KEYS + 1, EMB, padding_idx=0)
         self.vf_shop_row = th.nn.Linear(row_shape(observation_space)[1] - 1 + EMB, self.vf_row)
         self._precomputed_rows: tuple[th.Tensor, th.Tensor, th.Tensor] | None = None
+        self.vf_copy: th.nn.Linear | None = None        # --copier-facts (V3Policy adds it, all zero)
 
     def pool_rows(self, obs: dict, n: int) -> tuple[th.Tensor, th.Tensor]:
         """(n, vf_row) sum and max of the encoded populated rows per decision; zeros where a decision has none
@@ -531,7 +533,10 @@ class V3CriticExtractor(BaseFeaturesExtractor):
         rows_tuple = self._precomputed_rows
         self._precomputed_rows = None
         b, _, rows = shop_rows(obs) if rows_tuple is None else rows_tuple
-        h = F.silu(self.vf_shop_row(key_inputs(rows, self.vf_key_emb)))
+        z = self.vf_shop_row(key_inputs(rows, self.vf_key_emb))
+        if self.vf_copy is not None:
+            z = z + self.vf_copy(v3_copier.inputs(v3_copier.shop_facts(obs, b, rows, self.n_keys), self.vf_key_emb))
+        h = F.silu(z)
         zero = h.new_zeros(n, self.vf_row)
         total = zero.index_add(0, b, h)
         top = zero.scatter_reduce(0, b.unsqueeze(1).expand_as(h), h, "amax", include_self=False)
@@ -588,6 +593,7 @@ class V3Policy(ShopHeadPolicy):
         hmove_init_bias: float = 0.0,
         move_phase_bias: bool = False,
         compact_actor: bool = False,
+        copier_facts: bool = False,
         **kwargs: Any,
     ) -> None:
         if kwargs.get("share_features_extractor", False):
@@ -609,6 +615,8 @@ class V3Policy(ShopHeadPolicy):
             raise ValueError(f"move_phase_bias must be bool, got {move_phase_bias!r}")
         if not isinstance(compact_actor, bool):
             raise ValueError(f"compact_actor must be bool, got {compact_actor!r}")
+        if not isinstance(copier_facts, bool):
+            raise ValueError(f"copier_facts must be bool, got {copier_facts!r}")
         self._init_head_width = int(head_width)
         self.jmove_anchor = bool(jmove_anchor)
         self.jmove_init_bias = float(jmove_init_bias)
@@ -660,6 +668,16 @@ class V3Policy(ShopHeadPolicy):
             th.nn.init.constant_(self.hmove_out.bias, self.hmove_init_bias)
             if self.use_move_phase_bias:
                 self.hmove_phase_bias = th.nn.Parameter(th.zeros(MOVE_PHASE_COUNT))
+        self.copier_facts = copier_facts
+        if copier_facts:
+            if not (self.reference and self.joker_moves and self.tarot_steps and self.compact_actor):
+                raise ValueError("copier_facts is built for obs v3 with joker_moves, tarot_steps and compact_actor")
+            hw = self.head_width
+            self.vf_features_extractor.vf_copy = th.nn.Linear(v3_copier.IN, hw, bias=False)
+            self.copy_shop = th.nn.Linear(v3_copier.IN, hw, bias=False)
+            self.copy_move = th.nn.Linear(v3_copier.IN, hw, bias=False)
+            for m in (self.vf_features_extractor.vf_copy, self.copy_shop, self.copy_move):
+                th.nn.init.zeros_(m.weight)
         if self.joker_moves or self.hand_moves:
             self.optimizer = self.optimizer_class(
                 self.parameters(), lr=self.optimizer.param_groups[0]["lr"], **self.optimizer_kwargs
@@ -826,8 +844,10 @@ class V3Policy(ShopHeadPolicy):
             if replace.any():
                 logits = th.where(replace.unsqueeze(1), NEG, logits)
             if len(b) > 0:
-                z = self.score_rows(rows, self.shop_context(obs, latent_pi)[b])
-                logits = logits.index_put((b, a), z)
+                ctx = self.shop_context(obs, latent_pi)[b]
+                if self.copier_facts:
+                    ctx = ctx + self.copy_shop(v3_copier.inputs(v3_copier.shop_facts(obs, b, rows, self.n_keys), self.key_emb))
+                logits = logits.index_put((b, a), self.score_rows(rows, ctx))
             if self.joker_moves or getattr(self, "hand_moves", False):
                 mv_sub = is_move_substep(obs)
                 if mv_sub.any():
@@ -836,7 +856,10 @@ class V3Policy(ShopHeadPolicy):
                     bm, am, base67, fk, tk = move_rows(obs, self.n_keys)
                     if len(bm) > 0:
                         xm = th.cat([base67, self.key_emb(fk), self.key_emb(tk)], dim=1)
-                        hm = th.tanh(self.move_row(xm) + self.move_ctx(latent_pi)[bm])
+                        ctx = self.move_ctx(latent_pi)[bm]
+                        if self.copier_facts:
+                            ctx = ctx + self.copy_move(v3_copier.inputs(v3_copier.move_facts(obs, self.n_keys), self.key_emb))
+                        hm = th.tanh(self.move_row(xm) + ctx)
                         zm = self.move_out(th.tanh(self.move_mid(hm))).squeeze(-1)
                         zm = self._add_move_phase_bias(zm, obs, bm, base67[:, 0] > 0.5, is_hand=False)
                         logits = logits.index_put((bm, am), zm)

@@ -354,7 +354,7 @@ TRAIN_ARGS = frozenset({
     "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
     "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
     "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior", "sell_prior_schedule", "sell_prior_final", "sell_prior_schedule_steps",
-    "move_phase_bias", "slot_center", "compact_actor",
+    "move_phase_bias", "slot_center", "compact_actor", "copier_facts",
     "late_starts", "late_frac", "late_cycle",
     "norm_reward", "no_shaping", "seed",
     "seed_in_prefix", "deal_seed", "reseed", "resume", "fork_from", "resume_lr", "resume_ent_coef", "init_from", "freeze_trunk",

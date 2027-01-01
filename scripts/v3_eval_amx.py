@@ -37,6 +37,7 @@ import torch.nn.functional as F
 import native_eval as ne
 import shop_view
 import slot_head
+import v3_copier
 import v3_policy
 
 _CPP_PATH = Path(__file__).resolve().with_name("v3_eval_amx.cpp")
@@ -301,6 +302,7 @@ class AMXEvalActor:
         self._zero_card = th.zeros((1, 15), dtype=th.float32)
 
         self.compact_actor = bool(getattr(pol, "compact_actor", False))
+        self.copier_facts = bool(getattr(pol, "copier_facts", False))
         self.pi_flat_off = 0
         self.pi_act_off = 0
         self.pi_key_emb_np = (
@@ -521,7 +523,11 @@ class AMXEvalActor:
         if len(bm) == 0:
             return am, latent_pi.new_empty(0)
         xm = th.cat([base67, pol.key_emb(fk), pol.key_emb(tk)], dim=1)
-        hm = th.tanh(pol.move_row(xm) + pol.move_ctx(latent_pi)[bm])
+        ctx = pol.move_ctx(latent_pi)[bm]
+        if self.copier_facts:
+            sub_obs["entity_counts"] = th.from_numpy(obs["entity_counts"]).unsqueeze(0)
+            ctx = ctx + pol.copy_move(v3_copier.inputs(v3_copier.move_facts(sub_obs, self.n_keys), pol.key_emb))
+        hm = th.tanh(pol.move_row(xm) + ctx)
         zm = pol.move_out(th.tanh(pol.move_mid(hm))).squeeze(-1)
         if getattr(pol, "move_phase_bias", None) is not None:
             ph_obs = {"global": th.from_numpy(obs["global"]).unsqueeze(0)}
@@ -631,7 +637,12 @@ class AMXEvalActor:
         n_c = (r[:, 1:] > 0).sum(1, keepdim=True).to(base.dtype) / 5
         rows = th.cat([base[:, :shop_view.NCARDS], n_c, base[:, shop_view.NCARDS + 1:], cards], 1)
 
-        z = pol.score_rows(rows, ctx.expand(n_rows, -1))
+        ctx = ctx.expand(n_rows, -1)
+        if self.copier_facts:
+            held = {"move_jokers": th.from_numpy(obs["move_jokers"]).unsqueeze(0), "entity_counts": ec_t}
+            facts = v3_copier.shop_facts(held, th.zeros(n_rows, dtype=th.long), rows, self.n_keys)
+            ctx = ctx + pol.copy_shop(v3_copier.inputs(facts, pol.key_emb))
+        z = pol.score_rows(rows, ctx)
         return a_np, z
 
     @th.no_grad()
@@ -869,7 +880,9 @@ class AMXEvalActor:
                 (self.joker_moves and bool((obs["move_refs"][:, 0] > 0.5).any()))
                 or (self.hand_moves and bool((obs["hmove_refs"][:, 0] > 0.5).any()))
             )
-            if (not is_tarot_sub) and has_shop_mv:
+            # The C++ shop head has no copier facts, so a decision that has any goes to the exact path.
+            has_copier = self.copier_facts and bool(np.isin(obs["shop_base"][:, shop_view.KEY], v3_copier.table()[1:]).any())
+            if has_copier or ((not is_tarot_sub) and has_shop_mv):
                 lat_t = th.from_numpy(self.fast_latent_np).unsqueeze(0)
                 self.out_margins[0] = 1e9
                 return self._predict_shop_exact(obs, mask, lat_t, extra_margin=self.fast_amx_margin)

@@ -633,6 +633,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="v3: zero-mean center slot_head outputs across valid Play/Discard slots (< 436)")
     p.add_argument("--compact-actor", action="store_true", default=argparse.SUPPRESS,
                    help="v3: strip MENU_KEYS from V3ActorExtractor and add positional held-joker key_emb (8x8) to actor & critic")
+    p.add_argument("--copier-facts", action="store_true", default=argparse.SUPPRESS,
+                   help="v3: show shop and move rows what Blueprint and Brainstorm would copy (v3_copier.py); facts only, "
+                        "zero at the start, needs --joker-moves --tarot-steps --compact-actor")
     p.add_argument("--slot-act", choices=("tanh", "softsign", "leaky_relu", "hardtanh", "silu"), default=argparse.SUPPRESS,
                    help="v3: hidden activation of slot_head (tanh, softsign, leaky_relu, hardtanh, silu; absent: tanh)")
     p.add_argument("--trunk-width", type=int, choices=(128, 256), default=argparse.SUPPRESS,
@@ -683,7 +686,7 @@ V3_ONLY = ("lr_schedule", "lr_final", "ent_schedule", "ent_final", "ent_knots", 
            "hand_cap", "joker_moves", "tarot_steps", "hand_moves", "jmove_anchor", "jmove_init_bias", "hmove_anchor", "hmove_init_bias",
            "move_prior_coef", "move_prior_mode", "move_prior_schedule", "move_prior_final", "move_prior_schedule_steps",
            "jm_prior", "hm_prior", "sell_prior_coef", "sell_prior", "sell_prior_schedule", "sell_prior_final", "sell_prior_schedule_steps",
-           "move_phase_bias", "slot_center", "compact_actor",
+           "move_phase_bias", "slot_center", "compact_actor", "copier_facts",
            "slot_act", "trunk_width", "head_width",
            "jm_substep_gamma", "jm_substep_lambda", "jm_ent_move")
 # --policy -> (module, class, hand_cap): the two v3-family policies and the obs v3 hand rows each reads
@@ -752,6 +755,10 @@ def slot_center_on(args) -> bool:
 
 def compact_actor_on(args) -> bool:
     return bool(getattr(args, "compact_actor", False))
+
+
+def copier_facts_on(args) -> bool:
+    return bool(getattr(args, "copier_facts", False))
 
 
 def move_prior_coef_val(args) -> float:
@@ -854,6 +861,8 @@ def check_v3_args(p, args) -> None:
         p.error(f"--slot-center is only supported with --policy v3 (not --policy {args.policy})")
     if compact_actor_on(args) and args.policy != "v3":
         p.error(f"--compact-actor is only supported with --policy v3 (not --policy {args.policy})")
+    if copier_facts_on(args) and not (args.policy == "v3" and joker_moves_on(args) and tarot_steps_on(args) and compact_actor_on(args)):
+        p.error("--copier-facts requires --policy v3 --joker-moves --tarot-steps --compact-actor")
     if (
         hasattr(args, "move_prior_coef")
         or hasattr(args, "move_prior_mode")
@@ -1212,6 +1221,9 @@ def check_effective_v3(model, args, sched) -> dict:
         if compact_actor_on(args) or bool(getattr(model.policy, "compact_actor", False)):
             have["compact_actor"] = bool(getattr(model.policy, "compact_actor", False))
             want["compact_actor"] = compact_actor_on(args)
+        if copier_facts_on(args) or bool(getattr(model.policy, "copier_facts", False)):
+            have["copier_facts"] = bool(getattr(model.policy, "copier_facts", False))
+            want["copier_facts"] = copier_facts_on(args)
         if hasattr(args, "head_width") or int(getattr(model.policy, "head_width", 64)) != 64:
             have["head_width"] = int(getattr(model.policy, "head_width", 64))
             want["head_width"] = int(getattr(args, "head_width", 64))
@@ -1396,6 +1408,8 @@ def policy_kwargs_of(args) -> dict:
         kw["slot_center"] = True
     if compact_actor_on(args):
         kw["compact_actor"] = True
+    if copier_facts_on(args):
+        kw["copier_facts"] = True
     return kw
 
 
@@ -1791,6 +1805,9 @@ def main() -> None:
             manifest["v3"]["slot_center"] = True
         if compact_actor_on(args):
             manifest["v3"]["compact_actor"] = True
+        if copier_facts_on(args):
+            import v3_copier
+            manifest["v3"]["copier_facts"] = {"table_sha256": v3_copier.table_sha256()}
     if args.init_from:
         manifest["init_from"] = {"path": args.init_from, "sha256": zip_sha256(args.init_from)}
     if getattr(args, "fork_from", None):
