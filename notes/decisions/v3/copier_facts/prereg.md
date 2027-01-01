@@ -1,7 +1,8 @@
 # Copier facts: does the network use them?
 
-**Draft, 1 Jan 2027 (SGT). Not frozen and not approved.** The owner approved the build only. Training needs the owner's yes, and the
-smoke below comes first. Background, the exact input and its limits: `design.md`.
+Written 1 Jan 2027 (SGT). The owner approved the smoke, the training and the scoring ("yes do A first and then B", A being this
+test). Frozen by the `freeze` row in `launch_log.tsv`, which holds this file's sha256 and commit. Any later change is a dated
+amendment below. Background, the exact input and its limits: `design.md`.
 
 ## Question
 
@@ -72,7 +73,8 @@ A 250M score never counts towards the 50% bar. V3_CONF_1 and V3_CONF_2 are not t
 | A converted copy plays as its parent: 30 V3_SMOKE games per copy, evaluator, PyTorch and training actor | passed: 27,479 decisions, 0 differ; 1,001 of them had copier facts |
 | GPU trainer equals PyTorch: gradients and updated weights, tables zero and non-zero | passed, four cases: within 1 part in a million at full precision, within 0.3% in the mixed precision that real runs use |
 | `launch.sh control`: two tail forks with the flag off reprint the tail's own first million steps | passed for s1 and s7: 2,707 logged values, 0 differ (code `edc83883`) |
-| `launch.sh smoke`: two short forks with the facts on, one stopped and resumed; 20 smoke deals each | **to run**, after the owner approves the test |
+| `launch.sh smoke`: two short forks with the facts on, 20 smoke deals each | passed (code `f13b73ab`); all three new tables had moved away from zero |
+| Crash recovery: s7's smoke killed on purpose and resumed from its recovery file | passed: all 55 weight tables equal an uninterrupted run's, bit for bit |
 | Independent review (GPT-6.3-Astra, `notes/decisions/advisor/v3_copier_facts_prelaunch_astra.md`) | done: no blocker in the model or trainer code; three in recovery and the readout, all fixed |
 
 ## Cost
