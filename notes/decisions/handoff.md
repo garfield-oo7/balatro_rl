@@ -1,12 +1,14 @@
-# Handoff (updated 1 Jan 2027, 22:00 SGT: half-rate run closed out, copier-facts code on `main`)
+# Handoff (updated 1 Jan 2027, 23:00 SGT: copier-facts test running)
 
 ## Current
 - **Champion: `v3_synergy_compact` at 200M, 44.80% on V3_DEV and 44.53% on V3_CONF_1.** Six healthy 200M copies of the recipe family average 44.0% (95% range over copies 41 to 47). Networks: `archive/v3_synergy_compact/models/` and `archive/v3_anneal_200m/models/`, sha256 in each `manifest.sha256.tsv`.
 - **`main` has everything** up to `v3_anneal_200m`; `data/` has every finished V3 campaign.
-- **Nothing is running.** Half the starting learning rate finished on 1 Jan 2027: **failed by the frozen rule** (V3_DEV -5.90 points, 38.1% against 44.0%; `notes/decisions/v3/half_lr/readout.md`, entry 94). The starting rate stays at 3e-4. Archive: `archive/v3_half_lr/`. `jobs/v3_half_lr/` may go once the owner approves a path list.
-- **Waiting for the owner: the copier-facts test.** Code (off unless `--copier-facts` is given), checks, one review and a draft plan are on `main` (`notes/decisions/v3/copier_facts/prereg.md`; job copy `jobs/v3_copier_facts`). Its smoke and training are not approved. Also waiting, each about 5 to 6 hours and not written up yet: the longer horizon (`gamma` 0.99 to one value in 0.995-0.997, next on the audit's list) and the scored-menu ablation (promised 16 Dec).
+- **Finished:** half the starting learning rate on 1 Jan 2027: **failed by the frozen rule** (V3_DEV -5.90 points, 38.1% against 44.0%; `notes/decisions/v3/half_lr/readout.md`, entry 94). The starting rate stays at 3e-4. Archive: `archive/v3_half_lr/`. `jobs/v3_half_lr/` may go once the owner approves a path list.
+- **Running: the copier-facts test** (owner approved 1 Jan; `notes/decisions/v3/copier_facts/prereg.md`). Six forks 200M to 250M in `jobs/v3_copier_facts/`, launchd label `balatro.v3cf.supervisor`. Status: `python3 jobs/v3_copier_facts/run/notes/decisions/v3/copier_facts/watch.py jobs/v3_copier_facts --once`. After a crash: `launch.sh resume SEED...`, then `launch.sh run`. Verdict: `readout.py JOB_DIR`.
+- **Next, approved:** the longer horizon (`gamma` 0.99 to one value in 0.995-0.997, six copies x 200M, about 5 to 6 hours). Plan to be written, then run. After that, not approved: the scored-menu ablation (promised 16 Dec).
 - **Low-rate tail:** finished on 1 Jan 2027: plateau by the frozen rule (+1.17 points, 44.0% to 45.2%; `notes/decisions/v3/low_rate_tail/readout.md`). The champion replay shows it takes 42.7% of the multiplying jokers it can afford in Antes 1 to 5 (`offers_readout.md` beside it).
 - **Standing rulings of 1 Jan 2027** (`notes/decisions/v3/decisions.md`, last row): training aids stay unchanged while tuning; the 50% bar needs six fresh copies for each of its two evaluations; V3_CONF_2 stays untouched until then. Hand moves stay in the model (owner, 27 Dec).
+- **The home checkout's engine module is old** (`native/python/balatro_native/_native.abi3.so`, sha256 `f54126f2...`, 18 Dec). v3 tests fail there. Run them from a checkout that holds the pinned module, `e1001479297e...`, with an absolute `PYTHONPATH`.
 - **What is archived and what still lives only under `jobs/`:** `notes/decisions/v3/champion_closeout/retention.md`.
 
 ## Before 27 December
