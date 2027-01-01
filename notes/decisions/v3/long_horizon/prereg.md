@@ -1,7 +1,9 @@
 # Longer horizon: 6 new copies x 200M at gamma 0.995
 
 Written 1 Jan 2027 (SGT). The owner approved it as the run after the copier-facts test ("yes do A first and then B";
-`../decisions.md`, last row). Frozen by the `freeze` row in `launch_log.tsv`, which holds this file's sha256 and commit. Any later
+`../decisions.md`). That approval named the test, not its details. Three details were put to the owner on 1 Jan, 22:57 SGT, with a start time of
+about 00:30 SGT: the value 0.995, the fading sell floor in all six copies, and last run's bars as the verdict. No answer had come by the freeze,
+so **these three are this thread's recommendations, not owner rulings**. Frozen by the `freeze` row in `launch_log.tsv`, which holds this file's sha256 and commit. Any later
 change is a dated amendment below.
 
 ## Question
@@ -92,7 +94,7 @@ After a crash: `launch.sh resume SEED...`, then `launch.sh run`. Recovery files 
 |---|---|
 | `gamma` reaches the credit calculation and the reward scaling; the GPU trainer never reads it, so no code changes | read in the code; the trainer's own check compares both with the flag |
 | Readout on a stand-in job made of the half-rate copies | reproduces that run's -5.90 and -6.41 |
-| `launch.sh smoke`, after the copier-facts run frees the GPU: (1) the parent recipe at 0.99, seed 7, prints its first million steps again; (2) 1M steps at 0.995, settings equal to the parent's but for `gamma`; (3) 20 smoke deals; (4) today's code scores s7-s9 at 441 / 392 / 464 again | to run |
+| `launch.sh smoke` (code `e7d308fe`): (1) the parent recipe at 0.99, seed 7, prints its first million steps again; (2) 1M steps at 0.995, settings equal to the parent's but for `gamma` and the recovery files; (3) 20 smoke deals; (4) today's code scores s7-s9 at 441 / 392 / 464 again | passed: 1,285 logged values, 0 differ; 207 settings, 0 unexpected; same wins |
 | One fresh read-only blocker review (GPT-6.3-Astra, `../../advisor/v3_long_horizon_prelaunch_astra.md`) | done: one blocker, the recipe check rejected the recovery-file settings; fixed |
 
 ## Cost

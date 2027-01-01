@@ -41,13 +41,13 @@ amendment. 22:50 SGT on 1 Jan to 00:07 SGT on 2 Jan.
 | Games that ever held a copier at a blind | 255 / 6,000, 4% | 203 / 6,000, 3% |
 | Win rate of those games | 50% | 51% |
 
-Copiers are rare. Few games hold one, and those games win only a little more often than the rest. So even a network that used
-the facts perfectly would gain little overall.
+The size of the prize comes from what the game offers, not from what the agent holds, which is its own choice. An affordable copier appears by
+Ante 5 in about 14% of games (`prereg.md`). Even 10 points more wins in all of those games would be about 1.4 points overall.
 
 ## Next
 
 By the plan: the facts may still help fresh copies, and testing that needs the owner. Recommendation: leave them switched off and do not spend
-a six-copy run on them now, because the possible gain is small. The code stays on `main`, off by default. The longer-horizon test runs next.
+a six-copy run on them now, because the possible gain is about 1.4 points, less than six copies can detect. The code stays on `main`, off by default. The longer-horizon test runs next.
 
 Full output: `readout.txt`. Networks, panels and logs: `archive/v3_copier_facts/`. The champion is unchanged; a 250M score never counts
 towards the bar. V3_CONF_1 and V3_CONF_2 were not played.
