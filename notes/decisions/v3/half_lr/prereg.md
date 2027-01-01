@@ -73,13 +73,21 @@ copy's training win rate in blocks of 5M steps:
 |---|---|---|
 | Broken numbers | the trainer's own check finds a non-finite value | that copy stops itself |
 | It broke | at 50M or later, a block falls under half of the copy's own best earlier block | stop that copy by its checked process id |
-| It never learned | at 100M or later, a block is under 5% | stop that copy the same way |
 | Machine | memory over 16 GB, Mac on battery, or under 30 GiB free disk | memory: stop this thread's other work first. Battery or disk: tell the owner at once |
 
-None of the nine finished copies of these recipes would have tripped a rule, s4 included (10.6% at 100M). A slow copy runs on.
-A stopped copy gets a `STOPPED` file, stays in both means at its last checkpoint's V3_DEV score and its last 10M training
-steps, and is reported as failed. A crashed copy resumes from its newest checkpoint with `--resume` after a log row; a
-run folder without `final.zip` stops the launcher, and nothing is overwritten.
+None of the nine finished copies of these recipes would have tripped a rule. **A copy that learns slowly, or never learns
+to sell, is not stopped:** a smaller rate may simply be slower, stopping it saves no time, and it would count at a worse
+score than it deserves.
+
+A stopped copy gets a `STOPPED` file and the launcher is started again for the rest. It stays in both means: its newest
+checkpoint, whatever its step, is scored by hand on the same V3_DEV deals with the same command into
+`eval/<run>_dev_stopped`, after its sha256 is matched to the run's `artifacts.jsonl`. `panel_valid.py` only accepts a
+`final.zip`, so that panel gets its other checks by hand. Its training number is its own last 10M steps, or all of them if it
+has fewer. It is reported as failed and never resumed.
+
+A copy that crashed for another reason (a reboot, say) continues from its newest checkpoint: `launch.sh resume RECIPE
+SEED...`, then `launch.sh run`. Checkpoints are 50M steps apart, so up to 50M steps are trained again. The readout and
+the stop rule drop the abandoned rows. A run folder without `final.zip` stops `launch.sh run`, and nothing is overwritten.
 
 ## Checks before launch
 

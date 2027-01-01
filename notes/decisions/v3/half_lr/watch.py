@@ -10,13 +10,21 @@ LABEL, M = "balatro.v3halflr.supervisor", 1_000_000
 ROW = re.compile(r"\|\s+(win_rate|total_timesteps|learning_rate)\s+\|\s+(\S+)")
 
 
+def parts(log):
+    """A copy's log, then its resume logs in order."""
+    return [log, *sorted(log.parent.glob(f"{log.stem}.resume*.log"), key=lambda p: int(re.findall(r"\d+", p.stem)[-1]))]
+
+
 def curve(log):
-    """[(step, win rate)], learning rate"""
-    rows, win, lr = [], None, None
-    for k, v in ROW.findall(log.read_text(errors="replace")):
-        if k == "win_rate": win = float(v)
-        elif k == "learning_rate": lr = float(v)
-        elif win is not None: rows.append((int(float(v)), win))
+    """[(step, win rate)], learning rate. A resumed copy's abandoned rows after its checkpoint are dropped."""
+    rows, lr = [], None
+    for p in parts(log):
+        text, win = p.read_text(errors="replace"), None
+        if m := re.search(r"^resuming from .* at (\d+) steps;", text, re.M): rows = [r for r in rows if r[0] <= int(m[1])]
+        for k, v in ROW.findall(text):
+            if k == "win_rate": win = float(v)
+            elif k == "learning_rate": lr = float(v)
+            elif win is not None: rows.append((int(float(v)), win))
     return rows, lr
 
 
@@ -30,13 +38,11 @@ def windows(rows):
 
 
 def trips(rows):
-    """First stop-rule breach, or None. `broke`: from 50M on, under half of the copy's own best earlier 5M window.
-    `never learned`: from 100M on, under 5%."""
+    """The stop rule: from 50M on, a 5M window under half of the copy's own best earlier one. Or None."""
     w = windows(rows)
     for hi, x in w.items():
         best = max((y for h, y in w.items() if h < hi), default=0)
         if hi >= 50 * M and x < best / 2: return f"broke: {x:.1%} at {hi // M}M, best {best:.1%}"
-        if hi >= 100 * M and x < 0.05: return f"never learned: {x:.1%} at {hi // M}M"
 
 
 def memory():
@@ -49,10 +55,10 @@ def loaded():
     return "state = running" in r.stdout
 
 
-def logs(): return sorted((JOB / "logs").glob("v3_halflr_*_s*.log"))
+def logs(): return sorted(p for p in (JOB / "logs").glob("v3_halflr_*_s*.log") if ".resume" not in p.name)
 
 
-def done(log): return (JOB / "run/runs/jackdaw_1.3.0" / log.stem / "final.zip").exists()
+def has(log, name): return (JOB / "run/runs/jackdaw_1.3.0" / log.stem / name).exists()
 
 
 if __name__ == "__main__":
@@ -69,11 +75,12 @@ if __name__ == "__main__":
     else:
         while True:
             running, bad = loaded(), []
-            for p in (JOB / "logs").glob("v3_halflr_*.log"):
-                if re.search(r"Traceback|\w+Error:|INVALID", p.read_text(errors="replace")): bad.append(f"ERROR in {p.name}")
-            for p in logs():
-                if (t := trips(curve(p)[0])) and not (JOB / "run/runs/jackdaw_1.3.0" / p.stem / "STOPPED").exists(): bad.append(f"STOP RULE {p.stem}: {t}")
-                if running and not done(p) and time.time() - p.stat().st_mtime > 600: bad.append(f"SILENT for 10 min: {p.name}")
+            for p in logs():                          # a copy still training, by its newest log; a failed panel ends the job
+                if has(p, "STOPPED") or has(p, "final.zip"): continue
+                now = parts(p)[-1]
+                if re.search(r"Traceback|\w+Error:", now.read_text(errors="replace")): bad.append(f"ERROR in {now.name}")
+                if t := trips(curve(p)[0]): bad.append(f"STOP RULE {p.stem}: {t}")
+                if running and time.time() - now.stat().st_mtime > 600: bad.append(f"SILENT for 10 min: {now.name}")
             if (m := memory()) > 14: bad.append(f"MEMORY {m:.1f} GiB")
             if "AC Power" not in subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout: bad.append("ON BATTERY")
             if (g := shutil.disk_usage(JOB).free / 2**30) < 30: bad.append(f"DISK {g:.0f} GiB free")

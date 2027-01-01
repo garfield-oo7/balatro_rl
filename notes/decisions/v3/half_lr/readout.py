@@ -19,7 +19,8 @@ def verdict(dev, train):
 
 def train_win(log):
     rows, _ = curve(log)
-    return 100 * st.mean(x for s, x in rows if s > 190e6)
+    end = rows[-1][0]                                # a stopped copy is read over its own last 10M steps
+    return 100 * st.mean(x for s, x in rows if s > (190e6 if end > 199e6 else end - 10e6))
 
 
 def compare(old, new):
@@ -39,7 +40,8 @@ def main(job):
         dev["old"][r] = [wins[f"{run}_s{k}"] / 10 for k in seeds]
         tr["old"][r] = [train_win(HOME / "archive" / run / "logs" / f"{run}_s{k}.log") for k in seeds]
         run, seeds = NEW[r]
-        copies = json.loads(pathlib.Path(job, "eval", f"{run}_dev", "summary.json").read_text())["copies"]
+        copies = {}                                  # <run>_dev, plus <run>_dev_stopped if a copy was stopped
+        for p in sorted(pathlib.Path(job, "eval").glob(f"{run}_dev*/summary.json")): copies |= json.loads(p.read_text())["copies"]
         assert sorted(copies) == [f"{run}_s{k}" for k in seeds] and all(c["games"] == 1000 for c in copies.values())
         dev["new"][r] = [copies[f"{run}_s{k}"]["wins"] / 10 for k in seeds]
         tr["new"][r] = [train_win(pathlib.Path(job, "logs", f"{run}_s{k}.log")) for k in seeds]

@@ -6,9 +6,9 @@
 import json, pathlib, re, sys
 
 CLOCK = {"fps", "steps_per_second", "steps_per_second_window", "time_elapsed"}
-# Not the recipe: names, seed, budget, and code ids. v3_policy and v3_train changed after the compact copies (the sell
+# Not the recipe: names, seed, budget, crash recoveries (the trainer itself refuses a resume with other flags), and code ids. v3_policy and v3_train changed after the compact copies (the sell
 # floor was added); the log check is what shows that the compact recipe still trains the same.
-FREE = {"args.run_name", "args.seed", "args.timesteps", "git_commit", "engine.repo_commit",
+FREE = {"recoveries", "args.run_name", "args.seed", "args.timesteps", "git_commit", "engine.repo_commit",
         "v3.module_sha256.v3_policy", "v3.module_sha256.v3_train"}
 RATE = {"args.lr": 1.5e-4, "v3.schedules.lr": 1.5e-4, "effective.v3.learning_rate": 1.5e-4}
 # Flags the older parent left at their defaults and this launcher spells out.

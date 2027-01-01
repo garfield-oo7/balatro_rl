@@ -1,10 +1,11 @@
 #!/bin/bash
 # Half the starting learning rate (prereg.md beside this file). From the job copy: bash notes/decisions/v3/half_lr/launch.sh smoke|run
+# After a crash: launch.sh resume compact|anneal SEED..., then launch.sh run.
 # `run` is resumable by unit: a finished training run (final.zip) or evaluation (summary.json) is skipped; a run folder
 # without final.zip stops the script, so a crash is looked at and never overwritten. A file STOPPED in it marks a copy
 # stopped by rule; its seed is then skipped and scored by hand (prereg.md, "Stop rules").
 set -u -o pipefail
-MODE=${1:?smoke or run}
+MODE=${1:?smoke, run or resume}
 HOME_DIR=/Users/garfield007/personal_projects/balatro_rl
 PY=$HOME_DIR/.venvs/py-j130-fast/bin/python
 RUNS=runs/jackdaw_1.3.0
@@ -24,8 +25,8 @@ git diff --quiet 8d1d9a21 HEAD -- scripts native || die "scripts/ or native/ dif
 shasum -a 256 native/python/balatro_native/_native.abi3.so | grep -q ^e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592 \
   || die "the engine module is not the pinned one"
 
-train() {  # recipe (compact or anneal), seed, last step, run name, starting learning rate
-  local recipe=$1 k=$2 steps=$3 name=$4 lr=$5 sell=()
+train() {  # recipe (compact or anneal), seed, last step, run name, starting learning rate [, checkpoint to resume, log name]
+  local recipe=$1 k=$2 steps=$3 name=$4 lr=$5 ckpt=${6:-} log=${7:-$4} sell=()
   [ "$recipe" = compact ] || sell=(--sell-prior-coef 0.04 --sell-prior 0.02 --sell-prior-schedule linear
                                    --sell-prior-final 0.0 --sell-prior-schedule-steps 30000000)
   $PY scripts/train_ppo_baseline.py \
@@ -38,7 +39,7 @@ train() {  # recipe (compact or anneal), seed, last step, run name, starting lea
     --slot-act silu --slot-center --move-phase-bias --compact-actor --trunk-width 128 --head-width 64 \
     --move-prior-coef 0.04 --move-prior-mode floor --jm-prior 0.01 --hm-prior 0.005 ${sell[@]+"${sell[@]}"} \
     --timesteps "$steps" --keep-ckpt 2 --keep-ckpt-every 50000000 --keep-ckpt-at 100000000 150000000 --log-interval 10 \
-    --seed "$k" --run-name "$name" > "$OUT/logs/$name.log" 2>&1
+    --seed "$k" --run-name "$name" ${ckpt:+--resume "$ckpt"} > "$OUT/logs/$log.log" 2>&1
 }
 
 batch() {  # recipe, last step, name prefix, starting learning rate, seeds...
@@ -54,6 +55,20 @@ batch() {  # recipe, last step, name prefix, starting learning rate, seeds...
   log end "train:$pre seeds $* failed=$bad"; [ $bad = 0 ] || exit 1
 }
 
+resume() {  # recipe, last step, name prefix, starting learning rate, seeds...: from each copy's newest checkpoint
+  local recipe=$1 steps=$2 pre=$3 lr=$4 k p n name ckpt pids=() bad=0; shift 4
+  for k in "$@"; do
+    name=${pre}_s$k
+    [ ! -f "$RUNS/$name/final.zip" ] && [ ! -f "$RUNS/$name/STOPPED" ] || die "$name is finished or stopped"
+    ckpt=$(ls "$RUNS/$name"/ckpt/ppo_*_steps.zip | sort -t_ -k"$(echo "$RUNS/$name/ckpt/ppo" | tr -cd _ | wc -c | awk '{print $1+2}')" -n | tail -1)
+    [ -n "$ckpt" ] && [ -f "${ckpt%.zip}.resume.pkl" ] || die "$name has no complete checkpoint"
+    n=1; while [ -f "$OUT/logs/$name.resume$n.log" ]; do n=$((n + 1)); done
+    log resume "train:$name from $(basename "$ckpt")"; train "$recipe" "$k" "$steps" "$name" "$lr" "$ckpt" "$name.resume$n" & pids+=($!)
+  done
+  for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || bad=1; done
+  log end "resume:$pre seeds $* failed=$bad"; [ $bad = 0 ] || exit 1
+}
+
 evaluate() {  # block, n, out, models...
   local block=$1 n=$2 out=$3; shift 3
   if [ -f "$out/summary.json" ]; then echo "$out: played"
@@ -66,7 +81,7 @@ evaluate() {  # block, n, out, models...
   log end "eval:$(basename "$out")"
 }
 
-f() { local pre=$1 k; shift; for k in "$@"; do echo "$RUNS/${pre}_s$k/final.zip"; done; }
+f() { local pre=$1 k; shift; for k in "$@"; do [ -f "$RUNS/${pre}_s$k/STOPPED" ] || echo "$RUNS/${pre}_s$k/final.zip"; done; }
 same() { $PY $HERE/check.py "$@" || die "check:$1 FAILED"; }
 A=$HOME_DIR/archive
 case $MODE in
@@ -90,5 +105,6 @@ case $MODE in
          evaluate V3_DEV 1000 "$OUT/eval/v3_halflr_anneal_dev" $(f v3_halflr_anneal 16 17 18)
          $PY scripts/panel_valid.py "$OUT/eval/v3_halflr_compact_dev" --run v3_halflr_compact --seeds 13 14 15 || die "panel:compact INVALID"
          $PY scripts/panel_valid.py "$OUT/eval/v3_halflr_anneal_dev" --run v3_halflr_anneal --seeds 16 17 18 || die "panel:anneal INVALID" ;;
-  *) echo "smoke or run"; exit 2 ;;
+  resume) recipe=$2; shift 2; resume "$recipe" "${STEPS:-200000000}" "${PRE:-v3_halflr_$recipe}" 1.5e-4 "$@" ;;
+  *) echo "smoke, run or resume"; exit 2 ;;
 esac
