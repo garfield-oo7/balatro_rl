@@ -1,0 +1,9 @@
+# Long-horizon prelaunch review at `cc17e6ca`
+
+**Hold the freeze. One blocker.** The manifest check rejects the planned recovery schedule. It stops the smoke before scoring and would also stop the full run before either panel ([launch.sh:113](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/notes/decisions/v3/long_horizon/launch.sh:113), [launch.sh:119](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/notes/decisions/v3/long_horizon/launch.sh:119)).
+
+[launch.sh:41](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/notes/decisions/v3/long_horizon/launch.sh:41) sets `--ckpt-updates 122`. The trainer records 122 in `args.ckpt_updates` and `v3.ckpt_updates` and omits the parent's `v3.ckpt_first_update` and `v3.ckpt_every_steps` ([train_ppo_baseline.py:357](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/scripts/train_ppo_baseline.py:357), [train_ppo_baseline.py:1738](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/scripts/train_ppo_baseline.py:1738)). The checker allows only the gamma changes beyond its inherited exceptions ([check.py:16](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/notes/decisions/v3/long_horizon/check.py:16), [half_lr/check.py:44](/Users/garfield007/.t3/worktrees/balatro_rl/v3-half-lr-b33a15771fe4fc2b/notes/decisions/v3/half_lr/check.py:44)).
+
+**Minimal fix.** In the long-horizon checker, add both `ckpt_updates` keys to `c.RATE` with expected value 122. Add only `v3.ckpt_first_update` and `v3.ckpt_every_steps` to `c.FREE`. Keep the launch flag for crash recovery.
+
+I used the trainer's argument parser and checkpoint plan to reconstruct both manifests in memory against archived s7. Both failed on those four fields and passed with the proposed checker change. I found no other blocker. I ran no training, evaluation, or GPU work.
