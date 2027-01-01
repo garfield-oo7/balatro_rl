@@ -109,3 +109,12 @@ the stop rule drop the abandoned rows. A run folder without `final.zip` stops `l
 | **Total** | **about 5 h 25 min** | |
 | Memory | under 5 GB | 1.2 GB per copy in the parents |
 | Disk | about 3 GB | 0.19 GB per run folder, two panels before compression |
+
+## Pre-launch review and smoke
+
+- **GPT-6.3-Astra** (`../../advisor/v3_half_lr_prelaunch_astra.md`): no blocker in the recipes, the learning rate reaching the
+  GPU trainer, the thresholds or the three-and-three comparison. Two blockers on the paths for a crashed and a stopped copy, both fixed.
+- **Advisor:** a rule that stopped copies under 5% at 100M could have stopped a copy that was only slower. Removed.
+- **Smoke:** the control printed the parents' first million steps again with every logged value equal, for both recipes. One copy was killed on
+  purpose, resumed and finished. Settings differ from the parents' in the learning rate only. 20 smoke deals per copy played
+  and passed the joker-order check.

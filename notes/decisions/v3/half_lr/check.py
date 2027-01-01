@@ -19,7 +19,7 @@ DEFAULTS = {"args.trunk_width": 128, "args.head_width": 64, "args.log_interval":
 def rows(path):
     out = []
     for block in pathlib.Path(path).read_text(errors="replace").split("total_env_steps")[:-1]:
-        out.append([kv for kv in re.findall(r"\|\s+(\w+)\s+\|\s+(\S+)", block) if kv[0] not in CLOCK])
+        out.append([kv for kv in re.findall(r"^\|[ ]+(\w+)[ ]+\|[ ]+(\S+)", block, re.M) if kv[0] not in CLOCK])
     return out
 
 
