@@ -1,10 +1,11 @@
-# Handoff (updated 1 Jan 2027 after the champion close-out, notebook entry 92, and the low-rate tail, entry 93)
+# Handoff (updated 1 Jan 2027, 17:10 SGT: half-rate run in progress)
 
 ## Current
 - **Champion: `v3_synergy_compact` at 200M, 44.80% on V3_DEV and 44.53% on V3_CONF_1.** Six healthy 200M copies of the recipe family average 44.0% (95% range over copies 41 to 47). Networks: `archive/v3_synergy_compact/models/` and `archive/v3_anneal_200m/models/`, sha256 in each `manifest.sha256.tsv`.
 - **`main` has everything** up to `v3_anneal_200m`; `data/` has every finished V3 campaign.
-- **Nothing is running.** The low-rate tail finished on 1 Jan 2027: plateau by the frozen rule (+1.17 points, 44.0% to 45.2%; `notes/decisions/v3/low_rate_tail/readout.md`). The champion replay shows it takes 42.7% of the multiplying jokers it can afford in Antes 1 to 5 (`offers_readout.md` beside it).
-- **Next, in a new thread (owner, 1 Jan 2027, last row of `notes/decisions/v3/decisions.md`):** (1) pre-register half the starting learning rate (1.5e-4 to 3e-5, nothing else), 6 new copies x 200M, and launch it: the launch is approved. (2) Build the copier-facts input (`notes/decisions/v3/copier_facts/design.md`) while it trains: code and checks only, its training still needs the owner. Then the scored-menu ablation. Launcher, watcher and readout to copy from: `notes/decisions/v3/low_rate_tail/`. Money habits: `money_readout.md` there.
+- **Running: half the starting learning rate** (`notes/decisions/v3/half_lr/prereg.md`, frozen at `d50b1fdc`). Six copies x 200M in `jobs/v3_half_lr/`, launchd label `balatro.v3halflr.supervisor`, started 16:42 SGT on 1 Jan 2027, expected end about 22:10 SGT. Status: `python3 jobs/v3_half_lr/run/notes/decisions/v3/half_lr/watch.py jobs/v3_half_lr --once`. Heartbeat: scheduled task `56fd2720-f0ba-4423-9e4f-5d02d84eca5e`. After a crash: `launch.sh resume RECIPE SEED...`, then `launch.sh run`.
+- **Being built beside it:** the copier-facts input, branch `v3-copier-facts` (`notes/decisions/v3/copier_facts/design.md`, "Build plan"). Code and checks only; its training needs the owner. Then the scored-menu ablation.
+- **Low-rate tail:** finished on 1 Jan 2027: plateau by the frozen rule (+1.17 points, 44.0% to 45.2%; `notes/decisions/v3/low_rate_tail/readout.md`). The champion replay shows it takes 42.7% of the multiplying jokers it can afford in Antes 1 to 5 (`offers_readout.md` beside it).
 - **Standing rulings of 1 Jan 2027** (`notes/decisions/v3/decisions.md`, last row): training aids stay unchanged while tuning; the 50% bar needs six fresh copies for each of its two evaluations; V3_CONF_2 stays untouched until then. Hand moves stay in the model (owner, 27 Dec).
 - **What is archived and what still lives only under `jobs/`:** `notes/decisions/v3/champion_closeout/retention.md`.
 
