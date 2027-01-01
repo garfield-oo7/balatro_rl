@@ -23,6 +23,11 @@ PLAN = [
      [(f"{RUNS}/v3_tail250_s{k}", f"models/v3_tail250_s{k}") for k in (1, 2, 3, 7, 8, 9)]
      + [(f"eval/{e}", f"eval/{e}") for e in ("champion_offers_dev", "v3_tail250_s1-3_dev", "v3_tail250_s7-9_dev")]
      + [("logs", "logs")]),
+    ("v3_half_lr", "v3_half_lr",
+     [(f"{RUNS}/v3_halflr_compact_s{k}", f"models/v3_halflr_compact_s{k}") for k in (13, 14, 15)]
+     + [(f"{RUNS}/v3_halflr_anneal_s{k}", f"models/v3_halflr_anneal_s{k}") for k in (16, 17, 18)]
+     + [(f"eval/{e}", f"eval/{e}") for e in ("v3_halflr_compact_dev", "v3_halflr_anneal_dev")]
+     + [("logs", "logs")]),
 ]
 
 

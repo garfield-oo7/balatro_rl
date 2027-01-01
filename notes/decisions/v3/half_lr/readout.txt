@@ -1,0 +1,29 @@
+old v3_synergy_compact_s1   V3_DEV  48.1%   training, last 10M 44.80%
+old v3_synergy_compact_s2   V3_DEV  42.9%   training, last 10M 43.44%
+old v3_synergy_compact_s3   V3_DEV  43.4%   training, last 10M 42.82%
+old v3_anneal_200m_s7   V3_DEV  44.1%   training, last 10M 43.92%
+old v3_anneal_200m_s8   V3_DEV  39.2%   training, last 10M 40.32%
+old v3_anneal_200m_s9   V3_DEV  46.4%   training, last 10M 43.94%
+new v3_halflr_compact_s13  V3_DEV  40.3%   training, last 10M 39.93%
+new v3_halflr_compact_s14  V3_DEV  20.4%   training, last 10M 21.63%
+new v3_halflr_compact_s15  V3_DEV  42.9%   training, last 10M 40.25%
+new v3_halflr_anneal_s16  V3_DEV  40.9%   training, last 10M 41.03%
+new v3_halflr_anneal_s17  V3_DEV  41.0%   training, last 10M 36.88%
+new v3_halflr_anneal_s18  V3_DEV  43.2%   training, last 10M 41.05%
+V3_DEV          new minus old -5.90 points, 95% t interval -14.70 to +2.90 (bar +4)
+training, 190M+ new minus old -6.41 points, 95% t interval -13.85 to +1.02 (bar +3)
+VERDICT FAILED at this size: neither bar met
+compact: V3_DEV -10.27, training -9.75
+anneal: V3_DEV -1.53, training -3.07
+v3_synergy_compact_s1      games 1000 won 481 | Vessel lost 72/140 = 51.4% | multiplying at A5 boss 1.40 | skips 5.83 sales 3.96 moves 2.95
+v3_synergy_compact_s2      games 1000 won 429 | Vessel lost 69/126 = 54.8% | multiplying at A5 boss 1.42 | skips 6.38 sales 4.40 moves 2.66
+v3_synergy_compact_s3      games 1000 won 434 | Vessel lost 75/126 = 59.5% | multiplying at A5 boss 1.32 | skips 6.03 sales 4.08 moves 3.19
+v3_anneal_200m_s7          games 1000 won 441 | Vessel lost 86/128 = 67.2% | multiplying at A5 boss 1.31 | skips 5.33 sales 4.16 moves 3.60
+v3_anneal_200m_s8          games 1000 won 392 | Vessel lost 87/130 = 66.9% | multiplying at A5 boss 1.37 | skips 6.03 sales 4.36 moves 4.62
+v3_anneal_200m_s9          games 1000 won 464 | Vessel lost 69/126 = 54.8% | multiplying at A5 boss 1.41 | skips 5.32 sales 4.43 moves 3.26
+v3_halflr_compact_s13      games 1000 won 403 | Vessel lost 85/123 = 69.1% | multiplying at A5 boss 1.37 | skips 6.25 sales 4.15 moves 4.31
+v3_halflr_compact_s14      games 1000 won 204 | Vessel lost 62/75 = 82.7% | multiplying at A5 boss 1.12 | skips 4.92 sales 0.07 moves 4.35
+v3_halflr_compact_s15      games 1000 won 429 | Vessel lost 71/128 = 55.5% | multiplying at A5 boss 1.33 | skips 5.74 sales 3.54 moves 6.45
+v3_halflr_anneal_s16       games 1000 won 409 | Vessel lost 77/134 = 57.5% | multiplying at A5 boss 1.35 | skips 6.42 sales 4.53 moves 4.38
+v3_halflr_anneal_s17       games 1000 won 410 | Vessel lost 67/119 = 56.3% | multiplying at A5 boss 1.35 | skips 5.80 sales 3.35 moves 6.39
+v3_halflr_anneal_s18       games 1000 won 432 | Vessel lost 89/134 = 66.4% | multiplying at A5 boss 1.38 | skips 6.53 sales 4.06 moves 2.57
