@@ -1,0 +1,71 @@
+games {'v3_synergy_compact_s1': 1000, 'v3_synergy_compact_s2': 1000, 'v3_synergy_compact_s3': 1000} | taken but not affordable: 0
+A1-5 joker j_acrobat                                       289/321     90.0%   seen 321
+A1-5 joker j_ancient                                        26/228     11.4%   seen 235
+A1-5 joker j_baron                                          23/205     11.2%   seen 206
+A1-5 joker j_baseball                                      218/225     96.9%   seen 228
+A1-5 joker j_blackboard                                     72/359     20.1%   seen 361
+A1-5 joker j_bloodstone                                     52/379     13.7%   seen 380
+A1-5 joker j_blueprint                                      33/217     15.2%   seen 221
+A1-5 joker j_brainstorm                                     58/234     24.8%   seen 241
+A1-5 joker j_campfire                                       38/219     17.4%   seen 228
+A1-5 joker j_card_sharp                                    315/323     97.5%   seen 326
+A1-5 joker j_cavendish                                      54/56      96.4%   seen 56
+A1-5 joker j_constellation                                 259/339     76.4%   seen 340
+A1-5 joker j_drivers_license                                13/209      6.2%   seen 211
+A1-5 joker j_duo                                           222/232     95.7%   seen 233
+A1-5 joker j_family                                          9/199      4.5%   seen 204
+A1-5 joker j_flower_pot                                     67/338     19.8%   seen 343
+A1-5 joker j_glass                                           0/3        0.0%   seen 3
+A1-5 joker j_hit_the_road                                   20/204      9.8%   seen 209
+A1-5 joker j_hologram                                       32/339      9.4%   seen 340
+A1-5 joker j_idol                                           19/350      5.4%   seen 354
+A1-5 joker j_loyalty_card                                   38/365     10.4%   seen 367
+A1-5 joker j_lucky_cat                                       0/1        0.0%   seen 1
+A1-5 joker j_madness                                        35/313     11.2%   seen 317
+A1-5 joker j_obelisk                                        79/243     32.5%   seen 247
+A1-5 joker j_order                                          22/183     12.0%   seen 183
+A1-5 joker j_photograph                                    186/1035    18.0%   seen 1038
+A1-5 joker j_ramen                                         325/329     98.8%   seen 329
+A1-5 joker j_seeing_double                                 356/378     94.2%   seen 379
+A1-5 joker j_steel_joker                                     0/1        0.0%   seen 1
+A1-5 joker j_stencil                                        65/371     17.5%   seen 375
+A1-5 joker j_throwback                                     351/353     99.4%   seen 353
+A1-5 joker j_tribe                                          15/241      6.2%   seen 246
+A1-5 joker j_trio                                           32/242     13.2%   seen 246
+A1-5 joker j_vampire                                        28/334      8.4%   seen 341
+A1-5 joker polychrome, other joker                        1185/1258    94.2%   seen 1272
+A1-5 multiplying                                          4536/10626   42.7%   seen 10735
+A1-5 multiplying, free slot                               3278/6902    47.5%   seen 6998
+A1-5 multiplying, pack_opening                             838/1875    44.7%   seen 1875
+A1-5 multiplying, shop                                    3698/8751    42.3%   seen 8860
+A1-5 multiplying, slots full                              1258/3724    33.8%   seen 3737
+A1-5 multiplying, v3_synergy_compact_s1                   1513/3530    42.9%   seen 3568
+A1-5 multiplying, v3_synergy_compact_s2                   1577/3552    44.4%   seen 3588
+A1-5 multiplying, v3_synergy_compact_s3                   1446/3544    40.8%   seen 3579
+A1-5 other                                               18685/73635   25.4%   seen 73964
+A1-5 other, free slot                                    15343/46124   33.3%   seen 46428
+A1-5 other, pack_opening                                  4953/13467   36.8%   seen 13467
+A1-5 other, shop                                         13732/60168   22.8%   seen 60497
+A1-5 other, slots full                                    3342/27511   12.1%   seen 27536
+A1-5 other, v3_synergy_compact_s1                         6138/24532   25.0%   seen 24624
+A1-5 other, v3_synergy_compact_s2                         6360/24670   25.8%   seen 24792
+A1-5 other, v3_synergy_compact_s3                         6187/24433   25.3%   seen 24548
+ante 1 multiplying                                         832/1619    51.4%   seen 1654
+ante 1 other                                              4854/10591   45.8%   seen 10681
+ante 2 multiplying                                         925/1821    50.8%   seen 1876
+ante 2 other                                              4251/11912   35.7%   seen 12084
+ante 3 multiplying                                         954/2178    43.8%   seen 2188
+ante 3 other                                              3874/14341   27.0%   seen 14382
+ante 4 multiplying                                         951/2476    38.4%   seen 2483
+ante 4 other                                              3296/17509   18.8%   seen 17519
+ante 5 multiplying                                         874/2532    34.5%   seen 2534
+ante 5 other                                              2410/19282   12.5%   seen 19298
+ante 6 multiplying                                         781/2618    29.8%   seen 2626
+ante 6 other                                              1731/18748    9.2%   seen 18769
+ante 7 multiplying                                         562/2211    25.4%   seen 2236
+ante 7 other                                              1034/15917    6.5%   seen 15966
+ante 8 multiplying                                         384/1693    22.7%   seen 1703
+ante 8 other                                               656/11876    5.5%   seen 11950
+multiplying jokers seen in A1-5, per game: 0: 121 games, 15% won; 1: 248 games, 40% won; 2: 553 games, 46% won; 3: 664 games, 45% won; 4+: 1414 games, 48% won;
+multiplying jokers afford in A1-5, per game: 0: 124 games, 15% won; 1: 256 games, 40% won; 2: 562 games, 46% won; 3: 671 games, 45% won; 4+: 1387 games, 48% won;
+multiplying jokers taken in A1-5, per game: 0: 600 games, 33% won; 1: 956 games, 44% won; 2: 916 games, 49% won; 3: 382 games, 53% won; 4+: 146 games, 54% won;

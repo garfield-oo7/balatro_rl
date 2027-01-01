@@ -1,0 +1,4 @@
+entering Ante 8 boss holds neither 1173 median 55 >=25 74% >=50 54%
+entering Ante 8 boss holds Bull/Bootstraps 712 median 131.0 >=25 98% >=50 94%
+entering the blind that ended the game holds neither 1252 median 24.0 >=25 49% >=50 21%
+entering the blind that ended the game holds Bull/Bootstraps 404 median 85.5 >=25 89% >=50 73%

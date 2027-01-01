@@ -1,0 +1,12 @@
+paid, Antes 1-5 32
+paid, Antes 6-8 8
+paid, all 40
+paid, dropped from 25 or more to under 25 12
+paid, had 25 or more 28
+paid, had under 25 12
+('blueprint', 'BuyCard') 6
+('blueprint', 'BuyCard, free of charge') 21
+('blueprint', 'PickPackCard') 12
+('brainstorm', 'BuyCard') 34
+('brainstorm', 'BuyCard, free of charge') 13
+('brainstorm', 'PickPackCard') 24

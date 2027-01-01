@@ -1,0 +1,67 @@
+('blueprint', 'A6-8') 6/163 4%
+('blueprint', 'ALL antes') 39/380 10%
+('blueprint', 'ante 1') 7/21 33%
+('blueprint', 'ante 2') 12/49 24%
+('blueprint', 'ante 3') 4/37 11%
+('blueprint', 'ante 4') 6/49 12%
+('blueprint', 'ante 5') 4/61 7%
+('blueprint', 'edition foil') 1/1 100%
+('blueprint', 'edition holo') 2/2 100%
+('blueprint', 'edition none') 23/207 11%
+('blueprint', 'edition polychrome') 7/7 100%
+('blueprint', 'free') 31/139 22%
+('blueprint', 'full') 2/78 3%
+('blueprint', 'jokers owned 0') 4/15 27%
+('blueprint', 'jokers owned 1') 5/12 42%
+('blueprint', 'jokers owned 2') 6/24 25%
+('blueprint', 'jokers owned 3') 6/30 20%
+('blueprint', 'jokers owned 4') 9/48 19%
+('blueprint', 'jokers owned 5') 3/82 4%
+('blueprint', 'jokers owned 6') 0/6 0%
+('blueprint', 'owned multiplying 0') 11/83 13%
+('blueprint', 'owned multiplying 1') 6/69 9%
+('blueprint', 'owned multiplying 2') 3/27 11%
+('blueprint', 'pack') 12/40 30%
+('blueprint', 'paid+free slot, cash left 0-9') 1/30 3%
+('blueprint', 'paid+free slot, cash left 10-24') 0/25 0%
+('blueprint', 'paid+free slot, cash left 25+') 2/30 7%
+('blueprint', 'paid, free slot') 3/85 4%
+('blueprint', 'rest') 30/132 23%
+('blueprint', 'shop, free of charge') 18/19 95%
+('blueprint', 'shop, paid') 3/158 2%
+('brainstorm', 'A6-8') 13/123 11%
+('brainstorm', 'ALL antes') 71/357 20%
+('brainstorm', 'ante 1') 10/15 67%
+('brainstorm', 'ante 2') 15/53 28%
+('brainstorm', 'ante 3') 17/58 29%
+('brainstorm', 'ante 4') 11/44 25%
+('brainstorm', 'ante 5') 5/64 8%
+('brainstorm', 'edition foil') 5/5 100%
+('brainstorm', 'edition holo') 3/3 100%
+('brainstorm', 'edition none') 49/225 22%
+('brainstorm', 'edition polychrome') 1/1 100%
+('brainstorm', 'free') 52/157 33%
+('brainstorm', 'full') 6/77 8%
+('brainstorm', 'jokers owned 0') 9/11 82%
+('brainstorm', 'jokers owned 1') 2/5 40%
+('brainstorm', 'jokers owned 2') 9/25 36%
+('brainstorm', 'jokers owned 3') 11/35 31%
+('brainstorm', 'jokers owned 4') 19/73 26%
+('brainstorm', 'jokers owned 5') 7/67 10%
+('brainstorm', 'jokers owned 6') 1/17 6%
+('brainstorm', 'jokers owned 7') 0/1 0%
+('brainstorm', 'owned multiplying 0') 21/88 24%
+('brainstorm', 'owned multiplying 1') 17/76 22%
+('brainstorm', 'owned multiplying 2') 4/39 10%
+('brainstorm', 'pack') 24/51 47%
+('brainstorm', 'paid+free slot, cash left 0-9') 6/37 16%
+('brainstorm', 'paid+free slot, cash left 10-24') 12/33 36%
+('brainstorm', 'paid+free slot, cash left 25+') 6/34 18%
+('brainstorm', 'paid+free slot, cash left <0') 0/2 0%
+('brainstorm', 'paid, free slot') 24/106 23%
+('brainstorm', 'rest') 34/128 27%
+('brainstorm', 'shop, free of charge') 5/10 50%
+('brainstorm', 'shop, paid') 29/173 17%
+Counter({'matched': 382, 'unmatched': 69})
+price {('copier', '0'): '23/29 79%', ('copier', '10+'): '32/331 10%', ('mult', '0'): '1470/1609 91%', ('mult', '1-6'): '1501/3312 45%', ('mult', '10+'): '148/198 75%', ('mult', '7-9'): '524/3272 16%', ('other', '0'): '2094/2660 79%', ('other', '1-6'): '9852/51804 19%', ('other', '10+'): '125/179 70%', ('other', '7-9'): '1661/5525 30%'}
+saw copier A1-5, by took: {True: [41, 90], False: [165, 338]}

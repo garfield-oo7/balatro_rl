@@ -4079,5 +4079,40 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate and why a small step late in training gives a steadier policy.</li></ul>
 </div>
 
+<div class="entry" id="v3-low-rate-tail">
+  <div class="head"><span class="num">93</span><h2>Training longer at the smallest learning rate has levelled off, and the champion passes on jokers it can afford.</h2></div>
+  <p class="note">1 Jan 2027. V3_DEV is the block of 1,000 deals every recipe plays; a copy is one trained network. The plan and its verdict rule were fixed before training (commit 330dd649).</p>
+  <div class="files">notes/decisions/v3/low_rate_tail/ (prereg.md, launch.sh run and champion_offers, readout.md, offers_readout.md) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (8 new rows) &middot; code 8d1d9a21</div>
+
+  <h3>What was done</h3>
+  <p>Six finished 200M copies trained for 50M more steps at 3e-5, the learning rate they had ended on. Each was then scored against its own 200M result. Separately, the champion replayed its 3,000 games while a log recorded every card the shop showed. The log only watches: the wins came out exactly as before (481 / 429 / 434).</p>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Copy</th><th>200M</th><th>250M</th><th>Gain (points)</th></tr>
+  <tr><td>s1</td><td>48.1%</td><td>44.9%</td><td>&minus;3.2</td></tr>
+  <tr><td>s2</td><td>42.9%</td><td>42.9%</td><td>0.0</td></tr>
+  <tr><td>s3</td><td>43.4%</td><td>45.7%</td><td>+2.3</td></tr>
+  <tr><td>s7</td><td>44.1%</td><td>47.4%</td><td>+3.3</td></tr>
+  <tr><td>s8</td><td>39.2%</td><td>43.7%</td><td>+4.5</td></tr>
+  <tr><td>s9</td><td>46.4%</td><td>46.5%</td><td>+0.1</td></tr>
+  <tr><td><b>Mean</b></td><td><b>44.0%</b></td><td><b>45.2%</b></td><td><b>+1.17</b> (95% interval &minus;1.75 to +4.08)</td></tr></table>
+  <table><tr><th>Champion, Antes 1 to 5</th><th>Taken / affordable</th><th>Share</th></tr>
+  <tr><td>Multiplying jokers</td><td>4,536 / 10,626</td><td>42.7%</td></tr>
+  <tr><td>All other jokers</td><td>18,685 / 73,635</td><td>25.4%</td></tr>
+  <tr><td>Blueprint</td><td>33 / 217</td><td>15.2%</td></tr>
+  <tr><td>Brainstorm</td><td>58 / 234</td><td>24.8%</td></tr></table>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>A mean gain under 2 points counts as a plateau by the rule, so the next test is a lower starting learning rate. The interval still allows a gain of up to 4 points, and the training win rate rose by 1.9 points on average, in all six copies. A small gain is likely; one that reaches 50% is not.</li>
+  <li>Copies s7 to s9 gained 2.6 points and s1 to s3 lost 0.3. The first three had been picked for high scores, so part of their 200M result was luck. Three copies per group cannot settle the difference.</li>
+  <li>The champion passes on multiplying jokers, and money is not the reason: in shops, 99% of them cost no more than the cash in hand. This does not show that buying more would win more.</li>
+  <li>Blueprint copies the joker to its right. The network's inputs for it are blank, so it sees a $10 card with no effect. With a slot free it took a plain one 3 times in 85 at $10, and 7 times in 7 when it was free of charge.</li></ul>
+
+  <h3>Next</h3>
+  <p>Half the starting learning rate, six new copies of 200M steps. After that, a test that tells the network which joker a Blueprint or Brainstorm would copy, and leaves every decision to it.</p>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate; the part on observations explains why an agent cannot use a fact that is missing from its inputs.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
