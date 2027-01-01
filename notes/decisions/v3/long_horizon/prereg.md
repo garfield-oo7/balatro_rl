@@ -93,7 +93,7 @@ After a crash: `launch.sh resume SEED...`, then `launch.sh run`. Recovery files 
 | `gamma` reaches the credit calculation and the reward scaling; the GPU trainer never reads it, so no code changes | read in the code; the trainer's own check compares both with the flag |
 | Readout on a stand-in job made of the half-rate copies | reproduces that run's -5.90 and -6.41 |
 | `launch.sh smoke`, after the copier-facts run frees the GPU: (1) the parent recipe at 0.99, seed 7, prints its first million steps again; (2) 1M steps at 0.995, settings equal to the parent's but for `gamma`; (3) 20 smoke deals; (4) today's code scores s7-s9 at 441 / 392 / 464 again | to run |
-| One fresh read-only blocker review | to run |
+| One fresh read-only blocker review (GPT-6.3-Astra, `../../advisor/v3_long_horizon_prelaunch_astra.md`) | done: one blocker, the recipe check rejected the recovery-file settings; fixed |
 
 ## Cost
 
