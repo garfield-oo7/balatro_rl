@@ -1,13 +1,14 @@
 #!/bin/bash
-# Copier facts (prereg.md beside this file). Run from the job copy: bash notes/decisions/v3/copier_facts/launch.sh smoke|run
-# After a crash: launch.sh resume SEED..., then launch.sh run.
+# Copier facts (prereg.md beside this file). Run from the job copy: bash notes/decisions/v3/copier_facts/launch.sh control|smoke|run
+# After a crash: launch.sh resume SEED..., then launch.sh run. Recovery files are written every 1M steps; a copy that crashed before its
+# first one has nothing to lose: move its run folder aside by hand, then launch.sh run.
 # Each copy: its archived 200M checkpoint is rewritten with the three zero tables (v3_cf200_sK), then forked into a new run
 # folder (v3_cf250_sK), exactly as the low-rate tail forked it. The archive is only read.
 # `run` is resumable by unit: a finished training run (final.zip) or evaluation (summary.json) is skipped; a run folder
 # without final.zip stops the script, so a crash is looked at and never overwritten. A file STOPPED in it marks a copy
-# stopped by rule; its seed is then skipped and scored by hand.
+# stopped by rule; its seed is then skipped in training and its newest checkpoint is scored on its own.
 set -u -o pipefail
-MODE=${1:?smoke, run or resume}
+MODE=${1:?control, smoke, run or resume}
 HOME_DIR=/Users/garfield007/personal_projects/balatro_rl
 PY=$HOME_DIR/.venvs/py-j130-fast/bin/python
 RUNS=runs/jackdaw_1.3.0
@@ -54,7 +55,7 @@ train() {  # seed, last step, run name, checkpoint to fork, 1 for copier facts [
     --joker-moves --jmove-anchor --tarot-steps --hand-moves --hmove-anchor --jm-substep-gamma 0.997 --jm-substep-lambda 0.95 \
     --slot-act silu --slot-center --move-phase-bias --compact-actor \
     --move-prior-coef 0.04 --move-prior-mode floor --jm-prior 0.01 --hm-prior 0.005 "${extra[@]}" \
-    --timesteps "$steps" --keep-ckpt 2 --keep-ckpt-every 50000000 --seed "$k" --run-name "$name" \
+    --timesteps "$steps" --keep-ckpt 2 --keep-ckpt-every 50000000 --ckpt-updates 122 --seed "$k" --run-name "$name" \
     > "$OUT/logs/$log.log" 2>&1
 }
 
@@ -77,7 +78,7 @@ resume() {  # last step, name prefix, seeds...: from each copy's newest checkpoi
   for k in "$@"; do
     name=${pre}_s$k
     [ ! -f "$RUNS/$name/final.zip" ] && [ ! -f "$RUNS/$name/STOPPED" ] || die "$name is finished or stopped"
-    ckpt=$(for z in "$RUNS/$name"/ckpt/ppo_*_steps.zip; do n=${z##*/ppo_}; echo "${n%_steps.zip} $z"; done | sort -n | tail -1 | cut -d' ' -f2)
+    ckpt=$(newest "$RUNS/$name")
     [ -f "$ckpt" ] && [ -f "${ckpt%.zip}.resume.pkl" ] || die "$name has no complete checkpoint"
     n=1; while [ -f "$OUT/logs/$name.resume$n.log" ]; do n=$((n + 1)); done
     log resume "train:$name from $(basename "$ckpt")"; train "$k" "$steps" "$name" "" 1 "$ckpt" "$name.resume$n" & pids+=($!)
@@ -98,22 +99,38 @@ evaluate() {  # block, n, out, models...
   log end "eval:$(basename "$out")"
 }
 
-f() { local pre=$1 k; shift; for k in "$@"; do [ -f "$RUNS/${pre}_s$k/STOPPED" ] || echo "$RUNS/${pre}_s$k/final.zip"; done; }
+newest() { local z n; for z in "$1"/ckpt/ppo_*_steps.zip; do n=${z##*/ppo_}; echo "${n%_steps.zip} $z"; done | sort -n | tail -1 | cut -d' ' -f2; }
+
+score() {  # panel name, seeds...: V3_DEV once per copy, every copy counted once
+  local panel=$1 k z want got alive=(); shift
+  for k in "$@"; do [ -f "$RUNS/v3_cf250_s$k/STOPPED" ] || alive+=("$k"); done
+  if [ ${#alive[@]} -gt 0 ]; then
+    evaluate V3_DEV 1000 "$OUT/eval/$panel" $(for k in "${alive[@]}"; do echo "$RUNS/v3_cf250_s$k/final.zip"; done)
+    $PY scripts/panel_valid.py "$OUT/eval/$panel" --run v3_cf250 --seeds "${alive[@]}" || die "panel:$panel INVALID"
+  fi
+  for k in "$@"; do  # a stopped copy: its newest checkpoint, if the run's own ledger names it; every panel rule but "is final.zip"
+    [ -f "$RUNS/v3_cf250_s$k/STOPPED" ] || continue
+    z=$(newest "$PWD/$RUNS/v3_cf250_s$k")               # v3_eval records the absolute path
+    grep "$(shasum -a 256 "$z" | cut -d' ' -f1)" "$RUNS/v3_cf250_s$k/artifacts.jsonl" | grep -q "$(basename "$z")" || die "$z is not in its ledger"
+    evaluate V3_DEV 1000 "$OUT/eval/v3_cf250_s${k}_stopped" "$z"
+    want="FAIL v3_cf250_s$k: model $z is not v3_cf250_s$k/final.zip"
+    got=$($PY scripts/panel_valid.py "$OUT/eval/v3_cf250_s${k}_stopped" --run v3_cf250 --seeds "$k" | grep ^FAIL)
+    [ "$got" = "$want" ] || die "panel:v3_cf250_s${k}_stopped INVALID: $got"
+  done
+}
 case $MODE in
-  smoke) # Control, facts off: the tail's own forks must print the tail's own first million steps again.
+  control) # Facts off: the tail's own forks must print the tail's own first million steps again.
          batch 201000000 control_tail 0 1 7
-         for k in 1 7; do $PY notes/decisions/v3/half_lr/check.py log "$OUT/logs/control_tail_s$k.log" "$A/v3_low_rate_tail/logs/v3_tail250_s$k.log" || die "control s$k differs"; done
-         # The real job, short.
+         for k in 1 7; do $PY notes/decisions/v3/half_lr/check.py log "$OUT/logs/control_tail_s$k.log" "$A/v3_low_rate_tail/logs/v3_tail250_s$k.log" || die "control s$k differs"; done ;;
+  smoke) # The real job, short.
          convert 1 7
          batch 201000000 smoke_cf 1 1 7
-         evaluate V3_SMOKE 20 "$OUT/eval/smoke" $(f smoke_cf 1 7) ;;
+         evaluate V3_SMOKE 20 "$OUT/eval/smoke" "$RUNS"/smoke_cf_s{1,7}/final.zip ;;
   run)   convert 1 2 3 7 8 9
          batch 250000000 v3_cf250 1 1 2 3
          batch 250000000 v3_cf250 1 7 8 9
-         evaluate V3_DEV 1000 "$OUT/eval/v3_cf250_s1-3_dev" $(f v3_cf250 1 2 3)
-         evaluate V3_DEV 1000 "$OUT/eval/v3_cf250_s7-9_dev" $(f v3_cf250 7 8 9)
-         $PY scripts/panel_valid.py "$OUT/eval/v3_cf250_s1-3_dev" --seeds 1 2 3 || die "panel:s1-3 INVALID"
-         $PY scripts/panel_valid.py "$OUT/eval/v3_cf250_s7-9_dev" --seeds 7 8 9 || die "panel:s7-9 INVALID" ;;
+         score v3_cf250_s1-3_dev 1 2 3
+         score v3_cf250_s7-9_dev 7 8 9 ;;
   resume) shift; resume "${STEPS:-250000000}" "${PRE:-v3_cf250}" "$@" ;;
-  *) echo "smoke, run or resume"; exit 2 ;;
+  *) echo "control, smoke, run or resume"; exit 2 ;;
 esac

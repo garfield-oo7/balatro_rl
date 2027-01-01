@@ -51,7 +51,7 @@ def measure(folder, copy):
 
 def interval(v):
     m, half = st.mean(v), T5 * st.stdev(v) / len(v) ** .5
-    return m, m - half, m + half
+    return tuple(round(x, 9) for x in (m, m - half, m + half))     # a change of exactly 2 points must read as 2, not 1.9999999
 
 
 def compare(new, old):
@@ -78,4 +78,11 @@ if __name__ == "__main__":
         compare({k: TAIL[k] for k in parents}, parents)
     else:
         e = pathlib.Path(sys.argv[1]) / "eval"
-        compare({k: (e / f"v3_cf250_{'s1-3' if k < 7 else 's7-9'}_dev", f"v3_cf250_s{k}") for k in TAIL}, TAIL)
+        new = {}
+        for k in TAIL:                               # a copy stopped by rule has its own panel, and is in no other
+            at = [d for d in (e / f"v3_cf250_{'s1-3' if k < 7 else 's7-9'}_dev", e / f"v3_cf250_s{k}_stopped")
+                  if any((d / "ckpt").glob(f"v3_cf250_s{k}_V3*"))]
+            assert len(at) == 1, f"s{k} is scored in {len(at)} panels"
+            new[k] = (at[0], f"v3_cf250_s{k}")
+            if at[0].name.endswith("_stopped"): print(f"s{k}: FAILED COPY, stopped by rule; scored at its newest checkpoint")
+        compare(new, TAIL)

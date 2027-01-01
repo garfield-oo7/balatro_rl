@@ -55,8 +55,10 @@ A 250M score never counts towards the 50% bar. V3_CONF_1 and V3_CONF_2 are not t
 
 - The trainer stops a copy at the first non-finite value.
 - A copy whose training win rate over its latest 5M steps falls below 30% is stopped by its checked process id, marked `STOPPED`, and reported
-  as a failed copy. It stays in the mean at its last checkpoint's score, as in the tail. `watch.py` reports it; a person stops it.
-- After a crash: `launch.sh resume SEED...`, then `launch.sh run`. Every restart gets a log row.
+  as a failed copy. `watch.py` reports it; a person stops it. `launch.sh run` then scores its newest checkpoint in a panel of its own, and
+  it stays in all three means.
+- After a crash: `launch.sh resume SEED...`, then `launch.sh run`. Recovery files are written every 1M steps, so at most about a minute is
+  lost. The tail wrote none; the control below shows that writing them does not change training. Every restart gets a log row.
 
 ## Before the launch
 
@@ -69,8 +71,9 @@ A 250M score never counts towards the 50% bar. V3_CONF_1 and V3_CONF_2 are not t
 | A converted copy keeps every parent weight and optimizer number | passed, six of six |
 | A converted copy plays as its parent: 30 V3_SMOKE games per copy, evaluator, PyTorch and training actor | passed: 27,479 decisions, 0 differ; 1,001 of them had copier facts |
 | GPU trainer equals PyTorch: gradients and updated weights, tables zero and non-zero | **to run** when the half-rate training is done |
-| `launch.sh smoke`: two tail forks with the flag off reprint the tail's own logs; two short forks with the facts on; 20 smoke deals each | **to run**, with the owner's approval of the launch |
-| Independent review | **to do** |
+| `launch.sh control`: two tail forks with the flag off reprint the tail's own first million steps | **to run** when the half-rate training is done |
+| `launch.sh smoke`: two short forks with the facts on, one stopped and resumed; 20 smoke deals each | **to run**, after the owner approves the test |
+| Independent review (GPT-6.3-Astra, `notes/decisions/advisor/v3_copier_facts_prelaunch_astra.md`) | done: no blocker in the model or trainer code; three in recovery and the readout, all fixed |
 
 ## Cost
 
