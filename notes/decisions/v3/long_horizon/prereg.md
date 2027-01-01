@@ -18,9 +18,10 @@ change is a dated amendment below.
 in Antes 2 to 5, when today's setting counts under half of the win.
 **Why it could hurt:** far-off rewards are noisier, so the network's value estimate gets harder to learn.
 
-**Why 0.995 and not 0.997:** it doubles the horizon, from about 100 to 200 decisions, which already covers a whole game. The one old test
-of 0.998 lost (8.3% against 13.6%), though it changed `gae_lambda` too and stopped at 30M steps. One copy at 0.995 was 1.7 points up
-at 50M. Neither says much about 200M.
+**Why 0.995 and not 0.997:** it doubles the horizon, from about 100 to 200 decisions, which already covers a whole game. It is also
+the smallest step in the audit's range (0.995 to 0.997), and both old tests of a longer horizon lost, so a small step is the safer one:
+0.998 scored 8.3% against 13.6% at 30M steps, with `gae_lambda` changed too; 0.995 scored 1.8% against 2.5% at 20M on one copy, with twice
+the games per update. `gamma` alone has never been tested, and neither test ran to 200M.
 
 ## Design
 
@@ -66,6 +67,7 @@ boss, loss rate against Violet Vessel, when each copy learned to sell, and the t
 - **What it can see.** Six against six gives about 4 points either way on V3_DEV. A true gain of exactly 4 points meets that bar only about half
   the time. If the change does nothing, chance alone meets it about 1 time in 40.
 - **s1-s3 were kept as champion because they scored high**, so the comparison mean is likely a little high.
+- **Two earlier tests lost**, each mixed with another change. So the odds of a 4-point gain are not good; the test is cheap next to what it could settle.
 - **One value is tested.** A failure at 0.995 does not rule out 0.993 or 0.997.
 - This is the third test against the same comparison copies and the same deals. A win here needs fresh deals before it counts.
 

@@ -13,6 +13,9 @@ spec = importlib.util.spec_from_file_location("half_lr_check", pathlib.Path(__fi
 c = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(c)
 G = 0.995
+# Recovery files every 122 updates (about 1M steps) instead of every 50M. They only change what is written to disk: the copier-facts control
+# trained with them and printed the parent's log again, every value equal.
+c.FREE = c.FREE | {"args.ckpt_updates", "v3.ckpt_updates", "v3.ckpt_every_steps", "v3.ckpt_first_update"}
 c.RATE = {"args.gamma": G, "v3.norm_reward.gamma": G, "effective.v3.gamma": G, "effective.v3.norm_reward": [False, True, 10.0, G]}
 
 
