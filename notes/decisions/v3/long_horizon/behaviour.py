@@ -17,7 +17,8 @@ def one(a):
         if not name.startswith(WANT[folder.parents[1].name]): continue      # the s7-s9 panel also holds s1-s3
         r, m, k = g["row"], g["mech"][0], c[name]
         k["games"] += 1; k["won"] += bool(r["won"])
-        for key in ("steps", "truncated", "forced_exits", "dead_end", "masked_taken"): k[key] += int(r.get(key) or 0)
+        for key in ("steps", "dead_end", "masked_taken"): k[key] += int(r[key])        # a missing field must fail, not read as zero
+        for key in ("truncated", "forced_exits", "move_cap_hits", "hand_move_moves"): k[key] += int(m[key])
         for act, n in m["actions"].items(): k["act " + act] += n
         for b in g["blinds"]:
             z = ante[b["ante"]]; z["met"] += 1; z["lost"] += b["outcome"] != "beaten"
