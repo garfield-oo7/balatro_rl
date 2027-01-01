@@ -1,0 +1,70 @@
+games {'v3_tail250_s1': 1000, 'v3_tail250_s2': 1000, 'v3_tail250_s3': 1000} | taken but not affordable: 0
+A1-5 joker j_acrobat                                       293/318     92.1%   seen 318
+A1-5 joker j_ancient                                        34/231     14.7%   seen 235
+A1-5 joker j_baron                                          23/210     11.0%   seen 211
+A1-5 joker j_baseball                                      207/219     94.5%   seen 221
+A1-5 joker j_blackboard                                     73/364     20.1%   seen 364
+A1-5 joker j_bloodstone                                     47/367     12.8%   seen 370
+A1-5 joker j_blueprint                                      41/224     18.3%   seen 226
+A1-5 joker j_brainstorm                                     62/224     27.7%   seen 234
+A1-5 joker j_campfire                                       35/228     15.4%   seen 237
+A1-5 joker j_card_sharp                                    296/304     97.4%   seen 308
+A1-5 joker j_cavendish                                      55/56      98.2%   seen 56
+A1-5 joker j_constellation                                 263/337     78.0%   seen 340
+A1-5 joker j_drivers_license                                16/214      7.5%   seen 216
+A1-5 joker j_duo                                           218/224     97.3%   seen 227
+A1-5 joker j_family                                         13/194      6.7%   seen 198
+A1-5 joker j_flower_pot                                     69/314     22.0%   seen 317
+A1-5 joker j_glass                                           0/2        0.0%   seen 2
+A1-5 joker j_hit_the_road                                   25/226     11.1%   seen 229
+A1-5 joker j_hologram                                       31/333      9.3%   seen 335
+A1-5 joker j_idol                                           18/355      5.1%   seen 358
+A1-5 joker j_loyalty_card                                   36/343     10.5%   seen 344
+A1-5 joker j_lucky_cat                                       0/4        0.0%   seen 4
+A1-5 joker j_madness                                        35/327     10.7%   seen 328
+A1-5 joker j_obelisk                                        78/242     32.2%   seen 245
+A1-5 joker j_order                                          22/177     12.4%   seen 178
+A1-5 joker j_photograph                                    190/1037    18.3%   seen 1038
+A1-5 joker j_ramen                                         323/327     98.8%   seen 327
+A1-5 joker j_seeing_double                                 352/376     93.6%   seen 376
+A1-5 joker j_stencil                                        88/373     23.6%   seen 376
+A1-5 joker j_throwback                                     353/356     99.2%   seen 356
+A1-5 joker j_tribe                                          24/243      9.9%   seen 249
+A1-5 joker j_trio                                           33/243     13.6%   seen 249
+A1-5 joker j_vampire                                        31/334      9.3%   seen 338
+A1-5 joker polychrome, other joker                        1199/1259    95.2%   seen 1269
+A1-5 multiplying                                          4583/10585   43.3%   seen 10679
+A1-5 multiplying, free slot                               3370/7040    47.9%   seen 7128
+A1-5 multiplying, pack_opening                             886/1885    47.0%   seen 1885
+A1-5 multiplying, shop                                    3697/8700    42.5%   seen 8794
+A1-5 multiplying, slots full                              1213/3545    34.2%   seen 3551
+A1-5 multiplying, v3_tail250_s1                           1553/3539    43.9%   seen 3592
+A1-5 multiplying, v3_tail250_s2                           1551/3474    44.6%   seen 3494
+A1-5 multiplying, v3_tail250_s3                           1479/3572    41.4%   seen 3593
+A1-5 other                                               19179/72546   26.4%   seen 72832
+A1-5 other, free slot                                    15805/47047   33.6%   seen 47320
+A1-5 other, pack_opening                                  5154/13593   37.9%   seen 13593
+A1-5 other, shop                                         14025/58953   23.8%   seen 59239
+A1-5 other, slots full                                    3374/25499   13.2%   seen 25512
+A1-5 other, v3_tail250_s1                                 6571/24120   27.2%   seen 24254
+A1-5 other, v3_tail250_s2                                 6161/23743   25.9%   seen 23819
+A1-5 other, v3_tail250_s3                                 6447/24683   26.1%   seen 24759
+ante 1 multiplying                                         811/1598    50.8%   seen 1634
+ante 1 other                                              4829/10557   45.7%   seen 10651
+ante 2 multiplying                                         977/1837    53.2%   seen 1881
+ante 2 other                                              4229/11757   36.0%   seen 11907
+ante 3 multiplying                                         932/2112    44.1%   seen 2122
+ante 3 other                                              4006/14207   28.2%   seen 14234
+ante 4 multiplying                                         983/2535    38.8%   seen 2535
+ante 4 other                                              3510/17265   20.3%   seen 17268
+ante 5 multiplying                                         880/2503    35.2%   seen 2507
+ante 5 other                                              2605/18760   13.9%   seen 18772
+ante 6 multiplying                                         838/2577    32.5%   seen 2585
+ante 6 other                                              1968/18447   10.7%   seen 18465
+ante 7 multiplying                                         629/2217    28.4%   seen 2237
+ante 7 other                                              1181/15888    7.4%   seen 15928
+ante 8 multiplying                                         478/1741    27.5%   seen 1755
+ante 8 other                                               767/12206    6.3%   seen 12266
+multiplying jokers seen in A1-5, per game: 0: 102 games, 19% won; 1: 272 games, 36% won; 2: 568 games, 44% won; 3: 637 games, 45% won; 4+: 1421 games, 48% won;
+multiplying jokers afford in A1-5, per game: 0: 104 games, 18% won; 1: 280 games, 36% won; 2: 575 games, 44% won; 3: 645 games, 45% won; 4+: 1396 games, 48% won;
+multiplying jokers taken in A1-5, per game: 0: 593 games, 30% won; 1: 972 games, 43% won; 2: 871 games, 51% won; 3: 414 games, 55% won; 4+: 150 games, 47% won;

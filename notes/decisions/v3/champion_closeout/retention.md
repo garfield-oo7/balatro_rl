@@ -6,6 +6,7 @@ Copied, never moved. `archive_copy.py HOME --check` re-reads both sides; it last
 |---|---:|---:|---|
 | `archive/v3_synergy_compact/` | 136 | 2,160.7 MiB | s1-s3 run folders (final, 50M to 200M checkpoints, manifest, `artifacts.jsonl`), every panel, training logs, the pre-launch screens' panels and logs |
 | `archive/v3_anneal_200m/` | 57 | 701.9 MiB | s7-s9 run folders, the six-copy V3_DEV panel, training logs |
+| `archive/v3_low_rate_tail/` | 112 | 444.6 MiB | the six 250M run folders, both V3_DEV panels, the champion replay with its offer log, logs and launch files |
 
 Final networks (sha256, first 12): s1 `909823578d03`, s2 `9b2c0d73c5cd`, s3 `12c99da491a9`, s7 `efb0e2c7e175`,
 s8 `edc2fde953cd`, s9 `f68f3d931778`. They equal the hashes pinned in the panels.

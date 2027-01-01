@@ -1,10 +1,10 @@
-# Handoff (updated 1 Jan 2027 after the champion close-out, notebook entry 92)
+# Handoff (updated 1 Jan 2027 after the champion close-out, notebook entry 92, and the low-rate tail, entry 93)
 
 ## Current
 - **Champion: `v3_synergy_compact` at 200M, 44.80% on V3_DEV and 44.53% on V3_CONF_1.** Six healthy 200M copies of the recipe family average 44.0% (95% range over copies 41 to 47). Networks: `archive/v3_synergy_compact/models/` and `archive/v3_anneal_200m/models/`, sha256 in each `manifest.sha256.tsv`.
 - **`main` has everything** up to `v3_anneal_200m`; `data/` has every finished V3 campaign.
-- **Running (owner approved 1 Jan 2027):** the champion replay with the offer log, then the low-rate tail (`notes/decisions/v3/low_rate_tail/prereg.md`, frozen), under launchd as `balatro.v3tail.supervisor`, from `jobs/v3_low_rate_tail/run` at `8d1d9a21`. Progress: `python3 notes/decisions/v3/low_rate_tail/watch.py jobs/v3_low_rate_tail --once` and `jobs/v3_low_rate_tail/launch_log.tsv`.
-- **After those:** half the starting learning rate, 6 copies x 200M. Then the scored-menu ablation.
+- **Nothing is running.** The low-rate tail finished on 1 Jan 2027: plateau by the frozen rule (+1.17 points, 44.0% to 45.2%; `notes/decisions/v3/low_rate_tail/readout.md`). The champion replay shows it takes 42.7% of the multiplying jokers it can afford in Antes 1 to 5 (`offers_readout.md` beside it).
+- **Next:** half the starting learning rate, 6 copies x 200M; its pre-registration is not written and its launch needs the owner. Then the copier-facts test (`notes/decisions/v3/copier_facts/design.md`, draft) and the scored-menu ablation.
 - **Standing rulings of 1 Jan 2027** (`notes/decisions/v3/decisions.md`, last row): training aids stay unchanged while tuning; the 50% bar needs six fresh copies for each of its two evaluations; V3_CONF_2 stays untouched until then. Hand moves stay in the model (owner, 27 Dec).
 - **What is archived and what still lives only under `jobs/`:** `notes/decisions/v3/champion_closeout/retention.md`.
 

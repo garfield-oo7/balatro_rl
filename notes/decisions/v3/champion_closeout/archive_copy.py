@@ -19,6 +19,10 @@ PLAN = [
     ("v3_anneal_200m", "v3_anneal_200m",
      [(f"{RUNS}/v3_anneal_200m_s{k}", f"models/v3_anneal_200m_s{k}") for k in (7, 8, 9)]
      + [("run/eval_v3_dev_200m", "eval/eval_v3_dev_200m"), ("run/runs/logs", "logs")]),
+    ("v3_low_rate_tail", "v3_low_rate_tail",
+     [(f"{RUNS}/v3_tail250_s{k}", f"models/v3_tail250_s{k}") for k in (1, 2, 3, 7, 8, 9)]
+     + [(f"eval/{e}", f"eval/{e}") for e in ("champion_offers_dev", "v3_tail250_s1-3_dev", "v3_tail250_s7-9_dev")]
+     + [("logs", "logs")]),
 ]
 
 

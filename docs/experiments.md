@@ -32,6 +32,7 @@ How the agent went from never winning to winning about 44% of simulated games, a
 | 28 Dec | **Same three copies** | none | held-out | 3 x 1,000 | **1,336** | **44.5% (42.8 to 46.3)** |
 | 28 Dec | Same recipe, new copies, 300M | none | development | 3 x 1,000 | 1,146 | 38.2% (36.5 to 40.0) |
 | 29 Dec | Same recipe plus a fading push towards selling, new copies, 200M | none | development | 3 x 1,000 | 1,297 | 43.2% (41.5 to 45.0) |
+| 1 Jan | The six 200M copies of the last two recipes, 50M steps more at the final learning rate | none | development | 6 x 1,000 | 2,711 | 45.2% (43.9 to 46.4) |
 
 The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
 
@@ -65,6 +66,8 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 18. **300M steps gave no clear gain, again.** Two copies reached 43.3% and 47.2%. The third stopped selling jokers in the first few million steps and won 24.1%. A longer run also stretches the learning-rate schedule, so this does not show that extra steps are useless.
 19. **A push towards selling rescued the stuck copy, once.** On that copy's training seed it lifted 5.2% to between 16.9% and 18.5% at 50M steps. On three new copies at 200M it scored 43.2%, no better than without it. It looks like insurance against a bad copy, on the evidence of one seed.
 20. **Doubling the width lost again.** At 50M of a 300M schedule the wide network won 7.2% and 12.0%, against 18.5% and 17.3% for the narrow one. Halving its learning rate helped one copy and not the other. No wide network has finished a tuned schedule, so its limit is still unknown.
+21. **Training longer at the final, small learning rate gave little.** Six finished copies went from 44.0% to 45.2% with 50M more steps. The gain of 1.2 points (95% interval across copies -1.8 to +4.1) was under the 2 points I had set beforehand, so I count this recipe as levelled off.
+22. **The agent passes on jokers it could buy.** In Antes 1 to 5 the champion takes 42.7% of the multiplying jokers it can afford. It almost never pays for Blueprint, whose effect depends on its neighbour and is invisible in the network's inputs. Whether buying more would win more is not tested.
 
 ## Training speed
 
