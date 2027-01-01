@@ -4137,12 +4137,15 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <h3>What it means, and what it does not</h3>
   <ul><li>Neither bar was met, so the verdict is a failure and the starting rate stays at 3e-4. The interval leaves out the 4-point gain the test was looking for.</li>
   <li>It does not prove the lower rate is worse. Both intervals include zero, because s14 sits so far from the other copies.</li>
-  <li>s14 makes up over half of the gap. Its joker slots fill up early and it never makes room for better ones. One earlier copy at the old rate failed the same way, so the learning rate cannot be blamed for it. Without s14 the other five average 41.7%, still below 44.0%.</li>
+  <li>s14 makes up over half of the gap. One of six earlier copies at the old rate failed the same way, so this test cannot say whether the lower rate caused it. Without s14 the other five average 41.7%, still below 44.0%.</li>
   <li>Every copy almost stops selling in its first 5M steps and has to find it again. All six old copies did so by 14M steps; two of the six new ones did not. Smaller steps may make this slower. That is a guess from two copies.</li>
   <li>The test cannot tell "smaller steps do not help" from "smaller steps need more training".</li></ul>
 
   <h3>Next</h3>
-  <p>The learning rate has now been tested at both ends, and neither test came near 50%. The next idea gives the network a fact it lacks: which joker a Blueprint or Brainstorm would copy. The code is built and checked. Training it waits for the owner.</p>
+  <p>The owner chooses between three tests. None is approved yet.</p>
+  <ul><li><b>Copier facts:</b> show the network which joker a Blueprint or Brainstorm would copy. The code is built and checked.</li>
+  <li><b>Longer horizon:</b> make rewards far in the future count for more, so that choices in Antes 2 to 5 feel the win in Ante 8. This is the next item on the tuning list.</li>
+  <li><b>No scored menu:</b> train without the hand scores that code works out for the network, to see how much they matter. Promised on 16 December.</li></ul>
 
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate; the part on exploration explains how an agent can stop trying an action before it learns what the action is worth.</li></ul>
 </div>

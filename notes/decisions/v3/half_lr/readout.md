@@ -30,7 +30,7 @@ By recipe: no sell floor -10.27 on V3_DEV and -9.75 on training; fading sell flo
 
 - **It rules out the gain we hoped for, as tested.** The top of the V3_DEV interval is +2.9 points, under the 4-point bar.
 - **It does not show that the lower rate is worse.** Both intervals include zero, because one copy (s14) is so far from the rest.
-- **s14 accounts for over half of the gap.** It sells 0.06 jokers per game; healthy copies sell 3.5 to 4.6. Without it, the other five
+- **s14 accounts for over half of the gap.** It sells 0.07 jokers per game; the other eleven copies sell 3.35 to 4.53. Without it, the other five
   average 41.7%, still 2.4 points under the old mean. That second number was worked out after the result and decides nothing.
 - **s14's failure was known before this run.** One of six earlier copies without a sell floor did the same (300M, s4: 24.1%). It is now
   two of nine without a floor and none of six with the fading one. That is too few to show that the floor prevents it.
@@ -59,5 +59,11 @@ By recipe: no sell floor -10.27 on V3_DEV and -9.75 on training; fading sell flo
 | Joker moves per game | 3.38 | 4.82 | 4.35 |
 
 The champion stays `v3_synergy_compact` at 200M. V3_CONF_1 and V3_CONF_2 were not played.
+
+## Next
+
+The plan says: go to the next item in the audit's list. That is the **longer horizon**: raise the discount `gamma` from 0.99 to one value
+between 0.995 and 0.997 fixed beforehand, nothing else changed, six copies, about 5 to 6 hours. The audit also puts the scored-menu
+ablation after this run. The copier-facts test is built and costs about 1.5 hours. The owner chooses; none is approved.
 
 Full output: `readout.txt`, `selling_trace.txt`. Networks, panels and logs: `archive/v3_half_lr/`.
