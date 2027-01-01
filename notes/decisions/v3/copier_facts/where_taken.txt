@@ -1,0 +1,19 @@
+('j_blueprint', 'pack_opening', 'free slot') | before 33/68 49% | now 34/65 52%
+('j_blueprint', 'pack_opening', 'full') | before 0/4 0% | now 0/2 0%
+('j_blueprint', 'pack_opening', 'no joker held') | before 2/12 17% | now 1/13 8%
+('j_blueprint', 'shop', 'free slot') | before 30/192 16% | now 25/182 14%
+('j_blueprint', 'shop', 'full') | before 8/152 5% | now 2/156 1%
+('j_blueprint', 'shop', 'no joker held') | before 6/19 32% | now 5/18 28%
+('j_brainstorm', 'pack_opening', 'free slot') | before 34/69 49% | now 31/66 47%
+('j_brainstorm', 'pack_opening', 'full') | before 0/5 0% | now 0/3 0%
+('j_brainstorm', 'pack_opening', 'no joker held') | before 18/18 100% | now 18/18 100%
+('j_brainstorm', 'shop', 'free slot') | before 69/204 34% | now 41/212 19%
+('j_brainstorm', 'shop', 'full') | before 15/151 10% | now 8/163 5%
+('j_brainstorm', 'shop', 'no joker held') | before 1/4 25% | now 0/2 0%
+('phase', 'pack_opening', False) | before 20/39 51% | now 19/36 53%
+('phase', 'pack_opening', True) | before 67/137 49% | now 65/131 50%
+('phase', 'shop', False) | before 30/326 9% | now 15/339 4%
+('phase', 'shop', True) | before 99/396 25% | now 66/394 17%
+games held | before 255/6000 4% | now 203/6000 3%
+other multiplying | before 8869/20175 44% | now 8858/20606 43%
+won if held | before 128/255 50% | now 104/203 51%
