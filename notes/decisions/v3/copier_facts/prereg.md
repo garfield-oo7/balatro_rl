@@ -70,8 +70,8 @@ A 250M score never counts towards the 50% bar. V3_CONF_1 and V3_CONF_2 are not t
 | With the flag off, actor values, actions and evaluator choices equal the old code's, bit for bit | passed |
 | A converted copy keeps every parent weight and optimizer number | passed, six of six |
 | A converted copy plays as its parent: 30 V3_SMOKE games per copy, evaluator, PyTorch and training actor | passed: 27,479 decisions, 0 differ; 1,001 of them had copier facts |
-| GPU trainer equals PyTorch: gradients and updated weights, tables zero and non-zero | **to run** when the half-rate training is done |
-| `launch.sh control`: two tail forks with the flag off reprint the tail's own first million steps | **to run** when the half-rate training is done |
+| GPU trainer equals PyTorch: gradients and updated weights, tables zero and non-zero | passed, four cases: within 1 part in a million at full precision, within 0.3% in the mixed precision that real runs use |
+| `launch.sh control`: two tail forks with the flag off reprint the tail's own first million steps | passed for s1 and s7: 2,707 logged values, 0 differ (code `edc83883`) |
 | `launch.sh smoke`: two short forks with the facts on, one stopped and resumed; 20 smoke deals each | **to run**, after the owner approves the test |
 | Independent review (GPT-6.3-Astra, `notes/decisions/advisor/v3_copier_facts_prelaunch_astra.md`) | done: no blocker in the model or trainer code; three in recovery and the readout, all fixed |
 
