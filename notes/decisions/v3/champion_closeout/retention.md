@@ -20,7 +20,11 @@ s8 `1491afe6c0d2`, s9 `f0f375c7895f`. They equal the hashes pinned in the panels
 **Not archived yet:** the networks of `v3_synergy_prior`, `v3_synergy_compact_300m`, `v3_sell_floor_screen`,
 `v3_capacity_sell_anneal` and `v3_capacity_lr_screen` still live only under `jobs/`. Their results are in `data/`.
 
-**Nothing was deleted, and nothing is proposed for deletion here.** `jobs/v3_low_rate_tail` forks from the archive, not
+**Deleted on 2 Jan 2027 with the owner's approval:** `jobs/v3_half_lr` (2.3 GB). All 127 files of `archive/v3_half_lr/` were re-read and matched their sha256
+first. Only smoke and control runs, their logs and panels, and an empty error log were not in the archive. `archive_copy.py` can no longer re-read that
+job folder, so check that archive against its `manifest.sha256.tsv`.
+
+**Nothing else was deleted.** `jobs/v3_low_rate_tail` forks from the archive, not
 from the job folders.
 
 The older archives `v3_hand_moves_fork100m` and `v3_synergy_stack_v2` did not keep `artifacts.jsonl`. Keep whole run

@@ -47,6 +47,9 @@ def main() -> None:
     home, check = Path(sys.argv[1]).resolve(), "--check" in sys.argv
     for job, arc, parts in PLAN:
         root, rows = home / "archive" / arc, []
+        if not (home / "jobs" / job).exists():
+            print(f"{arc}: jobs/{job} is gone; check the archive against its manifest.sha256.tsv")
+            continue
         for s, d in parts:
             src = home / "jobs" / job / s
             files = sorted(p for p in src.rglob("*") if p.is_file() and not p.is_symlink())
