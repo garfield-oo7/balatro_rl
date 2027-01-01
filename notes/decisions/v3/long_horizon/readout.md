@@ -52,10 +52,13 @@ joker order. The same code, on the same evening, scored the old s7-s9 at exactly
 
 The lead grows with training. Both recipes were still rising at 200M, when the learning rate reached its floor.
 
-## What it does not show
+## How to read it
 
+- **The audit's own test for this step also passes:** the Ante 7 x Ante 8 pass rate had to rise above 57%, and it is 66.5%. The verdict bars were this
+  thread's default, so it helps that both yardsticks agree.
 - **It is not the 50% bar.** That needs the 300-seed panel and two evaluations in a row, each with six fresh copies, the first also on V3_CONF_2
-  (`../decisions.md`, 1 Jan).
+  (`../decisions.md`, 1 Jan). The audit's plan, accepted that day, starts an attempt only when a recipe shows at least 53% on V3_DEV. This one shows
+  52.88%, so by the letter it falls just short.
 - **It has not been checked on held-out deals.** V3_DEV has been used for more than 20 recipes. This recipe was not picked from many, so little shrinkage is
   expected, but the plan asks for a held-out check, approved by the owner, before calling it champion.
 - **0.995 need not be the best value.** 0.997 is untested.

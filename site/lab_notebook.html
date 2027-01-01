@@ -4178,7 +4178,7 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
 </div>
 
 <div class="entry" id="v3-long-horizon">
-  <div class="head"><span class="num">96</span><h2>Planning further ahead lifted the win rate from 44.0% to 52.9%, the largest gain from one setting since the redesign.</h2></div>
+  <div class="head"><span class="num">96</span><h2>Planning further ahead lifted the win rate from 44.0% to 52.9%.</h2></div>
   <p class="note">2 Jan 2027. The discount (gamma) sets how much a reward many decisions away counts now. The plan and its verdict rule were fixed before training (commit 43fbfda2).</p>
   <div class="files">notes/decisions/v3/long_horizon/ (prereg.md, launch.sh run, readout.py, readout.md, behaviour.py, curves.py) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (8 new rows) &middot; code 43fbfda2</div>
 
@@ -4204,6 +4204,7 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <li>The agent skips less and shops more. A skipped shop costs strength several antes later, and a short horizon hardly counts that cost. This fits the result but does not prove it.</li>
   <li>It still holds no more multiplying jokers, and it still loses to Violet Vessel more than half the time. Those weaknesses remain.</li>
   <li>It is not the 50% goal yet. That needs the 300-deal panel twice in a row, with six fresh copies each time. These copies have not played held-out deals either.</li>
+  <li>The audit had its own test for this change: more than 57% of the games that get past Ante 6 should win. That passed too, at 66.5%.</li>
   <li>The old value had been kept since 15 December on the strength of one short test that changed two settings at once.</li></ul>
 
   <h3>Next</h3>
