@@ -92,4 +92,5 @@ def tail(job):
     profile(pathlib.Path(job, "eval/v3_tail250_s7-9_dev"), [f"v3_tail250_s{k}" for k in (7, 8, 9)])
 
 
-{"offers": offers, "tail": tail}[sys.argv[1]](sys.argv[2])
+if __name__ == "__main__":
+    {"offers": offers, "tail": tail}[sys.argv[1]](sys.argv[2])

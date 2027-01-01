@@ -32,10 +32,12 @@ half the starting learning rate.
 | | 200M | 250M |
 |---|---:|---:|
 | Lost to Violet Vessel, of games that met it | 458 / 776, 59.0% | 451 / 778, 58.0% |
+| Multiplying jokers held at the Ante 5 boss | 1.37 | 1.37 |
 | Blinds skipped per game | 5.82 | 6.33 |
 | Joker sales per game | 4.23 | 4.46 |
 | Joker moves per game | 3.38 | 4.24 |
 | Affordable multiplying jokers taken, Antes 1-5 (200M: s1-s3 only) | 42.7% | 43.1% |
 
-Training longer did not change how often it takes multiplying jokers. Full output: `tail_readout.txt`, `offers_s1-3.txt`,
+Training longer did not change how often it takes multiplying jokers. Full output: `tail_readout.txt`,
+`analysis/training_curves.txt`, `offers_s1-3.txt`,
 `offers_s7-9.txt`. Networks and panels: `archive/v3_low_rate_tail/`.

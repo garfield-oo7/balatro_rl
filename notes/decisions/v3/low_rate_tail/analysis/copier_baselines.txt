@@ -1,0 +1,9 @@
+v3_synergy_compact_s1 free slot+own>=1: 15/81 19% | idle at boss 15/92 16%
+v3_synergy_compact_s2 free slot+own>=1: 35/89 39% | idle at boss 27/136 20%
+v3_synergy_compact_s3 free slot+own>=1: 20/100 20% | idle at boss 31/104 30%
+v3_tail250_s1 free slot+own>=1: 30/83 36% | idle at boss 23/135 17%
+v3_tail250_s2 free slot+own>=1: 33/90 37% | idle at boss 19/114 17%
+v3_tail250_s3 free slot+own>=1: 17/97 18% | idle at boss 23/84 27%
+v3_tail250_s7 free slot+own>=1: 29/90 32% | idle at boss 31/122 25%
+v3_tail250_s8 free slot+own>=1: 25/84 30% | idle at boss 19/133 14%
+v3_tail250_s9 free slot+own>=1: 32/89 36% | idle at boss 33/135 24%

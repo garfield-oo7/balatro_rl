@@ -11,7 +11,7 @@ blank, because what they do depends on a neighbour. In the champion replay (3,00
 - Taken no more often when a multiplying joker is owned (9%) than when none is (13%).
 - 73 of 332 copiers held at boss blinds (22%) were copying nothing.
 
-These are observations. They do not show that buying more copiers would win more.
+Scripts and output: `../low_rate_tail/analysis/copier_*`. These are observations. They do not show that buying more copiers would win more.
 
 ## Change: facts only
 
@@ -51,5 +51,7 @@ games, so even 10 more points in those games is 1.4 points overall, and six copi
 
 ## Order
 
-After the half-starting-rate run, as agreed on 1 Jan. If that run changes the recipe, the comparison group must be remade.
+Open: the owner said "after this training ends over here". The test does not depend on the half-starting-rate run, because it
+forks the 200M copies and its comparison group is finished. The build is what it waits for, and that can be done while the
+half-rate run trains. If a later recipe replaces this one, the comparison group must be remade.
 If the facts work, the same idea fits other jokers that depend on the deck, such as Baron and the number of Kings.

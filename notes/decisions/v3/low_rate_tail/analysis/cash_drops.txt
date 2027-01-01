@@ -1,0 +1,12 @@
+Counter({'in>=25': 29239, 'dip': 5421, 'aligned games': 3000}) 18.5% Counter({'hit': 2866, 'dipped': 1996, 'no': 134})
+depth Counter({'20-24': 2953, '10-19': 2220, '<10': 248})
+money spent in dips [('reroll', '44%'), ('joker', '22%'), ('pack celestial', '13%'), ('voucher', '8%'), ('planet/tarot used on the spot', '6%'), ('pack buffoon', '3%'), ('pack arcana', '2%'), ('pack spectral', '1%'), ('pack standard', '0%'), ('BuyCard', '0%')]
+biggest item in the dip [('reroll', 2517), ('joker', 1211), ('pack celestial', 721), ('voucher', 535), ('pack buffoon', 216), ('planet/tarot used on the spot', 107), ('pack arcana', 77), ('pack spectral', 37)]
+step that crossed $25 [('reroll', 1935), ('joker', 1424), ('pack celestial', 887), ('planet/tarot used on the spot', 417), ('voucher', 351), ('pack buffoon', 223), ('pack arcana', 146), ('pack spectral', 38)]
+interest lost in the next round [(0, 520), (1, 2538), (2, 1312), (3, 502), (4, 170), (5, 66)] mean $1.50 5108
+next shop back at >=25 82%
+interest earned per beaten blind [(-4, '0%'), (-3, '0%'), (-2, '0%'), (-1, '0%'), (0, '14%'), (1, '9%'), (2, '7%'), (3, '7%'), (4, '8%'), (5, '54%')]
+P(leave shop now | cash), A3+: 12:45% 13:44% 14:43% 15:47% 16:44% 17:41% 18:41% 19:42% 20:45% 21:42% 22:40% 23:37% 24:36% 25:44% 26:38% 27:34% 28:32% 29:30% 30:28% 31:26% 32:23% 33:24% 34:23% 35:22% 36:21% 37:22% 38:20% 39:19% 40:20% 41:20% 42:19% 43:18% 44:18% 45:19%
+n [1427, 1881, 2017, 2261]
+exits [(18, 498), (19, 536), (20, 642), (21, 673), (22, 671), (23, 666), (24, 684), (25, 889), (26, 828), (27, 738), (28, 720), (29, 701), (30, 641), (31, 624), (32, 592), (33, 588)]
+vouchers [('v_grabber', 919), ('v_overstock_norm', 896), ('v_wasteful', 398), ('v_telescope', 215), ('v_nacho_tong', 90), ('v_overstock_plus', 87), ('v_recyclomancy', 9), ('v_hone', 2), ('v_blank', 1), ('v_directors_cut', 1)]

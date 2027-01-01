@@ -1,0 +1,42 @@
+('blueprint', 'free', 'edition') 13/14 93%
+('blueprint', 'free', 'plain') 8/14 57%
+('blueprint', 'pack', 'plain', 'alt jokers 1') 8/14 57%
+('blueprint', 'pack', 'plain', 'alt jokers 3') 4/29 14%
+('blueprint', 'paid', 'edition') 3/7 43%
+('blueprint', 'paid', 'plain') 3/302 1%
+('blueprint', 'rich+slot', 's1') 0/14 0%
+('blueprint', 'rich+slot', 's2') 1/9 11%
+('blueprint', 'rich+slot', 's3') 1/13 8%
+('blueprint', 's1') 8/129 6%
+('blueprint', 's2') 15/123 12%
+('blueprint', 's3') 16/128 12%
+('brainstorm', 'free', 'edition') 12/12 100%
+('brainstorm', 'free', 'plain') 1/15 7%
+('brainstorm', 'pack', 'edition', 'alt jokers 3') 1/1 100%
+('brainstorm', 'pack', 'plain', 'alt jokers 1') 16/21 76%
+('brainstorm', 'pack', 'plain', 'alt jokers 3') 7/34 21%
+('brainstorm', 'paid', 'edition') 5/5 100%
+('brainstorm', 'paid', 'plain') 29/269 11%
+('brainstorm', 'rich+slot', 's1') 2/12 17%
+('brainstorm', 'rich+slot', 's2') 6/15 40%
+('brainstorm', 'rich+slot', 's3') 1/14 7%
+('brainstorm', 's1') 18/116 16%
+('brainstorm', 's2') 38/121 31%
+('brainstorm', 's3') 15/120 12%
+Counter({('brainstorm', 'BuyCard', 'shop'): 47, ('brainstorm', 'SellJoker', 'shop'): 37, ('blueprint', 'BuyCard', 'shop'): 27, ('brainstorm', 'PickPackCard', 'pack_opening'): 24, ('blueprint', 'SellJoker', 'shop'): 23, ('blueprint', 'PickPackCard', 'pack_opening'): 12})
+Counter({('brainstorm', 'copies other'): 189, ('blueprint', 'copies other'): 40, ('brainstorm', 'no target (wrong place)'): 33, ('blueprint', 'no target (wrong place)'): 25, ('blueprint', 'copies multiplying'): 25, ('blueprint', 'target cannot be copied'): 11, ('brainstorm', 'copies multiplying'): 4, ('brainstorm', 'target cannot be copied'): 4})
+('blueprint', 'none to copy', 'copies other') 28
+('blueprint', 'none to copy', 'no target (wrong place)') 18
+('blueprint', 'none to copy', 'target cannot be copied') 5
+('blueprint', 'owns a multiplying joker', 'copies multiplying') 25
+('blueprint', 'owns a multiplying joker', 'copies other') 12
+('blueprint', 'owns a multiplying joker', 'no target (wrong place)') 7
+('blueprint', 'owns a multiplying joker', 'target cannot be copied') 6
+('brainstorm', 'none to copy', 'copies other') 75
+('brainstorm', 'none to copy', 'no target (wrong place)') 22
+('brainstorm', 'none to copy', 'target cannot be copied') 3
+('brainstorm', 'owns a multiplying joker', 'copies multiplying') 4
+('brainstorm', 'owns a multiplying joker', 'copies other') 114
+('brainstorm', 'owns a multiplying joker', 'no target (wrong place)') 11
+('brainstorm', 'owns a multiplying joker', 'target cannot be copied') 1
+[(('brainstorm', 'j_green_joker'), 20), (('brainstorm', 'j_raised_fist'), 17), (('brainstorm', 'j_abstract'), 15), (('brainstorm', 'j_misprint'), 14), (('brainstorm', 'j_supernova'), 13), (('blueprint', 'j_throwback'), 12), (('brainstorm', 'j_wrathful_joker'), 12), (('brainstorm', 'j_swashbuckler'), 12), (('brainstorm', 'j_jolly'), 9), (('brainstorm', 'j_trousers'), 8), (('brainstorm', 'j_bootstraps'), 8), (('blueprint', 'j_rocket'), 8), (('blueprint', 'j_superposition'), 7), (('brainstorm', 'j_odd_todd'), 5)]
