@@ -25,6 +25,8 @@
 #include <vector>
 #include <dispatch/dispatch.h>
 
+#include "v3_copier.h"
+
 // ---------------------------------------------------------------------------
 // Constants & Parameter Layout (35 contiguous 16-byte-aligned slices in flat buffer)
 // Note: mlp_extractor.policy_net.1.weight (128, 12439) is stored as two slices:
@@ -91,6 +93,10 @@ enum ParamSlice : int {
     P_HMOVE_PHASE_B,      // (4,)
     // Group 6: Optional compact actor held-joker embedding (zero-sized when compact_actor == 0)
     P_PI_KEY_EMB,         // (n_keys+1, 8)
+    // Group 7: Optional copier facts (zero-sized when off). Each is added to its head's first layer.
+    P_VF_COPY_W,          // (64, 25)  always active, like P_VF_SHOP_ROW_W
+    P_COPY_SHOP_W,        // (64, 25)  active iff there are shop rows
+    P_COPY_MOVE_W,        // (64, 25)  active iff there are move rows
     P_NUM_SLICES
 };
 
@@ -1767,6 +1773,30 @@ kernel void move_row_gather_emb(
         int k = tk_all[s];
         out_x[(size_t)r * 83 + c] = emb_w[(size_t)k * 8 + (c - 75)];
     }
+}
+
+// 22b2. Copier facts (--copier-facts): x (n, 25) = [feat (17), sum of emb_w over the row's keys (8)]. Key 0 = none.
+kernel void copier_gather(
+    device const float* feat_all [[buffer(0)]], // (R_tot, 17)
+    device const int*   keys_all [[buffer(1)]], // (R_tot, 16)
+    device const int*   row_src  [[buffer(2)]], // (n,)
+    device const float* emb_w    [[buffer(3)]], // (V, 8)
+    device float*       out_x    [[buffer(4)]], // (n, 25)
+    uint2 gid [[thread_position_in_grid]])
+{
+    int c = (int)gid.x;
+    size_t r = (size_t)gid.y;
+    size_t s = (size_t)row_src[r];
+    float v = 0.0f;
+    if (c < 17) {
+        v = feat_all[s * 17 + c];
+    } else {
+        for (int j = 0; j < 16; j++) {
+            int k = keys_all[s * 16 + j];
+            if (k > 0) v += emb_w[(size_t)k * 8 + (c - 17)];
+        }
+    }
+    out_x[r * 25 + c] = v;
 }
 
 // 22c. Compute g_mv_emb (2*n_m, 8): [2*r] = g_h[r] @ move_row_w[:, 67:75], [2*r+1] = g_h[r] @ move_row_w[:, 75:83]
@@ -6121,6 +6151,14 @@ struct MetalTrainerEngine {
 
     // Move head dynamic scratch (sized by cap_nm and cap_B when has_move_head == 1)
     id<MTLBuffer> b_mv_ctx_out = nil, b_g_mv_ctx_out = nil;
+    // Copier facts: staged per shop or move row, gathered per minibatch
+    id<MTLComputePipelineState> p_copier_gather = nil;
+    id<MTLBuffer> b_cp_sh_feat = nil, b_cp_sh_keys = nil, b_cp_mv_feat = nil, b_cp_mv_keys = nil;
+    id<MTLBuffer> b_cp_vf_x = nil, b_cp_sh_x = nil, b_cp_mv_x = nil;
+    std::vector<uint8_t> copier_compat;
+    copier::Table copier_table{};
+    bool copier_on() const { return !copier_compat.empty(); }
+
     id<MTLBuffer> b_mv_x = nil, b_mv_a1 = nil, b_mv_a2 = nil, b_z_move = nil;
     id<MTLBuffer> b_g_z_move = nil, b_g_mv_h2 = nil, b_g_mv_a1 = nil, b_g_mv_h1 = nil, b_g_mv_emb = nil;
 
@@ -6171,9 +6209,23 @@ struct MetalTrainerEngine {
         [mm encodeToCommandBuffer:cb leftMatrix:mA rightMatrix:mB resultMatrix:mC];
     }
 
+    void encode_copier_gather(id<MTLCommandBuffer> cb, id<MTLBuffer> feat, id<MTLBuffer> keys, id<MTLBuffer> row_src,
+                              int emb_slice, id<MTLBuffer> out, int n) {
+        id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
+        [enc setComputePipelineState:p_copier_gather];
+        [enc setBuffer:feat offset:0 atIndex:0];
+        [enc setBuffer:keys offset:0 atIndex:1];
+        [enc setBuffer:row_src offset:0 atIndex:2];
+        [enc setBuffer:b_param offset:(size_t)param_off[emb_slice]*4 atIndex:3];
+        [enc setBuffer:out offset:0 atIndex:4];
+        [enc dispatchThreads:MTLSizeMake(copier::IN, n, 1) threadsPerThreadgroup:MTLSizeMake(copier::IN, 8, 1)];
+        [enc endEncoding];
+    }
+
     bool init(int d_pi_, int d_pi_act_, int d_vf_flat_, int d_vf_, int n_keys_,
               int hc_col_off_, int has_move_head_, int has_tarot_steps_, int has_hmove_head_, int has_move_phase_bias_, int compact_actor_, int trunk_w_, int head_w_, float pi_eps_, float vf_eps_,
-              const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9) {
+              const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9,
+              const uint8_t* copier_compat_, int copier_blueprint_, int copier_brainstorm_) {
         if ((trunk_w_ != 128 && trunk_w_ != 256) || (head_w_ != 64 && head_w_ != 128)) {
             fprintf(stderr, "[v3_metal_train] Unsupported (trunk_w=%d, head_w=%d)\n", trunk_w_, head_w_);
             return false;
@@ -6186,6 +6238,11 @@ struct MetalTrainerEngine {
         d_pi = d_pi_; d_pi_act = d_pi_act_; d_pi_zero = d_pi - d_pi_act;
         d_vf_flat = d_vf_flat_; d_vf = d_vf_; n_keys = n_keys_;
         trunk_w = trunk_w_; head_w = head_w_;
+        if (copier_compat_ != nullptr) {
+            if (!has_move_head_) return false;
+            copier_compat.assign(copier_compat_, copier_compat_ + n_keys_ + 1);
+            copier_table = {copier_compat.data(), n_keys_, copier_blueprint_, copier_brainstorm_};
+        }
         slot_in = 72 + trunk_w;
         shop_ctx_in = trunk_w + 423;
         vf_tail = 2 * head_w + vf_jk_dim;
@@ -6283,6 +6340,7 @@ struct MetalTrainerEngine {
         p_row_w_emb    = make_pso(@"row_w_emb_bwd_fast");
         p_mv_gather    = make_pso(@"move_row_gather_emb");
         p_mv_row_w_emb = make_pso(@"move_row_w_emb_bwd");
+        if (copier_on()) p_copier_gather = make_pso(@"copier_gather");
         p_hmv_gather   = make_pso(@"hmove_row_gather");
         p_scatter_f32  = make_pso(@"scatter_f32_idx");
         p_gather_f32   = make_pso(@"gather_f32_idx");
@@ -6311,12 +6369,13 @@ struct MetalTrainerEngine {
         p_adam         = make_pso(@"flat_adam_step");
         if (!pipelines_ok) return false;
 
-        // Lay out 51 parameter slices (16-byte = 4-float aligned; optional slices zero-sized when off)
+        // Lay out the parameter slices (16-byte = 4-float aligned; optional slices zero-sized when off)
         int V = n_keys + 1;
         uint32_t mv_on = has_move_head ? 1u : 0u;
         uint32_t hmv_on = has_hmove_head ? 1u : 0u;
         uint32_t mpb_on = has_move_phase_bias ? 1u : 0u;
         uint32_t ca_on = compact_actor ? 1u : 0u;
+        uint32_t cf_on = copier_on() ? 1u : 0u;
         uint32_t tw = (uint32_t)trunk_w;
         uint32_t hw = (uint32_t)head_w;
         uint32_t cnts[P_NUM_SLICES] = {
@@ -6336,7 +6395,8 @@ struct MetalTrainerEngine {
             hmv_on * (hw * (uint32_t)HMOVE_IN_W), hmv_on * hw, hmv_on * (hw * tw),
             hmv_on * (hw * hw), hmv_on * hw, hmv_on * hw, hmv_on * 1u,
             mv_on * mpb_on * 4u, hmv_on * mpb_on * 4u,
-            ca_on * (uint32_t)(V * 8)
+            ca_on * (uint32_t)(V * 8),
+            cf_on * hw * (uint32_t)copier::IN, cf_on * hw * (uint32_t)copier::IN, cf_on * hw * (uint32_t)copier::IN
         };
         uint32_t off = 0;
         std::vector<uint32_t> tg_map;
@@ -6436,6 +6496,10 @@ struct MetalTrainerEngine {
             cap_p_tot = need_p + (need_p >> 2);
             b_sh_rows_nokey = alloc_shared((size_t)cap_p_tot * 107 * 4);
             b_sh_key_all    = alloc_shared((size_t)cap_p_tot * 4);
+            if (copier_on()) {
+                b_cp_sh_feat = alloc_shared((size_t)cap_p_tot * copier::FEAT * 4);
+                b_cp_sh_keys = alloc_shared((size_t)cap_p_tot * copier::JOKERS * 4);
+            }
         }
         if (has_move_head) {
             int need_m = std::max(m_tot, 1024);
@@ -6444,6 +6508,10 @@ struct MetalTrainerEngine {
                 b_mv_feat_all = alloc_shared((size_t)cap_m_tot * MOVE_BASE_W * 4);
                 b_mv_fk_all   = alloc_shared((size_t)cap_m_tot * 4);
                 b_mv_tk_all   = alloc_shared((size_t)cap_m_tot * 4);
+                if (copier_on()) {
+                    b_cp_mv_feat = alloc_shared((size_t)cap_m_tot * copier::FEAT * 4);
+                    b_cp_mv_keys = alloc_shared((size_t)cap_m_tot * copier::JOKERS * 4);
+                }
             }
         }
         if (has_hmove_head) {
@@ -6549,6 +6617,10 @@ struct MetalTrainerEngine {
             b_g_sh_a1     = alloc_shared((size_t)cap_ns * head_w * 4);
             b_g_sh_h1     = alloc_shared((size_t)cap_ns * head_w * 4);
             b_g_sh_emb    = alloc_shared((size_t)cap_ns * 8 * 4);
+            if (copier_on()) {
+                b_cp_vf_x = alloc_shared((size_t)cap_ns * copier::IN * 4);
+                b_cp_sh_x = alloc_shared((size_t)cap_ns * copier::IN * 4);
+            }
         }
         int need_nm = has_move_head ? std::max(n_m, 1024) : 0;
         if (has_move_head && need_nm > cap_nm) {
@@ -6562,6 +6634,7 @@ struct MetalTrainerEngine {
             b_g_mv_a1  = alloc_shared((size_t)cap_nm * head_w * 4);
             b_g_mv_h1  = alloc_shared((size_t)cap_nm * head_w * 4);
             b_g_mv_emb = alloc_shared((size_t)cap_nm * 2 * 8 * 4);
+            if (copier_on()) b_cp_mv_x = alloc_shared((size_t)cap_nm * copier::IN * 4);
         }
         int need_nhm = has_hmove_head ? std::max(n_hm, 1024) : 0;
         if (has_hmove_head && need_nhm > cap_nhm) {
@@ -7273,6 +7346,7 @@ struct MetalTrainerEngine {
         int cn = obs.shop_cards_n;  // 32
 
         const int* starts = offsets;
+        const int n_jokers_col = key_offs[1] + 1;    // entity_counts[1]
         dispatch_apply(n_chunks, stage_queue, ^(size_t ch) {
             int idx = starts[ch];
             for (int bi = total * ch / n_chunks; bi < total * (ch + 1) / n_chunks; ++bi)
@@ -7301,6 +7375,15 @@ struct MetalTrainerEngine {
                 }
                 int k_id = (int)lrintf(full_row[key_col]);
                 rk_dst[idx] = std::max(0, std::min(n_keys, k_id));
+                if (copier_on()) {
+                    const float* mj = obs.move_jokers + fi * MOVE_JOKERS_N * 15;
+                    copier::Board board;
+                    if (rk_dst[idx] == copier_table.blueprint || rk_dst[idx] == copier_table.brainstorm)
+                        board = copier::read_board(mj, vf_dst[(size_t)hit.bi * d_vf_flat + n_jokers_col], copier_table);
+                    copier::shop_facts(mj, board, base_row, rk_dst[idx], copier_table,
+                                       (float*)b_cp_sh_feat.contents + (size_t)idx * copier::FEAT,
+                                       (int32_t*)b_cp_sh_keys.contents + (size_t)idx * copier::JOKERS);
+                }
                 float* out = rn_dst + (size_t)idx * 107;
                 memcpy(out, full_row, (size_t)key_col * 4);
                 memcpy(out + key_col, full_row + key_col + 1, (size_t)(108 - key_col - 1) * 4);
@@ -7345,6 +7428,13 @@ struct MetalTrainerEngine {
                 dst[66] = (mh.kind == 3 && fr_ok && to_ok) ? ((float)(mh.to - mh.fr) / (float)MOVE_JOKERS_N) : 0.0f;
                 mfk_dst[idx] = fk;
                 mtk_dst[idx] = tk;
+                if (copier_on()) {
+                    copier::Board board = copier::read_board(
+                        mj, vf_dst[(size_t)mh.bi * d_vf_flat + n_jokers_col], copier_table);
+                    copier::move_facts(mj, board, mh.kind, mh.fr, mh.to, copier_table,
+                                       (float*)b_cp_mv_feat.contents + (size_t)idx * copier::FEAT,
+                                       (int32_t*)b_cp_mv_keys.contents + (size_t)idx * copier::JOKERS);
+                }
             }
         }
 
@@ -7464,6 +7554,8 @@ struct MetalTrainerEngine {
                     else if (p >= P_SHOP_ROW_W && p <= P_SHOP_OFFER_B) act = shop_params_active;
                     else if (p >= P_MOVE_ROW_W && p <= P_MOVE_OUT_B) act = has_move_rows;
                     else if (p >= P_HMOVE_ROW_W && p <= P_HMOVE_OUT_B) act = has_hmove_rows;
+                    else if (p == P_COPY_SHOP_W) act = has_shop_rows;
+                    else if (p == P_COPY_MOVE_W) act = has_move_rows;
                     else if (p == P_MOVE_PHASE_B) act = (has_move_phase_bias && mp.n_jm_ent > 0);
                     else if (p == P_HMOVE_PHASE_B) act = (has_move_phase_bias && mp.n_hm_ent > 0);
                     if (param_cnt[p] == 0) act = false;
@@ -7838,6 +7930,10 @@ struct MetalTrainerEngine {
                             encode_gemm(cb, false, true, n_sh_dec, head_w, shop_ctx_in, b_sh_ctx_in, 0, b_param, (size_t)param_off[P_SHOP_CTX_W]*4, b_sh_ctx_out, 0);
                             encode_gemm(cb, false, true, n_s, head_w, 115, b_sh_x, 0, b_param, (size_t)param_off[P_SHOP_ROW_W]*4, b_sh_a1, 0);
                         }
+                        if (copier_on()) {
+                            encode_copier_gather(cb, b_cp_sh_feat, b_cp_sh_keys, mp.sh_row_src, P_KEY_EMB, b_cp_sh_x, n_s);
+                            encode_gemm(cb, false, true, n_s, head_w, copier::IN, b_cp_sh_x, 0, b_param, (size_t)param_off[P_COPY_SHOP_W]*4, b_sh_a1, 0, true);
+                        }
                         {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
                             [enc setComputePipelineState:(use_na ? (na_fwd_f16 ? p_na_sh_row_tanh_f16 : p_na_sh_row_tanh_b16) : p_sh_row_tanh)];
@@ -7885,6 +7981,10 @@ struct MetalTrainerEngine {
                         }
                         encode_gemm(cb, false, true, B, head_w, trunk_w, b_latent_pi, 0, b_param, (size_t)param_off[P_MOVE_CTX_W]*4, b_mv_ctx_out, 0);
                         encode_gemm(cb, false, true, n_m, head_w, MOVE_IN_W, b_mv_x, 0, b_param, (size_t)param_off[P_MOVE_ROW_W]*4, b_mv_a1, 0);
+                        if (copier_on()) {
+                            encode_copier_gather(cb, b_cp_mv_feat, b_cp_mv_keys, mp.mv_row_src, P_KEY_EMB, b_cp_mv_x, n_m);
+                            encode_gemm(cb, false, true, n_m, head_w, copier::IN, b_cp_mv_x, 0, b_param, (size_t)param_off[P_COPY_MOVE_W]*4, b_mv_a1, 0, true);
+                        }
                         {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
                             [enc setComputePipelineState:p_sh_row_tanh];
@@ -8005,6 +8105,10 @@ struct MetalTrainerEngine {
                             encode_na_gemm(cb, na_fwd_kind, false, true, n_s, head_w, 115, b_na_vf_sh_x, b_na_vf_sh_row_w, b_vf_sh_z, 0);
                         } else {
                             encode_gemm(cb, false, true, n_s, head_w, 115, b_vf_sh_x, 0, b_param, (size_t)param_off[P_VF_SHOP_ROW_W]*4, b_vf_sh_z, 0);
+                        }
+                        if (copier_on()) {
+                            encode_copier_gather(cb, b_cp_sh_feat, b_cp_sh_keys, mp.sh_row_src, P_VF_KEY_EMB, b_cp_vf_x, n_s);
+                            encode_gemm(cb, false, true, n_s, head_w, copier::IN, b_cp_vf_x, 0, b_param, (size_t)param_off[P_VF_COPY_W]*4, b_vf_sh_z, 0, true);
                         }
                         {
                             id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
@@ -8496,6 +8600,8 @@ struct MetalTrainerEngine {
                         }
                         // Keep skinny 10d_dw on MPS FP32 Split-K!
                         encode_gemm(cb, true, false, head_w, 115, n_s, b_g_sh_h1, 0, b_sh_x, 0, b_grad, (size_t)param_off[P_SHOP_ROW_W]*4);
+                        if (copier_on())
+                            encode_gemm(cb, true, false, head_w, copier::IN, n_s, b_g_sh_h1, 0, b_cp_sh_x, 0, b_grad, (size_t)param_off[P_COPY_SHOP_W]*4);
                         if (use_na) {
                             encode_na_gemm(cb, na_bwd_kind, false, false, n_sh_dec, shop_ctx_in, head_w, b_na_g_sh_ctx_out, b_na_sh_ctx_w, b_g_sh_ctx_in, 0);
                             encode_na_gemm(cb, na_bwd_kind, true, false, head_w, shop_ctx_in, n_sh_dec, b_na_g_sh_ctx_out, b_na_sh_ctx_in, b_grad, (size_t)param_off[P_SHOP_CTX_W]*4);
@@ -8614,6 +8720,8 @@ struct MetalTrainerEngine {
                             [enc endEncoding];
                         }
                         encode_gemm(cb, true, false, head_w, MOVE_IN_W, n_m, b_g_mv_h1, 0, b_mv_x, 0, b_grad, (size_t)param_off[P_MOVE_ROW_W]*4);
+                        if (copier_on())
+                            encode_gemm(cb, true, false, head_w, copier::IN, n_m, b_g_mv_h1, 0, b_cp_mv_x, 0, b_grad, (size_t)param_off[P_COPY_MOVE_W]*4);
                         encode_gemm(cb, false, false, B, trunk_w, head_w, b_g_mv_ctx_out, 0, b_param, (size_t)param_off[P_MOVE_CTX_W]*4, b_g_latent_pi, 0, true);
                         encode_gemm(cb, true, false, head_w, trunk_w, B, b_g_mv_ctx_out, 0, b_latent_pi, 0, b_grad, (size_t)param_off[P_MOVE_CTX_W]*4);
                     }
@@ -8901,6 +9009,8 @@ struct MetalTrainerEngine {
                     }
                     if (has_shop_rows) {
                         encode_gemm(cb, true, false, head_w, 115, n_s, b_g_vf_sh_z, 0, b_vf_sh_x, 0, b_grad, (size_t)param_off[P_VF_SHOP_ROW_W]*4);
+                        if (copier_on())
+                            encode_gemm(cb, true, false, head_w, copier::IN, n_s, b_g_vf_sh_z, 0, b_cp_vf_x, 0, b_grad, (size_t)param_off[P_VF_COPY_W]*4);
                     }
                     {
                         id<MTLComputeCommandEncoder> enc = [cb computeCommandEncoder];
@@ -9027,12 +9137,14 @@ extern "C" {
 void* metal_trainer_create(
     int d_pi, int d_pi_act, int d_vf_flat, int d_vf, int n_keys,
     int hc_col_off, int has_move_head, int has_tarot_steps, int has_hmove_head, int has_move_phase_bias, int compact_actor, int trunk_w, int head_w, float pi_eps, float vf_eps,
-    const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9)
+    const uint8_t* card_idx_9x218x5, const uint8_t* card_cnt_9x218, const int32_t* h_ncombos_9,
+    const uint8_t* copier_compat, int copier_blueprint, int copier_brainstorm)  // copier_compat == nullptr: facts off
 {
     @autoreleasepool {
         auto* eng = new MetalTrainerEngine();
         if (!eng->init(d_pi, d_pi_act, d_vf_flat, d_vf, n_keys, hc_col_off, has_move_head, has_tarot_steps, has_hmove_head, has_move_phase_bias, compact_actor, trunk_w, head_w, pi_eps, vf_eps,
-                       card_idx_9x218x5, card_cnt_9x218, h_ncombos_9)) {
+                       card_idx_9x218x5, card_cnt_9x218, h_ncombos_9,
+                       copier_compat, copier_blueprint, copier_brainstorm)) {
             delete eng;
             return nullptr;
         }

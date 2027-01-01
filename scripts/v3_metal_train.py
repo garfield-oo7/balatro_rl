@@ -31,6 +31,7 @@ import torch.nn as nn
 
 import shop_view
 import slot_head
+import v3_copier
 import v3_policy
 
 _MM_PATH = Path(__file__).resolve().with_name("v3_metal_train.mm")
@@ -88,7 +89,10 @@ P_HMOVE_OUT_B = 48
 P_MOVE_PHASE_B = 49
 P_HMOVE_PHASE_B = 50
 P_PI_KEY_EMB = 51
-P_NUM_SLICES = 52
+P_VF_COPY_W = 52
+P_COPY_SHOP_W = 53
+P_COPY_MOVE_W = 54
+P_NUM_SLICES = 55
 
 # Canonical parameter names corresponding to each slice (P_PI_LIN1_W_ACT & P_PI_LIN1_W_ZERO share policy_net.1.weight)
 _SLICE_PARAM_NAMES: tuple[str, ...] = (
@@ -144,6 +148,7 @@ _SLICE_PARAM_NAMES: tuple[str, ...] = (
     "move_phase_bias",
     "hmove_phase_bias",
     "features_extractor.pi_key_emb.weight",
+    *v3_copier.PARAMS,
 )
 
 
@@ -222,7 +227,7 @@ def _load_metal_train_lib():
     clang = shutil.which("clang++")
     if clang is None:
         return None
-    src_bytes = _MM_PATH.read_bytes()
+    src_bytes = _MM_PATH.read_bytes() + v3_copier.HEADER.read_bytes()
     tag = hashlib.sha256(src_bytes).hexdigest()[:12]
     cdir = _cache_dir()
     cdir.mkdir(parents=True, exist_ok=True)
@@ -256,6 +261,7 @@ def _load_metal_train_lib():
             ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
             ctypes.c_float, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
         ]
         lib.metal_trainer_create.restype = ctypes.c_void_p
         lib.metal_trainer_destroy.argtypes = [ctypes.c_void_p]
@@ -606,6 +612,10 @@ def can_use_metal_train(policy: Any, buf: Any = None, *, check_env: bool = True)
             and pi_emb.num_embeddings == policy.n_keys + 1
         ):
             return False
+    if getattr(policy, "copier_facts", False):
+        for m in (policy.vf_features_extractor.vf_copy, policy.copy_shop, policy.copy_move):
+            if not (isinstance(m, nn.Linear) and m.in_features == v3_copier.IN and m.out_features == hw and m.bias is None):
+                return False
     expected_d_vf = (919 + (16 if joker_moves else 0) + (8 if tarot_steps else 0) + (16 if hand_moves else 0)) + 2 * hw + (64 if compact else 8)
     if vnet[0].normalized_shape != (expected_d_vf,):
         return False
@@ -693,6 +703,7 @@ class V3MetalTrainer:
         self._named_params = dict(cpu_policy.named_parameters())
 
         cidx, ccnt, h_nc = _paired_combo_tables()
+        compat, blueprint, brainstorm = v3_copier.table()
         pi_eps = float(cpu_policy.mlp_extractor.policy_net[0].eps)
         vf_eps = float(cpu_policy.mlp_extractor.value_net[0].eps)
         self._handle = lib.metal_trainer_create(
@@ -701,6 +712,7 @@ class V3MetalTrainer:
             1 if self.has_move_phase_bias else 0, 1 if self.has_compact_actor else 0,
             self.trunk_w, self.head_w, pi_eps, vf_eps,
             cidx.ctypes.data, ccnt.ctypes.data, h_nc.ctypes.data,
+            compat.ctypes.data if getattr(cpu_policy, "copier_facts", False) else None, blueprint, brainstorm,
         )
         if not self._handle:
             raise RuntimeError("Failed to initialize MetalTrainerEngine")
