@@ -84,9 +84,11 @@ before, so a fork's first decision equals its parent's to the last bit. Widening
 |---|---|
 | `scripts/v3_copier.py`, `scripts/v3_copier.h` | the facts, in PyTorch and in C++ (one header for the three C++ users) |
 | `scripts/v3_policy.py` | the three tables behind `copier_facts=True` |
-| `scripts/v3_amx.cpp/.py` (play in training), `scripts/v3_eval_amx.cpp/.py` (scoring) | add the table's output to the first layer |
+| `scripts/v3_amx.cpp/.py` (play in training) | add the table's output to the first layer |
+| `scripts/v3_eval_amx.py` (scoring) | the same, in its PyTorch path; a shop decision with a copier row skips the fast C++ shop head, so that file did not change |
 | `scripts/v3_metal_train.mm/.py` (GPU trainer) | three parameter slices, one gather kernel, and the existing matrix multiply once forward and once backward per table |
-| `scripts/train_ppo_baseline.py` | `--copier-facts`; a fork may turn it on, with fresh optimiser state for the new tables only |
+| `scripts/train_ppo_baseline.py` | `--copier-facts` |
+| `scripts/v3_add_copier_facts.py` | rewrites a finished checkpoint with the three zero tables; the existing `--fork-from` then needs no change |
 
 **Checks.** (1) Copy rule: against the engine's `resolve_copy_target` on many joker orders. (2) PyTorch and C++ facts equal. (3) GPU trainer
 against PyTorch: loss, gradients and updated weights with non-zero tables. (4) A forked copy plays real games action for action like
