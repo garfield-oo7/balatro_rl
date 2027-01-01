@@ -4114,5 +4114,41 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate; the part on observations explains why an agent cannot use a fact that is missing from its inputs.</li></ul>
 </div>
 
+<div class="entry" id="v3-half-lr">
+  <div class="head"><span class="num">94</span><h2>Starting with a smaller learning rate did not help, and one of six new copies never learned to sell jokers.</h2></div>
+  <p class="note">1 Jan 2027. The learning rate is the size of each change training makes to the network. The plan and its verdict rule were fixed before training (commit d50b1fdc).</p>
+  <div class="files">notes/decisions/v3/half_lr/ (prereg.md, launch.sh run, readout.py, readout.md, selling_trace.py) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (8 new rows) &middot; code d50b1fdc</div>
+
+  <h3>What was done</h3>
+  <p>Six new copies trained from zero for 200M steps. They started at a learning rate of 1.5e-4, half the usual 3e-4, and fell to the same final 3e-5. Three used the champion's recipe. Three used the same recipe with a push towards selling jokers that fades out by 30M steps. They are compared with the six existing copies of those two recipes on the same 1,000 deals per copy.</p>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Mean of six copies</th><th>3e-4</th><th>1.5e-4</th><th>Difference (points)</th><th>95% interval</th><th>Bar</th></tr>
+  <tr><td>Win rate on V3_DEV</td><td>44.0%</td><td>38.1%</td><td><b>&minus;5.90</b></td><td>&minus;14.70 to +2.90</td><td>+4</td></tr>
+  <tr><td>Training win rate, last 10M steps</td><td>43.2%</td><td>36.8%</td><td><b>&minus;6.41</b></td><td>&minus;13.85 to +1.02</td><td>+3</td></tr></table>
+  <table><tr><th>New copy</th><th>V3_DEV</th><th>Jokers sold per game</th><th>Learned to sell at</th></tr>
+  <tr><td>s13</td><td>40.3%</td><td>4.15</td><td>7M steps</td></tr>
+  <tr><td><b>s14</b></td><td><b>20.4%</b></td><td><b>0.07</b></td><td><b>never</b></td></tr>
+  <tr><td>s15</td><td>42.9%</td><td>3.54</td><td>11M</td></tr>
+  <tr><td>s16, fading push</td><td>40.9%</td><td>4.53</td><td>13M</td></tr>
+  <tr><td>s17, fading push</td><td>41.0%</td><td>3.35</td><td>56M</td></tr>
+  <tr><td>s18, fading push</td><td>43.2%</td><td>4.06</td><td>8M</td></tr></table>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>Neither bar was met, so the verdict is a failure and the starting rate stays at 3e-4. The interval leaves out the 4-point gain the test was looking for.</li>
+  <li>It does not prove the lower rate is worse. Both intervals include zero, because s14 sits so far from the other copies.</li>
+  <li>s14 makes up over half of the gap. One of six earlier copies at the old rate failed the same way, so this test cannot say whether the lower rate caused it. Without s14 the other five average 41.7%, still below 44.0%.</li>
+  <li>Every copy almost stops selling in its first 5M steps and has to find it again. All six old copies did so by 14M steps; two of the six new ones did not. Smaller steps may make this slower. That is a guess from two copies.</li>
+  <li>The test cannot tell "smaller steps do not help" from "smaller steps need more training".</li></ul>
+
+  <h3>Next</h3>
+  <p>The owner chooses between three tests. None is approved yet.</p>
+  <ul><li><b>Copier facts:</b> show the network which joker a Blueprint or Brainstorm would copy. The code is built and checked.</li>
+  <li><b>Longer horizon:</b> make rewards far in the future count for more, so that choices in Antes 2 to 5 feel the win in Ante 8. This is the next item on the tuning list.</li>
+  <li><b>No scored menu:</b> train without the hand scores that code works out for the network, to see how much they matter. Promised on 16 December.</li></ul>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the PPO section explains the learning rate; the part on exploration explains how an agent can stop trying an action before it learns what the action is worth.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
