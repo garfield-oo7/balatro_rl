@@ -27,6 +27,7 @@ import v3_amx  # noqa: E402
 import v3_buffer  # noqa: E402
 import v3_copier as vc  # noqa: E402
 import v3_eval_amx  # noqa: E402
+import v3_metal_train  # noqa: E402
 import v3_policy  # noqa: E402
 
 N_KEYS = 299
@@ -326,3 +327,52 @@ def test_evaluator_equals_predict(decisions):
         want = int(model.predict(o, action_masks=m, deterministic=True)[0])
         assert exact.predict_one(o, m) == want == fast.predict_one(o, m)
     assert exact.fallback_count < T * E / 10 and fast.fallback_count < T * E / 10
+
+
+# ------------------------------------------------------------------------------------------------------ the GPU trainer
+@pytest.mark.skipif(not v3_metal_train.metal_train_available(check_env=False), reason="Metal trainer unavailable on this host")
+@pytest.mark.parametrize("silent", [True, False], ids=["tables_zero", "tables_random"])
+def test_metal_update_equals_pytorch(decisions, silent):
+    """One whole-batch PPO update on the decisions: every gradient and every updated weight equals PyTorch's."""
+    model = make_model(True)
+    if not silent:
+        spread(model.policy)
+    buf = model.rollout_buffer
+    buf.reset()
+    rng = np.random.default_rng(2)
+    actor = v3_amx.AMXRolloutActor(model.policy, fast_tanh=False, fast_silu=False)
+    for s in range(0, T * E, E):
+        obs, masks = batch(decisions, range(s, s + E))
+        a, v, lp = actor.forward_rollout(obs, masks)
+        buf.add(obs, a.numpy(), rng.normal(size=E).astype(np.float32), np.zeros(E, dtype=bool), v, lp, action_masks=masks)
+    buf.returns[:] = rng.normal(size=(T, E))
+    buf.advantages[:] = rng.normal(size=(T, E))
+
+    want, got = copy.deepcopy(model.policy), copy.deepcopy(model.policy)
+    want.set_training_mode(True)
+    np.random.seed(5)
+    b = next(iter(buf.get(T * E)))
+    vals, lp, ent = want.evaluate_actions(dict(b.observations), b.actions.long().flatten(), action_masks=b.action_masks)
+    adv = (b.advantages - b.advantages.mean()) / (b.advantages.std() + 1e-8)
+    ratio = th.exp(lp - b.old_log_prob)
+    loss = (-th.min(adv * ratio, adv * th.clamp(ratio, 0.8, 1.2)).mean() - 0.005 * ent.mean()
+            + 0.5 * th.nn.functional.mse_loss(b.returns, vals.flatten()))
+    want.optimizer.zero_grad()
+    loss.backward()
+    grads = {n: p.grad.clone() for n, p in want.named_parameters()}
+    th.nn.utils.clip_grad_norm_(want.parameters(), 0.5)
+    want.optimizer.step()
+
+    np.random.seed(5)
+    trainer = v3_metal_train.V3MetalTrainer(got, fast_tanh=False, fast_silu=False, metal_na=False)
+    trainer.set_lr(float(want.optimizer.param_groups[0]["lr"]))
+    trainer.train_epochs(buf, batch_size=T * E, n_epochs=1, clip_range=0.2, clip_range_vf=None, ent_coef=0.005, vf_coef=0.5,
+                         max_grad_norm=0.5, normalize_advantage=True, target_kl=None, jm_move_scale=1.0)
+    for sl, name in ((v3_metal_train.P_VF_COPY_W, vc.PARAMS[0]), (v3_metal_train.P_COPY_SHOP_W, vc.PARAMS[1]),
+                     (v3_metal_train.P_COPY_MOVE_W, vc.PARAMS[2])):
+        g = th.from_numpy(trainer._slice_view(trainer._grad_buf, sl).copy()).view_as(grads[name])  # noqa: SLF001
+        assert grads[name].abs().max() > 1e-4, name
+        assert (g - grads[name]).abs().max() < 1e-3 * grads[name].abs().max(), name
+    trainer.sync_weights_to_cpu()
+    worst = {n: float((p - q).abs().max()) for (n, p), (_, q) in zip(want.named_parameters(), got.named_parameters())}
+    assert max(worst.values()) < 5e-6, sorted(worst.items(), key=lambda kv: -kv[1])[:5]
