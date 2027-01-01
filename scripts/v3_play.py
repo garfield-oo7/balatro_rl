@@ -15,6 +15,9 @@ unchanged (proof: notes/decisions/v3/ao_cut/proof/):
   whose `thresholds` and `identity` match, stops on a torn line or on a line with the same thresholds and another
   identity, and skips lines with other thresholds. `THRESHOLDS` is the old shop controller's default, kept as a
   constant because every line and `results.json` carry it.
+- With `offer_log` in the source (`v3_eval.py --offer-log`), each line also holds `offers`: one row per shelf or opened
+  pack the shop showed (`HandEventWrapper._offer`). It only reads snapshots; the games are the same with it on or off
+  (tests/test_v3_play.py).
 - `chunk_jobs` / `merge_chunks`: contiguous deal ranges per copy (larger first) and their merge, sorted by deal.
 """
 from __future__ import annotations
@@ -32,6 +35,8 @@ THRESHOLDS = {"buy_bar": 0.01, "swap_margin": 0.3, "econ_discount": 0.5}
 SHOP_PHASES = ("shop", "pack_opening")
 SNAPSHOT_PHASES = (*SHOP_PHASES, "round_eval")
 CASH_OUT, REROLL, BUY, SELL_JOKER, USE_CONSUMABLE, OPEN, PICK = 4, 5, 8, 9, 11, 13, 14
+OFFER_AREA = {"shop": "shop_jokers", "pack_opening": "pack_cards"}
+TAKES = {BUY: "shop", 22: "shop", PICK: "pack_opening"}                    # 22 is BuyAndUse
 HAND_PHASE_TYPES = {SELL_JOKER: "SellJoker", USE_CONSUMABLE: "UseConsumable"}
 TARGET_LIST = {"BuyCard": "shop_cards", "RedeemVoucher": "shop_vouchers", "OpenBooster": "shop_boosters",
                "SellJoker": "jokers", "SellConsumable": "consumables", "UseConsumable": "consumables",
@@ -333,6 +338,8 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
                     jo = s["jo"]
                     got = {**s["rec"].streams(), "af_changes": [], "af_sales": [], "mech": [s["mech"].game_row(seed)],
                            "joker_order": [] if jo is None else list(jo.rows)}
+                    if env.offer_log:
+                        got["offers"] = list(env.offers)
                     ev = s["events"]
                     hand_ev = list(env.events)
                     finished[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
@@ -360,11 +367,15 @@ def _play_games_batched(make_slot_env, actor, seeds: list[int], ckpt_path: Path 
 
 class HandEventWrapper(gym.Wrapper):
     """Logs SellJoker and UseConsumable taken in `selecting_hand` into `self.events` (a list the caller resets per
-    game); every call passes through unchanged."""
+    game) and, with `offer_log`, what the shop showed into `self.offers` (reset per game here); every call passes
+    through unchanged."""
 
-    def __init__(self, env: gym.Env) -> None:
+    def __init__(self, env: gym.Env, offer_log: bool = False) -> None:
         super().__init__(env)
         self.events: list[dict] = []
+        self.offer_log = offer_log
+        self.offers: list[dict] = []
+        self._shown: dict[int, dict] = {}          # sort_id -> the logged card
         self.seed = None
         self._rw_cache = None
 
@@ -373,14 +384,45 @@ class HandEventWrapper(gym.Wrapper):
 
     def reset(self, **kw):
         self.seed = kw.get("seed")
+        self.offers, self._shown = [], {}
         return self.env.reset(**kw)
+
+    def _offer(self, rw, phase: str, action: int) -> None:
+        """Before the step: a row with the cards not shown before in this game (a new visit, a reroll, an opened pack, a
+        slot added by a voucher), so each card is logged once. A card becomes `affordable` when the game would let the
+        agent pay for it at any decision while it is on show (debt limit included; a pick from an open pack is free),
+        and `taken` when this action buys or picks it."""
+        import blind_recorder as br
+        import rust_shop_state as rs3
+        d = rs3.snapshot_of(rw.cache).d
+        cards = d["areas"][OFFER_AREA[phase]]
+        new = []
+        for c in cards:
+            cost = (c.get("costs") or {}).get("cost")
+            if c["sort_id"] not in self._shown:
+                key, kind = item_from_dict(c, rs3._centers())  # noqa: SLF001
+                self._shown[c["sort_id"]] = {"key": key, "set": kind, "cost": cost, "affordable": False, "taken": False,
+                                             "edition": br._edition(c.get("edition"))}  # noqa: SLF001
+                new.append(self._shown[c["sort_id"]])
+            if phase == "pack_opening" or rs3.can_afford(d["game"], cost):
+                self._shown[c["sort_id"]]["affordable"] = True
+        if new:
+            self.offers.append({"seed": self.seed, "ante": int(d["round_resets"]["ante"]), "phase": phase,
+                                "dollars": int(d["game"]["dollars"]), "jokers": len(d["areas"]["jokers"]),
+                                "joker_slots": int(d["game"]["joker_slots"]), "cards": new})
+        fa = rw.committed_action(action)
+        if fa is not None and TAKES.get(int(fa.action_type)) == phase and fa.entity_target is not None:
+            self._shown[cards[fa.entity_target]["sort_id"]]["taken"] = True
 
     def step(self, action):
         rw = self._rw_cache
         if rw is None:
             from native_eval import run_of
             rw = self._rw_cache = run_of(self.env)
-        if rw._phase() == "selecting_hand":  # noqa: SLF001
+        phase = rw._phase()  # noqa: SLF001
+        if self.offer_log and phase in OFFER_AREA:
+            self._offer(rw, phase, int(action))
+        if phase == "selecting_hand":
             is_tarot = bool(getattr(getattr(rw, "native", None), "tarot_steps", False))
             if is_tarot:
                 fa = rw.committed_action(int(action))
@@ -408,7 +450,7 @@ def hand_event(rw, t: int, e: int | None) -> dict:
             "dollars": int(d["game"]["dollars"]), "boss": bool((d.get("blind") or {}).get("boss", False))}
 
 
-def reader_stack(base_env: gym.Env, source: str, joker_order: bool = True) -> tuple:
+def reader_stack(base_env: gym.Env, source: str, joker_order: bool = True, offer_log: bool = False) -> tuple:
     """(env, BlindRecorder, MechanicsWrapper, JokerOrderRecorder or None) over a native face."""
     from blind_recorder import BlindRecorder
     from crash_capture import CrashCaptureWrapper
@@ -420,7 +462,7 @@ def reader_stack(base_env: gym.Env, source: str, joker_order: bool = True) -> tu
         inner = jo = joc.JokerOrderRecorder(inner)
     rec = BlindRecorder(inner)
     mech = MechanicsWrapper(rec)
-    return HandEventWrapper(mech), rec, mech, jo
+    return HandEventWrapper(mech, offer_log), rec, mech, jo
 
 
 # ------------------------------------------------------------------------------------------------------- per copy
@@ -539,7 +581,8 @@ def _load_model_cached(model_path: str, fast_amx: bool = False):
 
 def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
     """One copy over a deal range, in order, on one or more in-flight envs. `job` is (agent, n, offset); `source`
-    gives the model path, the env flags, the trained obs version, the joker-order setting and optional `batch_size`.
+    gives the model path, the env flags, the trained obs version, the joker-order setting and optional `batch_size` and
+    `offer_log` (part of the identity only when on, so older checkpoints still resume).
     With `ckpt`, each finished game is appended to <ckpt>/<agent>_V3<tag>.jsonl and a restart skips deals already there."""
     import v3_eval_amx as eval_amx
     agent, n, offset = job
@@ -549,7 +592,10 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
     joker_order = bool(source.get("joker_order", True))
     batch_size = max(1, int(source.get("batch_size", 1)))
     fast_amx = bool(source.get("fast_amx", False))
+    offer_log = bool(source.get("offer_log", False))
     ident = identity(model_path, flags, source["trained_obs_version"], joker_order)
+    if offer_log:
+        ident["offer_log"] = True
     path = None if not ckpt else Path(ckpt) / f"{agent}_{ARM}{tag}.jsonl"
     done: dict[int, dict] = {}
     if path is not None:
@@ -564,7 +610,7 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
 
     played: dict[int, dict] = {}
     if remaining:
-        make_slot = lambda: reader_stack(eval_amx.make_fast_env(**flags), f"v3_play {agent} {ARM}", joker_order)  # noqa: E731
+        make_slot = lambda: reader_stack(eval_amx.make_fast_env(**flags), f"v3_play {agent} {ARM}", joker_order, offer_log)  # noqa: E731
         if actor is not None and batch_size > 1 and len(remaining) > 1:
             played = _play_games_batched(make_slot, actor, remaining, path, ident, batch_size, fast_amx=fast_amx)
         else:
@@ -577,6 +623,8 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
                     row = play_game(env, model, seed, ev, actor=actor)
                     got = {**rec.streams(), "af_changes": [], "af_sales": [], "mech": [mech.game_row(seed)],
                            "joker_order": [] if jo is None else list(jo.rows)}
+                    if env.offer_log:
+                        got["offers"] = list(env.offers)
                     hand_ev = list(env.events)
                     played[seed] = {"row": row, "events": ev, "hand_events": hand_ev, **got}
                     if ckpt_f is not None:
@@ -591,16 +639,16 @@ def run_job(job: tuple, ckpt: str | None, tag: str, source: dict) -> dict:
                     ckpt_f.close()
 
     rows, events, hand_events = [], [], []
-    extra: dict[str, list] = {k: [] for k in GAME_STREAMS}
+    extra: dict[str, list] = {k: [] for k in ("offers", *GAME_STREAMS)}
     for seed in seeds:
         d = done[seed] if seed in done else played[seed]
         rows.append(d["row"])
         events += d["events"]
         hand_events += d.get("hand_events", [])
         for k in extra:
-            extra[k] += d[k]
+            extra[k] += d[k] if k != "offers" or offer_log else []
     return {"agent": agent, "arm": ARM, "model": model_path, "identity": ident, "rows": rows, "events": events,
-            "hand_events": hand_events, "offers": [], "offer_log": False, "ao_log": [], "lh_log": [], **extra,
+            "hand_events": hand_events, "offer_log": offer_log, "ao_log": [], "lh_log": [], **extra,
             "seconds": seconds + time.perf_counter() - t0}
 
 

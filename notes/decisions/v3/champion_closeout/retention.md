@@ -1,0 +1,22 @@
+# Retention: the champion and the annealed copies (1 Jan 2027)
+
+Copied, never moved. `archive_copy.py HOME --check` re-reads both sides; it last passed on 1 Jan 2027, 05:06 SGT.
+
+| Archive | Files | Size | Holds |
+|---|---:|---:|---|
+| `archive/v3_synergy_compact/` | 136 | 2,160.7 MiB | s1-s3 run folders (final, 50M to 200M checkpoints, manifest, `artifacts.jsonl`), every panel, training logs, the pre-launch screens' panels and logs |
+| `archive/v3_anneal_200m/` | 57 | 701.9 MiB | s7-s9 run folders, the six-copy V3_DEV panel, training logs |
+
+Final networks (sha256, first 12): s1 `909823578d03`, s2 `9b2c0d73c5cd`, s3 `12c99da491a9`, s7 `efb0e2c7e175`,
+s8 `edc2fde953cd`, s9 `f68f3d931778`. They equal the hashes pinned in the panels.
+
+**These are copies on the same disk.** They protect against a job-folder clean-up, not against losing the Mac.
+
+**Not archived yet:** the networks of `v3_synergy_prior`, `v3_synergy_compact_300m`, `v3_sell_floor_screen`,
+`v3_capacity_sell_anneal` and `v3_capacity_lr_screen` still live only under `jobs/`. Their results are in `data/`.
+
+**Nothing was deleted, and nothing is proposed for deletion here.** `jobs/v3_low_rate_tail` forks from the archive, not
+from the job folders.
+
+The older archives `v3_hand_moves_fork100m` and `v3_synergy_stack_v2` did not keep `artifacts.jsonl`. Keep whole run
+folders from now on, as `archive_copy.py` does.

@@ -526,9 +526,10 @@ def pin(out: Path, doc: dict) -> None:
     path.write_text(json.dumps(doc, indent=2, sort_keys=True))
 
 
-def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True, fast_amx: bool = False) -> dict:
+def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True, fast_amx: bool = False,
+            offer_log: bool = False) -> dict:
     """What DIR/v3_eval.json pins (module docstring): block, deals, arm, route, the engine block, the scoring code's
-    sha256s, the mechanics row's version, the joker-order check's setting, optional fast_amx mode, and per copy its
+    sha256s, the mechanics row's version, the joker-order check's setting, optional fast_amx mode and offer log, and per copy its
     model, manifest, flags and the training module sha256 of every manifest entry."""
     import joker_order_check as joc
     import native_eval as ne
@@ -540,11 +541,14 @@ def pin_doc(specs: list[dict], block: str, n: int, joker_order: bool = True, fas
                       for s in specs}}
     if fast_amx:
         doc["fast_amx"] = True
+    if offer_log:
+        doc["offer_log"] = True
     return doc
 
 
 def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_threads: int = 1, chunks: int = 1,
-         mp_context=None, joker_order: bool = True, batch_size: int = 1, fast_amx: bool = False) -> dict:
+         mp_context=None, joker_order: bool = True, batch_size: int = 1, fast_amx: bool = False,
+         offer_log: bool = False) -> dict:
     from machine import cap_torch_threads
     if block not in BLOCKS:
         raise SystemExit(f"block {block} not in {sorted(BLOCKS)}")
@@ -554,11 +558,11 @@ def play(specs: list[dict], block: str, n: int, out: Path, workers: int, worker_
         raise SystemExit(f"--batch-size {batch_size} must be >= 1")
     offset = BLOCKS[block]
     arm = one_arm(s["arm"] for s in specs)
-    pin(out, pin_doc(specs, block, n, joker_order, fast_amx=bool(fast_amx)))
+    pin(out, pin_doc(specs, block, n, joker_order, fast_amx=bool(fast_amx), offer_log=bool(offer_log)))
     jobs = [(s["name"], n, offset) for s in specs]
     src = {s["name"]: {**{k: s[k] for k in ("model", "flags", "trained_obs_version")},
                        "joker_order": bool(joker_order), "batch_size": int(batch_size),
-                       "fast_amx": bool(fast_amx)}
+                       "fast_amx": bool(fast_amx), "offer_log": bool(offer_log)}
            for s in specs}
     ckpt = str(out / "ckpt")
     tasks = [(j, ckpt, t, src[j[0]]) for j, t in v3_play.chunk_jobs(jobs, chunks)]
@@ -826,6 +830,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--fast-amx", action="store_true",
                    help="opt-in full C++ AMX policy trunk + shop head with 1e-3 margin guard")
     p.add_argument("--summary-only", type=Path, metavar="OUT", help="re-read a finished output and print its readout")
+    p.add_argument("--offer-log", action="store_true",
+                   help="also record what every shop shelf and pack showed and what was taken (reads only)")
     p.add_argument("--no-joker-order", action="store_true", help="turn the joker-order check off (for timing)")
     a = p.parse_args(argv)
     if a.summary_only:
@@ -836,7 +842,8 @@ def main(argv: list[str] | None = None) -> None:
     from machine import resolve_workers
     specs = copy_specs(a.models)
     data = play(specs, a.block, a.n, a.out, resolve_workers(a.workers), a.worker_threads, a.chunks,
-                joker_order=not a.no_joker_order, batch_size=a.batch_size, fast_amx=a.fast_amx)
+                joker_order=not a.no_joker_order, batch_size=a.batch_size, fast_amx=a.fast_amx,
+                offer_log=a.offer_log)
     s = summarize(data)
     (a.out / "summary.json").write_text(json.dumps(_round(s), indent=2))
     report(s, results_arm(data))

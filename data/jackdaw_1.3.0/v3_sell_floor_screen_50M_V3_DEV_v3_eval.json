@@ -1,0 +1,140 @@
+{
+  "arm": "V3",
+  "block": "V3_DEV",
+  "code": {
+    "joker_order_check.py": "6ccb82b557da03959e037eb9c1631a3a9406135c6928be1d42896d44ecbd762f",
+    "native_eval.py": "f3f59d98c4699a3dc2e05d2c10b9d5aa5bcfff332ef0779ca05d8b66cd0ae20f"
+  },
+  "copies": {
+    "s4_sellfloor": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_moves": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30,
+        "tarot_steps": true
+      },
+      "manifest_sha256": "0423844eb28be558500d5047a522b23e1bd97a612366c635544cf5a3b3c643cb",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_sell_floor_screen/run/runs/jackdaw_1.3.0/s4_sellfloor/final.zip",
+      "model_sha256": "7faeea35c1d3216359f514241f49be0247c765066957927a54d10613aab15710",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592"
+      ]
+    },
+    "s4_sellfloor_g995": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_moves": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30,
+        "tarot_steps": true
+      },
+      "manifest_sha256": "65c5201eab9a879a71acf3d30e16b8b7ab8f37703d9a3a38b77c0567052d1d61",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_sell_floor_screen/run/runs/jackdaw_1.3.0/s4_sellfloor_g995/final.zip",
+      "model_sha256": "ff29e0ace4b406180ae8f02c85c578870dfd42303c9ae53b2b28880e9d515830",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592"
+      ]
+    },
+    "s5_sellfloor_g995": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_moves": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30,
+        "tarot_steps": true
+      },
+      "manifest_sha256": "840996a13663b501587e0f740ef01a5ccf23bc2fef9e87c365c4cd73a0383669",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_sell_floor_screen/run/runs/jackdaw_1.3.0/s5_sellfloor_g995/final.zip",
+      "model_sha256": "8fd6dd9dbe2d548c4edf9032b499e91edceef4a7e598b31bf1d77e2c33a26627",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592"
+      ]
+    },
+    "v3_synergy_compact_300m_s4": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_moves": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30,
+        "tarot_steps": true
+      },
+      "manifest_sha256": "133b18e02317e5de81905b5315802a5151404dc9e643eeb137c351471912aa78",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact_300m/run/runs/jackdaw_1.3.0/v3_synergy_compact_300m_s4/ckpt/ppo_50007246_steps.zip",
+      "model_sha256": "9b5d08577a62b0db7ea9147bddc69e77869ebb112e386dd5bf9931398a61c88d",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592"
+      ]
+    },
+    "v3_synergy_compact_300m_s5": {
+      "flags": {
+        "actions": 2304,
+        "discard_menu": true,
+        "hand_moves": true,
+        "honest_menu": true,
+        "joker_moves": true,
+        "max_steps": 1000,
+        "obs_version": "v3",
+        "reward_mode": "v3",
+        "shop_actions": true,
+        "shop_visit_cap": 30,
+        "tarot_steps": true
+      },
+      "manifest_sha256": "e01eb1e4c613990c8d8261caa50ccb2e3db09abffced52623391481b0042b4f0",
+      "model": "/Users/garfield007/personal_projects/balatro_rl/jobs/v3_synergy_compact_300m/run/runs/jackdaw_1.3.0/v3_synergy_compact_300m_s5/ckpt/ppo_50001101_steps.zip",
+      "model_sha256": "6377fb40cbe96d2bee03c8304571a372da48ab4bccddb51a1d2fab5bc7b7579e",
+      "trained_obs_version": "v3",
+      "training_module_sha256s": [
+        "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592"
+      ]
+    }
+  },
+  "engine": {
+    "jackdaw_source_commit": "8eb474efd23f21eb12bc4f68648512a808fdfdcd",
+    "module_sha256": "e1001479297e28a14b0738d09daafc873ae4138e670d75cf0c21e004b5a91592",
+    "module_version": "0.1.0",
+    "route": "native"
+  },
+  "fast_amx": true,
+  "joker_order": {
+    "allowlist_sha256": "dbe3d6f0ba204b712fea7e47703f8cd8ce669921a7ffc6ae4468f5c4b02eecd3",
+    "full_max": 6,
+    "max_orders": 40320,
+    "on": true,
+    "version": 2
+  },
+  "mech": {
+    "version": 2
+  },
+  "n": 1000,
+  "route": "native",
+  "seed_offset": 1100000
+}
