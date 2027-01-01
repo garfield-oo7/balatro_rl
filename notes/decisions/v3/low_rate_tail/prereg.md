@@ -1,7 +1,8 @@
 # Low-rate tail: 50M more steps at the final learning rate
 
-Draft of 1 Jan 2027 (SGT), waiting for the owner's launch approval. It freezes, with its commit, when the owner approves.
-The owner agreed on 1 Jan to run this test first; training aids stay as they are for it.
+Frozen 1 Jan 2027 (SGT): the owner approved this test, the champion replay and the merge ("yes to all 3 over here").
+The code that runs is commit `8d1d9a21`. Training aids stay as they are for this test. Any later change is a dated
+amendment below.
 
 ## Question
 
@@ -47,14 +48,16 @@ A 250M score never counts towards the 50% bar. V3_CONF_1 and V3_CONF_2 are not t
 
 - The trainer stops a copy at the first non-finite value.
 - A copy whose training win rate over any 5M steps falls below 30% is stopped and reported as a failed copy; it stays
-  in the mean at its last checkpoint's score.
+  in the mean at its last checkpoint's score. Measured as the plain mean of the logged `win_rate` rows over the copy's
+  latest 5M steps, by `watch.py`; the copy is then stopped by its process id, and the rest restarts by hand with a log row.
 - A run folder without `final.zip` stops the launcher. Nothing is restarted or overwritten without a log row.
 
 ## Offer log (separate, no training)
 
 `launch.sh champion_offers` replays the archived champion (s1-s3) on V3_DEV once with `--offer-log`, which records what
 each shop shelf and pack showed and what was taken. The play is the same, so the wins must come out as 481 / 429 / 434;
-any other count means the run is wrong and is not read.
+any other count means the run is wrong and is not read. It runs before the tail, which is scored by the same route, so
+a wrong count also holds the tail.
 
 Question: in Antes 1 to 5, does the agent pass on multiplying jokers, or does it not see them? A multiplying joker is
 an xMult joker, Blueprint, Brainstorm, or any joker with the Polychrome edition. The number is the share `taken` among

@@ -3,7 +3,7 @@
 ## Current
 - **Champion: `v3_synergy_compact` at 200M, 44.80% on V3_DEV and 44.53% on V3_CONF_1.** Six healthy 200M copies of the recipe family average 44.0% (95% range over copies 41 to 47). Networks: `archive/v3_synergy_compact/models/` and `archive/v3_anneal_200m/models/`, sha256 in each `manifest.sha256.tsv`.
 - **`main` has everything** up to `v3_anneal_200m`; `data/` has every finished V3 campaign.
-- **Nothing is running.** Two launches wait for the owner (`notes/decisions/v3/low_rate_tail/prereg.md`): `launch.sh run` (six forks, 50M steps at 3e-5, about 80 min plus panels) and `launch.sh champion_offers` (one replay with the offer log). Job copy: `jobs/v3_low_rate_tail/run`; its smoke passed.
+- **Running (owner approved 1 Jan 2027):** the champion replay with the offer log, then the low-rate tail (`notes/decisions/v3/low_rate_tail/prereg.md`, frozen), under launchd as `balatro.v3tail.supervisor`, from `jobs/v3_low_rate_tail/run` at `8d1d9a21`. Progress: `python3 notes/decisions/v3/low_rate_tail/watch.py jobs/v3_low_rate_tail --once` and `jobs/v3_low_rate_tail/launch_log.tsv`.
 - **After those:** half the starting learning rate, 6 copies x 200M. Then the scored-menu ablation.
 - **Standing rulings of 1 Jan 2027** (`notes/decisions/v3/decisions.md`, last row): training aids stay unchanged while tuning; the 50% bar needs six fresh copies for each of its two evaluations; V3_CONF_2 stays untouched until then. Hand moves stay in the model (owner, 27 Dec).
 - **What is archived and what still lives only under `jobs/`:** `notes/decisions/v3/champion_closeout/retention.md`.
