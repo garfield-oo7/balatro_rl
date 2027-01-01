@@ -1,0 +1,697 @@
+{
+  "block": "V3_DEV",
+  "seed_offset": 1100000,
+  "n": 1000,
+  "copies": {
+    "v3_gamma995_s22": {
+      "games": 1000,
+      "wins": 516,
+      "win_rate": 0.516,
+      "win_rate_wilson95": [
+        0.485,
+        0.5469
+      ],
+      "mean_blinds": 19.928,
+      "mean_blinds_distinct": 19.928,
+      "ante_boss_beaten": {
+        "1": 0.984,
+        "2": 0.968,
+        "3": 0.961,
+        "4": 0.935,
+        "5": 0.876,
+        "6": 0.79,
+        "7": 0.68,
+        "8": 0.516
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 1.214,
+        "OpenBooster": 11.574,
+        "BuyAndUse": 5.431,
+        "RerollBoss": 0.0,
+        "SkipBlind": 1.07,
+        "UseConsumable": 0.946,
+        "PickPackCard": 12.342,
+        "OpenBooster/arcana": 0.419,
+        "OpenBooster/buffoon": 2.007,
+        "OpenBooster/celestial": 8.988,
+        "OpenBooster/spectral": 0.158,
+        "OpenBooster/standard": 0.002,
+        "UseConsumable/Planet": 0.846,
+        "UseConsumable/Tarot": 0.1,
+        "BuyAndUse/Planet": 3.301,
+        "BuyAndUse/Tarot": 2.13,
+        "SkipBlind/tag_buffoon": 0.082,
+        "SkipBlind/tag_d_six": 0.001,
+        "SkipBlind/tag_double": 0.003,
+        "SkipBlind/tag_foil": 0.129,
+        "SkipBlind/tag_garbage": 0.003,
+        "SkipBlind/tag_holo": 0.19,
+        "SkipBlind/tag_investment": 0.183,
+        "SkipBlind/tag_meteor": 0.008,
+        "SkipBlind/tag_orbital": 0.006,
+        "SkipBlind/tag_polychrome": 0.459,
+        "SkipBlind/tag_top_up": 0.006,
+        "RedeemVoucher/v_grabber": 0.318,
+        "RedeemVoucher/v_nacho_tong": 0.047,
+        "RedeemVoucher/v_overstock_norm": 0.31,
+        "RedeemVoucher/v_overstock_plus": 0.02,
+        "RedeemVoucher/v_recyclomancy": 0.002,
+        "RedeemVoucher/v_telescope": 0.341,
+        "RedeemVoucher/v_wasteful": 0.176
+      },
+      "mechanics_games": 1000,
+      "win_rate_by_skips": {
+        "0": {
+          "games": 303,
+          "wins": 141,
+          "win_rate": 0.4653
+        },
+        "1": {
+          "games": 422,
+          "wins": 207,
+          "win_rate": 0.4905
+        },
+        "2": {
+          "games": 193,
+          "wins": 118,
+          "win_rate": 0.6114
+        },
+        "3+": {
+          "games": 82,
+          "wins": 50,
+          "win_rate": 0.6098
+        }
+      },
+      "max_hand_len": 11,
+      "hand_decisions_over_8": 117,
+      "hand_decisions_over_32": 0,
+      "hand_ref_overflow": null,
+      "win_rate_by_hand_above_8": {
+        "above_8": {
+          "games": 48,
+          "wins": 20,
+          "win_rate": 0.4167
+        },
+        "at_most_8": {
+          "games": 952,
+          "wins": 496,
+          "win_rate": 0.521
+        }
+      },
+      "median_dollars_ante5_shop": 40.0,
+      "median_dollars_ante8_shop": 45.0,
+      "shop_visits_ante5": 2735,
+      "shop_visits_ante8": 2025,
+      "ao1_firings": 0,
+      "ao1_changed": 0,
+      "dagger_destroyed": {},
+      "joker_moves": {
+        "moves_per_game": 3.037,
+        "undos_per_game": 0.007,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0
+      },
+      "tarot_steps": {
+        "uses_per_game": 0.168,
+        "pack_uses_per_game": 0.166,
+        "held_uses_per_game": 0.002,
+        "death_uses_total": 1,
+        "death_reorders_total": 1,
+        "target_steps_per_game": 0.286
+      },
+      "hand_moves": {
+        "moves_per_game": 0.0,
+        "undos_per_game": 0.0,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0,
+        "plays_after_move_per_game": 0.0,
+        "play_order_changed_per_game": 0.0,
+        "held_order_changed_per_game": 0.0,
+        "score_improved_plays_per_game": 0.0,
+        "entries_hand_per_game": 0.0,
+        "entries_pack_per_game": 0.0
+      },
+      "joker_order": {
+        "hands": 46673,
+        "searched": 43756,
+        "blinds_lost_after_rescue": 23,
+        "rescues": 776,
+        "on_best_order_share": 0.7822,
+        "points_lost_mean": 865.1592,
+        "points_lost_total": 37855904.0,
+        "points_lost_non_finite": 0,
+        "methods": {
+          "block": 290,
+          "full": 43466,
+          "one": 2917
+        },
+        "incomplete": 0,
+        "lost_blinds_with_incomplete": 0,
+        "skipped": 0,
+        "premise_fail": 0,
+        "premise_untested": 0,
+        "selfcheck_mismatch": 0,
+        "order_errors": 0
+      }
+    },
+    "v3_gamma995_s23": {
+      "games": 1000,
+      "wins": 525,
+      "win_rate": 0.525,
+      "win_rate_wilson95": [
+        0.494,
+        0.5558
+      ],
+      "mean_blinds": 17.404,
+      "mean_blinds_distinct": 17.404,
+      "ante_boss_beaten": {
+        "1": 0.98,
+        "2": 0.959,
+        "3": 0.943,
+        "4": 0.92,
+        "5": 0.855,
+        "6": 0.778,
+        "7": 0.677,
+        "8": 0.525
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 1.175,
+        "OpenBooster": 11.657,
+        "BuyAndUse": 4.464,
+        "RerollBoss": 0.0,
+        "SkipBlind": 3.371,
+        "UseConsumable": 1.568,
+        "PickPackCard": 12.711,
+        "OpenBooster/arcana": 1.485,
+        "OpenBooster/buffoon": 2.186,
+        "OpenBooster/celestial": 7.681,
+        "OpenBooster/spectral": 0.265,
+        "OpenBooster/standard": 0.04,
+        "UseConsumable/Planet": 1.341,
+        "UseConsumable/Tarot": 0.227,
+        "BuyAndUse/Planet": 2.39,
+        "BuyAndUse/Tarot": 2.074,
+        "SkipBlind/tag_boss": 0.02,
+        "SkipBlind/tag_buffoon": 0.181,
+        "SkipBlind/tag_charm": 0.078,
+        "SkipBlind/tag_coupon": 0.132,
+        "SkipBlind/tag_d_six": 0.074,
+        "SkipBlind/tag_double": 0.066,
+        "SkipBlind/tag_economy": 0.082,
+        "SkipBlind/tag_ethereal": 0.038,
+        "SkipBlind/tag_foil": 0.235,
+        "SkipBlind/tag_garbage": 0.21,
+        "SkipBlind/tag_handy": 0.07,
+        "SkipBlind/tag_holo": 0.313,
+        "SkipBlind/tag_investment": 0.344,
+        "SkipBlind/tag_meteor": 0.172,
+        "SkipBlind/tag_negative": 0.247,
+        "SkipBlind/tag_orbital": 0.113,
+        "SkipBlind/tag_polychrome": 0.542,
+        "SkipBlind/tag_rare": 0.05,
+        "SkipBlind/tag_skip": 0.177,
+        "SkipBlind/tag_standard": 0.03,
+        "SkipBlind/tag_top_up": 0.105,
+        "SkipBlind/tag_uncommon": 0.05,
+        "SkipBlind/tag_voucher": 0.042,
+        "RedeemVoucher/v_blank": 0.001,
+        "RedeemVoucher/v_grabber": 0.314,
+        "RedeemVoucher/v_nacho_tong": 0.049,
+        "RedeemVoucher/v_observatory": 0.003,
+        "RedeemVoucher/v_overstock_norm": 0.3,
+        "RedeemVoucher/v_overstock_plus": 0.031,
+        "RedeemVoucher/v_planet_merchant": 0.001,
+        "RedeemVoucher/v_reroll_surplus": 0.001,
+        "RedeemVoucher/v_telescope": 0.338,
+        "RedeemVoucher/v_wasteful": 0.137
+      },
+      "mechanics_games": 1000,
+      "win_rate_by_skips": {
+        "0": {
+          "games": 79,
+          "wins": 25,
+          "win_rate": 0.3165
+        },
+        "1": {
+          "games": 149,
+          "wins": 49,
+          "win_rate": 0.3289
+        },
+        "2": {
+          "games": 216,
+          "wins": 90,
+          "win_rate": 0.4167
+        },
+        "3+": {
+          "games": 556,
+          "wins": 361,
+          "win_rate": 0.6493
+        }
+      },
+      "max_hand_len": 9,
+      "hand_decisions_over_8": 120,
+      "hand_decisions_over_32": 0,
+      "hand_ref_overflow": null,
+      "win_rate_by_hand_above_8": {
+        "above_8": {
+          "games": 52,
+          "wins": 26,
+          "win_rate": 0.5
+        },
+        "at_most_8": {
+          "games": 948,
+          "wins": 499,
+          "win_rate": 0.5264
+        }
+      },
+      "median_dollars_ante5_shop": 41.0,
+      "median_dollars_ante8_shop": 39.0,
+      "shop_visits_ante5": 2436,
+      "shop_visits_ante8": 1590,
+      "ao1_firings": 0,
+      "ao1_changed": 0,
+      "dagger_destroyed": {},
+      "joker_moves": {
+        "moves_per_game": 3.799,
+        "undos_per_game": 0.003,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0
+      },
+      "tarot_steps": {
+        "uses_per_game": 0.556,
+        "pack_uses_per_game": 0.553,
+        "held_uses_per_game": 0.003,
+        "death_uses_total": 11,
+        "death_reorders_total": 5,
+        "target_steps_per_game": 0.964
+      },
+      "hand_moves": {
+        "moves_per_game": 0.079,
+        "undos_per_game": 0.0,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0,
+        "plays_after_move_per_game": 0.061,
+        "play_order_changed_per_game": 0.023,
+        "held_order_changed_per_game": 0.026,
+        "score_improved_plays_per_game": 0.0,
+        "entries_hand_per_game": 0.079,
+        "entries_pack_per_game": 0.0
+      },
+      "joker_order": {
+        "hands": 40961,
+        "searched": 38043,
+        "blinds_lost_after_rescue": 17,
+        "rescues": 903,
+        "on_best_order_share": 0.749,
+        "points_lost_mean": 1198.152,
+        "points_lost_total": 45581297.0,
+        "points_lost_non_finite": 0,
+        "methods": {
+          "block": 810,
+          "full": 37233,
+          "one": 2875,
+          "skipped": 43
+        },
+        "incomplete": 43,
+        "lost_blinds_with_incomplete": 0,
+        "skipped": 43,
+        "premise_fail": 0,
+        "premise_untested": 0,
+        "selfcheck_mismatch": 0,
+        "order_errors": 0
+      }
+    },
+    "v3_gamma995_s24": {
+      "games": 1000,
+      "wins": 526,
+      "win_rate": 0.526,
+      "win_rate_wilson95": [
+        0.495,
+        0.5568
+      ],
+      "mean_blinds": 19.858,
+      "mean_blinds_distinct": 19.858,
+      "ante_boss_beaten": {
+        "1": 0.984,
+        "2": 0.965,
+        "3": 0.958,
+        "4": 0.931,
+        "5": 0.877,
+        "6": 0.806,
+        "7": 0.701,
+        "8": 0.526
+      },
+      "forced_exits": 0,
+      "truncations": 0,
+      "dead_ends": 0,
+      "masked_taken": 0,
+      "mechanics_per_game": {
+        "RedeemVoucher": 1.383,
+        "OpenBooster": 11.669,
+        "BuyAndUse": 5.241,
+        "RerollBoss": 0.0,
+        "SkipBlind": 1.265,
+        "UseConsumable": 0.894,
+        "PickPackCard": 12.139,
+        "OpenBooster/arcana": 0.688,
+        "OpenBooster/buffoon": 2.231,
+        "OpenBooster/celestial": 8.633,
+        "OpenBooster/spectral": 0.114,
+        "OpenBooster/standard": 0.003,
+        "UseConsumable/Planet": 0.79,
+        "UseConsumable/Tarot": 0.104,
+        "BuyAndUse/Planet": 3.243,
+        "BuyAndUse/Tarot": 1.998,
+        "SkipBlind/tag_buffoon": 0.112,
+        "SkipBlind/tag_charm": 0.001,
+        "SkipBlind/tag_coupon": 0.01,
+        "SkipBlind/tag_double": 0.003,
+        "SkipBlind/tag_economy": 0.001,
+        "SkipBlind/tag_foil": 0.175,
+        "SkipBlind/tag_garbage": 0.006,
+        "SkipBlind/tag_holo": 0.194,
+        "SkipBlind/tag_investment": 0.226,
+        "SkipBlind/tag_juggle": 0.001,
+        "SkipBlind/tag_meteor": 0.011,
+        "SkipBlind/tag_negative": 0.002,
+        "SkipBlind/tag_orbital": 0.006,
+        "SkipBlind/tag_polychrome": 0.504,
+        "SkipBlind/tag_rare": 0.002,
+        "SkipBlind/tag_skip": 0.001,
+        "SkipBlind/tag_top_up": 0.008,
+        "SkipBlind/tag_uncommon": 0.001,
+        "SkipBlind/tag_voucher": 0.001,
+        "RedeemVoucher/v_blank": 0.002,
+        "RedeemVoucher/v_directors_cut": 0.001,
+        "RedeemVoucher/v_grabber": 0.322,
+        "RedeemVoucher/v_nacho_tong": 0.046,
+        "RedeemVoucher/v_observatory": 0.024,
+        "RedeemVoucher/v_overstock_norm": 0.322,
+        "RedeemVoucher/v_overstock_plus": 0.038,
+        "RedeemVoucher/v_planet_merchant": 0.009,
+        "RedeemVoucher/v_recyclomancy": 0.018,
+        "RedeemVoucher/v_reroll_glut": 0.002,
+        "RedeemVoucher/v_reroll_surplus": 0.063,
+        "RedeemVoucher/v_retcon": 0.001,
+        "RedeemVoucher/v_seed_money": 0.001,
+        "RedeemVoucher/v_telescope": 0.342,
+        "RedeemVoucher/v_wasteful": 0.192
+      },
+      "mechanics_games": 1000,
+      "win_rate_by_skips": {
+        "0": {
+          "games": 250,
+          "wins": 126,
+          "win_rate": 0.504
+        },
+        "1": {
+          "games": 404,
+          "wins": 194,
+          "win_rate": 0.4802
+        },
+        "2": {
+          "games": 224,
+          "wins": 132,
+          "win_rate": 0.5893
+        },
+        "3+": {
+          "games": 122,
+          "wins": 74,
+          "win_rate": 0.6066
+        }
+      },
+      "max_hand_len": 11,
+      "hand_decisions_over_8": 65,
+      "hand_decisions_over_32": 0,
+      "hand_ref_overflow": null,
+      "win_rate_by_hand_above_8": {
+        "above_8": {
+          "games": 22,
+          "wins": 12,
+          "win_rate": 0.5455
+        },
+        "at_most_8": {
+          "games": 978,
+          "wins": 514,
+          "win_rate": 0.5256
+        }
+      },
+      "median_dollars_ante5_shop": 38.0,
+      "median_dollars_ante8_shop": 40.0,
+      "shop_visits_ante5": 2723,
+      "shop_visits_ante8": 2049,
+      "ao1_firings": 0,
+      "ao1_changed": 0,
+      "dagger_destroyed": {},
+      "joker_moves": {
+        "moves_per_game": 3.985,
+        "undos_per_game": 0.0,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0
+      },
+      "tarot_steps": {
+        "uses_per_game": 0.219,
+        "pack_uses_per_game": 0.217,
+        "held_uses_per_game": 0.002,
+        "death_uses_total": 8,
+        "death_reorders_total": 2,
+        "target_steps_per_game": 0.335
+      },
+      "hand_moves": {
+        "moves_per_game": 0.0,
+        "undos_per_game": 0.0,
+        "cap_hits_total": 0,
+        "ref_overflow_total": 0,
+        "plays_after_move_per_game": 0.0,
+        "play_order_changed_per_game": 0.0,
+        "held_order_changed_per_game": 0.0,
+        "score_improved_plays_per_game": 0.0,
+        "entries_hand_per_game": 0.0,
+        "entries_pack_per_game": 0.0
+      },
+      "joker_order": {
+        "hands": 46619,
+        "searched": 43237,
+        "blinds_lost_after_rescue": 23,
+        "rescues": 821,
+        "on_best_order_share": 0.7698,
+        "points_lost_mean": 912.2993,
+        "points_lost_total": 39445086.0,
+        "points_lost_non_finite": 0,
+        "methods": {
+          "block": 190,
+          "full": 43047,
+          "one": 3382
+        },
+        "incomplete": 0,
+        "lost_blinds_with_incomplete": 0,
+        "skipped": 0,
+        "premise_fail": 0,
+        "premise_untested": 0,
+        "selfcheck_mismatch": 0,
+        "order_errors": 0
+      }
+    }
+  },
+  "pooled": {
+    "games": 3000,
+    "wins": 1567,
+    "win_rate": 0.5223,
+    "win_rate_wilson95": [
+      0.5044,
+      0.5402
+    ],
+    "mean_blinds": 19.0633,
+    "mean_blinds_distinct": 19.0633,
+    "ante_boss_beaten": {
+      "1": 0.9827,
+      "2": 0.964,
+      "3": 0.954,
+      "4": 0.9287,
+      "5": 0.8693,
+      "6": 0.7913,
+      "7": 0.686,
+      "8": 0.5223
+    },
+    "forced_exits": 0,
+    "truncations": 0,
+    "dead_ends": 0,
+    "masked_taken": 0,
+    "mechanics_per_game": {
+      "RedeemVoucher": 1.2573,
+      "OpenBooster": 11.6333,
+      "BuyAndUse": 5.0453,
+      "RerollBoss": 0.0,
+      "SkipBlind": 1.902,
+      "UseConsumable": 1.136,
+      "PickPackCard": 12.3973,
+      "OpenBooster/arcana": 0.864,
+      "OpenBooster/buffoon": 2.1413,
+      "OpenBooster/celestial": 8.434,
+      "OpenBooster/spectral": 0.179,
+      "OpenBooster/standard": 0.015,
+      "UseConsumable/Planet": 0.9923,
+      "UseConsumable/Tarot": 0.1437,
+      "BuyAndUse/Planet": 2.978,
+      "BuyAndUse/Tarot": 2.0673,
+      "SkipBlind/tag_boss": 0.0067,
+      "SkipBlind/tag_buffoon": 0.125,
+      "SkipBlind/tag_charm": 0.0263,
+      "SkipBlind/tag_coupon": 0.0473,
+      "SkipBlind/tag_d_six": 0.025,
+      "SkipBlind/tag_double": 0.024,
+      "SkipBlind/tag_economy": 0.0277,
+      "SkipBlind/tag_ethereal": 0.0127,
+      "SkipBlind/tag_foil": 0.1797,
+      "SkipBlind/tag_garbage": 0.073,
+      "SkipBlind/tag_handy": 0.0233,
+      "SkipBlind/tag_holo": 0.2323,
+      "SkipBlind/tag_investment": 0.251,
+      "SkipBlind/tag_juggle": 0.0003,
+      "SkipBlind/tag_meteor": 0.0637,
+      "SkipBlind/tag_negative": 0.083,
+      "SkipBlind/tag_orbital": 0.0417,
+      "SkipBlind/tag_polychrome": 0.5017,
+      "SkipBlind/tag_rare": 0.0173,
+      "SkipBlind/tag_skip": 0.0593,
+      "SkipBlind/tag_standard": 0.01,
+      "SkipBlind/tag_top_up": 0.0397,
+      "SkipBlind/tag_uncommon": 0.017,
+      "SkipBlind/tag_voucher": 0.0143,
+      "RedeemVoucher/v_blank": 0.001,
+      "RedeemVoucher/v_directors_cut": 0.0003,
+      "RedeemVoucher/v_grabber": 0.318,
+      "RedeemVoucher/v_nacho_tong": 0.0473,
+      "RedeemVoucher/v_observatory": 0.009,
+      "RedeemVoucher/v_overstock_norm": 0.3107,
+      "RedeemVoucher/v_overstock_plus": 0.0297,
+      "RedeemVoucher/v_planet_merchant": 0.0033,
+      "RedeemVoucher/v_recyclomancy": 0.0067,
+      "RedeemVoucher/v_reroll_glut": 0.0007,
+      "RedeemVoucher/v_reroll_surplus": 0.0213,
+      "RedeemVoucher/v_retcon": 0.0003,
+      "RedeemVoucher/v_seed_money": 0.0003,
+      "RedeemVoucher/v_telescope": 0.3403,
+      "RedeemVoucher/v_wasteful": 0.1683
+    },
+    "mechanics_games": 3000,
+    "win_rate_by_skips": {
+      "0": {
+        "games": 632,
+        "wins": 292,
+        "win_rate": 0.462
+      },
+      "1": {
+        "games": 975,
+        "wins": 450,
+        "win_rate": 0.4615
+      },
+      "2": {
+        "games": 633,
+        "wins": 340,
+        "win_rate": 0.5371
+      },
+      "3+": {
+        "games": 760,
+        "wins": 485,
+        "win_rate": 0.6382
+      }
+    },
+    "max_hand_len": 11,
+    "hand_decisions_over_8": 302,
+    "hand_decisions_over_32": 0,
+    "hand_ref_overflow": null,
+    "win_rate_by_hand_above_8": {
+      "above_8": {
+        "games": 122,
+        "wins": 58,
+        "win_rate": 0.4754
+      },
+      "at_most_8": {
+        "games": 2878,
+        "wins": 1509,
+        "win_rate": 0.5243
+      }
+    },
+    "median_dollars_ante5_shop": 40.0,
+    "median_dollars_ante8_shop": 41.0,
+    "shop_visits_ante5": 7894,
+    "shop_visits_ante8": 5664,
+    "ao1_firings": 0,
+    "ao1_changed": 0,
+    "dagger_destroyed": {},
+    "joker_moves": {
+      "moves_per_game": 3.607,
+      "undos_per_game": 0.0033,
+      "cap_hits_total": 0,
+      "ref_overflow_total": 0
+    },
+    "tarot_steps": {
+      "uses_per_game": 0.3143,
+      "pack_uses_per_game": 0.312,
+      "held_uses_per_game": 0.0023,
+      "death_uses_total": 20,
+      "death_reorders_total": 8,
+      "target_steps_per_game": 0.5283
+    },
+    "hand_moves": {
+      "moves_per_game": 0.0263,
+      "undos_per_game": 0.0,
+      "cap_hits_total": 0,
+      "ref_overflow_total": 0,
+      "plays_after_move_per_game": 0.0203,
+      "play_order_changed_per_game": 0.0077,
+      "held_order_changed_per_game": 0.0087,
+      "score_improved_plays_per_game": 0.0,
+      "entries_hand_per_game": 0.0263,
+      "entries_pack_per_game": 0.0
+    },
+    "joker_order": {
+      "hands": 134253,
+      "searched": 125036,
+      "blinds_lost_after_rescue": 63,
+      "rescues": 2500,
+      "on_best_order_share": 0.7678,
+      "points_lost_mean": 982.7753,
+      "points_lost_total": 122882287.0,
+      "points_lost_non_finite": 0,
+      "methods": {
+        "block": 1290,
+        "full": 123746,
+        "one": 9174,
+        "skipped": 43
+      },
+      "incomplete": 43,
+      "lost_blinds_with_incomplete": 0,
+      "skipped": 43,
+      "premise_fail": 0,
+      "premise_untested": 0,
+      "selfcheck_mismatch": 0,
+      "order_errors": 0
+    },
+    "copies": 3,
+    "deals": 1000,
+    "deal_range": [
+      1100000,
+      1100999
+    ],
+    "copy_mean_blinds": {
+      "mean": 19.0633,
+      "sd": 1.4375
+    },
+    "copy_win_rate": {
+      "mean": 0.5223,
+      "sd": 0.0055
+    },
+    "deals_won_by_any_copy": 727,
+    "deals_won_by_every_copy": 306
+  }
+}

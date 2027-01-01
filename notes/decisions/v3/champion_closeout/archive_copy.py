@@ -32,6 +32,10 @@ PLAN = [
      [(f"{RUNS}/v3_cf250_s{k}", f"models/v3_cf250_s{k}") for k in (1, 2, 3, 7, 8, 9)]
      + [(f"eval/{e}", f"eval/{e}") for e in ("v3_cf250_s1-3_dev", "v3_cf250_s7-9_dev")]
      + [("logs", "logs")]),
+    ("v3_long_horizon", "v3_long_horizon",
+     [(f"{RUNS}/v3_gamma995_s{k}", f"models/v3_gamma995_s{k}") for k in range(19, 25)]
+     + [(f"eval/{e}", f"eval/{e}") for e in ("v3_gamma995_s19-21_dev", "v3_gamma995_s22-24_dev")]
+     + [("logs", "logs")]),
 ]
 
 

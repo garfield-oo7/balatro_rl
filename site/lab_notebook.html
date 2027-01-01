@@ -4177,5 +4177,41 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): section 3, on exploration, explains why a finished agent rarely tries something new; the part on observations explains what the network can and cannot see.</li></ul>
 </div>
 
+<div class="entry" id="v3-long-horizon">
+  <div class="head"><span class="num">96</span><h2>Planning further ahead lifted the win rate from 44.0% to 52.9%.</h2></div>
+  <p class="note">2 Jan 2027. The discount (gamma) sets how much a reward many decisions away counts now. The plan and its verdict rule were fixed before training (commit 43fbfda2).</p>
+  <div class="files">notes/decisions/v3/long_horizon/ (prereg.md, launch.sh run, readout.py, readout.md, behaviour.py, curves.py) &middot; data/jackdaw_1.3.0/v3_dev_eval.csv (8 new rows) &middot; code 43fbfda2</div>
+
+  <h3>What was done</h3>
+  <p>Six new copies trained from zero for 200M steps with one setting changed: gamma 0.995 instead of 0.99. Entering Ante 5, a win is about 78 decisions away. At 0.99 it counts for 46% of its value there, at 0.995 for 68%. The copies were compared with the same six older copies as in entry 94, on the same 1,000 deals per copy.</p>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Mean of six copies</th><th>0.99</th><th>0.995</th><th>Difference (points)</th><th>95% interval</th><th>Bar</th></tr>
+  <tr><td>Win rate on V3_DEV</td><td>44.0%</td><td><b>52.9%</b></td><td><b>+8.87</b></td><td>+5.66 to +12.07</td><td>+4</td></tr>
+  <tr><td>Training win rate, last 10M steps</td><td>43.2%</td><td>51.5%</td><td><b>+8.29</b></td><td>+6.29 to +10.28</td><td>+3</td></tr></table>
+  <table><tr><th>New copy</th><th>s19</th><th>s20</th><th>s21</th><th>s22</th><th>s23</th><th>s24</th></tr>
+  <tr><td>V3_DEV</td><td>53.5%</td><td>55.5%</td><td>51.6%</td><td>51.6%</td><td>52.5%</td><td>52.6%</td></tr></table>
+  <table><tr><th>Per game</th><th>0.99</th><th>0.995</th></tr>
+  <tr><td>Blinds skipped</td><td>5.8</td><td>2.5</td></tr>
+  <tr><td>Shops visited</td><td>14.4</td><td>18.0</td></tr>
+  <tr><td>Packs opened</td><td>6.9</td><td>12.1</td></tr>
+  <tr><td>Multiplying jokers held at the Ante 5 boss</td><td>1.37</td><td>1.36</td></tr>
+  <tr><td>Games past Ante 6 that win</td><td>57.2%</td><td>66.5%</td></tr></table>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>Both bars were met, so the verdict is "works". The worst new copy beats the best old one (51.6% against 48.1%).</li>
+  <li>It is real play. No game was cut off or stuck, no illegal action was taken, and no script touched the joker order. The same code scored three older copies at exactly their December wins.</li>
+  <li>The agent skips less and shops more. A skipped shop costs strength several antes later, and a short horizon hardly counts that cost. This fits the result but does not prove it.</li>
+  <li>It still holds no more multiplying jokers, and it still loses to Violet Vessel more than half the time. Those weaknesses remain.</li>
+  <li>It is not the 50% goal yet. That needs the 300-deal panel twice in a row, with six fresh copies each time. These copies have not played held-out deals either.</li>
+  <li>The audit had its own test for this change: more than 57% of the games that get past Ante 6 should win. That passed too, at 66.5%.</li>
+  <li>The old value had been kept since 15 December on the strength of one short test that changed two settings at once.</li></ul>
+
+  <h3>Next</h3>
+  <p>A check on held-out deals, then the next training run. The owner decides both.</p>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the part on the discount (gamma) explains why rewards far away count for less.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
