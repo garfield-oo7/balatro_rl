@@ -63,7 +63,8 @@ each copy learned to sell, the training curve, and **hand-card moves** per copy 
 ## Stop rules
 
 `watch.py`, as in the last run: a copy stops itself on a non-finite number. From 50M steps on, a copy whose 5M-step block falls under half of its own best
-earlier block is stopped by its checked process id, marked `STOPPED`, scored at its newest checkpoint in a panel of its own, and stays in the means.
+earlier block is stopped by its checked process id, marked `STOPPED`, scored at its newest checkpoint in a panel of its own, and stays in the means;
+its training number is then its own last 10M steps. `watch.py` only reports: this thread stops the copy, marks it and runs `launch.sh run` again.
 Memory over 16 GB: stop this thread's other work first. Mac on battery or under 30 GiB of free disk: tell the owner at once. A slow copy is not stopped.
 
 After a crash: `RUN=NAME launch.sh resume SEED...`, then `launch.sh run`, which skips what is finished. Every restart gets a log row. B
@@ -73,10 +74,10 @@ starts by itself when A's panels are valid. A's result does not stop B, unless i
 
 | Check | State |
 |---|---|
-| Held-out check of 0.995 | pending |
+| Held-out check of 0.995 | passed: 3,172 of 6,000 on V3_CONF_1, 52.87% against 44.53%, +8.33 points (bar +4) |
 | `launch.sh smoke`: (1) s19's recipe and seed print s19's first million steps again; (2) 1M steps from zero with each change, settings equal to s19's but for that change; (3) the three copier tables have moved from zero; (4) 20 smoke deals each | pending |
 | Readout on a stand-in job made of the archived copier-facts copies | passed: reprints their 131 of 525, 133 of 670 and all twelve win counts |
-| One fresh read-only blocker review of plan, launcher, checks and readout (GPT-6.3-Astra) | pending |
+| One fresh read-only blocker review of plan, launcher, checks and readout (GPT-6.3-Astra, `../../advisor/v3_next_two_prelaunch_astra.md`) | done: no blocker; four small remarks, all acted on |
 
 Copier-facts code: its own test checked it against real plays, PyTorch, the GPU trainer and crash recovery (`../copier_facts/prereg.md`). That code is unchanged.
 

@@ -130,6 +130,6 @@ case $MODE in
          evaluate V3_SMOKE 20 "$OUT/eval/smoke" "$RUNS"/smoke_{g997,cf}_s99/final.zip ;;
   run)   six v3_gamma997 "25 26 27" "28 29 30"
          six v3_gamma995_cf "31 32 33" "34 35 36" ;;
-  resume) shift; resume "${STEPS:-200000000}" "${RUN:?the run to resume: v3_gamma997 or v3_gamma995_cf}" "$@" ;;
+  resume) shift; resume 200000000 "${RUN:?the run to resume: v3_gamma997 or v3_gamma995_cf}" "$@" ;;
   *) echo "smoke, run or resume"; exit 2 ;;
 esac

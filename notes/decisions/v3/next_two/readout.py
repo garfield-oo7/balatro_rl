@@ -64,23 +64,23 @@ def main(job, run):
     jobs = [(OLD_JOB, OLD[0], k) for k in OLD[1]] + [(pathlib.Path(job), run, k) for k in SEEDS[run]]
     with ProcessPoolExecutor(6) as e: rows = list(e.map(one, jobs))
     pct = {"dev": lambda c: c["won"] / 10, "train": lambda c: c["train"],
-           "copiers taken": lambda c: 100 * c["taken"] / c["seen"], "held copiers copying nothing": lambda c: 100 * c["idle"] / c["held"] if c["held"] else None,
-           "won Ante 8 of those past Ante 6": lambda c: 100 * c["won"] / c["past 6"]}
+           "copiers taken": lambda c: 100 * c["taken"] / c["seen"] if c["seen"] else None, "held copiers copying nothing": lambda c: 100 * c["idle"] / c["held"] if c["held"] else None,
+           "won Ante 8 of those past Ante 6": lambda c: 100 * c["won"] / c["past 6"] if c["past 6"] else None}
     print("copy | V3_DEV | training, last 10M | won of those past Ante 6 | copiers taken | held copiers copying nothing | Vessel lost | hand moves: made, "
           "changed the play, changed the held cards, raised the score")
     for n, c, stopped in rows:
-        print(f"{n}{' STOPPED BY RULE' if stopped else ''} | {pct['dev'](c):.1f}% | {c['train']:.2f}% | {c['won'] / c['past 6']:.1%} | {c['taken']}/{c['seen']} "
-              f"{c['taken'] / c['seen']:.0%} | {c['idle']}/{c['held']} | {c['vessel lost']}/{c['vessel']} | " + ", ".join(str(c[h]) for h in HAND))
+        print(f"{n}{' STOPPED BY RULE' if stopped else ''} | {pct['dev'](c):.1f}% | {c['train']:.2f}% | {c['won']}/{c['past 6']} | {c['taken']}/{c['seen']} |"
+              f" {c['idle']}/{c['held']} | {c['vessel lost']}/{c['vessel']} | " + ", ".join(str(c[h]) for h in HAND))
     old, new = [c for _, c, _ in rows[:6]], [c for _, c, _ in rows[6:]]
     res = {}
     for m, f in pct.items():
         a, b = [f(c) for c in new], [f(c) for c in old]
-        if None in a + b: print(f"{m}: a copy never held one, no comparison"); continue
+        if None in a + b: print(f"{m}: a copy has none to count, no comparison"); continue
         res[m] = compare(a, b)
         print(f"{m}: old {st.mean(b):.2f}%, new {st.mean(a):.2f}%, change {res[m][0]:+.2f} points, 95% t interval {res[m][1]:+.2f} to {res[m][2]:+.2f}")
     print("VERDICT", run, verdict(res["dev"][0], res["train"][0]), f"(bars {DEV_BAR:+.0f} on V3_DEV, {TRAIN_BAR:+.0f} on training)")
     if run == "v3_gamma995_cf":
-        print("takes more copiers:", res["copiers taken"][1] > 0, "| fewer held copiers idle:",
+        print("takes more copiers:", "copiers taken" in res and res["copiers taken"][1] > 0, "| fewer held copiers idle:",
               "held copiers copying nothing" in res and res["held copiers copying nothing"][2] < 0)
     print("53% gate on V3_DEV:", "REACHED, tell the owner, start nothing" if st.mean(c["won"] for c in new) >= 530 else "not reached")
     for k in ("skips", "shops", "packs", "joker sales", "moves"): print(f"{k} per game: old {st.mean(c[k] for c in old) / 1000:.2f}, new {st.mean(c[k] for c in new) / 1000:.2f}; "
