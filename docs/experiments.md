@@ -1,6 +1,6 @@
 # Experiment history
 
-How the agent went from never winning to winning about 44% of simulated games, and what went wrong on the way. All games are Red Deck, White Stake, in the [jackdaw](https://github.com/TylerFlar/jackdaw-balatro) simulator.
+How the agent went from never winning to winning about 53% of simulated games, and what went wrong on the way. All games are Red Deck, White Stake, in the [jackdaw](https://github.com/TylerFlar/jackdaw-balatro) simulator.
 
 **Terms.** A *blind* is one score target; an *ante* is a set of three. A *win* is beating the Ante 8 boss blind. A *copy* is one network trained from its own random seed. A *recipe* is everything except that seed. A *deal* is one game seed.
 
@@ -36,15 +36,16 @@ How the agent went from never winning to winning about 44% of simulated games, a
 | 1 Jan | Six new 200M copies of the same two recipes, starting learning rate halved | none | development | 6 x 1,000 | 2,287 | 38.1% (36.9 to 39.4) |
 | 1 Jan | The six earlier 200M copies, 50M steps more with facts about what Blueprint and Brainstorm would copy | none | development | 6 x 1,000 | 2,774 | 46.2% (45.0 to 47.5) |
 | 2 Jan | **Six new 200M copies with a longer planning horizon (discount 0.995 instead of 0.99)** | none | development | 6 x 1,000 | **3,173** | **52.9% (51.6 to 54.1)** |
+| 2 Jan | **Same six copies** | none | held-out | 6 x 1,000 | **3,172** | **52.9% (51.6 to 54.1)** |
 
 The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw_1.3.0](../data/jackdaw_1.3.0/v3_dev_eval.csv). The October and November agents are in the [project log](project_log.md).
 
 **What you can and can't compare**
 
-- The deals changed between November and December, so "about 1% to about 44%" is fair but "40 times better" is not.
+- The deals changed between November and December, so "about 1% to about 53%" is fair but "40 times better" is not.
 - The simulator changed version several times, including between the 13.6% and 5.5% rows. That drop is therefore not a clean measure of the joker script's value.
 - Training length explains much of the gain. One recipe scored 4.5%, 11.7% and 22.1% at 30M, 60M and 100M steps.
-- More than 20 recipes were scored on the same development deals. The best of many is biased upward. The first held-out block has now scored four of them; a second block is still unused.
+- More than 20 recipes were scored on the same development deals. The best of many is biased upward. The first held-out block has now scored five of them; a second block is still unused.
 - The most repeated result is the 100M-step recipe: 15 trained copies across trainer variants won 3,313 of 15,000 games (22.1%, standard deviation between copies 1.7 points). Some training seeds repeat across those variants.
 
 ## What went wrong, and what it taught me
@@ -73,7 +74,7 @@ The December rows are in [data/v3](../data/v3/v3_dev_eval.csv) and [data/jackdaw
 22. **The agent passes on jokers it could buy.** In Antes 1 to 5 the champion takes 42.7% of the multiplying jokers it can afford. It almost never pays for Blueprint, whose effect depends on its neighbour and is invisible in the network's inputs. Whether buying more would win more is not tested.
 23. **Halving the starting learning rate did not help.** Six new copies averaged 38.1% against 44.0%. The 95% interval across copies, -14.7 to +2.9 points, leaves out the 4-point gain I had set as the bar. It includes zero, so I can't call the lower rate worse. Over half of the gap is one copy that never learned to sell jokers, a failure I had seen once before at the old rate.
 24. **Showing the agent what Blueprint and Brainstorm would copy changed nothing I could measure.** Six trained copies got the facts and 50M more steps. They bought these jokers no more often (25% against 31% of the affordable ones) and placed them no better. An affordable one turns up by Ante 5 in only about 14% of games, so I expect about 1.4 points at most from using them well. Fresh copies might still learn it; I have not tested that.
-25. **Planning further ahead was worth about 9 points.** I raised the discount from 0.99 to 0.995, so a win 78 decisions away counts 68% instead of 46%. Six new copies averaged 52.9% against 44.0% (difference +8.9, 95% interval across copies +5.7 to +12.1), and the worst of them beat the best older copy. They skip fewer than half as many blinds and open almost twice as many packs. I had settled on 0.99 in mid-December after one short test that changed two settings at once, and left it there for more than fifteen campaigns. A default that was never tested alone deserves a proper test early. Held-out deals are still to come.
+25. **Planning further ahead was worth about 9 points.** I raised the discount from 0.99 to 0.995, so a win 78 decisions away counts 68% instead of 46%. Six new copies averaged 52.9% against 44.0% (difference +8.9, 95% interval across copies +5.7 to +12.1), and the worst of them beat the best older copy. They skip fewer than half as many blinds and open almost twice as many packs. I had settled on 0.99 in mid-December after one short test that changed two settings at once, and left it there for more than fifteen campaigns. A default that was never tested alone deserves a proper test early. On held-out deals the same six copies won 52.9% again.
 
 ## Training speed
 

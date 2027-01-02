@@ -9,7 +9,7 @@ Copied, never moved. `archive_copy.py HOME --check` re-reads both sides; it last
 | `archive/v3_low_rate_tail/` | 112 | 444.6 MiB | the six 250M run folders, both V3_DEV panels, the champion replay with its offer log, logs and launch files |
 | `archive/v3_half_lr/` | 127 | 1,366.1 MiB | s13-s18 run folders (50M to 200M checkpoints), both V3_DEV panels, training logs, launch files |
 | `archive/v3_copier_facts/` | 140 | 615.8 MiB | the six 250M run folders with the copier facts, both V3_DEV panels, logs and launch files |
-| `archive/v3_long_horizon/` | 156 | 1,391.5 MiB | s19-s24 run folders (50M to 200M checkpoints), both V3_DEV panels, logs, launch files |
+| `archive/v3_long_horizon/` | 188 | 1,459.5 MiB | **the champion since 2 Jan**: s19-s24 run folders (50M to 200M checkpoints), both V3_DEV panels, the V3_CONF_1 panel, logs, launch files |
 
 Final networks (sha256, first 12): s1 `909823578d03`, s2 `9b2c0d73c5cd`, s3 `12c99da491a9`, s7 `efb0e2c7e175`,
 s8 `edc2fde953cd`, s9 `f68f3d931778`. Half-rate copies: s13 `38e9c28dbead`, s14 `dc1862669314`, s15 `0bb4b34d5436`,

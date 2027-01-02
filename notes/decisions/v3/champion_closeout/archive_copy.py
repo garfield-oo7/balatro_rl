@@ -34,7 +34,7 @@ PLAN = [
      + [("logs", "logs")]),
     ("v3_long_horizon", "v3_long_horizon",
      [(f"{RUNS}/v3_gamma995_s{k}", f"models/v3_gamma995_s{k}") for k in range(19, 25)]
-     + [(f"eval/{e}", f"eval/{e}") for e in ("v3_gamma995_s19-21_dev", "v3_gamma995_s22-24_dev")]
+     + [(f"eval/{e}", f"eval/{e}") for e in ("v3_gamma995_s19-21_dev", "v3_gamma995_s22-24_dev", "v3_gamma995_s19-24_conf1")]
      + [("logs", "logs")]),
 ]
 
