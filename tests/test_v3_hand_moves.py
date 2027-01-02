@@ -1130,16 +1130,16 @@ def test_recorders_v3_eval_and_cli_resume_smoke(tmp_path, monkeypatch):
         "--seed", "7", "--native-threads", "1",
         "--run-name", "cli_hm_smoke",
     ]
-    env_vars = {
-        **os.environ,
-        "PYTHONPATH": f"{ROOT / 'native/python'}:{os.environ.get('PYTHONPATH', '')}",
-        "BALATRO_METAL_FAST_SILU": "0",
-        "BALATRO_AMX_FAST_SILU": "0",
-        "BALATRO_METAL_NA": "1",
-    }
+    use_na = (
+        os.environ.get("BALATRO_METAL_NA", "1") == "1"
+        and os.environ.get("BALATRO_MPS_HYBRID", "1") not in ("", "0", "false", "False")
+        and v3_mps.mps_hybrid_available()
+        and v3_metal_train.metal_train_available()
+    )
+    monkeypatch.setenv("BALATRO_METAL_NA", "1" if use_na else "0")
     r1 = subprocess.run(
         base_cmd + ["--timesteps", "64", "--ckpt-updates", "1"],
-        cwd=str(tmp_path), env=env_vars, capture_output=True, text=True,
+        cwd=str(tmp_path), capture_output=True, text=True,
     )
     assert r1.returncode == 0, f"CLI train failed:\nSTDOUT:\n{r1.stdout}\nSTDERR:\n{r1.stderr}"
     run_dirs = list((tmp_path / "runs").glob("*/cli_hm_smoke"))
@@ -1148,6 +1148,7 @@ def test_recorders_v3_eval_and_cli_resume_smoke(tmp_path, monkeypatch):
     man = json.loads((out_dir / "manifest.json").read_text())
     assert man["args"]["hand_moves"] is True and man["args"]["joker_moves"] is True
     assert man["v3"]["hand_moves"] is True
+    assert man["v3"]["metal_na"] is use_na
     assert man["v3"]["hand_moves_substep_gamma"] == 0.997
     assert man["v3"]["hand_moves_substep_lambda"] == 0.95
     ckpts = sorted((out_dir / "ckpt").glob("ppo_*_steps.zip"))
@@ -1156,7 +1157,7 @@ def test_recorders_v3_eval_and_cli_resume_smoke(tmp_path, monkeypatch):
     # Resume from saved checkpoint to 96 steps
     r2 = subprocess.run(
         base_cmd + ["--timesteps", "96", "--ckpt-updates", "1", "--resume", str(ckpts[-1])],
-        cwd=str(tmp_path), env=env_vars, capture_output=True, text=True,
+        cwd=str(tmp_path), capture_output=True, text=True,
     )
     assert r2.returncode == 0, f"CLI --resume failed:\nSTDOUT:\n{r2.stdout}\nSTDERR:\n{r2.stderr}"
     assert (out_dir / "final.zip").is_file()

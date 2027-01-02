@@ -1030,14 +1030,26 @@ def test_recorders_and_v3_eval_roundtrip(tmp_path):
 
 
 def test_end_to_end_collect_rollouts_and_train_manifest(tmp_path, monkeypatch):
-    """End-to-end production loop smoke: FastVecNormalize + V3MaskablePPO + AMXRolloutActor + V3MetalTrainer (Metal NA)
-    with both --joker-moves and --tarot-steps ON; verifies real-step budget, separate tarot/move substep shares,
-    and train_ppo_baseline manifest + check_effective_v3."""
+    """Check the real-step budget and CLI manifest with both joker moves and Tarot steps enabled."""
+    import os
     import subprocess
     from stable_baselines3.common.callbacks import CallbackList
 
     monkeypatch.setenv("BALATRO_METAL_FAST_SILU", "0")
     monkeypatch.setenv("BALATRO_AMX_FAST_SILU", "0")
+
+    # With Tarot steps, MPS hybrid requires the native Metal trainer.
+    disabled = ("", "0", "false", "False")
+    use_metal = (
+        os.environ.get("BALATRO_MPS_HYBRID", "1") not in disabled
+        and v3_mps.mps_hybrid_available()
+        and v3_metal_train.metal_train_available()
+    )
+    use_amx = (
+        use_metal
+        and os.environ.get("BALATRO_AMX_ACTOR", "1") not in disabled
+        and v3_amx.amx_actor_available()
+    )
 
     base = v3_train.RecordingNativeVecEnv(
         [f"TRAIN1x{i}" for i in range(4)],
@@ -1055,8 +1067,8 @@ def test_end_to_end_collect_rollouts_and_train_manifest(tmp_path, monkeypatch):
             device="cpu",
             rollout_buffer_class=v3_buffer.V3RolloutBuffer,
             microbatch_size=0,
-            mps_hybrid=v3_metal_train.metal_train_available(),
-            amx_actor=v3_amx.amx_actor_available(),
+            mps_hybrid=use_metal,
+            amx_actor=use_amx,
             substep_gamma=0.997,
             substep_lambda=0.95,
             policy_kwargs={"slot_act": "silu"},
@@ -1099,9 +1111,9 @@ def test_end_to_end_collect_rollouts_and_train_manifest(tmp_path, monkeypatch):
         "--timesteps", "32", "--seed", "7", "--native-threads", "1",
         "--run-name", "cli_smoke",
     ]
-    env_vars = {"BALATRO_METAL_FAST_SILU": "0", "BALATRO_AMX_FAST_SILU": "0", "BALATRO_METAL_NA": "1"}
-    import os
-    res = subprocess.run(cmd, cwd=str(tmp_path), env={**os.environ, **env_vars}, capture_output=True, text=True)
+    use_na = use_metal and os.environ.get("BALATRO_METAL_NA", "1") == "1"
+    monkeypatch.setenv("BALATRO_METAL_NA", "1" if use_na else "0")
+    res = subprocess.run(cmd, cwd=str(tmp_path), capture_output=True, text=True)
     assert res.returncode == 0, f"CLI smoke failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
     run_dirs = list((tmp_path / "runs").glob("*/cli_smoke"))
     assert len(run_dirs) == 1, f"Expected 1 run dir under {tmp_path}/runs, got {run_dirs}"
@@ -1109,6 +1121,10 @@ def test_end_to_end_collect_rollouts_and_train_manifest(tmp_path, monkeypatch):
     man = json.loads((out_dir / "manifest.json").read_text())
     assert man["args"]["tarot_steps"] is True
     assert man["args"]["joker_moves"] is True
+    assert man["v3"]["mps_hybrid"] is use_metal
+    assert man["v3"]["amx_actor"] is use_amx
+    assert man["v3"]["metal_train"] is use_metal
+    assert man["v3"]["metal_na"] is use_na
     assert man["v3"]["tarot_steps"] is True
     assert man["v3"]["tarot_steps_substep_gamma"] == 1.0
     assert man["v3"]["tarot_steps_substep_lambda"] == 1.0
