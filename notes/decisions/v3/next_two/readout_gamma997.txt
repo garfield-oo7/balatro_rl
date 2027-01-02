@@ -1,0 +1,25 @@
+copy | V3_DEV | training, last 10M | won of those past Ante 6 | copiers taken | held copiers copying nothing | Vessel lost | hand moves: made, changed the play, changed the held cards, raised the score
+v3_gamma995_s19 | 53.5% | 52.20% | 535/801 | 9/99 | 15/33 | 78/140 | 0, 0, 0, 0
+v3_gamma995_s20 | 55.5% | 53.54% | 555/820 | 44/104 | 12/168 | 83/149 | 0, 0, 0, 0
+v3_gamma995_s21 | 51.6% | 52.44% | 516/774 | 22/111 | 17/52 | 82/137 | 729, 250, 203, 4
+v3_gamma995_s22 | 51.6% | 50.48% | 516/790 | 25/83 | 20/66 | 85/140 | 0, 0, 0, 0
+v3_gamma995_s23 | 52.5% | 49.91% | 525/778 | 16/109 | 11/38 | 71/140 | 79, 23, 26, 0
+v3_gamma995_s24 | 52.6% | 50.40% | 526/806 | 61/103 | 33/207 | 87/142 | 0, 0, 0, 0
+v3_gamma997_s25 | 56.0% | 54.85% | 560/799 | 18/112 | 12/36 | 92/146 | 0, 0, 0, 0
+v3_gamma997_s26 | 61.7% | 59.17% | 617/837 | 22/102 | 19/72 | 75/154 | 0, 0, 0, 0
+v3_gamma997_s27 | 55.3% | 56.21% | 553/795 | 18/115 | 6/16 | 84/149 | 0, 0, 0, 0
+v3_gamma997_s28 | 57.6% | 56.44% | 576/813 | 13/106 | 10/23 | 85/155 | 0, 0, 0, 0
+v3_gamma997_s29 | 56.0% | 56.76% | 560/810 | 49/99 | 17/187 | 84/148 | 0, 0, 0, 0
+v3_gamma997_s30 | 54.1% | 53.22% | 541/803 | 61/110 | 28/341 | 75/141 | 0, 0, 0, 0
+dev: old 52.88%, new 56.78%, change +3.90 points, 95% t interval +1.13 to +6.67
+train: old 51.49%, new 56.11%, change +4.61 points, 95% t interval +2.38 to +6.85
+copiers taken: old 29.21%, new 28.42%, change -0.79 points, 95% t interval -25.11 to +23.54
+held copiers copying nothing: old 26.75%, new 26.33%, change -0.41 points, 95% t interval -18.59 to +17.77
+won Ante 8 of those past Ante 6: old 66.53%, new 70.12%, change +3.59 points, 95% t interval +1.45 to +5.73
+VERDICT v3_gamma997 BETTER: both bars met (bars +3 on V3_DEV, +2 on training)
+53% gate on V3_DEV: REACHED, tell the owner, start nothing
+skips per game: old 2.47, new 0.73; new copies 0.76 0.72 0.63 0.78 0.94 0.54
+shops per game: old 18.00, new 19.84; new copies 19.63 20.16 19.90 19.77 19.64 19.94
+packs per game: old 12.05, new 16.17; new copies 16.09 16.12 16.44 17.47 15.63 15.27
+joker sales per game: old 4.85, new 5.28; new copies 5.55 5.11 5.39 5.24 5.31 5.05
+moves per game: old 3.01, new 3.04; new copies 3.95 2.85 2.50 1.96 3.42 3.56
