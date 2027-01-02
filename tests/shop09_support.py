@@ -57,6 +57,9 @@ class PyRoute:
         return np.asarray(self.env.action_masks(), dtype=bool)
 
     def reset(self, deal: int):
+        # A different fixture may have resized jackdaw's process-wide action table.
+        import compat_env
+        compat_env.set_action_space(self.env.action_space.n)
         return self.env.reset(seed=deal)
 
     def step_type(self, t: int, pred: Callable | None = None, pick: int = 0):

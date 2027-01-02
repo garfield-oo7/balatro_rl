@@ -16,13 +16,30 @@ jobs:
         run: |
           uv venv --python 3.13 .venv
           uv pip install --python .venv/bin/python --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu"
-          uv pip install --python .venv/bin/python -r requirements-rust.txt
-      - name: Build the environment crate
+          uv pip install --python .venv/bin/python -r requirements-rust.txt pytest-xdist==3.9.0
+      - name: Prepare native sources
+        id: native
         run: |
           native/fetch_jackdaw.sh https://github.com/garfield-oo7/jackdaw-balatro.git
-          uv pip install --python .venv/bin/python ./native
+          tree=$(git rev-parse HEAD:native)
+          python_version=$(.venv/bin/python -V)
+          echo "key=${ImageOS:?}-$RUNNER_ARCH-$python_version-$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        id: wheel
+        with:
+          path: ${{ runner.temp }}/native-wheel
+          key: native-v1-${{ steps.native.outputs.key }}-${{ hashFiles('.github/workflows/tests.yml', 'requirements-rust.txt') }}
+      - name: Build the environment crate
+        if: steps.wheel.outputs.cache-hit != 'true'
+        run: uv build --wheel --python .venv/bin/python --out-dir "$RUNNER_TEMP/native-wheel" ./native
+      - name: Install the environment crate
+        run: uv pip install --python .venv/bin/python "$RUNNER_TEMP"/native-wheel/balatro_native-*.whl
       - name: Tests
-        run: OMP_NUM_THREADS=4 .venv/bin/python -m pytest -q @tests/current.txt
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: .venv/bin/python -m pytest -q -n 4 --dist=loadfile --max-worker-restart=0 --durations=20 @tests/current.txt
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 30
