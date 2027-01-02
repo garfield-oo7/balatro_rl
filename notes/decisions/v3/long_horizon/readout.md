@@ -66,13 +66,25 @@ The lead grows with training. Both recipes were still rising at 200M, when the l
   (`../decisions.md`, 1 Jan). The start rule is in the audit, section 6, item 4, option (b), which the owner accepted that day with "agree with all of
   [the recommendations]"; `decisions.md` does not repeat it. It starts an attempt only when a recipe shows at least 53% on V3_DEV. This one shows
   52.88%, so by the letter it falls just short.
-- **It has not been checked on held-out deals.** V3_DEV has been used for more than 20 recipes. This recipe was not picked from many, so little shrinkage is
-  expected, but the plan asks for a held-out check, approved by the owner, before calling it champion.
+- **The held-out check passed** (next section). V3_DEV has been used for more than 20 recipes, so fresh deals were needed before calling it champion.
 - **0.995 need not be the best value.** 0.997 is untested.
 - The reward scaling uses `gamma` too, so the gain belongs to the setting as a whole.
 
+## Held-out check, 2 Jan 2027, 19:43 to 19:52 SGT
+
+Rule frozen before the first game (`conf1.md`), approved by the owner. The six copies played V3_CONF_1 once, 1,000 deals each. Panel valid.
+
+| | s19 | s20 | s21 | s22 | s23 | s24 | Mean |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| V3_DEV | 53.5% | 55.5% | 51.6% | 51.6% | 52.5% | 52.6% | 52.88% |
+| **V3_CONF_1, held out** | 53.9% | 56.4% | 50.1% | 51.3% | 52.8% | 52.7% | **52.87%** |
+
+**+8.33 points over the old champion on the same deals** (3,172 of 6,000 against 1,336 of 3,000, 44.53%; 95% t interval +4.50 to +12.16; bar +4). The
+recipe is the new champion. The score did not shrink on fresh deals. They replay the same six networks, so they test new deals, not new training luck.
+Judged over the six copies, the recipe's win rate is 50.6% to 55.2%. Three of six copies skip three or more blinds in over half of their games.
+
 ## Next
 
-By the plan: propose `gamma` 0.995 as the base recipe. The owner decides on the held-out check and on what trains next.
+`gamma` 0.995 is the base recipe. The owner approved two runs on it, back to back: `gamma` 0.997, then the copier facts (`../next_two/prereg.md`).
 
 Full output: `readout.txt`, `behaviour.txt`, `curves.txt`. Networks, panels and logs: `archive/v3_long_horizon/`.

@@ -4214,5 +4214,30 @@ round29_check.py stage-b --chunks round29/stageB/progress.tsv --schedule round29
   <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): the part on the discount (gamma) explains why rewards far away count for less.</li></ul>
 </div>
 
+<div class="entry" id="v3-gamma995-heldout">
+  <div class="head"><span class="num">97</span><h2>The 52.9% held up on fresh deals, so this recipe is the new champion.</h2></div>
+  <p class="note">2 Jan 2027. The rule was written and committed before the first game: at least 4 points above the old champion on the same deals.</p>
+  <div class="files">notes/decisions/v3/long_horizon/ (conf1.md, conf1.sh, readout.md) &middot; data/jackdaw_1.3.0/v3_gamma995_s19-24_200M_V3_CONF_1_summary.json &middot; code 43fbfda2</div>
+
+  <h3>What was done</h3>
+  <p>The six copies from entry 96 played 1,000 deals each from a held-out set (V3_CONF_1). No copy of this recipe had played them, and they were not used to choose it. The old champion had already played them in December.</p>
+
+  <h3>What was observed</h3>
+  <table><tr><th>Copy</th><th>s19</th><th>s20</th><th>s21</th><th>s22</th><th>s23</th><th>s24</th><th>Mean</th></tr>
+  <tr><td>Development deals</td><td>53.5%</td><td>55.5%</td><td>51.6%</td><td>51.6%</td><td>52.5%</td><td>52.6%</td><td>52.9%</td></tr>
+  <tr><td>Held-out deals</td><td>53.9%</td><td>56.4%</td><td>50.1%</td><td>51.3%</td><td>52.8%</td><td>52.7%</td><td><b>52.9%</b></td></tr></table>
+  <p>The old champion won 44.5% of the held-out deals. The gain is 8.3 points, with a 95% interval across copies of 4.5 to 12.2.</p>
+
+  <h3>What it means, and what it does not</h3>
+  <ul><li>The recipe was not just lucky with the development deals. On fresh ones it scored the same.</li>
+  <li>The same six networks played again, so this tests new deals, not new training luck. Across the six copies, the recipe's win rate is between 50.6% and 55.2%.</li>
+  <li>It is not the 50% goal yet. That needs the 300-deal panel twice in a row, with six fresh copies each time.</li></ul>
+
+  <h3>Next</h3>
+  <p>Two runs, one after the other, each with six new copies. The first looks further ahead still (gamma 0.997). The second goes back to 0.995 and shows the agent which joker Blueprint and Brainstorm would copy, from its first training step.</p>
+
+  <ul class="learn"><li><a href="rl_primer.html">Primer</a> (01_rl_primer.md): section 6.6, on evaluation, explains why a stable win rate needs hundreds of games. It does not cover held-out deals: those are games that had no part in choosing the recipe.</li></ul>
+</div>
+
 <p class="foot">Lab notebook · appended as the project moves · the repo is the source of truth when they disagree.</p>
 </div>
