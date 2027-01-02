@@ -14,5 +14,6 @@ row() { printf '%s\t%s\teval:v3_gamma995_s19-24_conf1\t43fbfda2\t%s\n' "$(date -
 row start
 $PY scripts/v3_eval.py --models "${Z[@]}" --block V3_CONF_1 --n 1000 --out "$OUT" --workers 10 --chunks 4 --batch-size 8 --fast-amx --offer-log > "$LOG" 2>&1
 $PY scripts/ao_check.py "$OUT" | tee -a "$LOG"
-$PY scripts/panel_valid.py "$OUT" --run v3_gamma995 --seeds 19 20 21 22 23 24 | tee -a "$LOG"
+# panel_valid.py accepts V3_DEV only; here its block name is set to V3_CONF_1 and every rule stays as it is
+$PY -c 'import sys; sys.path.insert(0, "scripts"); import panel_valid as p; p.BLOCK = "V3_CONF_1"; sys.exit(p.main())' "$OUT" --run v3_gamma995 --seeds 19 20 21 22 23 24 | tee -a "$LOG"
 row end
