@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import csv
 import json
+from collections.abc import Iterable
 from datetime import date
+from itertools import zip_longest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -353,8 +355,19 @@ def v3_table() -> str:
 PAGE_METRICS = ("mean_blinds_beaten", "entropy_loss", "explained_variance")
 
 
+def read_curves() -> Iterable[dict]:
+    """Filter the export before building dictionaries. Finish parsing before converting any numbers."""
+    with open(DATA / "training_curves.csv", newline="") as f:
+        rows = csv.reader(f)
+        header = next(rows, [])
+        if header != ["run", "step", "metric", "value"]:
+            return list(csv.DictReader(f, fieldnames=header))
+        kept = [row for row in rows if len(row) > 2 and row[2] in PAGE_METRICS]
+    return (dict(zip_longest(header, row)) for row in kept)
+
+
 def main() -> None:
-    curves = read("training_curves.csv")
+    curves = read_curves()
     summary = read("eval_summary.csv")
     hist = read("eval_histogram.csv")
     runs = read("runs.csv")
